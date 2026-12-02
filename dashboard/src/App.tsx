@@ -20,6 +20,12 @@ const AgentTopology3D = lazy(() =>
   })),
 );
 
+const OpsView = lazy(() =>
+  import('./components/ops/OpsView').then((m) => ({
+    default: m.OpsView,
+  })),
+);
+
 export function App() {
   const {
     state,
@@ -42,7 +48,7 @@ export function App() {
   } = useDashboardData(1500);
 
   const [activeTab, setActiveTab] = useState<
-    'command' | 'whatif' | 'audit' | 'topology'
+    'command' | 'whatif' | 'audit' | 'topology' | 'cityops'
   >('command');
   const [isOverrideModalOpen, setIsOverrideModalOpen] = useState(false);
   const [playPauseError, setPlayPauseError] = useState<string | null>(null);
@@ -243,6 +249,27 @@ export function App() {
               selectedIncidentId={selectedIncidentId}
               onSelectIncident={(id) => setSelectedIncidentId(id)}
             />
+          </Suspense>
+        )}
+
+        {activeTab === 'cityops' && (
+          <Suspense
+            fallback={
+              <div className="h-[calc(100vh-11rem)] min-h-[420px] flex items-center justify-center font-mono text-xs text-slate-500 tracking-widest">
+                LOADING CITY OPS…
+              </div>
+            }
+          >
+            <div className="h-[calc(100vh-11rem)] min-h-[520px]">
+              <OpsView
+                snapshot={snapshot}
+                isConnected={isConnected}
+                onOpenInCommand={(kind, id) => {
+                  if (kind === 'incident') setSelectedIncidentId(id);
+                  setActiveTab('command');
+                }}
+              />
+            </div>
           </Suspense>
         )}
       </main>
