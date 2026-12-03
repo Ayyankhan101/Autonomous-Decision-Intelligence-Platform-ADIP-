@@ -4,9 +4,9 @@ Run: uvicorn jevcity.api.app:app --port 8200
 """
 from __future__ import annotations
 
+import functools
 import math
 import os
-import secrets
 import threading
 import time
 from contextlib import asynccontextmanager
@@ -19,12 +19,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from adip.auth import bearer_ok
 from jevcity.audit.log import AuditLog
-from jevcity.decision_engine.engine import AuditWriteError, JevCityEngine
+from jevcity.decision_engine.engine import AuditWriteError, JevCityEngine, SupersededDecisionError
 from jevcity.decision_engine.laya_adapter.adapter import LayaAdapter
 from jevcity.decision_engine.policy_position import weights_for
 from jevcity.feeds import FeedManager, GdacsFeed, ReliefWebFeed, SeismicFeed, WeatherFeed
-from jevcity.ingestion.trust import TrustRegistry
 from jevcity.schemas import (
     AuditListResponse,
     AuditVerifyResponse,
@@ -107,16 +107,9 @@ def build_engine(
 
 
 def _authorized(request: Request) -> bool:
-    """Bearer check, same contract as serving/app.py: ADIP_API_TOKEN env var,
-    unset = open dev mode, set = constant-time compare. One secret for both
-    ADIP surfaces (serving :8100, JevCity :8200)."""
-    token = os.environ.get("ADIP_API_TOKEN", "")
-    if not token:
-        return True
-    scheme, _, value = request.headers.get("authorization", "").partition(" ")
-    if scheme.lower() != "bearer":
-        return False
-    return secrets.compare_digest(value, token)
+    """Bearer check (ADIP_API_TOKEN; unset = open dev mode). One secret and one
+    implementation for both ADIP surfaces (serving :8100, JevCity :8200)."""
+    return bearer_ok(request.headers.get("authorization", ""))
 
 
 class _RateLimiter:
@@ -149,6 +142,19 @@ class _RateLimiter:
 
 def create_app(engine: JevCityEngine | None = None) -> FastAPI:
     engine = engine or build_engine()
+
+    def serialized(fn):
+        """One state-changing operator action at a time. The engine, resource pool and id
+        counters are shared mutable state; FastAPI runs sync handlers on a thread pool, so
+        without this two requests (or a request and the feed daemon) can interleave and
+        issue duplicate decision ids or double-allocate a unit."""
+
+        @functools.wraps(fn)
+        def wrapper(*args, **kwargs):
+            with engine.lock:
+                return fn(*args, **kwargs)
+
+        return wrapper
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -228,6 +234,7 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
             target=engine.simulation,
             cycle_seconds=300.0,
             client=_client,
+            lock=engine.lock,
         )
 
     def _decisions_for(incident_id: str) -> list[DecisionRecord]:
@@ -324,6 +331,7 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
     # --- simulation controls -------------------------------------------
 
     @app.post("/api/simulation/start", response_model=SimulationActionResponse)
+    @serialized
     def sim_start(req: SimulationStartRequest) -> SimulationActionResponse:
         records = None
         if req.recording is not None:
@@ -332,11 +340,7 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
             except ValueError as exc:
                 raise HTTPException(status_code=422, detail=str(exc)) from exc
         engine.simulation.start(req.session_seed, req.scenario_seed)
-        engine.adapter = LayaAdapter(mode=engine.adapter.mode)
-        engine.decisions.clear()
-        engine.decision_history.clear()
-        engine.clear_validations()
-        engine._processed = 0
+        engine.reset_session()
         if records is None:
             return SimulationActionResponse()
         stream(engine.simulation, records, speed=req.speed, sleeper=lambda _s: None)
@@ -347,11 +351,13 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
         )
 
     @app.post("/api/simulation/pause", response_model=SimulationActionResponse)
+    @serialized
     def sim_pause() -> SimulationActionResponse:
         engine.simulation.pause()
         return SimulationActionResponse()
 
     @app.post("/api/simulation/resume", response_model=SimulationActionResponse)
+    @serialized
     def sim_resume() -> SimulationActionResponse:
         """Continue the current session without reseeding or clearing state
         (start() resets; this does not — fixes pause/resume data loss)."""
@@ -359,15 +365,10 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
         return SimulationActionResponse()
 
     @app.post("/api/simulation/reset", response_model=SimulationActionResponse)
+    @serialized
     def sim_reset(req: SimulationResetRequest) -> SimulationActionResponse:
         engine.simulation.reset(SeedConfig(req.session_seed, req.scenario_seed))
-        engine.adapter = LayaAdapter(mode=engine.adapter.mode)
-        engine.trust = TrustRegistry()
-        engine.decisions.clear()
-        engine.decision_history.clear()
-        engine.clear_validations()
-        engine.audit_write_failed = False
-        engine._processed = 0
+        engine.reset_session()
         return SimulationActionResponse()
 
     def _require_running() -> None:
@@ -377,6 +378,7 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
             raise HTTPException(status_code=409, detail="simulation paused; resume to inject")
 
     @app.post("/api/simulation/incident", response_model=SimulationActionResponse)
+    @serialized
     def sim_incident(req: SimulationIncidentRequest) -> SimulationActionResponse:
         _require_running()
         incident_id = engine.simulation.inject_incident(
@@ -395,6 +397,7 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
         )
 
     @app.post("/api/simulation/bad-data", response_model=SimulationActionResponse)
+    @serialized
     def sim_bad_data(req: SimulationBadDataRequest) -> SimulationActionResponse:
         _require_running()
         try:
@@ -407,6 +410,7 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
         )
 
     @app.post("/api/simulation/sybil", response_model=SybilFloodResponse)
+    @serialized
     def sim_sybil(req: SybilFloodRequest) -> SybilFloodResponse:
         _require_running()
         incident_id, fake_sources = engine.simulation.inject_sybil(
@@ -423,6 +427,7 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
         )
 
     @app.post("/api/simulation/second-emergency", response_model=SimulationActionResponse)
+    @serialized
     def sim_second_emergency(req: SecondEmergencyRequest) -> SimulationActionResponse:
         _require_running()
         incident_id = engine.simulation.second_emergency(req.incident_type, req.zone)
@@ -434,6 +439,7 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
     # --- overrides (Invariant 7) ---------------------------------------
 
     @app.post("/api/overrides", response_model=OverrideApplyResponse)
+    @serialized
     def apply_override(req: OverrideRequest) -> OverrideApplyResponse:
         try:
             record = engine.apply_override(req)
@@ -441,6 +447,8 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
             raise HTTPException(404, str(exc).strip("'\"")) from exc
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
+        except SupersededDecisionError as exc:
+            raise HTTPException(409, str(exc)) from exc
         except AuditWriteError as exc:
             raise HTTPException(503, str(exc)) from exc
         assert record.override is not None
@@ -472,6 +480,7 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
     # --- policy sandbox (enhancement 2, additive route) ----------------
 
     @app.post("/api/policy/position", response_model=PolicyPositionResponse)
+    @serialized
     def policy_position_switch(req: PolicyPositionRequest) -> PolicyPositionResponse:
         """Switch the runtime policy position; changes apply to new decisions only
         unless reoptimise_active=True re-runs open incidents."""
@@ -489,6 +498,7 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
         return AuditVerifyResponse(**report)
 
     @app.post("/api/simulation/laya-mode", response_model=LayaModeResponse)
+    @serialized
     def laya_mode_switch(req: LayaModeRequest) -> LayaModeResponse:
         """Hot-swap the Laya adapter (mock|cache|live). Live loads lazily on the
         first decision; fail-closed routing handles load errors."""
@@ -500,6 +510,7 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
     # --- What-If (Invariants 6, 15) ------------------------------------
 
     @app.post("/api/what-if/run", response_model=WhatIfResult)
+    @serialized
     def what_if_run(req: WhatIfRequest) -> WhatIfResult:
         try:
             result = engine.run_what_if(req)
@@ -588,6 +599,7 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
 
     @app.post("/api/incidents/{incident_id}/images",
               response_model=VisionAttachResponse)
+    @serialized
     def attach_image_to_incident(incident_id: str, req: VisionAttachRequest
                                  ) -> VisionAttachResponse:
         if incident_id not in engine.simulation.incidents:

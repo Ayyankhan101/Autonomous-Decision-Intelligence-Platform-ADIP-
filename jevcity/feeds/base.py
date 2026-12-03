@@ -12,6 +12,7 @@ import math
 import random
 import threading
 import time
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Protocol
@@ -98,9 +99,13 @@ class FeedManager:
         target,
         cycle_seconds: float = 30.0,
         client: httpx.Client | None = None,
+        lock: AbstractContextManager | None = None,
     ) -> None:
         self.pollers = pollers
         self.target = target
+        # held only while appending to `target`: the daemon thread must not mutate the
+        # simulation while an API handler is mid-decision (network I/O stays outside it)
+        self._target_lock = lock or nullcontext()
         self.cycle_seconds = cycle_seconds
         self._client = client or httpx.Client(timeout=10.0)
         self._health: dict[str, FeedHealth] = {
@@ -152,7 +157,8 @@ class FeedManager:
             health.record_success(len(events), datetime.now(timezone.utc))
             for event in events:
                 try:
-                    self.target.append_replay(event)
+                    with self._target_lock:
+                        self.target.append_replay(event)
                     ingested += 1
                 except Exception:  # noqa: BLE001 — a malformed event is one failure, not a crash
                     health.record_failure(f"append_replay rejected: {event.event_id}")

@@ -75,8 +75,10 @@ Originally logged as out-of-scope observations; cleared in the backlog pass:
 
 1. **Concurrency** — `AuditLog.append` now serializes counter + `previous_hash`
    read-modify-write on a `threading.Lock` (test: 100 appends across 4 threads →
-   unique ids, valid chain). Remaining: non-audit engine state is still shared
-   without locks — acceptable for the single-operator demo.
+   unique ids, valid chain). The rest of the engine state is now serialized too: every
+   state-changing route and the feed daemon's appends hold `engine.lock`
+   (`tests/jevcity/test_concurrency.py`). Before that, a stress run with 12 threads
+   produced duplicate decision ids and a double-allocated unit.
 2. **`sandbox_store` growth** — capped at 50 entries, oldest evicted
    (`test_sandbox_store_evicts_oldest_beyond_cap`).
 3. **Persistence copy** — superseded. At PR #22 the What-If footer said "Recorded in
@@ -123,9 +125,38 @@ Cleanup-pass fixes:
 
 Backend fixes carry regression tests; the dashboard fixes are covered by the browser run below.
 
+### Backend review pass
+
+A second, backend-only pass (logic review, coverage-guided, plus a repo-wide dead-code scan).
+Each fix below has a regression test that fails without it:
+
+- **State changes are serialized.** Every state-changing route and the feed daemon's appends hold
+  one engine lock. Under 12 concurrent threads the unlocked engine produced duplicate decision
+  ids, `dictionary changed size during iteration`, and a double-allocated unit.
+- **Equity cannot bypass Invariant 5.** The EQUITY position's step-up could turn HIGH into CRITICAL
+  with no supporting signals; it now needs the same two independent signals as any CRITICAL.
+- **A failed audit append no longer burns an entry id.** The gap made the next id collide with an
+  existing primary key after a restart, which left the log permanently unappendable.
+- **Overriding a superseded decision is rejected (409).** It used to rebuild the record from the
+  stale decision and silently discard the newer override or re-optimisation.
+- **A failed audit write rolls back units an `ASSIGN_RESOURCES` override had taken** (the branch
+  was untested).
+- **`/api/simulation/start` now clears the same per-session state as `/reset`** (trust scores, the
+  audit-failed banner, caches), through one `engine.reset_session()`.
+- **A non-ASCII bearer value returned 500 instead of 401** on both APIs (`secrets.compare_digest`
+  raises `TypeError` on non-ASCII `str`); the check is now one shared helper, `adip/auth.py`.
+- **Dead code removed:** three helpers nothing in production called (`order_queue`,
+  `hash_resources`, `pick_mode`) with their tests, an unused one-caller wrapper, and the
+  cwd-relative `serving/audit.db` defaults (callers always passed a path).
+
+Measured: 401 PR-tier tests pass; the 7 real-checkpoint tests (`-m "model or laya_live"`,
+including live end-to-end determinism) pass. Line+branch coverage of the backend packages is 94%
+overall, 97% excluding `vision/analyzer.py` (the live vision-model path, 41%) and
+`serving/loadtest.py` (a benchmarking CLI, 0%).
+
 Verification of the cleanup pass (measured):
 
-- Backend: 382 tests pass (`pytest -m 'not model'`), `ruff` clean.
+- Backend: all PR-tier tests pass (`pytest -m 'not model'`, 401 after the backend review pass), `ruff` clean.
 - Dashboard: `tsc`, 37 unit tests, lint and production build pass.
 - Browser (Playwright, headless Chromium against the built dashboard served by the API):
   21/21 checks pass. They cover tab loads, City Ops zoom (buttons, and wheel zoom reaching the

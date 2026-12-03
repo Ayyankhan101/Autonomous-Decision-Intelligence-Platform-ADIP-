@@ -67,8 +67,12 @@ class AuditLog:
         self._lock = threading.Lock()
 
     def _load_counter(self) -> int:
-        row = self._conn.execute("SELECT COUNT(*) FROM audit_log").fetchone()
-        return int(row[0])
+        # Highest issued sequence, not the row count: a log written before failed appends
+        # stopped burning ids can have gaps, and count+1 would then collide with a real id.
+        row = self._conn.execute(
+            "SELECT MAX(CAST(SUBSTR(entry_id, 5) AS INTEGER)) FROM audit_log"
+        ).fetchone()
+        return int(row[0] or 0)
 
     def max_decision_seq(self, prefix: str = "dec-") -> int:
         """Highest numeric suffix among audited decision ids with this prefix
@@ -151,9 +155,11 @@ class AuditLog:
         context_code: str | None,
         break_glass: bool,
     ) -> AuditEntry:
-        self._counter += 1
+        # Only advance the counter once the row is committed: a failed append must not burn
+        # an id (a gap would collide with the next id after a restart reloads the count).
+        seq = self._counter + 1
         entry = AuditEntry(
-            entry_id=f"aud-{self._counter:06d}",
+            entry_id=f"aud-{seq:06d}",
             timestamp=timestamp or datetime.now(UTC),
             actor=actor,
             action=action,
@@ -178,19 +184,24 @@ class AuditLog:
         entry = entry.model_copy(
             update={"entry_hash": self._compute_hash(entry)}
         )
-        self._conn.execute(
-            """INSERT INTO audit_log
-               (entry_id, timestamp, actor, action, reason, decision_id, incident_id,
-                policy_version, dry_run, payload, previous_hash, entry_hash)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (
-                entry.entry_id, entry.timestamp.isoformat(), entry.actor, entry.action,
-                entry.reason, entry.decision_id, entry.incident_id, entry.policy_version,
-                int(entry.dry_run), entry.model_dump_json(), entry.previous_hash,
-                entry.entry_hash,
-            ),
-        )
-        self._conn.commit()
+        try:
+            self._conn.execute(
+                """INSERT INTO audit_log
+                   (entry_id, timestamp, actor, action, reason, decision_id, incident_id,
+                    policy_version, dry_run, payload, previous_hash, entry_hash)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    entry.entry_id, entry.timestamp.isoformat(), entry.actor, entry.action,
+                    entry.reason, entry.decision_id, entry.incident_id, entry.policy_version,
+                    int(entry.dry_run), entry.model_dump_json(), entry.previous_hash,
+                    entry.entry_hash,
+                ),
+            )
+            self._conn.commit()
+        except Exception:
+            self._conn.rollback()
+            raise
+        self._counter = seq
         return entry
 
     @staticmethod
@@ -213,19 +224,7 @@ class AuditLog:
         return [AuditEntry.model_validate_json(r[0]) for r in rows]
 
     def validate_chain(self) -> bool:
-        rows = self._conn.execute(
-            "SELECT payload FROM audit_log ORDER BY rowid"
-        ).fetchall()
-        prev = GENESIS
-        for (payload,) in rows:
-            data = json.loads(payload)
-            entry_hash = data.pop("entry_hash", None)
-            if data.get("previous_hash") != prev:
-                return False
-            if payload_hash(payload) != entry_hash:
-                return False
-            prev = entry_hash
-        return True
+        return bool(self.chain_report()["ok"])
 
     def chain_report(self) -> dict[str, int | bool | None]:
         """Full-chain recompute for the live dashboard verify button (demo-liveness).

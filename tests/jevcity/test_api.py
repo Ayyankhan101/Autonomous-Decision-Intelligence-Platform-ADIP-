@@ -217,6 +217,26 @@ def test_bad_data_unknown_target_returns_404(client):
     assert after["decision_count"] == before["decision_count"]
 
 
+def test_bad_data_known_target_adds_a_conflicting_report_to_that_incident(client, engine):
+    client.post("/api/simulation/start", json={"session_seed": 42, "scenario_seed": 7})
+    created = client.post(
+        "/api/simulation/incident",
+        json={"incident_type": "accident", "zone": "north", "severity": "severe"},
+    ).json()
+    target = created["incident_id"]
+    before = client.get("/api/state").json()
+    r = client.post(
+        "/api/simulation/bad-data",
+        json={"mode": "adversarial_notes", "target_incident_id": target},
+    )
+    assert r.status_code == 200
+    assert r.json()["incident_id"] == target  # same incident, not a new one
+    after = client.get("/api/state").json()
+    assert after["incident_count"] == before["incident_count"]
+    assert engine.simulation.incidents[target].report_count == 2
+    assert len(r.json()["decision_ids"]) == 1  # re-evaluated once
+
+
 def test_bad_recording_start_does_not_wipe_state(client):
     client.post("/api/simulation/start", json={"session_seed": 42, "scenario_seed": 7})
     client.post(

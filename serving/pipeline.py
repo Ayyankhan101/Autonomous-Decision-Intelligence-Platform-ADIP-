@@ -272,7 +272,7 @@ STAGES = [
 
 
 class DecisionService:
-    def __init__(self, audit_path: str | Path = "serving/audit.db"):
+    def __init__(self, audit_path: str | Path):
         self.audit = AuditLog(audit_path)
         self.stage_ms: dict[str, list[float]] = {name: [] for name, _ in STAGES}
         self.pipeline_ms: list[float] = []
@@ -345,7 +345,7 @@ class DecisionService:
         }
 
 
-def replay(decision_id: str, audit_path: str | Path = "serving/audit.db") -> dict:
+def replay(decision_id: str, audit_path: str | Path) -> dict:
     """Recompute a decision from the stored redacted text; bit-for-bit match
     proves the audit row fully determines the decision (blueprint section 11)."""
     svc = DecisionService.__new__(DecisionService)

@@ -33,7 +33,6 @@ Plan Phase 0 item 16 (contract approved), §5.4. Source of truth:
 - `hash_state(state)` — canonical JSON (`sort_keys`, compact separators) →
   `sha256:…`. Used as the adapter cache key component and recorded on decisions
   (`laya.state_hash`) and audit entries (`laya_state_hash`).
-- `hash_resources(resources)` — same scheme for the resource snapshot.
 - Any state change (model output, availability, clock) changes the hash → cache
   miss → fresh advisory.
 
