@@ -50,7 +50,11 @@ Mock mode (`JEVCITY_FEED_MODE=mock`, default) keeps the full deterministic seede
 
 ### Audit persistence
 
-The audit store is durable by default: `build_engine` writes a SQLite hash chain to `jevcity/audit/audit.db` (repo-relative; env override: `JEVCITY_AUDIT_PATH=/path/audit.db`; `:memory:` for throwaway runs; gitignored via `jevcity/audit/*.db*`). The SHA-256 chain survives restarts — reopen `AuditLog` on the same path and `/api/audit/verify` still reports ok, with entry numbering continuing where it left off. The DB file is gitignored (`.gitignore:15`); tests pin `:memory:` via an autouse conftest fixture so runs stay isolated.
+The audit store is durable by default: `build_engine` writes a SQLite hash chain to `jevcity/audit/audit.db` (anchored to the repo root, independent of the working directory; env override: `JEVCITY_AUDIT_PATH=/path/audit.db`; `:memory:` for throwaway runs; gitignored via `jevcity/audit/*.db*`). The SHA-256 chain survives restarts — reopen `AuditLog` on the same path and `/api/audit/verify` still reports ok, with entry numbering continuing where it left off. The DB file is gitignored (`.gitignore:15`); tests pin `:memory:` via an autouse conftest fixture so runs stay isolated.
+
+### Bearer token (API clients only)
+
+Setting `ADIP_API_TOKEN` makes every `/api/*` call require `Authorization: Bearer <token>` (constant-time compare; unset = open dev mode). The bundled dashboard does **not** send that header (a token baked into a browser bundle is not a secret), so with the token set the UI gets 401s on every call. Run the UI against an open local API, or front the API with a reverse proxy that injects the header.
 
 ### Guard limits (rate limit + body cap)
 
@@ -179,7 +183,7 @@ to see which objective won.
 What-If Sandbox tab, or the API:
 
 ```bash
-POST /api/what-if/run   {"scenario": "remove_one_ambulance" | "close_road" | "second_emergency"}
+POST /api/what-if/run   {"scenario": "remove_one_ambulance" | "second_emergency"}   # "close_road" is accepted but reserved (no-op); the UI hides it
 GET  /api/what-if/{sandbox_id}/result
 ```
 
@@ -244,7 +248,7 @@ Every row below is reproducible from a checked-in artifact — commands in the
 | Dimension | Status (October 2026) |
 |---|---|
 | **Scope** | Phases 0–7 complete: pipeline, eval runner, serving, JevCity vertical slice, Command Center dashboard, demo runbook |
-| **Tests** | 335 model-free + 6 model-tier (live-checkpoint and vision smokes) = **341**; model-free suite runs in ~12 s |
+| **Tests** | model-free suite (`uv run pytest`, ~12 s) + a small model tier (live-checkpoint and vision smokes, `-m model`); run it for the current count |
 | **API** | **30 routes** (16 plan-frozen + 14 additive) on port 8200 — ledger: `tests/jevcity/test_audit_phase4.py::FROZEN_ROUTES` |
 | **QA** | 4 black-box/browser loops + deeper pass (ECO switch, live-vision fail-closed, upload idempotency) — all clean; findings F-B1…F-B13 closed ([`QA.md`](QA.md)) |
 | **Delivery** | PRs **#18–28** merged: backlog cleared, user-journey + deeper QA passes, suite/polling optimizations (parallel test waves, combined `GET /api/dashboard` poll bundle, latest-decision index, hidden-tab pause) |
@@ -263,7 +267,7 @@ until fixture-measured; `live` modes need optional extras; the plan document's
 ## Contributor appendix
 
 ```bash
-uv run pytest -q                 # 335 model-free tests (model-tier deselected)
+uv run pytest -q                 # model-free tests (model-tier deselected)
 uv run pytest -q -m model        # 6 model-tier tests (downloads/checkpoints)
 uv run python -m jevcity.schemas.export   # regenerate schemas/*.json after contract changes
 cd dashboard && pnpm lint && pnpm build   # oxlint + production build

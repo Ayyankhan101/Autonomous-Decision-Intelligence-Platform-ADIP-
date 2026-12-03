@@ -1,0 +1,134 @@
+/**
+ * City Ops view-state store (UI-only): selection, filters, camera intent, theme.
+ * Backend data comes from the polled App bundle, never from here.
+ * Theme persists in localStorage['jevcity-ops-theme'].
+ */
+import { create } from 'zustand';
+import type { Zone } from '../../types/api';
+import { kpiDeltasOf, type KpiDelta, type OpsKpis } from './opsData';
+
+export interface Selection {
+  kind: 'incident' | 'resource';
+  id: string;
+}
+
+export interface FocusPoint {
+  x: number;
+  z: number;
+}
+
+const THEME_STORAGE_KEY = 'jevcity-ops-theme';
+const DEFAULT_ZOOM = 56;
+/** Shared by the +/- buttons and OrbitControls so wheel and buttons agree on the range. */
+export const MIN_ZOOM = 16;
+export const MAX_ZOOM = 110;
+
+function loadTheme(): 'light' | 'dark' {
+  try {
+    if (typeof localStorage === 'undefined') return 'dark';
+    const v = localStorage.getItem(THEME_STORAGE_KEY);
+    return v === 'light' ? 'light' : 'dark'; // unknown/vanilla → dark default
+  } catch {
+    return 'dark';
+  }
+}
+
+function persistTheme(name: 'light' | 'dark'): void {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(THEME_STORAGE_KEY, name);
+  } catch {
+    // storage unavailable (private mode) — theme stays session-only
+  }
+}
+
+export type ListTab = 'units' | 'incidents' | 'decisions';
+
+interface OpsState {
+  themeName: 'light' | 'dark';
+  toggleTheme: () => void;
+
+  selection: Selection | null;
+  select: (sel: Selection | null) => void;
+
+  zoneFocus: Zone | null;
+  setZoneFocus: (zone: Zone | null) => void;
+
+  search: string;
+  setSearch: (q: string) => void;
+
+  /** DOM overlay that hosts drei <Html> labels; a stable owner-controlled target
+   * keeps their mount/unmount from racing the Canvas wrapper. */
+  htmlHost: HTMLElement | null;
+  setHtmlHost: (el: HTMLElement | null) => void;
+
+  /** orthographic camera zoom: larger = closer */
+  zoom: number;
+  zoomIn: () => void;
+  zoomOut: () => void;
+
+  resetView: () => void;
+
+  focusPoint: FocusPoint | null;
+  focusAt: (x: number, z: number) => void;
+
+  listTab: ListTab;
+  setListTab: (tab: ListTab) => void;
+
+  /** poll-to-poll KPI deltas; null until the second live poll */
+  kpiDeltas: Record<'open' | 'units' | 'auto' | 'holds', KpiDelta | null> | null;
+  noteLivePoll: (snap: unknown, kpis: OpsKpis) => void;
+
+  /** internal poll baseline (not part of the public view state) */
+  _lastPoll: { snap: unknown; kpis: OpsKpis } | null;
+
+  heatOn: boolean;
+  toggleHeat: () => void;
+}
+
+export const useOpsStore = create<OpsState>((set, get) => ({
+  themeName: loadTheme(),
+  toggleTheme: () => {
+    const next = get().themeName === 'light' ? 'dark' : 'light';
+    persistTheme(next);
+    set({ themeName: next });
+  },
+
+  selection: null,
+  select: (sel) => set({ selection: sel }),
+
+  zoneFocus: null,
+  setZoneFocus: (zone) => set({ zoneFocus: zone }),
+
+  search: '',
+  setSearch: (q) => set({ search: q }),
+
+  htmlHost: null,
+  setHtmlHost: (el) => set({ htmlHost: el }),
+
+  zoom: DEFAULT_ZOOM,
+  zoomIn: () => set((s) => ({ zoom: Math.min(MAX_ZOOM, s.zoom * 1.14) })),
+  zoomOut: () => set((s) => ({ zoom: Math.max(MIN_ZOOM, s.zoom * 0.86) })),
+
+  resetView: () => set({ zoom: DEFAULT_ZOOM, zoneFocus: null, focusPoint: null }),
+
+  focusPoint: null,
+  focusAt: (x, z) => set({ focusPoint: { x, z }, zoom: 72 }),
+
+  listTab: 'incidents',
+  setListTab: (tab) => set({ listTab: tab }),
+
+  heatOn: false,
+  toggleHeat: () => set((s) => ({ heatOn: !s.heatOn })),
+
+  kpiDeltas: null,
+  noteLivePoll: (snap, kpis) => {
+    const last = get()._lastPoll;
+    if (last && last.snap === snap) return; // same poll — no new baseline
+    set({
+      kpiDeltas: last ? kpiDeltasOf(kpis, last.kpis) : null,
+      _lastPoll: { snap, kpis },
+    });
+  },
+
+  _lastPoll: null as { snap: unknown; kpis: OpsKpis } | null,
+}));

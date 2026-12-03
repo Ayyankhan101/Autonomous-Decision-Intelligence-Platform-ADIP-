@@ -117,7 +117,7 @@ def decide(ctx: DecisionContext) -> DecisionRecord:
     if ctx.validation.validation_status == ValidationStatus.HARD_REJECTED:
         rules.append(R_INPUT_REJECT)
         reasons.append("Hard-invalid input rejected; automated priority suppressed.")
-        return _finalize(base, ctx, DecisionState.REJECTED_INPUT, Priority.LOW,
+        return _finalize(base, DecisionState.REJECTED_INPUT, Priority.LOW,
                          DecisionSource.HUMAN_REQUIRED, rules=rules, reasons=reasons,
                          allocation=None, overall=overall)
 
@@ -133,7 +133,7 @@ def decide(ctx: DecisionContext) -> DecisionRecord:
         names = ", ".join(failed) if failed else "anomaly_detector"
         reasons.append(f"Model failure ({names}); routed to human review (MODEL_DEGRADED).")
         state_priority = _priority_or_low(ctx.severity)
-        return _finalize(base, ctx, DecisionState.MODEL_DEGRADED, state_priority,
+        return _finalize(base, DecisionState.MODEL_DEGRADED, state_priority,
                          DecisionSource.HUMAN_REQUIRED, rules=rules, reasons=reasons,
                          allocation=None, overall=overall)
 
@@ -232,7 +232,7 @@ def decide(ctx: DecisionContext) -> DecisionRecord:
             rules.append(rule)
             reasons.append(reason)
         reasons.append("Case routed to human review.")
-        return _finalize(base, ctx, DecisionState.HOLD_FOR_HUMAN, priority,
+        return _finalize(base, DecisionState.HOLD_FOR_HUMAN, priority,
                          DecisionSource.HUMAN_REQUIRED, rules=rules, reasons=reasons,
                          allocation=None, overall=overall)
 
@@ -272,12 +272,12 @@ def decide(ctx: DecisionContext) -> DecisionRecord:
             "Required resources unavailable; contention escalation instead of a "
             "false successful allocation."
         )
-        return _finalize(base, ctx, DecisionState.CONTENTION_ESCALATION, priority,
+        return _finalize(base, DecisionState.CONTENTION_ESCALATION, priority,
                          source, rules=rules, reasons=reasons, allocation=allocation,
                          overall=overall)
 
     reasons.append(f"Automated decision approved at {priority.value} priority.")
-    return _finalize(base, ctx, state, priority, source, rules=rules, reasons=reasons,
+    return _finalize(base, state, priority, source, rules=rules, reasons=reasons,
                      allocation=allocation, overall=overall)
 
 
@@ -337,7 +337,7 @@ def _record(
         priority=priority,
         matched_rules=list(rules),
         signals=signals,
-        laya=_laya_block(ctx, laya, laya_ok, sug_priority, sug_review, rec_resource, ac_priority),
+        laya=_laya_block(laya, sug_priority, sug_review, rec_resource, ac_priority),
         laya_answer_confidence=ac_priority,
         recommended_resources=[rec_resource] if rec_resource else [],
         reasons=list(reasons),
@@ -348,7 +348,7 @@ def _record(
     )
 
 
-def _laya_block(ctx, laya, laya_ok, sug_priority, sug_review, rec_resource, ac_priority):
+def _laya_block(laya, sug_priority, sug_review, rec_resource, ac_priority):
     from jevcity.schemas import LayaBlock
 
     return LayaBlock(
@@ -371,7 +371,6 @@ def _laya_block(ctx, laya, laya_ok, sug_priority, sug_review, rec_resource, ac_p
 
 def _finalize(
     base: DecisionRecord,
-    ctx: DecisionContext,
     state: DecisionState,
     priority: Priority,
     source: DecisionSource,

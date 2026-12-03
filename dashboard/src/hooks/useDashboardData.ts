@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { api } from '../services/api';
+import { api, ThrottledError } from '../services/api';
+import { latestDecisionByIncident } from '../lib/decisions';
 import type {
   AuditEntry,
   DecisionRecord,
@@ -12,6 +13,9 @@ import type {
 } from '../types/api';
 
 const LATENCY_RING_MAX = 30;
+// Feeds refresh server-side every ~5 min; polling them every tick would push the
+// dashboard past the API guard's 60 req/min default (2 calls x 1.5 s = 80/min).
+const FEEDS_POLL_MS = 30_000;
 
 export function useDashboardData(pollIntervalMs = 1500) {
   const [state, setState] = useState<StatePayload | null>(null);
@@ -41,9 +45,12 @@ export function useDashboardData(pollIntervalMs = 1500) {
   const inFlightRef = useRef(false);
   const seqRef = useRef(0);
   const lastDecCountRef = useRef(-1);
+  const lastFeedsAtRef = useRef(0);
+  const pausedUntilRef = useRef(0);
 
   const fetchAll = useCallback(async () => {
     if (inFlightRef.current) return;
+    if (Date.now() < pausedUntilRef.current) return; // honouring a 429 Retry-After
     inFlightRef.current = true;
     const mySeq = ++seqRef.current;
     try {
@@ -72,12 +79,18 @@ export function useDashboardData(pollIntervalMs = 1500) {
       setLastError(null);
       setLastUpdatedAt(Date.now());
 
-      // Poll feeds endpoint alongside dashboard (workstream B3)
-      try {
-        const feedsRes = await api.getFeeds();
-        if (mySeq === seqRef.current) setFeeds(feedsRes);
-      } catch {
-        // non-fatal: feeds endpoint down; keep last snapshot or null
+      // Feeds change on a minutes scale: poll them far slower than the dashboard bundle
+      if (Date.now() - lastFeedsAtRef.current >= FEEDS_POLL_MS) {
+        lastFeedsAtRef.current = Date.now();
+        try {
+          const feedsRes = await api.getFeeds();
+          if (mySeq === seqRef.current) setFeeds(feedsRes);
+        } catch (feedsErr: unknown) {
+          // non-fatal: keep last snapshot; still honour a throttle
+          if (feedsErr instanceof ThrottledError) {
+            pausedUntilRef.current = Date.now() + feedsErr.retryAfterMs;
+          }
+        }
       }
 
       // NEW-row flash: set-diff against previous poll (skip first poll: no baseline)
@@ -126,6 +139,12 @@ export function useDashboardData(pollIntervalMs = 1500) {
       }
     } catch (err: unknown) {
       if (mySeq !== seqRef.current) return;
+      if (err instanceof ThrottledError) {
+        // server is reachable; back off instead of flapping UNREACHABLE
+        pausedUntilRef.current = Date.now() + err.retryAfterMs;
+        setLastError(err.message);
+        return;
+      }
       setIsConnected(false);
       const msg = err instanceof Error ? err.message : String(err);
       setLastError(msg);
@@ -183,9 +202,8 @@ export function useDashboardData(pollIntervalMs = 1500) {
   }, [fetchAll, pollIntervalMs]);
 
   const selectedIncident = incidents.find((i) => i.incident_id === selectedIncidentId) || null;
-  const decisionsForSelected = decisions.filter((d) => d.incident_id === selectedIncidentId);
   const selectedDecision =
-    decisionsForSelected.length > 0 ? decisionsForSelected[decisionsForSelected.length - 1] : null;
+    (selectedIncidentId ? latestDecisionByIncident(decisions).get(selectedIncidentId) : null) ?? null;
 
   return {
     state,

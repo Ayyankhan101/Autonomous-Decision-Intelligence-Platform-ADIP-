@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import {
   Brain,
   Camera,
@@ -16,6 +16,8 @@ import {
   Zap,
 } from 'lucide-react';
 import { api } from '../services/api';
+import { useActionToast } from '../hooks/useActionToast';
+import { ToastBanner } from './ToastBanner';
 import type {
   IncidentType,
   InjectionMode,
@@ -47,8 +49,6 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
 }) => {
   const [sSeed, setSSeed] = useState(sessionSeed);
   const [rSeed, setRSeed] = useState(scenarioSeed);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [message, setMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
   const [harnessOpen, setHarnessOpen] = useState(false);
 
   // Inject incident form state
@@ -76,57 +76,38 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
     setVisionTarget(null);
   }
 
-  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => {
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-  }, []);
-
-  const showToast = (text: string, type: 'success' | 'error' = 'success') => {
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    setMessage({ text, type });
-    toastTimerRef.current = setTimeout(() => setMessage(null), 4000);
-  };
+  const { message, busy: isSubmitting, dismiss, run } = useActionToast(4000);
 
   const hasSessionData = incidentCount > 0 || decisionCount > 0;
 
-  const handleTogglePlayPause = async () => {
-    setIsSubmitting(true);
-    try {
+  // Each handler: call the API, refresh the dashboard, return the toast text.
+  const handleTogglePlayPause = () =>
+    run(async () => {
+      let text: string;
       if (running) {
         await api.pauseSimulation();
-        showToast('Simulation paused');
+        text = 'Simulation paused';
       } else if (hasSessionData) {
         await api.resumeSimulation();
-        showToast('Simulation resumed');
+        text = 'Simulation resumed';
       } else {
         await api.startSimulation({ session_seed: sSeed, scenario_seed: rSeed });
-        showToast('Simulation started');
+        text = 'Simulation started';
       }
       onRefresh();
-    } catch (err: unknown) {
-      showToast(err instanceof Error ? err.message : String(err), 'error');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+      return text;
+    });
 
-  const handleReset = async () => {
-    setIsSubmitting(true);
-    try {
+  const handleReset = () =>
+    run(async () => {
       await api.resetSimulation(sSeed, rSeed);
-      showToast(`Simulation reset with seeds S:${sSeed} / R:${rSeed}`);
       onRefresh();
-    } catch (err: unknown) {
-      showToast(err instanceof Error ? err.message : String(err), 'error');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+      return `Simulation reset with seeds S:${sSeed} / R:${rSeed}`;
+    });
 
-  const handleInjectIncident = async (e: React.FormEvent) => {
+  const handleInjectIncident = (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSubmitting(true);
-    try {
+    return run(async () => {
       const res = await api.injectIncident({
         incident_type: incType,
         zone: incZone,
@@ -134,100 +115,50 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
         notes: incNotes || undefined,
         multi_report: multiReport,
       });
-      showToast(`Incident injected: ${res.incident_id || 'OK'}`);
       setIncNotes('');
       onRefresh();
-    } catch (err: unknown) {
-      showToast(err instanceof Error ? err.message : String(err), 'error');
-    } finally {
-      setIsSubmitting(false);
-    }
+      return `Incident injected: ${res.incident_id || 'OK'}`;
+    });
   };
 
-  const handleInjectBadData = async () => {
-    setIsSubmitting(true);
-    try {
+  const handleInjectBadData = () =>
+    run(async () => {
       const res = await api.injectBadData({ mode: badDataMode });
-      showToast(`Bad data injected (${badDataMode}): ${res.incident_id || 'OK'}`);
       onRefresh();
-    } catch (err: unknown) {
-      showToast(err instanceof Error ? err.message : String(err), 'error');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+      return `Bad data injected (${badDataMode}): ${res.incident_id || 'OK'}`;
+    });
 
-  const handleSecondEmergency = async () => {
-    setIsSubmitting(true);
-    try {
+  const handleSecondEmergency = () =>
+    run(async () => {
       const res = await api.injectSecondEmergency({ incident_type: 'fire', zone: 'north' });
-      showToast(`Second Emergency triggered: ${res.incident_id || 'OK'}`);
       onRefresh();
-    } catch (err: unknown) {
-      showToast(err instanceof Error ? err.message : String(err), 'error');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+      return `Second Emergency triggered: ${res.incident_id || 'OK'}`;
+    });
 
-  const handleSybilFlood = async () => {
-    setIsSubmitting(true);
-    try {
+  const handleSybilFlood = () =>
+    run(async () => {
       const res = await api.injectSybil({ reports: 5 });
-      showToast(
-        `Sybil flood: ${res.fake_sources.length} fake sources on ${res.incident_id}`
-      );
       onRefresh();
-    } catch (err: unknown) {
-      showToast(err instanceof Error ? err.message : String(err), 'error');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+      return `Sybil flood: ${res.fake_sources.length} fake sources on ${res.incident_id}`;
+    });
 
-  const handleLayaMode = async () => {
-    setIsSubmitting(true);
-    try {
+  const handleLayaMode = () =>
+    run(async () => {
       const res = await api.setLayaMode(modeTarget);
-      showToast(`Laya adapter: ${res.previous_mode} → ${res.mode}`);
       onRefresh();
-    } catch (err: unknown) {
-      showToast(err instanceof Error ? err.message : String(err), 'error');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+      return `Laya adapter: ${res.previous_mode} → ${res.mode}`;
+    });
 
-  const handleVisionMode = async () => {
-    setIsSubmitting(true);
-    try {
+  const handleVisionMode = () =>
+    run(async () => {
       const res = await api.setVisionMode(visionTarget);
-      showToast(`Vision analyzer: ${res.previous_mode} → ${res.mode}`);
       onRefresh();
-    } catch (err: unknown) {
-      showToast(err instanceof Error ? err.message : String(err), 'error');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+      return `Vision analyzer: ${res.previous_mode} → ${res.mode}`;
+    });
 
   return (
     <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4 shadow-md flex flex-col gap-4">
-      {/* Toast Alert */}
-      {message && (
-        <div
-          className={`p-2.5 rounded-lg text-xs font-mono border flex items-center justify-between transition-all ${
-            message.type === 'success'
-              ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/50'
-              : 'bg-red-950/80 text-red-300 border-red-500/50'
-          }`}
-        >
-          <span>{message.text}</span>
-          <button onClick={() => setMessage(null)} className="text-slate-400 hover:text-white">
-            ×
-          </button>
-        </div>
-      )}
+      <ToastBanner message={message} onDismiss={dismiss} />
 
       {/* Primary Simulator Controls */}
       <div>

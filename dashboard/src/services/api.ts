@@ -1,11 +1,7 @@
 import type {
-  AuditEntry,
   AuditVerifyResponse,
   DashboardResponse,
-  DecisionRecord,
   ImpactPreviewResponse,
-  IncidentRecord,
-  IncidentResponse,
   IncidentType,
   InjectionMode,
   LayaModeResponse,
@@ -18,9 +14,7 @@ import type {
   PolicyPosition,
   PolicyPositionResponse,
   Priority,
-  Resource,
   SimulationActionResponse,
-  StatePayload,
   SybilFloodResponse,
   UploadResponse,
   VisionAttachResponse,
@@ -28,10 +22,19 @@ import type {
   WhatIfScenario,
   Zone,
   FeedsResponse,
-  FeedRefreshResponse,
 } from '../types/api';
 
 const API_BASE = '/api';
+
+/** HTTP 429 from the API guard: the server is up, we are just polling too fast. */
+export class ThrottledError extends Error {
+  readonly retryAfterMs: number;
+  constructor(retryAfterMs: number) {
+    super(`rate limited, retrying in ${Math.ceil(retryAfterMs / 1000)}s`);
+    this.name = 'ThrottledError';
+    this.retryAfterMs = retryAfterMs;
+  }
+}
 
 async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
   const res = await fetch(url, {
@@ -42,6 +45,10 @@ async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
       ...options?.headers,
     },
   });
+  if (res.status === 429) {
+    const secs = Number(res.headers.get('Retry-After'));
+    throw new ThrottledError((Number.isFinite(secs) && secs > 0 ? secs : 5) * 1000);
+  }
   if (!res.ok) {
     let detail = res.statusText;
     try {
@@ -62,16 +69,13 @@ async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  // --- Reads ---
-  getState: () => fetchJson<StatePayload>(`${API_BASE}/state`),
-
+  // --- Reads: the dashboard polls ONE bundle; the per-resource GET routes stay
+  // server-side (frozen API surface) but have no client wrapper ---
   getDashboard: (auditLimit = 100): Promise<DashboardResponse> =>
     fetchJson<DashboardResponse>(`${API_BASE}/dashboard?audit_limit=${auditLimit}`),
 
   // --- Live feeds (workstream B3) ---
   getFeeds: () => fetchJson<FeedsResponse>(`${API_BASE}/feeds`),
-  refreshFeeds: (): Promise<FeedRefreshResponse> =>
-    fetchJson<FeedRefreshResponse>(`${API_BASE}/feeds/refresh`, { method: 'POST' }),
 
   // --- Vision evidence ---
   uploadImage: (imageB64: string, filename?: string): Promise<UploadResponse> =>
@@ -88,32 +92,6 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ image_id: imageId }),
     }),
-
-  getIncidents: async (): Promise<IncidentRecord[]> => {
-    const res = await fetchJson<{ incidents: IncidentRecord[] }>(`${API_BASE}/incidents`);
-    return res.incidents;
-  },
-
-  getIncident: (incidentId: string): Promise<IncidentResponse> =>
-    fetchJson<IncidentResponse>(`${API_BASE}/incidents/${incidentId}`),
-
-  getDecisions: async (): Promise<DecisionRecord[]> => {
-    const res = await fetchJson<{ decisions: DecisionRecord[] }>(`${API_BASE}/decisions`);
-    return res.decisions;
-  },
-
-  getDecision: (decisionId: string): Promise<DecisionRecord> =>
-    fetchJson<DecisionRecord>(`${API_BASE}/decisions/${decisionId}`),
-
-  getResources: async (): Promise<Resource[]> => {
-    const res = await fetchJson<{ resources: Resource[] }>(`${API_BASE}/resources`);
-    return res.resources;
-  },
-
-  getAudit: async (limit = 100): Promise<AuditEntry[]> => {
-    const res = await fetchJson<{ entries: AuditEntry[] }>(`${API_BASE}/audit?limit=${limit}`);
-    return res.entries;
-  },
 
   // --- Simulation Controls ---
   startSimulation: (params?: {

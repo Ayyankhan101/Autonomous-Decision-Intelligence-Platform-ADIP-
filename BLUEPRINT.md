@@ -10,6 +10,15 @@
 > - Added: Constraints & Honest Limitations, Evaluation & Test Strategy, MVP tier, recomputed cost model
 > - Removed: Kafka, Istio, Pinecone/Weaviate, 52-week/20-engineer roadmap, token-based pricing tiers
 
+> **Status note (read before relying on this document):** this blueprint is the **ADIP** design target
+> (support-ticket triage), not a description of the shipped code. The implemented core is the serving
+> pipeline, the Laya adapter, routing, evaluation harness and the hand-rolled `/metrics` endpoint. These
+> components are described here but **not implemented**: the Presidio PII-redaction stage (§4.3), the
+> fairness layer and its eval pipeline (§4.2), counterfactual explanations (§4.5), drift monitoring and
+> Prometheus/Grafana dashboards (§4.6), and OAuth/RBAC/TLS (the API uses an optional bearer token only).
+> **JevCity** (the incident-triage application in `jevcity/`) is specified separately: its plan of record is
+> `JevCity_Implementation_Plan_Revised_v2_Laya.docx` plus `docs/jevcity/ERRATA.md`, not this file.
+
 ---
 
 ## 1. Vision & Overview

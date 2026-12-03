@@ -79,6 +79,62 @@ Originally logged as out-of-scope observations; cleared in the backlog pass:
    without locks — acceptable for the single-operator demo.
 2. **`sandbox_store` growth** — capped at 50 entries, oldest evicted
    (`test_sandbox_store_evicts_oldest_beyond_cap`).
-3. **Persistence copy** — What-If footer now says "Recorded in session audit log ·
-   cleared on restart" (matches the `:memory:` + RAM default).
+3. **Persistence copy** — superseded. At PR #22 the What-If footer said "Recorded in
+   session audit log · cleared on restart" (the `:memory:` default of that time). Since
+   PR #46 the audit store is durable by default, and What-If is a dry run that writes
+   nothing; the footer now reads "Dry run · nothing is written to the audit log".
 4. **Cosmetic leftovers** — F-B2, F-B8, F-B9 fixed (see findings table).
+
+## Post-QA changes (PR #40–#47 and the `feat/cityops` cleanup pass)
+
+Changes after the loop log above, in order:
+
+| Change | Where | Notes |
+|---|---|---|
+| Live-feed E2E tests, 3D topology view, dashboard polish | PR #40–#43 | The topology tab was later removed (redundant with City Ops) |
+| Dead-code cuts and decision-path performance | PR #44 | |
+| Bearer-token auth for `/api/*` | PR #45 | `ADIP_API_TOKEN`; locks out the bundled UI by design (see USER_GUIDE) |
+| Durable audit store by default | PR #46 | `JEVCITY_AUDIT_PATH`, default `jevcity/audit/audit.db` |
+| Rate limit and body-size cap | PR #47 | 60 requests/min by default |
+| Cleanup pass (this branch) | see below | |
+
+Cleanup-pass fixes:
+
+- **Dashboard no longer trips the rate limit.** It polled about 80 requests/min against a
+  limit of 60. It now polls the `/api/dashboard` bundle every 1.5 s and `/api/feeds` every
+  30 s, and honours `Retry-After` on a 429 instead of flagging the API unreachable.
+- **Live feeds actually start.** The feed daemon is now started and stopped by the app's
+  lifespan (live mode only); `/api/feeds` reports real thread liveness.
+- **Decision ids survive a restart.** The counter is seeded from the highest id in the
+  durable audit log (`AuditLog.max_decision_seq`).
+- **Audit-first overrides.** An override or evidence attach is written to the audit log
+  before it takes effect; if the write fails the API returns 503 and state is unchanged.
+  A failed audit write on a policy switch sets the audit-write-failed banner instead of a 500.
+- **Paths do not depend on the working directory** (`jevcity/paths.py`).
+- **City Ops showed the superseded decision**, so a HOLD never cleared after an override.
+  The newest record per incident now wins everywhere (`dashboard/src/lib/decisions.ts`).
+- **City Ops theme and layout:** `dark:` styling now follows the in-app theme instead of the
+  operating-system setting; the zoom buttons were inverted and now agree with wheel zoom; HTML
+  labels no longer raise a `removeChild` error when the view unmounts.
+- **Audit tab:** the duplicate "hash chain" panel was folded into the Audit Trail header, whose
+  badge now reflects an actual verify result instead of a static "chained" claim.
+- **Reserved scenario:** What-If `close_road` is accepted by the API but is a no-op, so the UI
+  hides it.
+
+Backend fixes carry regression tests; the dashboard fixes are covered by the browser run below.
+
+Verification of the cleanup pass (measured):
+
+- Backend: 382 tests pass (`pytest -m 'not model'`), `ruff` clean.
+- Dashboard: `tsc`, 37 unit tests, lint and production build pass.
+- Browser (Playwright, headless Chromium against the built dashboard served by the API):
+  21/21 checks pass. They cover tab loads, City Ops zoom (buttons, and wheel zoom reaching the
+  store so cluster markers appear and disappear), an override started from City Ops that clears
+  the HOLD in the API and in the bell list, the Audit tab's Verify chain returning "CHAIN
+  INTACT", What-If hiding `close_road`, and no console errors, 429s or 5xx. As a negative
+  control, disabling the wheel-to-store zoom sync makes the cluster check fail (20/21).
+- Soak: 332 s with the real dashboard open at the default 60 requests/min limit made 233 API
+  calls, all HTTP 200, a steady 42 requests/min, and the UNREACHABLE banner never appeared.
+- Both runs are reproducible: `dashboard/e2e/` (`npm test`, `npm run soak`; see its README).
+- Not covered: mobile layouts, browsers other than Chromium, and `live` Laya/feed modes (they
+  need the model checkpoint and network access).

@@ -1,0 +1,14 @@
+{
+  "name": "jevcity-dashboard-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Browser checks for the built dashboard. Kept separate so Playwright never enters the dashboard bundle.",
+  "scripts": {
+    "test": "node functional.mjs",
+    "soak": "node soak.mjs",
+    "report-pdf": "node build_report_pdf.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.2"
+  }
+}

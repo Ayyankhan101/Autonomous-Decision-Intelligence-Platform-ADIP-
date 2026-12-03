@@ -51,6 +51,10 @@ from .laya_adapter.state_builder import build_state
 from .policy_position import weights_for
 
 
+class AuditWriteError(RuntimeError):
+    """An operator action could not be audited, so it was not applied (fail closed)."""
+
+
 class JevCityEngine:
     def __init__(
         self,
@@ -81,7 +85,9 @@ class JevCityEngine:
         self.policy_position: PolicyPosition = PolicyPosition.RESPONSE_TIME
         self.audit_write_failed: bool = False
         self._processed = 0
-        self._counter = 0
+        # continue past ids already in a durable audit chain so a restart never
+        # reissues dec-000001 (ambiguous audit lookups / override references)
+        self._counter = self.audit.max_decision_seq()
         self._sandbox_counter = 0
 
     @contextmanager
@@ -149,13 +155,13 @@ class JevCityEngine:
         incident_id = str(raw.get("incident_id", "unknown"))
         incident = self.simulation.incidents.get(incident_id)
         if incident is None:
-            incident = self._rejected_shell(incident_id, validation)
+            incident = self._rejected_shell(incident_id)
             self.simulation.incidents[incident_id] = incident
 
         if validation.validation_status == ValidationStatus.HARD_REJECTED:
             incident.validation_status = ValidationStatus.HARD_REJECTED
             record = self._rejected_decision(incident, validation)
-            self._persist(record, incident, validation)
+            self._persist(record, incident)
             return record
 
         record = self.decide_for(
@@ -164,7 +170,7 @@ class JevCityEngine:
             adapter=self.adapter,
             dry_run=False,
         )
-        self._persist(record, incident, validation)
+        self._persist(record, incident)
         return record
 
     def _rejected_decision(
@@ -238,7 +244,7 @@ class JevCityEngine:
 
         competing = sum(
             1
-            for inc in self.simulation.incidents.values()
+            for inc in list(self.simulation.incidents.values())  # snapshot: feed thread may insert
             if inc.incident_id != incident_id
             and inc.lifecycle
             in (
@@ -300,11 +306,10 @@ class JevCityEngine:
         self,
         record: DecisionRecord,
         incident: IncidentRecord,
-        validation: ValidationResult,
     ) -> DecisionRecord:
         self._index(record)
         self._advance_lifecycle(incident, record)
-        self._append_audit(record, incident, validation)
+        self._append_audit(record, incident)
         return record
 
     @staticmethod
@@ -324,7 +329,6 @@ class JevCityEngine:
         self,
         record: DecisionRecord,
         incident: IncidentRecord,
-        validation: ValidationResult,
     ) -> None:
         """Audit failure must not crash the live path — flag it so the state payload
         surfaces an audit-write-failed banner (phase-5 UI state) instead of a 500."""
@@ -434,27 +438,35 @@ class JevCityEngine:
                 ),
             }
         )
-        self._index(override_record)
         incident = self.simulation.incidents[original.incident_id]
-        self.audit.append(
-            actor=req.operator_id,
-            action="OVERRIDE_APPLIED",
-            reason=req.reason,
-            before_state=original.state.value,
-            after_state=DecisionState.OVERRIDE_ACTIVE.value,
-            decision_id=original.decision_id,
-            incident_id=original.incident_id,
-            policy_version=original.policy_version,
-            laya=AuditLayaMetadata.from_laya_block(
-                original.laya, questions_version=QUESTIONS_VERSION
-            ),
-            timestamp=self.simulation.clock.now,
-            cited_clause=req.cited_clause,
-            reason_code=req.reason_code.value if req.reason_code else None,
-            impact_tier=assessment.tier.value,
-            context_code=req.context_code.value if req.context_code else None,
-            break_glass=req.break_glass,
-        )
+        # Invariant 7: audit first. An override that cannot be audited must not take
+        # effect, so release any units the copy above just assigned and fail closed.
+        try:
+            self.audit.append(
+                actor=req.operator_id,
+                action="OVERRIDE_APPLIED",
+                reason=req.reason,
+                before_state=original.state.value,
+                after_state=DecisionState.OVERRIDE_ACTIVE.value,
+                decision_id=original.decision_id,
+                incident_id=original.incident_id,
+                policy_version=original.policy_version,
+                laya=AuditLayaMetadata.from_laya_block(
+                    original.laya, questions_version=QUESTIONS_VERSION
+                ),
+                timestamp=self.simulation.clock.now,
+                cited_clause=req.cited_clause,
+                reason_code=req.reason_code.value if req.reason_code else None,
+                impact_tier=assessment.tier.value,
+                context_code=req.context_code.value if req.context_code else None,
+                break_glass=req.break_glass,
+            )
+        except Exception as exc:
+            for rid in override_record.assigned_resource_ids:
+                if rid not in original.assigned_resource_ids:
+                    self.simulation.pool.release(rid)
+            raise AuditWriteError("override not applied: audit write failed") from exc
+        self._index(override_record)
         if override_record.assigned_resource_ids != original.assigned_resource_ids:
             incident.assigned_resource_ids = list(
                 override_record.assigned_resource_ids
@@ -500,7 +512,7 @@ class JevCityEngine:
 
         open_incidents = [
             inc
-            for inc in self.simulation.incidents.values()
+            for inc in list(self.simulation.incidents.values())  # snapshot: feed thread may insert
             if inc.lifecycle != IncidentLifecycle.RESOLVED
             and inc.validation_status != ValidationStatus.HARD_REJECTED
             and self.simulation.reports_for(inc.incident_id)
@@ -552,29 +564,31 @@ class JevCityEngine:
                     res = self.simulation.pool.get(rid)
                     if res is not None and res.assigned_incident_id == inc.incident_id:
                         self.simulation.pool.release(rid)
-                validation = self._validation_for(
-                    inc.incident_id, self.simulation.reports_for(inc.incident_id)
-                )
                 record = self.decide_for(
                     inc.incident_id,
                     pool=self.simulation.pool,
                     adapter=self.adapter,
                     dry_run=False,
                 )
-                self._persist(record, inc, validation)
+                self._persist(record, inc)
                 reoptimised += 1
 
-        self.audit.append(
-            actor="operator",
-            action="POLICY_POSITION_SWITCHED",
-            reason=(
-                f"{previous.value} -> {position.value}; "
-                f"affected_decisions={len(affected)}; reoptimised={reoptimised}"
-            ),
-            before_state=previous.value,
-            after_state=position.value,
-            timestamp=self.simulation.clock.now,
-        )
+        # state is already switched and re-optimised decisions are audited one by one,
+        # so a failure here is flagged for the banner (like DECISION_EMITTED), not a 500
+        try:
+            self.audit.append(
+                actor="operator",
+                action="POLICY_POSITION_SWITCHED",
+                reason=(
+                    f"{previous.value} -> {position.value}; "
+                    f"affected_decisions={len(affected)}; reoptimised={reoptimised}"
+                ),
+                before_state=previous.value,
+                after_state=position.value,
+                timestamp=self.simulation.clock.now,
+            )
+        except Exception:
+            self.audit_write_failed = True
         return {
             "previous_position": previous,
             "position": position,
@@ -597,19 +611,22 @@ class JevCityEngine:
             image_id=facts.image_sha256, facts=facts, soft_findings=findings,
             latest_decision_id=latest.decision_id if latest else None,
         )
+        try:
+            self.audit.append(
+                actor="system",
+                action="VISION_ATTACHED",
+                reason=(f"scene={facts.scene.value}; damage={facts.damage_severity.value}; "
+                        f"status={facts.status.value}; "
+                        f"findings={[f.code for f in findings]}"),
+                before_state="",
+                after_state="vision_attached",
+                incident_id=incident_id,
+                decision_id=attachment.latest_decision_id,
+                timestamp=self.simulation.clock.now,
+            )
+        except Exception as exc:
+            raise AuditWriteError("evidence not attached: audit write failed") from exc
         incident.vision = attachment
-        self.audit.append(
-            actor="system",
-            action="VISION_ATTACHED",
-            reason=(f"scene={facts.scene.value}; damage={facts.damage_severity.value}; "
-                    f"status={facts.status.value}; "
-                    f"findings={[f.code for f in findings]}"),
-            before_state="",
-            after_state="vision_attached",
-            incident_id=incident_id,
-            decision_id=attachment.latest_decision_id,
-            timestamp=self.simulation.clock.now,
-        )
         return attachment
 
     def _latest_decision(self, incident_id: str) -> DecisionRecord | None:
@@ -639,7 +656,7 @@ class JevCityEngine:
                 if removable:
                     sandbox_pool.remove(sorted(removable, key=lambda r: r.resource_id)[0].resource_id)
             elif req.scenario == WhatIfScenario.CLOSE_ROAD:
-                pass  # same target; feature-level scenario hooks come in Phase 5
+                pass  # reserved: accepted by the API but a deliberate no-op (the UI hides it)
             elif req.scenario == WhatIfScenario.SECOND_EMERGENCY:
                 self.simulation.second_emergency()
                 pending = self.simulation.raw_events[self._processed:]
@@ -647,7 +664,7 @@ class JevCityEngine:
                     shell_id = str(pending[-1].get("incident_id"))
                     shell = self.simulation.incidents.get(shell_id)
                     if shell is None:
-                        shell = self._rejected_shell(shell_id, validate_raw(pending[-1]))
+                        shell = self._rejected_shell(shell_id)
                         self.simulation.incidents[shell_id] = shell
                     target = shell
 
@@ -697,7 +714,7 @@ class JevCityEngine:
         return validate_raw(reports[0].model_dump(mode="json"))
 
     @staticmethod
-    def _rejected_shell(incident_id: str, validation: ValidationResult) -> IncidentRecord:
+    def _rejected_shell(incident_id: str) -> IncidentRecord:
         from datetime import UTC, datetime
 
         return IncidentRecord(

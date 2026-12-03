@@ -4,7 +4,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-DEFAULT_DATASET = Path("datasets/jevcity/ml/dataset.jsonl")
+from jevcity.paths import ML_DATASET
+
+DEFAULT_DATASET = ML_DATASET
 
 
 def load_dataset(path: Path = DEFAULT_DATASET) -> tuple[list[dict], list[dict]]:

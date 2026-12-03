@@ -5,13 +5,13 @@ CalibratedClassifierCV sigmoid probability of the predicted class (§5.8)."""
 from __future__ import annotations
 
 import time
-from pathlib import Path
 
 from jevcity.models.encode import encode, explain
 from jevcity.models.ml_data import load_dataset
+from jevcity.paths import ML_DATASET
 from jevcity.schemas import ModelOutput, ModelStatus
 
-DATASET = Path("datasets/jevcity/ml/dataset.jsonl")
+DATASET = ML_DATASET
 _CACHE: dict[str, object] = {}
 
 

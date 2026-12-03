@@ -6,10 +6,13 @@ import {
   ChevronDown,
   ChevronRight,
   Database,
+  RefreshCw,
   Search,
+  ShieldX,
   User,
 } from 'lucide-react';
-import type { AuditEntry, NewIds } from '../types/api';
+import { api } from '../services/api';
+import type { AuditEntry, AuditVerifyResponse, NewIds } from '../types/api';
 
 interface AuditTrailProps {
   entries: AuditEntry[];
@@ -19,6 +22,22 @@ interface AuditTrailProps {
 export const AuditTrail: React.FC<AuditTrailProps> = ({ entries, newIds }) => {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [verify, setVerify] = useState<AuditVerifyResponse | null>(null);
+  const [verifyError, setVerifyError] = useState<string | null>(null);
+  const [isVerifying, setIsVerifying] = useState(false);
+
+  const handleVerify = async () => {
+    setIsVerifying(true);
+    setVerifyError(null);
+    try {
+      setVerify(await api.auditVerify());
+    } catch (e) {
+      setVerify(null);
+      setVerifyError(e instanceof Error ? e.message : 'verify failed');
+    } finally {
+      setIsVerifying(false);
+    }
+  };
 
   const filteredEntries = entries.filter((e) => {
     if (!searchQuery) return true;
@@ -48,27 +67,62 @@ export const AuditTrail: React.FC<AuditTrailProps> = ({ entries, newIds }) => {
           <div>
             <h3 className="text-sm font-bold text-white flex items-center gap-2">
               Cryptographic Audit Log
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800/50 flex items-center gap-1">
-                <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                <span>APPEND-ONLY • SHA-256 CHAINED</span>
-              </span>
+              {verifyError ? (
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-red-950 text-red-300 border border-red-500/60 flex items-center gap-1">
+                  <ShieldX className="w-3 h-3 text-red-400" />
+                  <span>VERIFY FAILED — {verifyError}</span>
+                </span>
+              ) : verify ? (
+                <span
+                  className={`text-[10px] font-mono px-2 py-0.5 rounded border flex items-center gap-1 ${
+                    verify.ok
+                      ? 'bg-emerald-950 text-emerald-300 border-emerald-800/50'
+                      : 'bg-red-950 text-red-300 border-red-500/60'
+                  }`}
+                >
+                  {verify.ok ? (
+                    <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                  ) : (
+                    <ShieldX className="w-3 h-3 text-red-400" />
+                  )}
+                  <span>
+                    {verify.ok
+                      ? `CHAIN INTACT — ${verify.entry_count} entries rehashed`
+                      : `CHAIN BROKEN at entry #${verify.broken_at} of ${verify.entry_count}`}
+                  </span>
+                </span>
+              ) : (
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-900 text-slate-400 border border-slate-700">
+                  SHA-256 CHAINED • NOT VERIFIED YET
+                </span>
+              )}
             </h3>
             <p className="text-xs text-slate-400 font-mono">
-              Append-only SQLite • Hash-linked SHA-256 blocks
+              Append-only SQLite • each entry hashes the previous one
             </p>
           </div>
         </div>
 
-        {/* Search */}
-        <div className="relative">
-          <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            placeholder="Search audit entries..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="bg-slate-950 border border-slate-800 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-200 placeholder:text-slate-600 focus:border-amber-500 focus:outline-none w-56 font-mono"
-          />
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleVerify}
+            disabled={isVerifying}
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-950 hover:bg-cyan-900 text-cyan-200 border border-cyan-800/50 flex items-center gap-1.5 transition-all disabled:opacity-60"
+            title="Recompute every entry hash server-side, now"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isVerifying ? 'animate-spin' : ''}`} />
+            <span>{isVerifying ? 'Verifying…' : 'Verify chain'}</span>
+          </button>
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="Search audit entries..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="bg-slate-950 border border-slate-800 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-200 placeholder:text-slate-600 focus:border-amber-500 focus:outline-none w-56 font-mono"
+            />
+          </div>
         </div>
       </div>
 
@@ -241,7 +295,7 @@ export const AuditTrail: React.FC<AuditTrailProps> = ({ entries, newIds }) => {
                           <div>
                             <span className="text-slate-500 block">Questions Ver:</span>
                             <span className="text-cyan-300 font-mono">
-                              {entry.laya.laya_questions_version || 'q-0.1.0'}
+                              {entry.laya.laya_questions_version || 'N/A'}
                             </span>
                           </div>
                           <div>

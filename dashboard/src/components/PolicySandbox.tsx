@@ -1,7 +1,9 @@
 import type React from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Scale, Leaf, Timer, RefreshCw } from 'lucide-react';
 import { api } from '../services/api';
+import { useActionToast } from '../hooks/useActionToast';
+import { ToastBanner } from './ToastBanner';
 import type { PolicyPosition } from '../types/api';
 
 interface PolicySandboxProps {
@@ -62,62 +64,29 @@ export const PolicySandbox: React.FC<PolicySandboxProps> = ({
   // pending = operator's unstaged pick; null = follow live position (no effect ref needed)
   const [pending, setPending] = useState<PolicyPosition | null>(null);
   const [reoptimise, setReoptimise] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [message, setMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
-  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => () => {
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-  }, []);
+  const { message, busy: isSubmitting, dismiss, run } = useActionToast(5000);
 
   const target = pending ?? position;
   const activeDef = POSITIONS.find((p) => p.key === target) ?? POSITIONS[0];
   const weights = objectiveWeights ?? activeDef.weights;
 
-  const showToast = (text: string, type: 'success' | 'error' = 'success') => {
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    setMessage({ text, type });
-    toastTimerRef.current = setTimeout(() => setMessage(null), 5000);
-  };
-
-  const handleApply = async () => {
-    setIsSubmitting(true);
-    try {
+  const handleApply = () =>
+    run(async () => {
       const res = await api.policyPosition(target, reoptimise);
       const affected = res.affected_decisions.length;
-      showToast(
-        res.previous_position === res.position
-          ? `Already at ${res.position}`
-          : `${res.previous_position} → ${res.position}: ${affected} pending decision${
-              affected === 1 ? '' : 's'
-            } would change, ${res.reoptimised} re-optimised`,
-        res.previous_position === res.position ? 'error' : 'success',
-      );
       setPending(null);
       onRefresh();
-    } catch (err: unknown) {
-      showToast(err instanceof Error ? err.message : String(err), 'error');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+      if (res.previous_position === res.position) {
+        return { text: `Already at ${res.position}`, type: 'error' as const };
+      }
+      return `${res.previous_position} → ${res.position}: ${affected} pending decision${
+        affected === 1 ? '' : 's'
+      } would change, ${res.reoptimised} re-optimised`;
+    });
 
   return (
     <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4 shadow-md flex flex-col gap-3">
-      {message && (
-        <div
-          className={`p-2.5 rounded-lg text-xs font-mono border flex items-center justify-between transition-all ${
-            message.type === 'success'
-              ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/50'
-              : 'bg-red-950/80 text-red-300 border-red-500/50'
-          }`}
-        >
-          <span>{message.text}</span>
-          <button onClick={() => setMessage(null)} className="text-slate-400 hover:text-white">
-            ×
-          </button>
-        </div>
-      )}
+      <ToastBanner message={message} onDismiss={dismiss} />
 
       <div className="flex items-center justify-between">
         <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">

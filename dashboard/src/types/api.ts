@@ -166,11 +166,6 @@ export interface FeedsResponse {
   advisories: FeedAdvisory[];
 }
 
-export interface FeedRefreshResponse {
-  events_ingested: number;
-  feed_errors: number;
-}
-
 export interface Resource {
   resource_id: string;
   type: ResourceType;
@@ -247,19 +242,6 @@ export interface UploadResponse {
 export interface VisionAttachResponse {
   incident_id: string;
   vision: VisionAttachment;
-}
-
-export type ModelStatus = 'ok' | 'error' | 'timeout' | 'invalid_input';
-
-export interface ModelOutput {
-  status: ModelStatus;
-  model_name: string;
-  model_version: string;
-  prediction?: string | null;
-  confidence?: number | null;
-  error_code?: string | null;
-  latency_ms: number;
-  explanation_factors: string[];
 }
 
 export interface AnomalyOutput {
@@ -442,12 +424,6 @@ export interface AuditEntry {
   break_glass?: boolean;
   previous_hash: string;
   entry_hash: string;
-}
-
-export interface IncidentResponse {
-  incident: IncidentRecord;
-  validation?: unknown;
-  latest_decision?: DecisionRecord | null;
 }
 
 export interface WhatIfResult {

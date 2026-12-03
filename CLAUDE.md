@@ -33,3 +33,5 @@ Skip skills not listed here (web, iOS, AWS, scrape, design, etc.) unless the tas
 - Tests: `uv run pytest` (skip model-marked: `-m 'not model'`)
 - Lint: `uv run ruff check`
 - Install: `uv sync`
+- Dashboard (`cd dashboard`): `pnpm install`, `pnpm lint`, `pnpm test`, `pnpm build` (runs `tsc -b`; CI runs all three)
+- Run: `uv run uvicorn jevcity.api.app:app --port 8200` (serves `dashboard/dist` at `/`; env vars in `.env.example`)

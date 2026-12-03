@@ -193,7 +193,7 @@ recreated by a process restart (default `:memory:` store).
 **Operator identity:** `operator_id` = opaque non-empty string (no directory/authn in MVP);
 actor `system` is reserved for engine-emitted entries. **Read-only guarantee:** the only
 audit route is `GET /api/audit` (plus read-only `GET /api/audit/verify`) — no
-PUT/PATCH/DELETE route exists (16 plan-frozen routes unchanged + 10 additive = 26,
+PUT/PATCH/DELETE route exists (16 plan-frozen routes unchanged + 14 additive = 30,
 ledger asserted in `tests/jevcity/test_audit_phase4.py`) and SQL triggers abort
 mutations.
 
@@ -212,8 +212,9 @@ read-only (`mode=ro`), refusing `:memory:` and failing non-zero on a broken chai
 
 ## What-If
 
-Sandboxed `run_what_if`: predefined scenarios only (remove_one_ambulance, close_road,
-second_emergency); results always carry `dry_run=true, audit_written=false,
+Sandboxed `run_what_if`: predefined scenarios only (remove_one_ambulance, second_emergency,
+and `close_road`, which is accepted but reserved: a deliberate no-op the dashboard hides);
+results always carry `dry_run=true, audit_written=false,
 live_state_mutated=false`. Isolation is enforced by `sandbox_scope()`
 (`engine.py`): on entry it snapshots the simulation clock, fired-events set, generator
 counters, both RNG stream states, resource pool, `_processed` cursor, decision/history/
@@ -230,8 +231,10 @@ namespace (Inv 6/15).
 React + TypeScript + Vite + Tailwind app in `dashboard/`, built to `dashboard/dist` and
 served by the API at `/` (`StaticFiles` mount, skipped when `dist` is absent; `/api/*`
 routes unaffected — the 16 frozen routes plus 14 additive are the full ledger). CORS middleware allows the Vite dev
-origin (`:5173`/`:3000`, wildcard in dev). Data layer polls `/api/state`, `/api/incidents`,
-`/api/decisions`, `/api/resources`, `/api/audit` every **1.5 s**.
+origin (`:5173`/`:3000`, wildcard in dev). Data layer polls the combined `GET /api/dashboard`
+bundle (state, incidents, decisions, resources, audit) every **1.5 s** and `GET /api/feeds`
+every **30 s**; on HTTP 429 it honours `Retry-After` instead of flagging the API unreachable.
+That keeps a single dashboard at about 42 requests/minute, under the default 60/minute guard.
 
 **Views:** Command Center (5-zone map with severity-colored incident pins + fleet
 availability bars, incident inspector, simulation controls), What-If sandbox, audit trail.

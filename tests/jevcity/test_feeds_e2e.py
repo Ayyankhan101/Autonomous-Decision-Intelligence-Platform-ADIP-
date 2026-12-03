@@ -128,8 +128,8 @@ def test_feeds_endpoint_shape_live_mode(monkeypatch):
     monkeypatch.setattr(base_mod.httpx, "Client", lambda **kw: mock_client)
 
     engine = build_engine(feed_mode=FeedMode.LIVE)
-    client = TestClient(create_app(engine))
-    r = client.get("/api/feeds")
+    with TestClient(create_app(engine)) as client:  # runs lifespan -> daemon started
+        r = client.get("/api/feeds")
     assert r.status_code == 200
     body = r.json()
     assert body["mode"] == "live"

@@ -267,3 +267,49 @@ def test_audit_write_failure_flags_state_without_crashing(client, engine, monkey
     assert client.get("/api/state").json()["audit_write_failed"] is True
     client.post("/api/simulation/reset", json={"session_seed": 42, "scenario_seed": 7})
     assert client.get("/api/state").json()["audit_write_failed"] is False
+
+
+def test_override_not_applied_when_audit_write_fails(client, engine, monkeypatch):
+    """Invariant 7: an override that cannot be audited must not take effect."""
+    client.post("/api/simulation/start", json={"session_seed": 42, "scenario_seed": 7})
+    created = client.post(
+        "/api/simulation/incident",
+        json={"incident_type": "accident", "zone": "north"},
+    )
+    decision_id = created.json()["decision_ids"][0]
+    history_len = len(engine.decision_history)
+    state_before = engine.decisions[decision_id].state
+
+    def _boom(*args, **kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(engine.audit, "append", _boom)
+    r = client.post(
+        "/api/overrides",
+        json={
+            "operator_id": "op-1",
+            "decision_id": decision_id,
+            "override_type": "OVERRIDE_AUTOMATION_HOLD",
+            "reason": "commander takes control",
+        },
+    )
+    assert r.status_code == 503
+    assert len(engine.decision_history) == history_len
+    assert engine.decisions[decision_id].state == state_before
+    assert engine.decisions[decision_id].override is None
+
+
+def test_policy_switch_audit_failure_flags_state_not_500(client, engine, monkeypatch):
+    client.post("/api/simulation/start", json={"session_seed": 42, "scenario_seed": 7})
+    client.post(
+        "/api/simulation/incident",
+        json={"incident_type": "accident", "zone": "north"},
+    )
+
+    def _boom(*args, **kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(engine.audit, "append", _boom)
+    r = client.post("/api/policy/position", json={"position": "EQUITY"})
+    assert r.status_code == 200
+    assert client.get("/api/state").json()["audit_write_failed"] is True

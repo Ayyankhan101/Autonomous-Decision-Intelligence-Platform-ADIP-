@@ -8,16 +8,23 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
+from jevcity.paths import JEVCITY_DATASETS, REPO_ROOT
 from jevcity.schemas import EventEnvelope
 
-DEFAULT_BASE = Path("datasets/jevcity")
+DEFAULT_BASE = JEVCITY_DATASETS
 
 
 def load_recording(path: str | Path, *, base: Path = DEFAULT_BASE) -> list[EventEnvelope]:
     """Load a JSONL recording of EventEnvelope rows. Rejects paths outside `base`."""
     target = Path(path)
-    if not target.is_absolute() and target.parts[: len(base.parts)] != base.parts:
-        target = base / target
+    if not target.is_absolute():
+        # repo-relative form ("datasets/jevcity/x.jsonl") is accepted as before;
+        # anything else is a filename under `base`
+        rel_base = base.relative_to(REPO_ROOT) if base.is_relative_to(REPO_ROOT) else None
+        if rel_base is not None and target.parts[: len(rel_base.parts)] == rel_base.parts:
+            target = REPO_ROOT / target
+        else:
+            target = base / target
     resolved = target.resolve()
     if not resolved.is_relative_to(base.resolve()):
         raise ValueError(f"recording must live under {base}, got {path}")

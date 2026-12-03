@@ -58,7 +58,7 @@ export const WhatIfSandbox: React.FC<WhatIfSandboxProps> = ({ latestDecision }) 
       case 'remove_one_ambulance':
         return 'Simulates acute fleet scarcity by removing one ambulance before allocation to test fallback and contention logic.';
       case 'close_road':
-        return 'Simulates major arterial roadblock, spiking traffic impact and rerouting priority assessments.';
+        return 'Reserved: the API accepts this scenario but it does not change the sandbox yet.';
       case 'second_emergency':
         return 'Injects an unpredicted secondary structure fire into the sandbox to measure resource contention without affecting live state.';
     }
@@ -122,7 +122,6 @@ export const WhatIfSandbox: React.FC<WhatIfSandboxProps> = ({ latestDecision }) 
             className="w-full md:w-96 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
           >
             <option value="remove_one_ambulance">Scarcity: Remove 1 Ambulance Unit</option>
-            <option value="close_road">Transit: Close Major Road Artery</option>
             <option value="second_emergency">Contention: Simultaneous Second Emergency</option>
           </select>
           <p className="text-[11px] text-slate-400 mt-1">
@@ -216,7 +215,7 @@ export const WhatIfSandbox: React.FC<WhatIfSandboxProps> = ({ latestDecision }) 
               </div>
 
               <div className="mt-4 pt-2 border-t border-slate-800 text-[10px] text-slate-500 font-mono">
-                Recorded in session audit log &middot; cleared on restart
+                Dry run &middot; nothing is written to the audit log
               </div>
             </div>
 
