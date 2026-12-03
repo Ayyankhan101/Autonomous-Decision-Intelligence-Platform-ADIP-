@@ -25,7 +25,7 @@ jobs:
           enable-cache: true
       - name: Install (frozen lockfile)
         run: uv sync --frozen
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
       - name: Dashboard lint + test + build (build provides dashboard/dist for the static-mount test)

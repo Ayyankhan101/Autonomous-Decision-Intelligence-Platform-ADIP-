@@ -325,6 +325,7 @@ Shared: fixed-order encoder `jevcity/models/encode.py`, dataset `datasets/jevcit
   direct pushes to `main`** (a new head cannot carry checks yet) — therefore
   **all changes land via branch + PR** (rebase-merge keeps linear history; unit
   job runs on PRs; macOS job is main-only by design and is not required).
-- `.github/dependabot.yml`: github-actions, monthly.
+- `.github/dependabot.yml`: monthly, one grouped PR each for github-actions, uv and the dashboard
+  npm packages (major versions and the optional `mlx-vlm` are left for manual bumps).
 - Freshness guard: `tests/test_schemas_export.py` — `schemas/*.json` must match
   `uv run python -m jevcity.schemas.export` byte-for-byte.
