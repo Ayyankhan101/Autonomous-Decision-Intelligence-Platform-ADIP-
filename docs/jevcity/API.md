@@ -3,8 +3,9 @@
 Base: `http://localhost:8200` · run: `uvicorn jevcity.api.app:app --port 8200`
 JSON Schema exports (dashboard contract): `schemas/*.json` via `python -m jevcity.schemas.export`.
 
-The 16 plan-frozen endpoints below are unchanged; seven **additive** endpoints
-were added: `POST /api/simulation/resume` (because `start()` resets state —
+The 16 plan-frozen endpoints below are unchanged; **additive** endpoints (14 in
+total, counting the feed and vision routes listed further down) were added.
+The dashboard/demo ones: `POST /api/simulation/resume` (because `start()` resets state —
 without it, pause → resume silently wiped the session),
 `POST /api/overrides/impact` (enhancement 4: read-only override risk preview),
 `POST /api/policy/position` (enhancement 2: runtime three-position policy selector
@@ -93,7 +94,7 @@ telemetry is available.
 | POST | `/api/policy/position` | `PolicyPositionRequest {position: RESPONSE_TIME\|EQUITY\|ECO, reoptimise_active: bool}` → `PolicyPositionResponse {previous_position, position, objective_weights, affected_decisions, reoptimised}` — enhancement 2 policy sandbox. Switch applies to new decisions only unless `reoptimise_active=true` (then open incidents are re-decided and their units released/reassigned); writes `POLICY_POSITION_SWITCHED` audit entry; position is runtime config and persists across `/api/simulation/start` and `/reset` (only an explicit switch changes it) |
 | GET | `/api/audit/verify` | → `AuditVerifyResponse {ok, entry_count, broken_at}` — demo-liveness: recompute the full SHA-256 hash chain now; `broken_at` is the 1-based position of the first bad entry; read-only |
 | POST | `/api/simulation/laya-mode` | `LayaModeRequest {mode: mock\|cache\|live}` → `LayaModeResponse {previous_mode, mode}` — demo-liveness: hot-swap the Laya adapter at runtime; live loads lazily on the first decision (fail-closed routing unchanged) |
-| POST | `/api/what-if/run` | `WhatIfRequest {scenario: remove_one_ambulance\|close_road\|second_emergency}` → `WhatIfResult` |
+| POST | `/api/what-if/run` | `WhatIfRequest {scenario: remove_one_ambulance\|close_road\|second_emergency}` → `WhatIfResult` (`close_road` is accepted but reserved: it changes nothing in the sandbox yet, and the dashboard hides it) |
 | GET | `/api/what-if/{sandbox_id}/result` | stored sandbox result |
 
 What-If results always carry `dry_run=true, audit_written=false, live_state_mutated=false`.

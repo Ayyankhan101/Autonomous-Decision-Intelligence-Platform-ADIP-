@@ -1,13 +1,10 @@
 @import "tailwindcss";
 
+/* `dark:` follows the in-app City Ops theme (a `.dark` ancestor), not the OS setting,
+   so the Ops panels always match the 3D scene they sit on. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
-  --color-crit: #f87171;
-  --color-crit-dim: #7f1d1d;
-  --color-warn: #fbbf24;
-  --color-warn-dim: #78350f;
-  --color-info: #22d3ee;
-  --color-ok: #34d399;
-  --color-accent: #6366f1;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --animate-fade-in: fade-in 0.2s ease-out;
   @keyframes fade-in {

@@ -3,13 +3,12 @@
 forces worst-quality data (fail closed, Invariant 4/12)."""
 from __future__ import annotations
 
-from pathlib import Path
-
 from jevcity.models.encode import dq_vector, encode
 from jevcity.models.ml_data import load_dataset
+from jevcity.paths import ML_DATASET
 from jevcity.schemas import AnomalyOutput, EventEnvelope, ModelStatus, ValidationResult
 
-DATASET = Path("datasets/jevcity/ml/dataset.jsonl")
+DATASET = ML_DATASET
 _CACHE: dict[str, object] = {}
 
 

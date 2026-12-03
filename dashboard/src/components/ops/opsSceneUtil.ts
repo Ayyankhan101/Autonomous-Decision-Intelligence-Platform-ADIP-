@@ -4,7 +4,6 @@
  */
 import { useEffect, useState } from 'react';
 import * as THREE from 'three';
-import type { RootState } from '@react-three/fiber';
 
 /** Reduced-motion respect for spins/strobes/pulses. */
 export function useReducedMotion(): boolean {
@@ -16,18 +15,6 @@ export function useReducedMotion(): boolean {
     return () => mq.removeEventListener('change', fn);
   }, []);
   return rm;
-}
-
-let capturedR3F: RootState | null = null;
-
-/** R3F root state holder (imperative re-framing; used by OpsView plumbing). */
-export function getR3FState(): RootState | null {
-  return capturedR3F;
-}
-
-/** Used by the in-canvas StateCapture to publish each frame's root state. */
-export function setR3FState(state: RootState): void {
-  capturedR3F = state;
 }
 
 /** Lerp camera zoom toward `goal`; returns true while still settling.

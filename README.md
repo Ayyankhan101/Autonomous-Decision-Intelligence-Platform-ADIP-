@@ -12,7 +12,7 @@ This repo also hosts **JevCity** (`jevcity/` package): autonomous incident triag
 the same laya-mlx platform, per `JevCity_Implementation_Plan_Revised_v2_Laya.docx` —
 "Laya proposes; deterministic policy guardrail decides."
 
-- Vertical slice implemented: simulation (seeded) → validation → stub ML → mock-Laya
+- Vertical slice implemented: simulation (seeded) → validation → scikit-learn severity/traffic/anomaly models → mock-Laya
   adapter → guardrail (16 invariants) → greedy allocation → append-only audit → API → What-If.
   Enhancements on top: per-stream **trust scoring** with Sybil-flood injection (E1),
   runtime **policy-position sandbox** (E2, RESPONSE_TIME/EQUITY/ECO + `reoptimise_active`),
@@ -38,7 +38,7 @@ the same laya-mlx platform, per `JevCity_Implementation_Plan_Revised_v2_Laya.doc
   [`LAYA_FAILURE_MODES.md`](docs/jevcity/LAYA_FAILURE_MODES.md),
   [`PROFESSIONAL_PRACTICES.md`](docs/jevcity/PROFESSIONAL_PRACTICES.md),
   [`QA.md`](docs/jevcity/QA.md) (test-loop findings + known limitations).
-- API (port **8200**): `uvicorn jevcity.api.app:app --port 8200` — 27 endpoints
+- API (port **8200**): `uvicorn jevcity.api.app:app --port 8200` — 30 endpoints
   (16 plan-frozen + 11 additive) incl. simulation controls, overrides (actor+reason
   enforced, friction tiers), What-If (`dry_run`, zero live writes), vision
   evidence (upload/facts/attach/mode), and the combined `GET /api/dashboard` poll bundle.
@@ -355,7 +355,7 @@ with nodes.
 - **Serving:** FastAPI; one uvicorn worker per agent — **built and measured** (`serving/`): end-to-end **P50 79.5 ms / P95 125.8 ms** over the golden set (200-call load test: 93.7 / 256.4 ms), inside the ≤150 ms / ≤400 ms KPI; replayable SQLite WAL audit verified bit-for-bit; Prometheus `/metrics`; optional bearer auth (`ADIP_API_TOKEN`); failed calls still land in the audit table as `route=ERROR`
 - **Privacy:** regex redaction ships today (EMAIL / PHONE / CARD / ORDER / PERSON); Microsoft Presidio swap-in is Phase 1; k-anonymity on exports
 - **Storage:** SQLite (WAL) → PostgreSQL; Prometheus `/metrics` + Grafana
-- **CI:** `.github/workflows/ci.yml` — `ubuntu-latest` runs ruff + the model-free test suite (335 tests) on every push/PR; `macos-14` runs the strict eval (`pytest -m model`) on `main` / manual dispatch with the checkpoint cached
+- **CI:** `.github/workflows/ci.yml` — `ubuntu-latest` runs ruff + the model-free test suite and the dashboard lint + test + build on every push/PR; `macos-14` runs the strict eval (`pytest -m model`) on `main` / manual dispatch with the checkpoint cached
 
 ## Build & run
 
@@ -363,7 +363,7 @@ with nodes.
 uv sync --frozen                      # or: UV_PROJECT_ENVIRONMENT=.venv-bench uv sync --frozen --inexact
 uv sync --frozen --extra vision       # optional: mlx-vlm for live vision evidence (model tier)
 uv run ruff check .                   # lint (E9, F)
-uv run pytest -q                      # 335 model-free tests (addopts deselects the 6 model-tier tests)
+uv run pytest -q                      # model-free tests (addopts deselects the model-tier tests)
 uv run pytest -q -m model             # strict eval against the checkpoint (macOS + weights); incl. 2 vision live smokes
 
 uvicorn serving.app:app --port 8100   # API: /decide, /audit/{id}/replay, /healthz, /metrics
@@ -393,7 +393,7 @@ pnpm --dir dashboard dev                             # dashboard dev server (pro
 - [`evals/`](evals/README.md) — eval runner: macro-F1, ECE, Brier, confusion matrix vs the frozen golden set; calibration (`calibrate.py`, `calibrate_dept.py`) + stored per-record predictions
 - [`datasets/golden-set/`](datasets/golden-set/README.md) — triage eval dataset: schema, labeling guidelines, exemplars, validator, AI-3 QC worksheet
 - [`serving/`](serving/README.md) — Phase 0 pipeline: DecisionService, FastAPI `/decide` + `/audit/{id}/replay` + `/metrics`, load-test tool
-- [`tests/`](tests/) — 335 model-free tests (decision rules, config↔artifact consistency, pipeline, HTTP contract, gate exit codes, JevCity invariants/API/audit/dashboard/vision) + `pytest -m model` (6 tests incl. 3 live-checkpoint smokes and 2 mlx-vlm vision smokes)
+- [`tests/`](tests/) — model-free tests (decision rules, config↔artifact consistency, pipeline, HTTP contract, gate exit codes, JevCity invariants/API/audit/dashboard/vision) + `pytest -m model` (6 tests incl. 3 live-checkpoint smokes and 2 mlx-vlm vision smokes)
 
 ## Attribution & licensing
 

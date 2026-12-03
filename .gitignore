@@ -14,8 +14,20 @@ serving/audit.db*
 .superpowers/
 jevcity/audit/*.db*
 
+# local env / secrets (copy .env.example, never commit the real file)
+.env
+.env.*
+!.env.example
+
+# local agent tooling
+.opencode/
+.freebuff/
+.gstack/
+
 # CI artifacts
 junit.xml
+# fresh eval runs stay local; curated, cited results are force-added (git add -f)
+# on purpose so a stray re-run never lands in a commit
 evals/results/eval-jevcity-*.json
 evals/results/eval-AppleM1Pro-*.json
 

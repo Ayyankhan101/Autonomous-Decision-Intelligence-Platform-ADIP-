@@ -77,6 +77,7 @@ def test_laya_mode_live_constructs(client, engine):
     assert client.get("/api/state").json()["laya_mode"] == "live"
 
 
+@pytest.mark.model
 @pytest.mark.laya_live
 def test_laya_mode_live_decides(client, engine):
     """After a live switch, injected incidents still route (fail-closed)."""

@@ -1,30 +1,23 @@
 /**
  * Top HUD bar (D.7): wordmark + logo, search with `/` hotkey (Esc clears,
- * ignored while typing in another input), zone <select>, Live/Mock/Replay
+ * ignored while typing in another input), zone <select>, LIVE/STALE
  * clock pill, alerts bell + popover, theme toggle, operator chip.
  */
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Bell, Boxes, Moon, Search, Sun, X } from 'lucide-react';
 import type { OpsSnapshot } from './opsData';
+import { currentDecisions } from '../../lib/decisions';
 import { useOpsStore } from './opsStore';
 import type { Zone } from '../../types/api';
 import { IconBtn } from './opsUi';
 
-export function OpsTopBar({
-  snapshot,
-  offline,
-}: {
-  snapshot: OpsSnapshot;
-  offline: boolean;
-  onOpenInCommand?: (kind: 'incident' | 'resource', id: string) => void;
-}) {
+export function OpsTopBar({ snapshot, live }: { snapshot: OpsSnapshot; live: boolean }) {
   const search = useOpsStore((s) => s.search);
   const setSearch = useOpsStore((s) => s.setSearch);
   const zoneFocus = useOpsStore((s) => s.zoneFocus);
   const setZoneFocus = useOpsStore((s) => s.setZoneFocus);
   const themeName = useOpsStore((s) => s.themeName);
   const toggleTheme = useOpsStore((s) => s.toggleTheme);
-  const replayT = useOpsStore((s) => s.replayT);
   const inputRef = useRef<HTMLInputElement>(null);
   const [bellOpen, setBellOpen] = useState(false);
 
@@ -44,17 +37,17 @@ export function OpsTopBar({
     return () => window.removeEventListener('keydown', handler);
   }, [setSearch]);
 
-  const alerts = snapshot.decisions.filter(
+  // alerts = incidents whose CURRENT decision still needs a human
+  const distinctAlerts = currentDecisions(snapshot.decisions).filter(
     (d) => d.state === 'HOLD_FOR_HUMAN' || d.state === 'CONTENTION_ESCALATION',
   );
-  const distinctAlerts = [...new Map(alerts.map((a) => [a.incident_id, a])).values()];
 
-  const mode = replayT != null ? 'REPLAY' : offline ? 'MOCK' : 'LIVE';
+  const mode = live ? 'LIVE' : 'STALE';
   const clock = snapshot.state?.simulated_time ?? '';
   const hhmm = clock ? new Date(clock).toISOString().slice(11, 16) : '--:--';
 
   return (
-    <div className="pointer-events-auto absolute left-2 right-2 top-2 z-20 flex items-start gap-2" data-testid="ops-topbar">
+    <div className="pointer-events-auto absolute left-2 right-2 top-2 z-30 flex items-start gap-2" data-testid="ops-topbar">
       {/* wordmark */}
       <div className="flex items-center gap-2 rounded-lg border border-slate-300/70 bg-white/90 px-3 py-2 shadow-lg backdrop-blur dark:border-slate-700 dark:bg-slate-950/85">
         <span className="flex h-6 w-6 items-center justify-center rounded bg-blue-600 text-white dark:bg-cyan-500/90 dark:text-slate-950">
@@ -110,9 +103,7 @@ export function OpsTopBar({
         className={`rounded-lg border px-3 py-2 font-mono text-[11px] uppercase tracking-widest shadow-lg backdrop-blur ${
           mode === 'LIVE'
             ? 'border-emerald-400 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/50'
-            : mode === 'REPLAY'
-              ? 'border-violet-400 bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300 dark:border-violet-500/50'
-              : 'border-amber-400 bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/50'
+            : 'border-amber-400 bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/50'
         }`}
       >
         {mode} · {hhmm} sim

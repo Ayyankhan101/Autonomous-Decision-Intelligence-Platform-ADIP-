@@ -10,7 +10,6 @@ import {
   Cpu,
   FileText,
   Leaf,
-  Network,
   Pause,
   RefreshCw,
   Scale,
@@ -20,7 +19,7 @@ import {
 } from 'lucide-react';
 import type { StatePayload } from '../types/api';
 
-export type DashboardTab = 'command' | 'whatif' | 'audit' | 'topology' | 'cityops';
+export type DashboardTab = 'command' | 'whatif' | 'audit' | 'cityops';
 
 interface HeaderProps {
   state: StatePayload | null;
@@ -85,10 +84,11 @@ export const Header: React.FC<HeaderProps> = ({
     let badgeColor = 'bg-emerald-950/80 text-emerald-300 border-emerald-500/40';
     let icon = <Brain className="w-3.5 h-3.5 text-emerald-400" />;
 
-    if (status === 'circuit_open' || status === 'unavailable') {
+    // real LayaStatus values: ok | error | timeout | invalid_response | unavailable
+    if (status === 'unavailable' || status === 'error') {
       badgeColor = 'bg-red-950/80 text-red-300 border-red-500/40';
       icon = <AlertTriangle className="w-3.5 h-3.5 text-red-400" />;
-    } else if (status === 'timeout' || status === 'degraded' || status === 'invalid_output') {
+    } else if (status === 'timeout' || status === 'invalid_response') {
       badgeColor = 'bg-amber-950/80 text-amber-300 border-amber-500/40';
       icon = <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />;
     }
@@ -259,17 +259,6 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <Boxes className="w-3.5 h-3.5" />
             <span>City Ops</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('topology')}
-            className={`px-3 py-1 text-xs font-medium rounded-md transition-all flex items-center gap-1.5 ${
-              activeTab === 'topology'
-                ? 'bg-cyan-600 text-white shadow'
-                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
-            }`}
-          >
-            <Network className="w-3.5 h-3.5" />
-            <span>Topology</span>
           </button>
         </div>
 

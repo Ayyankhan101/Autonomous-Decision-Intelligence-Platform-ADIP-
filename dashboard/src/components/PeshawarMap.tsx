@@ -5,12 +5,13 @@ import 'leaflet/dist/leaflet.css';
 import type {
   DecisionRecord,
   IncidentRecord,
-  Priority,
   Resource,
   ResourceType,
   Zone,
 } from '../types/api';
 import { ZONE_GEO, PESHAWAR_CENTER, jitteredPosition } from '../data/peshawarZones';
+import { latestDecisionByIncident } from '../lib/decisions';
+import { incidentColor } from '../theme/colors';
 
 interface PeshawarMapProps {
   incidents: IncidentRecord[];
@@ -20,21 +21,6 @@ interface PeshawarMapProps {
   onSelectIncident: (id: string) => void;
   newIncidentIds?: string[];
 }
-
-const INCIDENT_COLORS: Record<Priority, string> = {
-  CRITICAL: '#f87171',
-  HIGH: '#fbbf24',
-  MEDIUM: '#facc15',
-  LOW: '#60a5fa',
-};
-
-const STATE_COLORS: Record<string, string> = {
-  OVERRIDE_ACTIVE: '#22d3ee',
-  HOLD_FOR_HUMAN: '#c084fc',
-  CONTENTION_ESCALATION: '#fb7185',
-  MODEL_DEGRADED: '#fb923c',
-  REJECTED_INPUT: '#94a3b8',
-};
 
 const UNIT_COLORS: Record<string, string> = {
   available: '#34d399',
@@ -51,17 +37,12 @@ const UNIT_SHAPES: Record<ResourceType, string> = {
   traffic_management_unit: '▬',
 };
 
-function priorityColor(priority?: Priority, state?: string): string {
-  if (state && STATE_COLORS[state]) return STATE_COLORS[state];
-  return priority ? INCIDENT_COLORS[priority] : '#94a3b8';
-}
-
 function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 function incidentIcon(inc: IncidentRecord, decision: DecisionRecord | undefined, isNew: boolean, selected: boolean): L.DivIcon {
-  const color = priorityColor(decision?.priority, decision?.state);
+  const color = incidentColor(decision?.priority, decision?.state);
   const ring = selected
     ? 'box-shadow:0 0 0 3px rgba(99,102,241,.8), 0 0 12px rgba(99,102,241,.5);'
     : isNew
@@ -166,11 +147,7 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
     return m;
   }, [incidents]);
 
-  const decisionByIncident = useMemo(() => {
-    const m = new Map<string, DecisionRecord>();
-    for (const d of decisions) m.set(d.incident_id, d);
-    return m;
-  }, [decisions]);
+  const decisionByIncident = useMemo(() => latestDecisionByIncident(decisions), [decisions]);
 
   const zoneFill = (zoneId: Zone): { color: string; fillColor: string; weight: number; fillOpacity: number } => {
     const count = incidentByZone.get(zoneId) ?? 0;
@@ -193,7 +170,6 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         maxZoom={19}
-        className="jev-dark-tiles"
       />
       {ZONE_GEO.map((z) => (
         <Polygon key={z.id} positions={z.polygon} pathOptions={zoneFill(z.id)} />

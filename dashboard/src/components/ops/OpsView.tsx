@@ -1,18 +1,16 @@
 /**
- * City Ops view shell: orthographic Canvas + all HUD cards.
- * Data flow: effective snapshot = DEMO_SNAPSHOT when offline (amber banner,
- * never presented as telemetry) else the polled App bundle. Replay overrides
- * the view (not the store): view = replayT!=null ? replayBundle(eff, T) : eff.
- * Desktop-first: < md shows a notice card but keeps rendering.
+ * City Ops view shell: orthographic Canvas + HUD cards. Read-mostly 3D view of
+ * the polled App bundle; actions (override) are delegated to the Command tab's
+ * single, contract-correct OverrideModal via `onOverride`.
+ * While the API is unreachable the last polled data stays on screen under an
+ * amber STALE banner (never shown as live). Desktop-first.
  */
-import { Component, Suspense, useMemo, type ReactNode } from 'react';
+import { Component, Suspense, type ReactNode } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import type { OpsSnapshot } from './opsData';
-import { DEMO_SNAPSHOT } from './opsData';
-import { useOpsStore } from './opsStore';
+import { useOpsStore, MIN_ZOOM, MAX_ZOOM } from './opsStore';
 import { OpsScene } from './OpsScene';
-import { replayBundle } from './opsReplay';
 import { OpsTopBar } from './OpsTopBar';
 import { OpsKpiCards } from './OpsKpiCards';
 import { OpsInspector } from './OpsInspector';
@@ -20,16 +18,13 @@ import { OpsToolRail } from './OpsToolRail';
 import { OpsLifecycleStepper } from './OpsLifecycleStepper';
 import { OpsResourcePanel } from './OpsResourcePanel';
 import { OpsMinimap } from './OpsMinimap';
-import { OpsReplayBar } from './OpsReplayBar';
-import { OpsOverrideSheet, type OverrideDraft } from './OpsOverrideSheet';
 import { THEMES } from './opsTheme';
-
-const OverrideSheet = OpsOverrideSheet;
 
 export interface OpsViewProps {
   snapshot: OpsSnapshot | null;
   isConnected: boolean;
-  onOverrideSubmit?: (draft: OverrideDraft) => Promise<void> | void;
+  /** open the shared override modal for this incident's latest decision */
+  onOverride?: (incidentId: string) => void;
   onOpenInCommand?: (kind: 'incident' | 'resource', id: string) => void;
 }
 
@@ -58,34 +53,32 @@ class OpsErrorBoundary extends Component<{ children: ReactNode }, { error: Error
   }
 }
 
-export function OpsView({ snapshot, isConnected, onOverrideSubmit, onOpenInCommand }: OpsViewProps) {
+export function OpsView({ snapshot, isConnected, onOverride, onOpenInCommand }: OpsViewProps) {
   const themeName = useOpsStore((s) => s.themeName);
-  const replayT = useOpsStore((s) => s.replayT);
-  const overrideOpen = useOpsStore((s) => s.overrideOpen);
+  const setHtmlHost = useOpsStore((s) => s.setHtmlHost); // stable action: ref is attached once
   const cls = THEMES[themeName].cls;
 
-  // effective snapshot = DEMO_SNAPSHOT when offline or nothing has ever been
-  // polled (App passes an empty bundle while unreachable) — amber banner labels it
+  // nothing has ever been polled and the API is down: say so, draw nothing
   const nothingPolled =
-    !snapshot.incidents.length && !snapshot.decisions.length && !snapshot.resources.length;
-  const effective = !isConnected && nothingPolled ? DEMO_SNAPSHOT : snapshot;
-  const offline = effective === DEMO_SNAPSHOT;
-
-  const view: OpsSnapshot | null = useMemo(
-    () => (replayT != null && effective ? replayBundle(effective, replayT) : effective),
-    [effective, replayT],
-  );
+    !snapshot ||
+    (!snapshot.incidents.length && !snapshot.decisions.length && !snapshot.resources.length);
+  const view: OpsSnapshot | null = !isConnected && nothingPolled ? null : snapshot;
+  const stale = !isConnected && view !== null;
 
   return (
     <OpsErrorBoundary>
-      <div className={`relative h-full min-h-[480px] w-full overflow-hidden rounded-lg ${cls.page}`} data-testid="ops-view-root">
-        {/* offline banner — honest label, no fake green */}
-        {offline && (
+      <div
+        className={`relative h-full min-h-[480px] w-full overflow-hidden rounded-lg ${cls.page} ${
+          themeName === 'dark' ? 'dark' : ''
+        }`}
+        data-testid="ops-view-root"
+      >
+        {stale && (
           <div
-            data-testid="ops-demo-banner"
+            data-testid="ops-stale-banner"
             className="absolute left-1/2 top-3 z-30 -translate-x-1/2 rounded border border-amber-400 bg-amber-100 px-3 py-1.5 font-mono text-[11px] uppercase tracking-widest text-amber-800 shadow dark:bg-amber-500/20 dark:text-amber-200 dark:border-amber-500/60"
           >
-            ⚠ OFFLINE — SHOWING SEEDED DEMO DATA
+            ⚠ CONNECTION LOST — SHOWING LAST DATA
           </div>
         )}
         {!view && (
@@ -102,7 +95,7 @@ export function OpsView({ snapshot, isConnected, onOverrideSubmit, onOpenInComma
               <Canvas
                 orthographic
                 shadows={themeName === 'light'}
-                gl={{ preserveDrawingBuffer: true, antialias: true }}
+                gl={{ antialias: true }}
                 dpr={[1, 1.75]}
                 camera={{ position: [30, 30, 30], zoom: 56, near: -100, far: 400 }}
               >
@@ -111,38 +104,38 @@ export function OpsView({ snapshot, isConnected, onOverrideSubmit, onOpenInComma
                   <OrbitControls
                     makeDefault
                     enableDamping
-                    minZoom={8}
-                    maxZoom={200}
+                    minZoom={MIN_ZOOM}
+                    maxZoom={MAX_ZOOM}
                     enablePan
                   />
                 </Suspense>
               </Canvas>
+              {/* host for the scene's HTML labels (see OpsHtml) */}
+              <div
+                ref={setHtmlHost}
+                className="pointer-events-none absolute inset-0 isolate overflow-hidden"
+              />
             </div>
 
             {/* HUD layer */}
-            <OpsTopBar
-              snapshot={view}
-              offline={offline}
-              onOpenInCommand={onOpenInCommand}
-            />
-            <OpsKpiCards snapshot={view} isReplay={replayT != null} offline={offline} />
+            <OpsTopBar snapshot={view} live={isConnected} />
+            <OpsKpiCards snapshot={view} live={isConnected} />
             <OpsToolRail />
             <OpsInspector
               snapshot={view}
               onOpenInCommand={onOpenInCommand}
-              onOverride={() => useOpsStore.getState().setOverrideOpen(true)}
+              onOverride={
+                onOverride
+                  ? () => {
+                      const sel = useOpsStore.getState().selection;
+                      if (sel?.kind === 'incident') onOverride(sel.id);
+                    }
+                  : undefined
+              }
             />
             <OpsLifecycleStepper snapshot={view} />
             <OpsResourcePanel snapshot={view} />
             <OpsMinimap snapshot={view} />
-            {replayT != null && <OpsReplayBar snapshot={effective as OpsSnapshot} />}
-            {overrideOpen && (
-              <OverrideSheet
-                snapshot={effective as OpsSnapshot}
-                onSubmit={onOverrideSubmit}
-                onClose={() => useOpsStore.getState().setOverrideOpen(false)}
-              />
-            )}
             <small className="absolute right-2 bottom-1 z-10 font-mono text-[8px] text-slate-400">
               OpenStreetMap © OpenStreetMap contributors (ODbL)
             </small>

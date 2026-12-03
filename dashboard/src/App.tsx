@@ -1,6 +1,6 @@
 import { Suspense, lazy, useState, useMemo } from 'react';
 import { useDashboardData } from './hooks/useDashboardData';
-import { Header } from './components/Header';
+import { Header, type DashboardTab } from './components/Header';
 import { KpiStrip } from './components/KpiStrip';
 import { ContextStrip } from './components/ContextStrip';
 import { MapLayer } from './components/MapLayer';
@@ -8,17 +8,11 @@ import { IncidentInspector } from './components/IncidentInspector';
 import { SimulationControls } from './components/SimulationControls';
 import { PolicySandbox } from './components/PolicySandbox';
 import { OverrideModal } from './components/OverrideModal';
-import { AuditChain } from './components/AuditChain';
 import { AuditTrail } from './components/AuditTrail';
 import { WhatIfSandbox } from './components/WhatIfSandbox';
 import { AlertTriangle, ShieldAlert, WifiOff } from 'lucide-react';
 import { api } from './services/api';
-
-const AgentTopology3D = lazy(() =>
-  import('./components/topology/AgentTopology3D').then((m) => ({
-    default: m.AgentTopology3D,
-  })),
-);
+import { currentDecisions } from './lib/decisions';
 
 const OpsView = lazy(() =>
   import('./components/ops/OpsView').then((m) => ({
@@ -47,9 +41,7 @@ export function App() {
     refresh,
   } = useDashboardData(1500);
 
-  const [activeTab, setActiveTab] = useState<
-    'command' | 'whatif' | 'audit' | 'topology' | 'cityops'
-  >('command');
+  const [activeTab, setActiveTab] = useState<DashboardTab>('command');
   const [isOverrideModalOpen, setIsOverrideModalOpen] = useState(false);
   const [playPauseError, setPlayPauseError] = useState<string | null>(null);
 
@@ -59,19 +51,19 @@ export function App() {
     setIsOverrideModalOpen(false);
   }
 
-  // Memoize snapshot so AgentTopology3D effect doesn't re-fire every poll
+  // Memoize snapshot so the City Ops scene doesn't re-derive every poll
   const snapshot = useMemo(
     () => ({ state, incidents, decisions, resources, auditEntries }),
     [state, incidents, decisions, resources, auditEntries],
   );
 
-  const contentionCount = new Set(
-    decisions.filter((d) => d.state === 'CONTENTION_ESCALATION').map((d) => d.incident_id),
-  ).size;
+  // banners reflect the CURRENT decision per incident (an override supersedes it)
+  const current = currentDecisions(decisions);
+  const contentionCount = current.filter((d) => d.state === 'CONTENTION_ESCALATION').length;
   const badDataCount = new Set(
     [
       ...incidents.filter((i) => i.validation_status === 'hard_rejected').map((i) => i.incident_id),
-      ...decisions.filter((d) => d.state === 'REJECTED_INPUT').map((d) => d.incident_id),
+      ...current.filter((d) => d.state === 'REJECTED_INPUT').map((d) => d.incident_id),
     ],
   ).size;
 
@@ -230,26 +222,8 @@ export function App() {
 
         {activeTab === 'audit' && (
           <>
-            <AuditChain entries={auditEntries} newIds={newIds} />
             <AuditTrail entries={auditEntries} newIds={newIds} />
           </>
-        )}
-
-        {activeTab === 'topology' && (
-          <Suspense
-            fallback={
-              <div className="h-[calc(100vh-11rem)] min-h-[420px] flex items-center justify-center font-mono text-xs text-slate-500 tracking-widest">
-                LOADING 3D TOPOLOGY…
-              </div>
-            }
-          >
-            <AgentTopology3D
-              snapshot={snapshot}
-              onRefresh={refresh}
-              selectedIncidentId={selectedIncidentId}
-              onSelectIncident={(id) => setSelectedIncidentId(id)}
-            />
-          </Suspense>
         )}
 
         {activeTab === 'cityops' && (
@@ -264,6 +238,11 @@ export function App() {
               <OpsView
                 snapshot={snapshot}
                 isConnected={isConnected}
+                onOverride={(incidentId) => {
+                  // single, contract-correct override flow lives in OverrideModal
+                  setSelectedIncidentId(incidentId);
+                  setIsOverrideModalOpen(true);
+                }}
                 onOpenInCommand={(kind, id) => {
                   if (kind === 'incident') setSelectedIncidentId(id);
                   setActiveTab('command');

@@ -1,7 +1,7 @@
 /**
- * City Ops view-state store (UI-only) — separate universe from topologyStore,
- * which is the backend→scene DATA projection. Never merge, never import this
- * in backend code. Theme persists in localStorage['jevcity-ops-theme'].
+ * City Ops view-state store (UI-only): selection, filters, camera intent, theme.
+ * Backend data comes from the polled App bundle, never from here.
+ * Theme persists in localStorage['jevcity-ops-theme'].
  */
 import { create } from 'zustand';
 import type { Zone } from '../../types/api';
@@ -18,6 +18,10 @@ export interface FocusPoint {
 }
 
 const THEME_STORAGE_KEY = 'jevcity-ops-theme';
+const DEFAULT_ZOOM = 56;
+/** Shared by the +/- buttons and OrbitControls so wheel and buttons agree on the range. */
+export const MIN_ZOOM = 16;
+export const MAX_ZOOM = 110;
 
 function loadTheme(): 'light' | 'dark' {
   try {
@@ -52,14 +56,16 @@ interface OpsState {
   search: string;
   setSearch: (q: string) => void;
 
+  /** DOM overlay that hosts drei <Html> labels; a stable owner-controlled target
+   * keeps their mount/unmount from racing the Canvas wrapper. */
+  htmlHost: HTMLElement | null;
+  setHtmlHost: (el: HTMLElement | null) => void;
+
+  /** orthographic camera zoom: larger = closer */
   zoom: number;
   zoomIn: () => void;
   zoomOut: () => void;
 
-  autoRotate: boolean;
-  toggleAutoRotate: () => void;
-
-  viewResetNonce: number;
   resetView: () => void;
 
   focusPoint: FocusPoint | null;
@@ -68,13 +74,7 @@ interface OpsState {
   listTab: ListTab;
   setListTab: (tab: ListTab) => void;
 
-  alertsOpen: boolean;
-  setAlertsOpen: (open: boolean) => void;
-
-  overrideOpen: boolean;
-  setOverrideOpen: (open: boolean) => void;
-
-  /** poll-to-poll KPI deltas; null until the second live poll, never set by replay frames */
+  /** poll-to-poll KPI deltas; null until the second live poll */
   kpiDeltas: Record<'open' | 'units' | 'auto' | 'holds', KpiDelta | null> | null;
   noteLivePoll: (snap: unknown, kpis: OpsKpis) => void;
 
@@ -83,18 +83,6 @@ interface OpsState {
 
   heatOn: boolean;
   toggleHeat: () => void;
-
-  replayOpen: boolean;
-  toggleReplay: () => void;
-
-  replayT: number | null; // seconds on the sim timeline; null = live view
-  setReplayT: (t: number | null) => void;
-
-  playing: boolean;
-  setPlaying: (p: boolean) => void;
-
-  replaySpeed: number;
-  cycleSpeed: () => void; // 1 → 4 → 16 → 1
 }
 
 export const useOpsStore = create<OpsState>((set, get) => ({
@@ -114,53 +102,24 @@ export const useOpsStore = create<OpsState>((set, get) => ({
   search: '',
   setSearch: (q) => set({ search: q }),
 
-  zoom: 56,
-  zoomIn: () => set((s) => ({ zoom: Math.max(16, s.zoom * 0.86) })),
-  zoomOut: () => set((s) => ({ zoom: Math.min(110, s.zoom * 1.14) })),
+  htmlHost: null,
+  setHtmlHost: (el) => set({ htmlHost: el }),
 
-  autoRotate: false,
-  toggleAutoRotate: () => set((s) => ({ autoRotate: !s.autoRotate })),
+  zoom: DEFAULT_ZOOM,
+  zoomIn: () => set((s) => ({ zoom: Math.min(MAX_ZOOM, s.zoom * 1.14) })),
+  zoomOut: () => set((s) => ({ zoom: Math.max(MIN_ZOOM, s.zoom * 0.86) })),
 
-  viewResetNonce: 0,
-  resetView: () =>
-    set((s) => ({
-      viewResetNonce: s.viewResetNonce + 1,
-      zoom: 56,
-      zoneFocus: null,
-      focusPoint: null,
-    })),
+  resetView: () => set({ zoom: DEFAULT_ZOOM, zoneFocus: null, focusPoint: null }),
 
   focusPoint: null,
-  focusAt: (x, z) =>
-    set((s) => ({ focusPoint: { x, z }, zoom: 72, viewResetNonce: s.viewResetNonce + 1 })),
+  focusAt: (x, z) => set({ focusPoint: { x, z }, zoom: 72 }),
 
   listTab: 'incidents',
   setListTab: (tab) => set({ listTab: tab }),
 
-  alertsOpen: false,
-  setAlertsOpen: (open) => set({ alertsOpen: open }),
-
-  overrideOpen: false,
-  setOverrideOpen: (open) => set({ overrideOpen: open }),
-
   heatOn: false,
   toggleHeat: () => set((s) => ({ heatOn: !s.heatOn })),
 
-  replayOpen: false,
-  toggleReplay: () => set((s) => ({ replayOpen: !s.replayOpen, playing: false, replayT: null })),
-
-  replayT: null,
-  setReplayT: (t) => set({ replayT: t }),
-
-  playing: false,
-  setPlaying: (p) => set({ playing: p }),
-
-  replaySpeed: 4,
-  cycleSpeed: () => {
-    const speeds = [1, 4, 16];
-    const next = speeds[(speeds.indexOf(get().replaySpeed) + 1) % speeds.length];
-    set({ replaySpeed: next });
-  },
   kpiDeltas: null,
   noteLivePoll: (snap, kpis) => {
     const last = get()._lastPoll;
@@ -171,6 +130,5 @@ export const useOpsStore = create<OpsState>((set, get) => ({
     });
   },
 
-  // internal: poll baseline (not part of the public view state)
   _lastPoll: null as { snap: unknown; kpis: OpsKpis } | null,
 }));

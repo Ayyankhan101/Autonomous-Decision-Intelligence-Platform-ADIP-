@@ -296,34 +296,44 @@ def test_feeds_refresh_live_mode_with_mock_transport(monkeypatch):
     monkeypatch.setattr(base_mod.httpx, "Client", lambda **kw: mock_client)
 
     engine = build_engine(feed_mode=FeedMode.LIVE)
-    client = TestClient(create_app(engine))
-    r = client.get("/api/feeds")
-    assert r.status_code == 200
-    body = r.json()
-    assert body["mode"] == "live"
-    assert body["running"] is True
-    assert {f["name"] for f in body["feeds"]} == {
-        "weather", "seismic", "gdacs", "reliefweb",
-    }
+    # context manager runs the app lifespan, which starts the feed daemon
+    with TestClient(create_app(engine)) as client:
+        r = client.get("/api/feeds")
+        assert r.status_code == 200
+        body = r.json()
+        assert body["mode"] == "live"
+        assert body["running"] is True
+        assert {f["name"] for f in body["feeds"]} == {
+            "weather", "seismic", "gdacs", "reliefweb",
+        }
 
-    r2 = client.post("/api/feeds/refresh")
-    assert r2.status_code == 200
-    assert "events_ingested" in r2.json()
+        r2 = client.post("/api/feeds/refresh")
+        assert r2.status_code == 200
+        assert "events_ingested" in r2.json()
 
 
-def test_live_mode_uses_peshawar_fleet_and_wall_clock():
-    import os
+def test_feeds_not_running_without_lifespan(monkeypatch):
+    """Constructed-but-never-started manager must not claim running=True."""
+    import jevcity.feeds.base as base_mod
 
-    os.environ["JEVCITY_FEED_MODE"] = "live"
-    try:
-        engine = build_engine(feed_mode=FeedMode.LIVE)
-    finally:
-        os.environ["JEVCITY_FEED_MODE"] = "mock"
+    monkeypatch.setenv("JEVCITY_FEED_MODE", "live")
+    handler = lambda req: httpx.Response(200, json=OPEN_METEO_CALM_JSON)  # noqa: E731
+    mock_client = httpx.Client(transport=httpx.MockTransport(handler))
+    monkeypatch.setattr(base_mod.httpx, "Client", lambda **kw: mock_client)
+
+    client = TestClient(create_app(build_engine(feed_mode=FeedMode.LIVE)))
+    assert client.get("/api/feeds").json()["running"] is False
+
+
+def test_live_mode_uses_peshawar_fleet_and_wall_clock(monkeypatch):
+    monkeypatch.setenv("JEVCITY_FEED_MODE", "live")
+    before = datetime.now(UTC)
+    engine = build_engine(feed_mode=FeedMode.LIVE)
+    after = datetime.now(UTC)
     ids = {r.resource_id for r in engine.simulation.pool.all()}
     assert "amb-hbt-01" in ids
-    # live clock starts near wall-clock (not the sim epoch)
-    assert engine.simulation.clock.now.year == 2026
-    assert engine.simulation.clock.now.month == 10
+    # live clock starts at wall-clock (not the sim epoch)
+    assert before <= engine.simulation.clock.now <= after
 
 
 # --- B2: zone placement ----------------------------------------------------

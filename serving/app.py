@@ -6,7 +6,7 @@ Endpoints:
   GET  /healthz            -> liveness
   GET  /metrics           -> Prometheus (stage histograms, route counters)
 
-Run: .venv-bench/bin/uvicorn serving.app:app --port 8100
+Run: uv run uvicorn serving.app:app --port 8100   (add --extra vision for live vision)
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ app = FastAPI(title="ADIP Decision Service", version="0.1.0-phase0")
 svc = DecisionService(audit_path=AUDIT_DB)
 
 _VISION = VisionAnalyzer()
-_STORE_ROOT = Path("datasets/vision/images")
+_STORE_ROOT = Path(__file__).resolve().parent.parent / "datasets" / "vision" / "images"
 _STORE = ImageStore(_STORE_ROOT)  # one in-process registry per app
 
 

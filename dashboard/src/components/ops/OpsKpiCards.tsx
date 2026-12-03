@@ -1,9 +1,7 @@
 /**
  * KPI cards (D.7): Open incidents / Units on scene / Auto-approval % /
  * Guardrail holds. Poll-to-poll delta chips (▲/▼) compare against the last
- * LIVE polled snapshot (baselines live in the ops store via noteLivePoll);
- * replay frames show no deltas (honest: the baseline belongs to the current
- * network poll, not the reconstruction).
+ * LIVE polled snapshot (baselines live in the ops store via noteLivePoll).
  */
 import { useEffect, useMemo } from 'react';
 import { AlertOctagon, CarFront, ShieldCheck, TrendingDown, TrendingUp, Users } from 'lucide-react';
@@ -79,15 +77,7 @@ function Card({
   );
 }
 
-export function OpsKpiCards({
-  snapshot,
-  isReplay,
-  offline = false,
-}: {
-  snapshot: OpsSnapshot;
-  isReplay: boolean;
-  offline?: boolean;
-}) {
+export function OpsKpiCards({ snapshot, live }: { snapshot: OpsSnapshot; live: boolean }) {
   const kpis = useMemo<OpsKpis>(
     () => deriveKpis(snapshot.incidents, snapshot.decisions, snapshot.resources),
     [snapshot],
@@ -95,11 +85,10 @@ export function OpsKpiCards({
   const kpiDeltas = useOpsStore((s) => s.kpiDeltas);
   const noteLivePoll = useOpsStore((s) => s.noteLivePoll);
 
-  // live polls only: record baseline + compute deltas; replay frames and the
-  // offline demo never touch the poll baseline (demo deltas would be fake)
+  // live polls only: a stale (disconnected) snapshot never moves the baseline
   useEffect(() => {
-    if (!isReplay && !offline) noteLivePoll(snapshot, kpis);
-  }, [noteLivePoll, snapshot, kpis, isReplay, offline]);
+    if (live) noteLivePoll(snapshot, kpis);
+  }, [noteLivePoll, snapshot, kpis, live]);
   const deltas = kpiDeltas;
 
   return (

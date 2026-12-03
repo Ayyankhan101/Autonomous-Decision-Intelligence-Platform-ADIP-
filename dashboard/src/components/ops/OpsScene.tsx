@@ -6,13 +6,13 @@
  * StateCapture keeps the R3F root state in a module ref for imperative
  * re-framing (export/deep-link needs).
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Html, Line, ContactShadows } from '@react-three/drei';
 import { PESHAWAR_ROADS, ROAD_WIDTH, type RoadCls } from '../../data/peshawarRoads';
 import type { DecisionState, IncidentRecord, Resource } from '../../types/api';
-import { THEMES } from './opsTheme';
+import { mixHex, THEMES } from './opsTheme';
 import { useOpsStore } from './opsStore';
 import {
   entityPos,
@@ -27,17 +27,10 @@ import {
   type OpsSnapshot,
 } from './opsData';
 import { routeAlongRoads, finalize, pointAlong, type Finalized } from './opsRouter';
-import { approachZoom, setR3FState, useReducedMotion } from './opsSceneUtil';
+import { currentDecisions } from '../../lib/decisions';
+import { approachZoom, useReducedMotion } from './opsSceneUtil';
 
 // ---------------------------------------------------------------- helpers
-
-function StateCapture() {
-  const state = useThree();
-  useEffect(() => {
-    setR3FState(state);
-  });
-  return null;
-}
 
 function hashStr(s: string): number {
   let h = 0;
@@ -77,12 +70,30 @@ function focusKey(st: ReturnType<typeof useOpsStore.getState>): string {
   return 'o';
 }
 
+/** drei <Html> pinned to the owner-controlled overlay in OpsView, so label DOM is
+ * attached once to a stable element and torn down cleanly when the view unmounts. */
+function OpsHtml(props: ComponentProps<typeof Html>) {
+  const host = useOpsStore((s) => s.htmlHost);
+  const portal = useMemo(() => ({ current: host }), [host]);
+  if (!host) return null;
+  // nowrap: the label wrapper is absolutely positioned (zero intrinsic width), so
+  // without it every space becomes a line break
+  return (
+    <Html
+      {...props}
+      style={{ whiteSpace: 'nowrap', ...props.style }}
+      portal={portal as RefObject<HTMLElement>}
+    />
+  );
+}
+
 function IsoRig() {
   const camera = useThree((s) => s.camera);
   const controls = useThree((s) => s.controls) as
     | { target: THREE.Vector3; update: () => void }
     | null;
   const zoomGoal = useRef(56);
+  const lastCamZoom = useRef(56);
   const lastKey = useRef('\u0000init');
   const tweenZoom = useRef(false);
   const tweenTarget = useRef(false);
@@ -100,6 +111,15 @@ function IsoRig() {
     if (tweenZoom.current) {
       // helper keeps the idiomatic camera writes out of the component body
       tweenZoom.current = approachZoom(camera as THREE.OrthographicCamera, zoomGoal.current, dt);
+    } else {
+      // Manual wheel/pinch dolly: once the camera settles, publish its zoom so the
+      // store (cluster threshold, +/- buttons) matches what is on screen.
+      const camZoom = (camera as THREE.OrthographicCamera).zoom;
+      if (Math.abs(camZoom - lastCamZoom.current) < 0.01 && Math.abs(camZoom - st.zoom) > 0.5) {
+        zoomGoal.current = camZoom;
+        useOpsStore.setState({ zoom: camZoom });
+      }
+      lastCamZoom.current = camZoom;
     }
 
     // target: tween only while a focus change is settling (pan stays manual)
@@ -352,11 +372,11 @@ function DistrictPad({
         <meshStandardMaterial color={padColor} roughness={0.92} transparent opacity={opacity} />
       </mesh>
       {decor}
-      <Html position={[0, 1.7, 0]} center style={{ pointerEvents: 'none' }}>
+      <OpsHtml position={[0, 1.7, 0]} center style={{ pointerEvents: 'none' }}>
         <div className="rounded border border-slate-300/70 bg-white/85 px-2 py-0.5 font-mono text-[9px] uppercase tracking-widest text-slate-600 backdrop-blur dark:bg-slate-950/85 dark:text-slate-300 dark:border-slate-700">
           {zone.toUpperCase()} · {openCount} OPEN
         </div>
-      </Html>
+      </OpsHtml>
     </group>
   );
 }
@@ -365,19 +385,7 @@ function mixDistrictHeat(openCount: number, scene: (typeof THEMES)['dark']['scen
   const t = Math.min(1, openCount / 4);
   const rose = '#f43f5e';
   const from = scene.district === '#101a2e' ? '#101a2e' : '#f1f4fb';
-  return mixHexLocal(from, rose, t);
-}
-
-// local copy to avoid pulling opsTheme into every terrain patch call site
-function mixHexLocal(a: string, b: string, t: number): string {
-  const c = Math.min(1, Math.max(0, t));
-  const pa = a.replace('#', '');
-  const pb = b.replace('#', '');
-  const ch = (s: string, i: number) => parseInt(s.slice(i * 2, i * 2 + 2), 16);
-  const out = [0, 1, 2]
-    .map((i) => Math.round(ch(pa, i) + (ch(pb, i) - ch(pa, i)) * c))
-    .map((v) => v.toString(16).padStart(2, '0'));
-  return `#${out.join('')}`;
+  return mixHex(from, rose, t);
 }
 
 function Terrain({ scene, openCounts }: { scene: (typeof THEMES)['dark']['scene']; openCounts: Record<string, number> }) {
@@ -615,14 +623,14 @@ function UnitVehicle({
         </mesh>
       </group>
       {(hovered || selected) && dim >= 0.25 && (
-        <Html position={[origin.x, 1.5, origin.z]} center style={{ pointerEvents: 'none' }}>
+        <OpsHtml position={[origin.x, 1.5, origin.z]} center style={{ pointerEvents: 'none' }}>
           <EntityChip
             label={label}
             meta={meta.label}
             theme={theme}
             emphasis={selected}
           />
-        </Html>
+        </OpsHtml>
       )}
       {/* selected: dashed route line; en-route: persistent faint edge (edge
           is memoryless per render: shown whenever an assignment route exists) */}
@@ -653,11 +661,9 @@ function syncLookups(snapshot: OpsSnapshot): void {
   INCIDENT_LOOKUP.clear();
   for (const i of snapshot.incidents) INCIDENT_LOOKUP.set(i.incident_id, i);
   LATEST_DECISIONS.clear();
-  // latest decision per incident by document order (API returns newest-first)
-  for (const d of snapshot.decisions) {
-    if (!LATEST_DECISIONS.has(d.incident_id)) {
-      LATEST_DECISIONS.set(d.incident_id, { state: d.state, priority: d.priority });
-    }
+  // current decision per incident: the API is append-ordered, so the last one wins
+  for (const d of currentDecisions(snapshot.decisions)) {
+    LATEST_DECISIONS.set(d.incident_id, { state: d.state, priority: d.priority });
   }
 }
 
@@ -762,9 +768,9 @@ function IncidentPin({
         )}
       </group>
       {(hovered || selected) && (
-        <Html position={[p.x, 2.1, p.z]} center style={{ pointerEvents: 'none' }}>
+        <OpsHtml position={[p.x, 2.1, p.z]} center style={{ pointerEvents: 'none' }}>
           <EntityChip label={label} meta={resolved ? 'RESOLVED' : LIFECYCLE_STAGES[stage].toUpperCase()} theme={theme} emphasis={selected} />
-        </Html>
+        </OpsHtml>
       )}
     </>
   );
@@ -823,7 +829,7 @@ function ClusterMarker({
           toneMapped={false}
         />
       </mesh>
-      <Html position={[0, 2.0, 0]} center>
+      <OpsHtml position={[0, 2.0, 0]} center>
         <button
           onClick={(e) => {
             e.stopPropagation();
@@ -837,7 +843,7 @@ function ClusterMarker({
         >
           {count} incidents ▸
         </button>
-      </Html>
+      </OpsHtml>
     </group>
   );
 }
@@ -926,7 +932,6 @@ export function OpsScene({ snapshot }: { snapshot: OpsSnapshot }) {
       )}
 
       <IsoRig />
-      <StateCapture />
 
       <Terrain scene={scene} openCounts={openCounts} />
       <Roads scene={scene} />

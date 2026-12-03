@@ -1,9 +1,9 @@
 /**
  * Bottom-center minimap (D.7): SVG TACMAP viewBox "-17 -17 34 34" — street
  * polylines, zone pads (click = focus, heat-colored when heatOn), unit
- * squares, incident dots, assignment edges. Lifts (bottom-32) while replay
- * open so the replay bar fits underneath.
+ * squares, incident dots, assignment edges.
  */
+import { memo } from 'react';
 import type { IncidentRecord, Resource } from '../../types/api';
 import type { OpsSnapshot } from './opsData';
 import {
@@ -16,6 +16,7 @@ import {
 import { useOpsStore } from './opsStore';
 import { PESHAWAR_ROADS, ROAD_WIDTH } from '../../data/peshawarRoads';
 import { ZONE_GEO } from '../../data/peshawarZones';
+import { latestDecisionByIncident } from '../../lib/decisions';
 
 const CLS_SLUG: Record<string, string> = {
   motorway: 'mwd',
@@ -24,6 +25,33 @@ const CLS_SLUG: Record<string, string> = {
   secondary: 'sec',
   tertiary: 'ter',
 };
+
+// Road geometry never changes: precompute the SVG attributes once at module load and
+// memoize the layer so poll-driven re-renders of the minimap skip ~all of it.
+const ROAD_LINES = PESHAWAR_ROADS.map((w) => ({
+  id: w.id,
+  points: w.pts.map(([x, z]) => `${x},${z}`).join(' '),
+  strokeWidth: Math.max(0.06, ROAD_WIDTH[w.cls] * 0.35),
+  className: CLS_SLUG[w.cls],
+}));
+
+const MinimapRoads = memo(function MinimapRoads() {
+  return (
+    <>
+      {ROAD_LINES.map((r) => (
+        <polyline
+          key={r.id}
+          points={r.points}
+          fill="none"
+          stroke="rgba(100,116,139,0.55)"
+          strokeWidth={r.strokeWidth}
+          className={r.className}
+          pointerEvents="none"
+        />
+      ))}
+    </>
+  );
+});
 
 function zoneOpenCounts(incidents: IncidentRecord[]): Record<string, number> {
   const m: Record<string, number> = {};
@@ -47,9 +75,9 @@ export function OpsMinimap({ snapshot }: { snapshot: OpsSnapshot }) {
   const setZoneFocus = useOpsStore((s) => s.setZoneFocus);
   const heatOn = useOpsStore((s) => s.heatOn);
   const focusAt = useOpsStore((s) => s.focusAt);
-  const replayActive = useOpsStore((s) => s.replayT != null);
 
   const open = zoneOpenCounts(snapshot.incidents);
+  const latest = latestDecisionByIncident(snapshot.decisions);
 
   const assignedEdges = snapshot.resources
     .filter((r) => r.assigned_incident_id && r.status !== 'offline')
@@ -58,7 +86,7 @@ export function OpsMinimap({ snapshot }: { snapshot: OpsSnapshot }) {
       if (!inc) return null;
       const u = entityPos(r.lat, r.lon, r.zone, r.resource_id);
       const p = entityPos(inc.lat, inc.lon, inc.zone, inc.incident_id);
-      const d = snapshot.decisions.find((x) => x.incident_id === inc.incident_id);
+      const d = latest.get(inc.incident_id);
       const color = d ? decisionStateMeta(d.state).color : '#f59e0b';
       return { u, p, color, key: r.resource_id };
     })
@@ -66,9 +94,7 @@ export function OpsMinimap({ snapshot }: { snapshot: OpsSnapshot }) {
 
   return (
     <div
-      className={`pointer-events-auto absolute left-1/2 z-20 -translate-x-1/2 ${
-        replayActive ? 'bottom-32' : 'bottom-16'
-      } rounded-lg border border-slate-300/70 bg-white/90 p-1 shadow-lg backdrop-blur dark:border-slate-700 dark:bg-slate-950/85`}
+      className={`pointer-events-auto absolute bottom-16 left-1/2 z-20 -translate-x-1/2 rounded-lg border border-slate-300/70 bg-white/90 p-1 shadow-lg backdrop-blur dark:border-slate-700 dark:bg-slate-950/85`}
       data-testid="ops-minimap"
     >
       <svg viewBox="-17 -17 34 34" className="h-32 w-32" role="img" aria-label="tacmap minimap">
@@ -96,18 +122,8 @@ export function OpsMinimap({ snapshot }: { snapshot: OpsSnapshot }) {
           );
         })}
 
-        {/* street polylines */}
-        {PESHAWAR_ROADS.map((w) => (
-          <polyline
-            key={w.id}
-            points={w.pts.map(([x, z]) => `${x},${z}`).join(' ')}
-            fill="none"
-            stroke="rgba(100,116,139,0.55)"
-            strokeWidth={Math.max(0.06, ROAD_WIDTH[w.cls] * 0.35)}
-            className={CLS_SLUG[w.cls]}
-            pointerEvents="none"
-          />
-        ))}
+        {/* street polylines (static data: built once, never re-rendered) */}
+        <MinimapRoads />
 
         {/* assignment edges */}
         {assignedEdges.map((e) => (
@@ -158,7 +174,7 @@ export function OpsMinimap({ snapshot }: { snapshot: OpsSnapshot }) {
               cx={p.x}
               cy={p.z}
               r={selected ? 0.5 : 0.34}
-              fill={PRIORITY_META[(snapshot.decisions.find((d) => d.incident_id === i.incident_id)?.priority ?? 'MEDIUM')].color}
+              fill={PRIORITY_META[(latest.get(i.incident_id)?.priority ?? 'MEDIUM')].color}
               stroke={selected ? '#00e5ff' : i.lifecycle === 'resolved' ? 'rgba(100,116,139,0.7)' : 'none'}
               strokeWidth={0.12}
               opacity={i.lifecycle === 'resolved' ? 0.55 : 1}
@@ -183,7 +199,7 @@ export function OpsMinimap({ snapshot }: { snapshot: OpsSnapshot }) {
         />
       </svg>
       <div className="px-1 pb-0.5 text-center font-mono text-[7px] uppercase tracking-widest text-slate-400">
-        TACMAP · {replayActive ? 'REPLAY' : heatOn ? 'HEAT' : 'LIVE'}
+        TACMAP · {heatOn ? 'HEAT' : 'LIVE'}
       </div>
     </div>
   );

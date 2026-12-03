@@ -1,7 +1,7 @@
 /**
  * Bottom-left lifecycle stepper (D.7): 6 nodes for the selected / latest open
  * incident; connectors between; first_seen under "Detected", latest under the
- * current stage; cycle-next-open button; hidden while replay open.
+ * current stage; cycle-next-open button.
  */
 import { ChevronRight } from 'lucide-react';
 import type { IncidentRecord } from '../../types/api';
@@ -16,11 +16,8 @@ function fmt(iso: string | null | undefined): string {
 }
 
 export function OpsLifecycleStepper({ snapshot }: { snapshot: OpsSnapshot }) {
-  const replayOpen = useOpsStore((s) => s.replayOpen || s.replayT != null);
   const selection = useOpsStore((s) => s.selection);
   const select = useOpsStore((s) => s.select);
-
-  if (replayOpen) return null;
 
   const selectedInc = selection?.kind === 'incident'
     ? snapshot.incidents.find((i) => i.incident_id === selection.id)

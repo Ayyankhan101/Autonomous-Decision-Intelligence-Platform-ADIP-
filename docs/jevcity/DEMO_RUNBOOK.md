@@ -21,7 +21,7 @@ DoD items 16 (rehearsed ≥2×), 18 (fallback recording), 29 (run with Laya disa
 1. Backend health: `curl -s localhost:8200/api/state` → `running`, `audit_write_failed: false`.
 2. Dashboard loads, header freshness ticker (`upd Ns ago`) advances, no console errors.
 3. KPI strip ticks after start (Open Incidents, Decisions Emitted, Avg Laya Latency sparkline, Fleet Deployed %).
-4. `/api/audit/verify` returns `ok: true` (or green **Verify** button on Audit Chain card after a few decisions).
+4. `/api/audit/verify` returns `ok: true` (or the **Verify chain** button in the Audit Trail tab header after a few decisions: the badge turns green, "CHAIN INTACT").
 5. Laya badge reads `MOCK` (graded) — never demo on an untested mode.
 6. Fresh state: **Stop/Reset** to seed 42/7 if the machine has residual incidents.
 
@@ -61,7 +61,7 @@ DoD items 16 (rehearsed ≥2×), 18 (fallback recording), 29 (run with Laya disa
 ## 5. Fallback recording (DoD 18)
 
 1. Record one complete passing run (screen + audio) after rehearsal 2 passes.
-2. Capture: pre-flight, all 11 graded beats, Verify seal green, final AuditChain verify.
+2. Capture: pre-flight, all 11 graded beats, the Audit Trail "CHAIN INTACT" badge green, and a final Verify chain click.
 3. Store as `demo-fallback.mp4` (not committed; submission media location per course brief).
 4. Live failure during presentation → switch to recording; no on-stage debugging.
 

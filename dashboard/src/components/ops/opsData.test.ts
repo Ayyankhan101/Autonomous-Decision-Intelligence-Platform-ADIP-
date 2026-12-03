@@ -1,13 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { IncidentRecord, Resource } from '../../types/api';
 import {
-  DEMO_SNAPSHOT,
   deriveKpis,
-  INCIDENT_TYPE_LABEL,
   LIFECYCLE_STAGES,
   lifecycleIndex,
   matchesSearch,
-  RESOURCE_TYPE_LABEL,
   entityPos,
 } from './opsData';
 
@@ -84,9 +81,9 @@ describe('deriveKpis', () => {
     const k = deriveKpis(
       [],
       [
-        { decision_id: 'd1', incident_id: 'i', state: 'AUTO_APPROVED', priority: 'HIGH', policy_id: 'p', policy_version: '1', matched_rules: [], signals: {} as never, recommended_resources: [], assigned_resource_ids: [], available_resource_ids: [], reasons: [], decision_time_simulated: '', dry_run: false },
-        { decision_id: 'd2', incident_id: 'i', state: 'HOLD_FOR_HUMAN', priority: 'HIGH', policy_id: 'p', policy_version: '1', matched_rules: [], signals: {} as never, recommended_resources: [], assigned_resource_ids: [], available_resource_ids: [], reasons: [], decision_time_simulated: '', dry_run: false },
-        { decision_id: 'd3', incident_id: 'i', state: 'AUTO_APPROVED', priority: 'HIGH', policy_id: 'p', policy_version: '1', matched_rules: [], signals: {} as never, recommended_resources: [], assigned_resource_ids: [], available_resource_ids: [], reasons: [], decision_time_simulated: '', dry_run: false },
+        { decision_id: 'd1', incident_id: 'i1', state: 'AUTO_APPROVED', priority: 'HIGH', policy_id: 'p', policy_version: '1', matched_rules: [], signals: {} as never, recommended_resources: [], assigned_resource_ids: [], available_resource_ids: [], reasons: [], decision_time_simulated: '', dry_run: false },
+        { decision_id: 'd2', incident_id: 'i2', state: 'HOLD_FOR_HUMAN', priority: 'HIGH', policy_id: 'p', policy_version: '1', matched_rules: [], signals: {} as never, recommended_resources: [], assigned_resource_ids: [], available_resource_ids: [], reasons: [], decision_time_simulated: '', dry_run: false },
+        { decision_id: 'd3', incident_id: 'i3', state: 'AUTO_APPROVED', priority: 'HIGH', policy_id: 'p', policy_version: '1', matched_rules: [], signals: {} as never, recommended_resources: [], assigned_resource_ids: [], available_resource_ids: [], reasons: [], decision_time_simulated: '', dry_run: false },
       ],
       [],
     );
@@ -120,43 +117,6 @@ describe('matchesSearch', () => {
   });
   it('numbers are stringified', () => {
     expect(matchesSearch('42', [41, 421])).toBe(true);
-  });
-});
-
-describe('DEMO_SNAPSHOT referential integrity', () => {
-  const demo = DEMO_SNAPSHOT;
-  it('has the spec shape: 5 incidents / 6 resources / 5 decisions', () => {
-    expect(demo.incidents).toHaveLength(5);
-    expect(demo.resources).toHaveLength(6);
-    expect(demo.decisions).toHaveLength(5);
-  });
-
-  it('every decision references a live incident', () => {
-    const ids = new Set(demo.incidents.map((i) => i.incident_id));
-    for (const d of demo.decisions) expect(ids.has(d.incident_id)).toBe(true);
-  });
-
-  it('incident ids follow INC-000x pattern and are unique', () => {
-    const ids = demo.incidents.map((i) => i.incident_id);
-    for (const id of ids) expect(id).toMatch(/^INC-\d{4}$/);
-    expect(new Set(ids).size).toBe(ids.length);
-  });
-
-  it('busy-assigned resources point at existing incidents', () => {
-    const ids = new Set(demo.incidents.map((i) => i.incident_id));
-    for (const r of demo.resources) {
-      if (r.assigned_incident_id) expect(ids.has(r.assigned_incident_id)).toBe(true);
-    }
-  });
-
-  it('has at least one guardrail hold and at least one AUTO', () => {
-    expect(demo.decisions.some((d) => d.state === 'AUTO_APPROVED')).toBe(true);
-    expect(demo.decisions.some((d) => d.state !== 'AUTO_APPROVED')).toBe(true);
-  });
-
-  it('label maps cover all demo types', () => {
-    for (const i of demo.incidents) expect(INCIDENT_TYPE_LABEL[i.incident_type]).toBeTruthy();
-    for (const r of demo.resources) expect(RESOURCE_TYPE_LABEL[r.type]).toBeTruthy();
   });
 });
 

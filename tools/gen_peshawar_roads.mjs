@@ -1,5 +1,6 @@
 // One-shot generator: raw Overpass json → dashboard/src/data/peshawarRoads.ts
-// Recipe from master-plan §D.4. Run: bun tools/gen_peshawar_roads.mjs <overpass.json> <out.ts>
+// Overpass query + ODbL provenance: see tools/README.md.
+// Run: bun tools/gen_peshawar_roads.mjs <overpass.json> <out.ts>
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const CEN_LON = 71.578, CEN_LAT = 34.008, K = 95, HALF = 16, MIN_D = 16;
@@ -68,12 +69,6 @@ export const ROAD_WIDTH: { [k: string]: number } = ${JSON.stringify(ROAD_WIDTH)}
 export interface RoadWay { id: number; cls: RoadCls; pts: [number, number][] }
 
 export const PESHAWAR_ROADS: RoadWay[] = ${JSON.stringify(ways)};
-
-export const ROAD_EXPORT_META = {
-  source: 'Overpass API way["highway"~"^(motorway|trunk|primary|secondary|tertiary)$"] (33.95,71.45,34.06,71.62)',
-  generated: ${JSON.stringify(new Date().toISOString())},
-  derived_from_notebook_seed: 42,
-};
 `;
 writeFileSync(out, `${hdr}\n\n${body}`);
 const kb = Math.round((hdr.length + body.length) / 1024);

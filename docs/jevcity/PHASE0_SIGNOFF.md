@@ -51,6 +51,7 @@ Legend: ✅ done with evidence · 🟡 partial (evidence exists, JevCity-specifi
 **Gate 1 verdict:** ✅ closable — all 22 rows ✅ (items 12, 18 closed by Phase 3 C5/C6:
 live in-process Laya verified end-to-end + upstream `answer_confidence` verified absent;
 C6 live smoke in CI macos job). Note carried forward: **C4 calibration still measured
-fail** (accuracy 0.5675 < 0.70, ECE 0.3528 > 0.15, n=84) — thresholds frozen per
+fail** (accuracy 0.5674 < 0.70, ECE 0.3196 > 0.15, n=84; latest run
+`evals/results/eval-jevcity-1792519378.json`) — thresholds frozen per
 ERRATA C4, CI reports it as a warning + step summary (never green-washing), closing
 the gap = checkpoint/label alignment work tracked in row 21 + risk table above.

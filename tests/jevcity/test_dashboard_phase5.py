@@ -11,7 +11,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
 from jevcity.api.app import build_engine, create_app
@@ -23,7 +22,6 @@ from jevcity.schemas import (
     WhatIfScenario,
     Zone,
 )
-from tests.jevcity.test_audit_phase4 import FROZEN_ROUTES
 
 _DIST = Path(__file__).resolve().parents[2] / "dashboard" / "dist"
 _SKIP_NO_DIST = pytest.mark.skipif(
@@ -39,15 +37,6 @@ def test_cors_headers_present():
     assert res.status_code == 200
     assert res.headers.get("access-control-allow-origin") in ("*", "http://localhost:5173")
 
-
-def test_frozen_routes_preserved_with_dashboard():
-    app = create_app(build_engine())
-    api_routes = {
-        (sorted(r.methods - {"HEAD", "OPTIONS"})[0], r.path)
-        for r in app.routes
-        if isinstance(r, APIRoute) and r.path.startswith("/api/")
-    }
-    assert api_routes == FROZEN_ROUTES
 
 
 @_SKIP_NO_DIST

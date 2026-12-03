@@ -17,7 +17,8 @@ import type {
   StatePayload,
   AuditEntry,
 } from '../../types/api';
-import { DECISION_STATE_THEME, PRIORITY_COLOR } from '../topology/theme';
+import { DECISION_STATE_THEME, PRIORITY_COLOR } from '../../theme/colors';
+import { currentDecisions } from '../../lib/decisions';
 
 export const LIFECYCLE_STAGES: IncidentLifecycle[] = [
   'detected',
@@ -123,11 +124,13 @@ export function deriveKpis(
   const unitsOnScene = resources.filter(
     (r) => r.status === 'busy' || (r.status === 'assigned' && r.assigned_incident_id),
   ).length;
-  const auto = decisions.filter((d) => d.state === 'AUTO_APPROVED').length;
-  const autoApprovalRate = decisions.length === 0 ? null : auto / decisions.length;
+  // count the CURRENT decision per incident: an override supersedes the original
+  const current = currentDecisions(decisions);
+  const auto = current.filter((d) => d.state === 'AUTO_APPROVED').length;
+  const autoApprovalRate = current.length === 0 ? null : auto / current.length;
 
   const heldIncidentIds = new Set(
-    decisions
+    current
       .filter(
         (d) =>
           d.state === 'HOLD_FOR_HUMAN' ||
@@ -157,13 +160,13 @@ export interface OpsSnapshot {
   auditEntries: AuditEntry[];
 }
 
-// ---- projection (identical math to data/peshawarRoads.ts + topologyStore) ----
+// ---- projection (identical math to data/peshawarRoads.ts) ----
 
 const CEN_LAT = 34.008;
 const CEN_LON = 71.578;
 const SCALE = 95;
 
-/** OpenStreetMap lat/lon → scene xz (matches roads asset + topology layout). */
+/** OpenStreetMap lat/lon → scene xz (matches the roads asset). */
 export function projectLL(lat: number | null | undefined, lon: number | null | undefined): [number, number] {
   if (lat == null || lon == null || Number.isNaN(lat) || Number.isNaN(lon)) return [0, 0];
   return [(lon - CEN_LON) * SCALE, -(lat - CEN_LAT) * SCALE];
@@ -207,115 +210,4 @@ const ZONE_CENTROIDS: Record<string, [number, number]> = {
   south: [33.979, 71.565],
   east: [34.01, 71.64],
   west: [34.015, 71.495],
-};
-
-const T0 = new Date(Date.UTC(2026, 8, 1, 9, 0, 0)).toISOString(); // fixed seed clock
-
-const DEMO_STATE: StatePayload = {
-  // Fixed values — deterministic demo, sim clock frozen at T0 for offline UI.
-  simulated_time: T0,
-  running: false,
-  session_seed: 42,
-  scenario_seed: 7,
-  incident_count: 5,
-  decision_count: 5,
-  open_incident_count: 5,
-  available_resources: {
-    ambulance: 1,
-    fire_truck: 1,
-    police_unit: 1,
-    flood_response_unit: 2,
-    traffic_management_unit: 1,
-  },
-  laya_mode: 'mock',
-  policy_position: 'RESPONSE_TIME',
-};
-
-const DEMO_INCIDENTS: IncidentRecord[] = [
-  ['INC-0001', 'bus crash on University Road', 'accident', 'central', 'active', 4, 34.005, 71.58],
-  ['INC-0002', 'warehouse fire south ring', 'fire', 'south', 'resource_assigned', 2, 33.98, 71.56],
-  ['INC-0003', 'monsoon street flooding', 'flood', 'east', 'active', 2, 34.02, 71.62],
-  ['INC-0004', 'festival crowd', 'traffic_spike', 'west', 'prioritized', 1, 33.996, 71.54],
-  ['INC-0005', 'highway pileup', 'accident', 'north', 'detected', 0, 34.04, 71.6],
-].map((r, i) => {
-  const [id, notes, type, zone, lifecycle, _stage, lat, lon] = r as [
-    string, string, IncidentType, string, string, number, number, number,
-  ];
-  const first = new Date(Date.UTC(2026, 8, 1, 8, 5 + i * 7, 0)).toISOString();
-  return {
-    incident_id: id,
-    incident_type: type,
-    zone: zone as IncidentRecord['zone'],
-    lifecycle: lifecycle as IncidentLifecycle,
-    validation_status: i === 2 ? 'soft_flagged' : 'valid',
-    first_seen_simulated: first,
-    latest_simulated: T0,
-    source_ids: [`src-${i + 1}`, `src-${i + 2}`],
-    report_count: 1 + (i % 3),
-    assigned_resource_ids: [],
-    notes,
-    severity_hint: i === 1 ? 'severe' : 'moderate',
-    lat,
-    lon,
-  };
-});
-
-const DEMO_RESOURCES: Resource[] = [
-  ['RES-001', 'ambulance', 'central', 'busy', 'INC-0001'],
-  ['RES-002', 'fire_truck', 'south', 'busy', 'INC-0002'],
-  ['RES-003', 'police_unit', 'west', 'assigned', 'INC-0004'],
-  ['RES-004', 'flood_response_unit', 'east', 'busy', 'INC-0003'],
-  ['RES-005', 'flood_response_unit', 'east', 'available', null],
-  ['RES-006', 'traffic_management_unit', 'north', 'offline', null],
-].map((r, i) => {
-  const [resource_id, type, zone, status, assigned] = r as [
-    string, ResourceType, string, string, string | null,
-  ];
-  const lon = 71.53 + 0.02 * i;
-  return {
-    resource_id,
-    type,
-    zone: zone as Resource['zone'],
-    status: status as ResourceStatus,
-    assigned_incident_id: assigned,
-    lat: 33.99 + 0.008 * i,
-    lon,
-    eco_score: 60 + i,
-  };
-});
-
-const DEMO_DECISIONS: DecisionRecord[] = (
-  ['AUTO_APPROVED', 'AUTO_APPROVED', 'AUTO_APPROVED', 'HOLD_FOR_HUMAN', 'CONTENTION_ESCALATION'] as DecisionState[]
-).map((state, i) => {
-  const inc = DEMO_INCIDENTS[i];
-  return {
-    decision_id: `DEC-${String(i + 1).padStart(4, '0')}`,
-    incident_id: inc.incident_id,
-    state,
-    priority: (i === 1 ? 'CRITICAL' : i > 2 ? 'HIGH' : 'MEDIUM') as Priority,
-    policy_id: 'city-triage-v1',
-    policy_version: '1.3.0',
-    matched_rules: state === 'AUTO_APPROVED' ? ['R1.priority GREEN', 'R4.auto'] : ['R7.guardrail'],
-    signals: {
-      severity: { status: 'ok', prediction: inc.severity_hint ?? 'moderate', confidence: 0.72 },
-      traffic: { status: 'ok', predicted_congestion_delta: 0.1 * i, confidence: 0.6 },
-      data_quality: { data_quality_score: 0.9, anomaly: false, reasons: [] },
-      situational_anomaly: false,
-    },
-    overall_confidence: 0.62 + 0.03 * i,
-    recommended_resources: [],
-    assigned_resource_ids: [],
-    available_resource_ids: ['RES-005'],
-    reasons: state === 'AUTO_APPROVED' ? ['deterministic guardrail path GREEN'] : ['guardrail hold: needs human'],
-    decision_time_simulated: new Date(Date.UTC(2026, 8, 1, 8, 12 + i * 6, 0)).toISOString(),
-    dry_run: false,
-  } as DecisionRecord;
-});
-
-export const DEMO_SNAPSHOT: OpsSnapshot = {
-  state: DEMO_STATE,
-  incidents: DEMO_INCIDENTS,
-  decisions: DEMO_DECISIONS,
-  resources: DEMO_RESOURCES,
-  auditEntries: [],
 };

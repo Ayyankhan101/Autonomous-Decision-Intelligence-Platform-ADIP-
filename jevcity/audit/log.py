@@ -15,6 +15,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from jevcity.paths import AUDIT_DB
 from jevcity.schemas import AuditEntry, AuditLayaMetadata
 
 GENESIS = "sha256:genesis"
@@ -55,7 +56,7 @@ def payload_hash(payload: str) -> str:
 
 
 class AuditLog:
-    def __init__(self, path: str | Path = "jevcity/audit/audit.db") -> None:
+    def __init__(self, path: str | Path = AUDIT_DB) -> None:
         self.path = str(path)
         if self.path != ":memory:":
             Path(self.path).parent.mkdir(parents=True, exist_ok=True)
@@ -68,6 +69,17 @@ class AuditLog:
     def _load_counter(self) -> int:
         row = self._conn.execute("SELECT COUNT(*) FROM audit_log").fetchone()
         return int(row[0])
+
+    def max_decision_seq(self, prefix: str = "dec-") -> int:
+        """Highest numeric suffix among audited decision ids with this prefix
+        (0 when none). Lets a restarted engine continue numbering instead of
+        reissuing ids that already appear in the durable chain."""
+        row = self._conn.execute(
+            "SELECT MAX(CAST(SUBSTR(decision_id, ?) AS INTEGER)) "
+            "FROM audit_log WHERE decision_id LIKE ?",
+            (len(prefix) + 1, prefix + "%"),
+        ).fetchone()
+        return int(row[0] or 0)
 
     @property
     def last_hash(self) -> str:

@@ -9,6 +9,7 @@ import os
 import secrets
 import threading
 import time
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
@@ -19,7 +20,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from jevcity.audit.log import AuditLog
-from jevcity.decision_engine.engine import JevCityEngine
+from jevcity.decision_engine.engine import AuditWriteError, JevCityEngine
 from jevcity.decision_engine.laya_adapter.adapter import LayaAdapter
 from jevcity.decision_engine.policy_position import weights_for
 from jevcity.feeds import FeedManager, GdacsFeed, ReliefWebFeed, SeismicFeed, WeatherFeed
@@ -66,6 +67,7 @@ from jevcity.schemas import (
     WhatIfRequest,
     WhatIfResult,
 )
+from jevcity.paths import AUDIT_DB, VISION_IMAGES
 from jevcity.simulation.replay import load_recording, stream
 from jevcity.simulation.seeds import SeedConfig
 from jevcity.simulation.state import SimulationState
@@ -88,7 +90,7 @@ def build_engine(
         # JevCityEngine's own default (engine.py: audit or AuditLog()). Env opt-in
         # for a custom location; tests pin ":memory:" via the conftest autouse
         # fixture so runs stay isolated and repo-clean.
-        audit_path = os.environ.get("JEVCITY_AUDIT_PATH", "jevcity/audit/audit.db")
+        audit_path = os.environ.get("JEVCITY_AUDIT_PATH", str(AUDIT_DB))
     if feed_mode is FeedMode.LIVE:
         simulation = SimulationState(
             SeedConfig(session_seed, scenario_seed),
@@ -147,7 +149,20 @@ class _RateLimiter:
 
 def create_app(engine: JevCityEngine | None = None) -> FastAPI:
     engine = engine or build_engine()
-    app = FastAPI(title="JevCity Command Center API", version="0.1.0")
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        # Live feeds run on a daemon thread tied to the app lifecycle: started on
+        # startup, joined and its httpx client closed on shutdown. Mock mode: no-op.
+        if feed_manager is not None:
+            feed_manager.start()
+        try:
+            yield
+        finally:
+            if feed_manager is not None:
+                feed_manager.close()
+
+    app = FastAPI(title="JevCity Command Center API", version="0.1.0", lifespan=lifespan)
     app.add_middleware(
         CORSMiddleware,
         # allow_credentials=False: auth is a bearer header, not cookies; "*"
@@ -195,7 +210,7 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
     SANDBOX_STORE_MAX = 50
     sandbox_store: dict[str, WhatIfResult] = {}
     vision_analyzer = VisionAnalyzer(mode=VisionMode.MOCK)
-    image_store = ImageStore(Path("datasets/vision/images"))
+    image_store = ImageStore(VISION_IMAGES)
 
     feed_mode = FeedMode(os.environ.get("JEVCITY_FEED_MODE", "mock"))
     feed_manager: FeedManager | None = None
@@ -232,7 +247,7 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
             decision_count=len(engine.decisions),
             open_incident_count=sum(
                 1
-                for i in sim.incidents.values()
+                for i in list(sim.incidents.values())  # snapshot: feed thread may insert
                 if i.lifecycle.value not in ("resolved",)
             ),
             available_resources=sim.pool.counts_available_by_type(),
@@ -426,6 +441,8 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
             raise HTTPException(404, str(exc).strip("'\"")) from exc
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
+        except AuditWriteError as exc:
+            raise HTTPException(503, str(exc)) from exc
         assert record.override is not None
         return OverrideApplyResponse(
             decision_id=record.decision_id, override=record.override
@@ -521,7 +538,7 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
                 advisories = list(getattr(relief, "advisories", []))
         return FeedsResponse(
             mode=feed_mode,
-            running=feed_manager is not None,
+            running=feed_manager is not None and feed_manager.running,
             feeds=statuses,
             weather=weather,
             advisories=advisories,
@@ -582,7 +599,10 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
             image_store.get_bytes(req.image_id) or b"",
             image_path=image_store.path(req.image_id),
         )
-        attachment = engine.attach_image(incident_id, facts)
+        try:
+            attachment = engine.attach_image(incident_id, facts)
+        except AuditWriteError as exc:
+            raise HTTPException(503, str(exc)) from exc
         return VisionAttachResponse(incident_id=incident_id, vision=attachment)
 
     @app.post("/api/vision/mode", response_model=VisionModeResponse)

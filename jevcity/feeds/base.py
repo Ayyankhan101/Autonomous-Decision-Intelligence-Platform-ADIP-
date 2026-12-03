@@ -119,11 +119,21 @@ class FeedManager:
         )
         self._thread.start()
 
+    @property
+    def running(self) -> bool:
+        """True only while the daemon thread is alive (not merely constructed)."""
+        return self._thread is not None and self._thread.is_alive()
+
     def stop(self) -> None:
         self._stop.set()
         if self._thread is not None:
             self._thread.join(timeout=5.0)
             self._thread = None
+
+    def close(self) -> None:
+        """Stop the daemon and release the HTTP client (app shutdown)."""
+        self.stop()
+        self._client.close()
 
     def poll_once(self) -> tuple[int, int]:
         """Run one cycle synchronously. Returns (events_ingested, feed_errors)."""

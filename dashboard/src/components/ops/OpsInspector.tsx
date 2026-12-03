@@ -10,6 +10,7 @@ import type { IncidentRecord, Resource } from '../../types/api';
 import type { OpsSnapshot } from './opsData';
 import {
   decisionStateMeta,
+  entityPos,
   INCIDENT_TYPE_LABEL,
   LIFECYCLE_STAGES,
   lifecycleIndex,
@@ -17,6 +18,7 @@ import {
   RESOURCE_STATUS_META,
   RESOURCE_TYPE_LABEL,
 } from './opsData';
+import { latestDecisionByIncident } from '../../lib/decisions';
 import { useOpsStore } from './opsStore';
 import { Chip, KVRow, OpsCard, ProgressBar } from './opsUi';
 import type { Tone } from './opsTheme';
@@ -25,11 +27,6 @@ function fmtClock(iso: string | null | undefined): string {
   if (!iso) return '—';
   const t = Date.parse(iso);
   return Number.isNaN(t) ? String(iso) : new Date(t).toISOString().slice(11, 19);
-}
-
-function projXZ(lat: number | null | undefined, lon: number | null | undefined): [number, number] {
-  if (lat == null || lon == null) return [0, 0];
-  return [(lon - 71.578) * 95, -(lat - 34.008) * 95];
 }
 
 function Header({
@@ -114,9 +111,9 @@ function IncidentInspector({
   const zoneFocus = useOpsStore((s) => s.zoneFocus);
   const setZoneFocus = useOpsStore((s) => s.setZoneFocus);
 
-  const latest = decisions.find((d) => d.incident_id === inc.incident_id);
+  const latest = latestDecisionByIncident(decisions).get(inc.incident_id);
   const stage = lifecycleIndex(inc.lifecycle);
-  const [x, z] = projXZ(inc.lat, inc.lon);
+  const { x, z } = entityPos(inc.lat, inc.lon, inc.zone, inc.incident_id); // same placement as the scene
   const overridesAllowed =
     !!latest && (latest.state === 'HOLD_FOR_HUMAN' || latest.state === 'CONTENTION_ESCALATION');
 
@@ -205,7 +202,7 @@ function ResourceInspector({
   const assignedInc = res.assigned_incident_id
     ? incidents.find((i) => i.incident_id === res.assigned_incident_id)
     : null;
-  const [x, z] = projXZ(res.lat, res.lon);
+  const { x, z } = entityPos(res.lat, res.lon, res.zone, res.resource_id); // mock units have no lat/lon
 
   return (
     <>
