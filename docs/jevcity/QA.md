@@ -149,14 +149,25 @@ Each fix below has a regression test that fails without it:
   `hash_resources`, `pick_mode`) with their tests, an unused one-caller wrapper, and the
   cwd-relative `serving/audit.db` defaults (callers always passed a path).
 
-Measured: 401 PR-tier tests pass; the 7 real-checkpoint tests (`-m "model or laya_live"`,
+Known limits left as they are:
+
+- The engine assumes one process and one worker; the lock is in-process.
+- Read (GET) routes do not take the lock, so a poll during a What-If run can briefly see sandbox
+  state.
+- In LIVE Laya mode one decision can hold the lock for up to about 20 s (two 10 s attempts),
+  blocking other writes. Mock mode is unaffected.
+- Chunked request bodies bypass the body-size cap (see `USER_GUIDE.md`).
+- A cross-origin browser's CORS preflight is rejected by the auth guard when `ADIP_API_TOKEN` is
+  set. The bundled dashboard is same-origin and sends no token.
+
+Measured: 403 PR-tier tests pass; the 7 real-checkpoint tests (`-m "model or laya_live"`,
 including live end-to-end determinism) pass. Line+branch coverage of the backend packages is 94%
 overall, 97% excluding `vision/analyzer.py` (the live vision-model path, 41%) and
 `serving/loadtest.py` (a benchmarking CLI, 0%).
 
 Verification of the cleanup pass (measured):
 
-- Backend: all PR-tier tests pass (`pytest -m 'not model'`, 401 after the backend review pass), `ruff` clean.
+- Backend: all PR-tier tests pass (`pytest -m 'not model'`, 403 after the backend review pass), `ruff` clean.
 - Dashboard: `tsc`, 37 unit tests, lint and production build pass.
 - Browser (Playwright, headless Chromium against the built dashboard served by the API):
   21/21 checks pass. They cover tab loads, City Ops zoom (buttons, and wheel zoom reaching the
