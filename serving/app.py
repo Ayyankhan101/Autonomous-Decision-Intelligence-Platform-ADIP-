@@ -12,8 +12,6 @@ Run: uv run uvicorn serving.app:app --port 8100   (add --extra vision for live v
 from __future__ import annotations
 
 import json
-import os
-import secrets
 import threading
 import uuid
 from datetime import datetime, timezone
@@ -23,6 +21,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
+from adip.auth import bearer_ok
 from adip.questions import PAYLOAD_VERSION
 from vision.analyzer import VisionAnalyzer
 from vision.schema import UploadRequest, UploadResponse
@@ -51,20 +50,10 @@ _METRICS_LOCK = threading.Lock()
 
 
 def _authorized(request: Request) -> bool:
-    """Bearer auth, opt-in via ADIP_API_TOKEN.
-
-    Unset token = open dev mode (documented in serving/README). A set token is
-    compared in constant time; /healthz and /metrics stay open for probes and
-    scrapers, /decide and audit replay do not.
-    """
-    token = os.environ.get("ADIP_API_TOKEN", "")
-    if not token:
-        return True
-    header = request.headers.get("authorization", "")
-    scheme, _, value = header.partition(" ")
-    if scheme.lower() != "bearer":
-        return False
-    return secrets.compare_digest(value, token)
+    """Bearer auth, opt-in via ADIP_API_TOKEN (see adip/auth.py). Unset token = open
+    dev mode (documented in serving/README); /healthz and /metrics stay open for
+    probes and scrapers, /decide and audit replay do not."""
+    return bearer_ok(request.headers.get("authorization", ""))
 
 
 @app.middleware("http")

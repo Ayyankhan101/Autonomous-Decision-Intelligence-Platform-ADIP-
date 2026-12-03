@@ -110,16 +110,9 @@ class LayaAdapter:
         key = self._cache_key(state_hash, questions_hash)
 
         if self.force_status is not None:
-            return NormalizedLayaResponse.failed(
-                self.force_status,
-                runtime=self.runtime,
-                checkpoint=CHECKPOINT,
-                router_model=ROUTER_MODEL,
-                device=DEVICE,
-                state_hash=state_hash,
-                questions_hash=questions_hash,
-                error_code=f"forced_{self.force_status.value}",
-                latency_ms=self.latency_ms,
+            return self._failed(
+                self.force_status, state_hash, questions_hash,
+                f"forced_{self.force_status.value}", self.latency_ms,
             )
 
         if self.mode == LayaMode.LIVE:
@@ -141,6 +134,27 @@ class LayaAdapter:
 
     # --- internals ----------------------------------------------------
 
+    def _failed(
+        self,
+        status: LayaStatus,
+        state_hash: str,
+        questions_hash: str,
+        error_code: str,
+        latency_ms: float,
+    ) -> NormalizedLayaResponse:
+        """Fail-closed response: no advisory content, only why and which request."""
+        return NormalizedLayaResponse.failed(
+            status,
+            runtime=self.runtime,
+            checkpoint=CHECKPOINT,
+            router_model=ROUTER_MODEL,
+            device=DEVICE,
+            state_hash=state_hash,
+            questions_hash=questions_hash,
+            error_code=error_code,
+            latency_ms=latency_ms,
+        )
+
     def _live_ask(
         self,
         request: LayaRequest,
@@ -150,55 +164,26 @@ class LayaAdapter:
     ) -> NormalizedLayaResponse:
         """LIVE path: breaker → retries → thread-timeout predict → to_raw → normalize."""
         if not self._breaker_allows():
-            return NormalizedLayaResponse.failed(
-                LayaStatus.UNAVAILABLE,
-                runtime=self.runtime,
-                checkpoint=CHECKPOINT,
-                router_model=ROUTER_MODEL,
-                device=DEVICE,
-                state_hash=state_hash,
-                questions_hash=questions_hash,
-                error_code="circuit_open",
-                latency_ms=0.0,
+            return self._failed(
+                LayaStatus.UNAVAILABLE, state_hash, questions_hash, "circuit_open", 0.0
             )
         result, latency_ms, error = self._live_attempts(state)
         self._breaker_record(transport_ok=error is None)
         if error is not None:
             if isinstance(error, TimeoutError):
-                return NormalizedLayaResponse.failed(
-                    LayaStatus.TIMEOUT,
-                    runtime=self.runtime,
-                    checkpoint=CHECKPOINT,
-                    router_model=ROUTER_MODEL,
-                    device=DEVICE,
-                    state_hash=state_hash,
-                    questions_hash=questions_hash,
-                    error_code="live_timeout",
-                    latency_ms=self.live_timeout_s * 1000.0,
+                return self._failed(
+                    LayaStatus.TIMEOUT, state_hash, questions_hash,
+                    "live_timeout", self.live_timeout_s * 1000.0,
                 )
-            return NormalizedLayaResponse.failed(
-                LayaStatus.UNAVAILABLE,
-                runtime=self.runtime,
-                checkpoint=CHECKPOINT,
-                router_model=ROUTER_MODEL,
-                device=DEVICE,
-                state_hash=state_hash,
-                questions_hash=questions_hash,
-                error_code=f"live_error:{type(error).__name__}",
-                latency_ms=0.0,
+            return self._failed(
+                LayaStatus.UNAVAILABLE, state_hash, questions_hash,
+                f"live_error:{type(error).__name__}", 0.0,
             )
         raw = to_raw(result)
         if raw is None:
-            return NormalizedLayaResponse.failed(
-                LayaStatus.INVALID_RESPONSE,
-                runtime=self.runtime,
-                checkpoint=CHECKPOINT,
-                router_model=ROUTER_MODEL,
-                device=DEVICE,
-                state_hash=state_hash,
-                questions_hash=questions_hash,
-                error_code="raw_extract_failed",
-                latency_ms=latency_ms,
+            return self._failed(
+                LayaStatus.INVALID_RESPONSE, state_hash, questions_hash,
+                "raw_extract_failed", latency_ms,
             )
         return normalize(
             request,

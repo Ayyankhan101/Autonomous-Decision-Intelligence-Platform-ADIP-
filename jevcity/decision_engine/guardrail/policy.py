@@ -194,6 +194,10 @@ def decide(ctx: DecisionContext) -> DecisionRecord:
         and ctx.incident.zone in UNDERSERVED_ZONES
     ):
         raised = equity_step_up(priority)
+        if raised == Priority.CRITICAL and (count < 2 or ctx.anomaly.data_quality_anomaly):
+            # Invariants 5 and 2 still bind: equity cannot mint a CRITICAL without two
+            # signals, nor undo the data-quality downgrade applied above
+            raised = priority
         if raised != priority:
             priority = raised
             rules.append(R_EQUITY)

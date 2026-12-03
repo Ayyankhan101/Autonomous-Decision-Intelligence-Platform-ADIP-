@@ -3,6 +3,7 @@ Laya advisory → guardrail → audit. Live path persists; What-If path never do
 from __future__ import annotations
 
 import copy
+import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 
@@ -55,6 +56,10 @@ class AuditWriteError(RuntimeError):
     """An operator action could not be audited, so it was not applied (fail closed)."""
 
 
+class SupersededDecisionError(RuntimeError):
+    """The decision an operator acted on is no longer the incident's current one."""
+
+
 class JevCityEngine:
     def __init__(
         self,
@@ -89,6 +94,10 @@ class JevCityEngine:
         # reissues dec-000001 (ambiguous audit lookups / override references)
         self._counter = self.audit.max_decision_seq()
         self._sandbox_counter = 0
+        # The engine, resource pool and id counters are shared mutable state, and the API
+        # runs handlers on a thread pool while the feed daemon appends events. Every
+        # mutating operation holds this lock (see `serialized` in api/app.py).
+        self.lock = threading.RLock()
 
     @contextmanager
     def sandbox_scope(self) -> Iterator[None]:
@@ -394,6 +403,15 @@ class JevCityEngine:
         original = self.decisions.get(req.decision_id)
         if original is None:
             raise KeyError(f"unknown decision {req.decision_id}")
+        # Lost-update guard: an override builds its record from `original`, so applying it
+        # to a decision that was already superseded (a later override or re-optimisation)
+        # would silently discard that newer state.
+        current = self._latest_decision(original.incident_id)
+        if current is not None and current.decision_id != original.decision_id:
+            raise SupersededDecisionError(
+                f"decision {original.decision_id} was superseded by {current.decision_id}; "
+                "reload and override the current decision"
+            )
         if req.override_type == OverrideType.CHANGE_PRIORITY and req.new_priority is None:
             raise ValueError("CHANGE_PRIORITY requires new_priority")
         # new_priority is meaningful only for CHANGE_PRIORITY: a stray value on any
@@ -689,12 +707,22 @@ class JevCityEngine:
 
     # --- helpers ---------------------------------------------------------
 
-    def clear_validations(self) -> None:
-        """Forget every stored validation (simulation reset/pause). Both views —
-        the public by-event map and the internal by-incident index — are cleared
-        together so they can never drift apart."""
+    def reset_session(self) -> None:
+        """Forget all per-session state after the simulation was started or reset.
+
+        The audit log and the decision-id counter are deliberately kept: both are
+        monotonic, so ids never repeat across sessions in the durable chain."""
+        self.adapter = LayaAdapter(mode=self.adapter.mode)
+        self.trust = TrustRegistry()
+        self.decisions.clear()
+        self.decision_history.clear()
+        self._latest_by_incident.clear()
+        self._latest_cached_len = 0
+        # both validation views are cleared together so they can never drift apart
         self.validation_by_event.clear()
         self._validation_by_incident.clear()
+        self.audit_write_failed = False
+        self._processed = 0
 
     def _validation_for(
         self, incident_id: str, reports: list[EventEnvelope]

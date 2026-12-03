@@ -20,7 +20,7 @@ from jevcity.ingestion.trust import TrustRegistry
 from jevcity.ingestion.validate import validate_raw
 from jevcity.models.ml_data import load_dataset
 from jevcity.simulation import bad_data as bad_data_mod
-from jevcity.simulation.bad_data import InjectionMode, apply_bad_data, pick_mode
+from jevcity.simulation.bad_data import InjectionMode, apply_bad_data
 from jevcity.simulation.clock import EPOCH, SimClock
 from jevcity.simulation.event_gen import EventGenerator
 from jevcity.simulation.replay import load_recording, stream
@@ -56,7 +56,6 @@ from jevcity.decision_engine.laya_adapter.adapter import (
     suggested_needs_human_review,
     suggested_priority,
 )
-from jevcity.decision_engine.laya_adapter.state_builder import hash_resources
 
 NOW = datetime(2026, 9, 27, 10, 0, tzinfo=UTC)
 
@@ -170,8 +169,6 @@ def test_apply_bad_data_covers_every_mode_and_rejects_unknown():
 
     with pytest.raises(ValueError, match="unknown injection mode"):
         apply_bad_data({}, "not-a-mode")
-
-    assert isinstance(pick_mode(random.Random(0)), InjectionMode)
 
 
 # --- resource pool --------------------------------------------------------
@@ -368,14 +365,6 @@ def test_adapter_runtime_label_and_answer_helpers_on_wrong_answer_types():
         answers={"recommended_resource_type": NoulAnswer(noul=1.0, answer_confidence=0.5)},
     )
     assert recommended_resource_type(wrong_res) is None
-
-
-def test_hash_resources_is_order_sensitive_and_deterministic(engine):
-    resources = engine.simulation.pool.all()
-    first = hash_resources(resources)
-    assert first == hash_resources(resources)
-    assert first.startswith("sha256:")
-    assert hash_resources(list(reversed(resources))) != first
 
 
 def test_live_thread_path_propagates_agent_error(monkeypatch):

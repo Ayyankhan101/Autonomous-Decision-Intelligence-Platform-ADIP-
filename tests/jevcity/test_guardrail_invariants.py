@@ -20,6 +20,7 @@ from jevcity.schemas import (
     LayaStatus,
     ModelStatus,
     NormalizedLayaResponse,
+    PolicyPosition,
     Priority,
     ValidationResult,
     ValidationStatus,
@@ -213,6 +214,46 @@ def test_inv5_two_signals_allow_critical():
         )
     )
     assert record.priority == Priority.CRITICAL
+
+
+def test_equity_cannot_mint_critical_without_two_signals():
+    """EQUITY lifts underserved zones one step, but Invariant 5 still binds."""
+    ctx = _ctx(
+        severity=FixedSeverity("HIGH", 0.95),
+        traffic=FixedTraffic(0.2, 0.9),  # not crossed
+        anomaly=_ok_anomaly(),
+    )
+    ctx.policy_position = PolicyPosition.EQUITY  # the test incident is in NORTH (underserved)
+    record = decide(ctx)
+    assert record.priority == Priority.HIGH
+    assert "R-EQUITY-UNSERVED-01" not in record.matched_rules
+
+
+def test_equity_does_not_undo_the_data_quality_downgrade():
+    """Invariant 2 sets CRITICAL -> HIGH on a data-quality anomaly; the EQUITY step-up must not
+    raise it straight back, even with two supporting signals."""
+    ctx = _ctx(
+        severity=FixedSeverity("CRITICAL", 0.9),
+        traffic=FixedTraffic(0.9, 0.9),
+        anomaly=_ok_anomaly(score=0.6, dq_anomaly=True, reasons=["contradictory_reports"]),
+    )
+    ctx.policy_position = PolicyPosition.EQUITY
+    record = decide(ctx)
+    assert record.priority == Priority.HIGH
+    assert record.state == DecisionState.HOLD_FOR_HUMAN
+    assert "R-EQUITY-UNSERVED-01" not in record.matched_rules
+
+
+def test_equity_may_raise_to_critical_with_two_signals():
+    ctx = _ctx(
+        severity=FixedSeverity("HIGH", 0.95),
+        traffic=FixedTraffic(0.9, 0.9),  # crossed
+        anomaly=_ok_anomaly(situational=True),  # second independent signal
+    )
+    ctx.policy_position = PolicyPosition.EQUITY
+    record = decide(ctx)
+    assert record.priority == Priority.CRITICAL
+    assert "R-EQUITY-UNSERVED-01" in record.matched_rules
 
 
 # --- Invariant 9/10: Laya cannot bypass or force CRITICAL ------------

@@ -42,7 +42,7 @@ not the model (`LAYA_MODEL_CARD.md` measured-below-gate).
 | `R-LAYA-MODEL-DEGRADED-01` | Laya status not ok but policy operating → `MODEL_DEGRADED` state marker |
 | `R-CONTENTION-ESCALATE-01` | required resources unavailable → `CONTENTION_ESCALATION` (no fake success) |
 | `R-TRUST-DOWNWEIGHT-01` | mean stream veracity < 0.7 (enhancement 1 trust scoring) → priority stepped down one level; flagged fake sources named in the reason |
-| `R-EQUITY-UNSERVED-01` | E2 position = EQUITY and incident zone is underserved → priority raised one step (step-up recorded as the matched rule) |
+| `R-EQUITY-UNSERVED-01` | E2 position = EQUITY and incident zone is underserved → priority raised one step (step-up recorded as the matched rule). Invariant 5 still binds: the step-up never produces CRITICAL unless two independent model signals support it (`test_equity_cannot_mint_critical_without_two_signals`) |
 | `R-ECO-ELECTRIC-FIRST-01` | E2 position = ECO → allocation picks the candidate with the highest `eco_score` (electric-first) |
 | `R-AUTO-APPROVE-01` | all gates pass → `AUTO_APPROVED` (source `laya_proposed` iff Laya matched, else `policy_finalized`) |
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 
-from jevcity.schemas import AnomalyOutput, EventEnvelope, LayaState, ModelOutput, Resource
+from jevcity.schemas import AnomalyOutput, EventEnvelope, LayaState, ModelOutput
 
 MAX_FREE_TEXT = 64
 
@@ -58,9 +58,3 @@ def hash_state(state: LayaState) -> str:
     payload = json.dumps(state.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
     return "sha256:" + hashlib.sha256(payload.encode()).hexdigest()
 
-
-def hash_resources(resources: list[Resource]) -> str:
-    payload = json.dumps(
-        [r.model_dump(mode="json") for r in resources], sort_keys=True, separators=(",", ":")
-    )
-    return "sha256:" + hashlib.sha256(payload.encode()).hexdigest()

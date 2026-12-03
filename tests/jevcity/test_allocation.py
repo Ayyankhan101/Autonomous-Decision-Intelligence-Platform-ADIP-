@@ -3,10 +3,8 @@ from __future__ import annotations
 from jevcity.decision_engine.guardrail.allocate import (
     FALLBACK_RESOURCE,
     allocate_for_incident,
-    order_queue,
 )
 from jevcity.schemas import (
-    DecisionRecord,
     IncidentType,
     Priority,
     ResourceType,
@@ -68,23 +66,6 @@ def test_contention_escalation_state_not_false_success(engine):
     assert record.state.value == "CONTENTION_ESCALATION"
     assert "R-CONTENTION-ESCALATE-01" in record.matched_rules
     assert record.assigned_resource_ids == []  # no fake success
-
-
-def test_greedy_order_priority_confidence_waiting():
-    def rec(pid, conf, t):
-        return DecisionRecord.model_construct(
-            decision_id=pid,
-            priority=Priority.CRITICAL if conf == 0.9 else Priority.MEDIUM,
-            overall_confidence=conf,
-            decision_time_simulated=t,
-        )
-
-    a = rec("a", 0.9, datetime(2026, 9, 27, 10, 0, tzinfo=UTC))
-    b = rec("b", 0.9, datetime(2026, 9, 27, 9, 0, tzinfo=UTC))
-    c = rec("c", 0.5, datetime(2026, 9, 27, 8, 0, tzinfo=UTC))
-    ordered = order_queue([a, b, c])
-    # equal priority+confidence → earlier wait first; higher confidence first
-    assert [r.decision_id for r in ordered] == ["b", "a", "c"]
 
 
 def test_fallback_resource_map_covers_all_incident_types():

@@ -65,6 +65,56 @@ def test_decision_ids_do_not_repeat_after_restart(tmp_path):
     reopened.close()
 
 
+def test_failed_append_does_not_burn_an_entry_id(tmp_path):
+    """A failed append must not consume an id: otherwise ids gain a gap and, after a
+    restart (counter reloaded from the row count), the next append collides with an
+    existing primary key and the log can never be appended to again."""
+    import pytest
+
+    path = tmp_path / "audit.db"
+    log = AuditLog(path)
+    log.append(actor="a", action="X")
+    with pytest.raises(Exception):  # noqa: B017 - any failure while building the entry
+        log.append(actor="a", action="X", timestamp="not-a-datetime")  # type: ignore[arg-type]
+    ok = log.append(actor="a", action="X")
+    assert ok.entry_id == "aud-000002"  # dense: the failed attempt took no id
+    log.close()
+
+    reopened = AuditLog(path)
+    try:
+        assert reopened.append(actor="a", action="X").entry_id == "aud-000003"
+        assert reopened.validate_chain()
+    finally:
+        reopened.close()
+
+
+def test_log_with_an_existing_id_gap_stays_appendable(tmp_path):
+    """Logs written before failed appends stopped burning ids may already have a gap
+    (count != highest id); reopening must continue after the highest id, not count+1."""
+    import sqlite3
+
+    path = tmp_path / "audit.db"
+    log = AuditLog(path)
+    log.append(actor="a", action="X")
+    log.append(actor="a", action="X")
+    log.close()
+
+    # hand-make a gap the way the old bug did: aud-000003 is missing, aud-000004 exists
+    conn = sqlite3.connect(path)
+    row = conn.execute("SELECT * FROM audit_log ORDER BY rowid DESC LIMIT 1").fetchone()
+    conn.execute(
+        "INSERT INTO audit_log VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", ("aud-000004", *row[1:])
+    )
+    conn.commit()
+    conn.close()
+
+    reopened = AuditLog(path)  # COUNT(*) is 3, highest id is 4
+    try:
+        assert reopened.append(actor="a", action="X").entry_id == "aud-000005"
+    finally:
+        reopened.close()
+
+
 def test_chain_survives_reopen(tmp_path):
     db = tmp_path / "chain.db"
     eng = build_engine(audit_path=str(db))

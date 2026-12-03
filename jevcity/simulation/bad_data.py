@@ -3,7 +3,6 @@ defects can violate the frozen schema — ingestion then hard-rejects them (Inva
 from __future__ import annotations
 
 import copy
-import random
 from typing import Any
 
 from jevcity.schemas import InjectionMode
@@ -37,7 +36,3 @@ def apply_bad_data(raw_event: dict[str, Any], mode: InjectionMode) -> dict[str, 
     hints["is_synthetic"] = True
     hints["injection_mode"] = mode.value
     return out
-
-
-def pick_mode(rng: random.Random) -> InjectionMode:
-    return rng.choice(list(InjectionMode))

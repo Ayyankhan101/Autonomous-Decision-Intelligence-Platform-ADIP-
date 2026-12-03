@@ -9,7 +9,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from jevcity.schemas import (
-    DecisionRecord,
     IncidentType,
     PolicyPosition,
     Priority,
@@ -17,7 +16,6 @@ from jevcity.schemas import (
 )
 from jevcity.simulation.resource_pool import ResourcePool
 
-_PRIORITY_RANK = {Priority.CRITICAL: 3, Priority.HIGH: 2, Priority.MEDIUM: 1, Priority.LOW: 0}
 
 FALLBACK_RESOURCE: dict[IncidentType, list[ResourceType]] = {
     IncidentType.ACCIDENT: [ResourceType.AMBULANCE, ResourceType.POLICE_UNIT],
@@ -33,19 +31,6 @@ class AllocationResult:
     available_ids: list[str] = field(default_factory=list)
     contention: bool = False
     requested_types: list[ResourceType] = field(default_factory=list)
-
-
-def order_queue(decisions: list[DecisionRecord]) -> list[DecisionRecord]:
-    """Greedy order: priority desc, overall confidence desc, waiting time desc
-    (earliest decision first among equals)."""
-    return sorted(
-        decisions,
-        key=lambda d: (
-            -_PRIORITY_RANK[d.priority],
-            -(d.overall_confidence or 0.0),
-            d.decision_time_simulated,
-        ),
-    )
 
 
 def allocate_for_incident(
