@@ -9,7 +9,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type RefObject } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Html, Line, ContactShadows } from '@react-three/drei';
+import { Html, Line, ContactShadows, RoundedBox } from '@react-three/drei';
 import { PESHAWAR_ROADS, ROAD_WIDTH, type RoadCls } from '../../data/peshawarRoads';
 import { ZONE_GEO } from '../../data/peshawarZones';
 import type { DecisionState, IncidentRecord, Resource } from '../../types/api';
@@ -254,6 +254,9 @@ const GEO_LON = 71.578;
 const ZONE_TINT: Record<string, string> = {
   central: '#22d3ee', north: '#3b82f6', south: '#22c55e', east: '#f59e0b', west: '#818cf8',
 };
+const BUILDING_TINT: Record<string, string> = {
+  central: '#c4cfdb', north: '#afbdcc', south: '#b9c8d2', east: '#c8c1b5', west: '#b2bfd1',
+};
 
 function zoneXZ([lat, lon]: [number, number]): [number, number] {
   return [(lon - GEO_LON) * GEO_SCALE, -(lat - GEO_LAT) * GEO_SCALE];
@@ -280,12 +283,14 @@ function distanceToSegmentSq(px: number, pz: number, ax: number, az: number, bx:
 }
 
 interface CityLot { x: number; z: number; w: number; d: number; h: number; zone: string }
+interface CityPlan { lots: CityLot[]; parks: Array<{ x: number; z: number }> }
 
 /** City massing is seeded from the real zone footprints and leaves mapped OSM
  * street corridors clear. Operational entities still come only from the snapshot. */
-function makeCityLots(): CityLot[] {
+function makeCityPlan(): CityPlan {
   const zones = ZONE_GEO.map((zone) => ({ ...zone, polygonXZ: zone.polygon.map(zoneXZ) }));
   const lots: CityLot[] = [];
+  const parks: CityPlan['parks'] = [];
   for (let z = -11.8; z <= 11.8; z += 0.9) {
     for (let x = -12.2; x <= 12.2; x += 0.96) {
       const zone = zones.find((candidate) => pointInPolygon(x, z, candidate.polygonXZ));
@@ -306,6 +311,10 @@ function makeCityLots(): CityLot[] {
       }
       if (nearRoad) continue;
       const r = seed / 0xffffffff;
+      if (seed % 47 === 0) {
+        parks.push({ x: bx, z: bz });
+        continue;
+      }
       const centralScale = zone.id === 'central' ? 1.35 : 1;
       lots.push({
         x: bx, z: bz,
@@ -315,11 +324,12 @@ function makeCityLots(): CityLot[] {
       });
     }
   }
-  return lots;
+  return { lots, parks };
 }
 
 function UrbanFabric({ scene }: { scene: (typeof THEMES)['dark']['scene'] }) {
-  const lots = useMemo(() => makeCityLots(), []);
+  const plan = useMemo(() => makeCityPlan(), []);
+  const { lots, parks } = plan;
   const windows = useMemo(() => lots.flatMap((lot) => {
     const floors = Math.max(1, Math.floor(lot.h / 0.36));
     return Array.from({ length: floors }, (_, floor) => {
@@ -336,7 +346,7 @@ function UrbanFabric({ scene }: { scene: (typeof THEMES)['dark']['scene'] }) {
   const rooftops = useRef<THREE.InstancedMesh>(null);
   const footprints = useRef<THREE.InstancedMesh>(null);
   const facadeWindows = useRef<THREE.InstancedMesh>(null);
-  const colors = useMemo(() => new Map(Object.entries(ZONE_TINT).map(([zone, tint]) => [zone, new THREE.Color(tint)])), []);
+  const colors = useMemo(() => new Map(Object.entries(BUILDING_TINT).map(([zone, tint]) => [zone, new THREE.Color(tint)])), []);
 
   useLayoutEffect(() => {
     const body = buildings.current;
@@ -383,6 +393,7 @@ function UrbanFabric({ scene }: { scene: (typeof THEMES)['dark']['scene'] }) {
   if (!lots.length) return null;
   return (
     <>
+      {parks.map((park, index) => <PocketPark key={`park-${index}`} x={park.x} z={park.z} scene={scene} />)}
       <instancedMesh ref={footprints} args={[undefined, undefined, lots.length]} receiveShadow>
         <boxGeometry args={[1, 1, 1]} /><meshStandardMaterial color="#1a2b40" roughness={0.92} />
       </instancedMesh>
@@ -399,6 +410,84 @@ function UrbanFabric({ scene }: { scene: (typeof THEMES)['dark']['scene'] }) {
       </instancedMesh>
     </>
   );
+}
+
+function PocketPark({ x, z, scene }: { x: number; z: number; scene: (typeof THEMES)['dark']['scene'] }) {
+  return (
+    <group position={[x, 0, z]}>
+      <mesh position={[0, -0.075, 0]} receiveShadow>
+        <boxGeometry args={[0.82, 0.06, 0.82]} />
+        <meshStandardMaterial color={scene.tree} roughness={0.95} />
+      </mesh>
+      {[-0.2, 0.2].map((offset) => <group key={offset} position={[offset, 0, offset * -0.65]}>
+        <mesh position={[0, 0.16, 0]}>
+          <cylinderGeometry args={[0.035, 0.045, 0.32, 6]} />
+          <meshStandardMaterial color={scene.trunk} roughness={1} />
+        </mesh>
+        <mesh position={[0, 0.39, 0]}>
+          <coneGeometry args={[0.19, 0.42, 7]} />
+          <meshStandardMaterial color={scene.tree} roughness={0.9} />
+        </mesh>
+      </group>)}
+    </group>
+  );
+}
+
+function Streetlights() {
+  const positions = useMemo(() => {
+    const points: Array<{ x: number; z: number }> = [];
+    const eligibleRoads = new Set<RoadCls>(['trunk', 'primary', 'secondary']);
+    for (const way of PESHAWAR_ROADS) {
+      if (!eligibleRoads.has(way.cls)) continue;
+      for (let i = 2; i < way.pts.length - 1; i += 12) {
+        const [x, z] = way.pts[i];
+        const [ax, az] = way.pts[i - 1];
+        const [bx, bz] = way.pts[i + 1];
+        const dx = bx - ax;
+        const dz = bz - az;
+        const length = Math.hypot(dx, dz) || 1;
+        const side = (i % 2 ? 1 : -1) * 0.76;
+        const px = x - (dz / length) * side;
+        const pz = z + (dx / length) * side;
+        if (Math.abs(px) < 13 && Math.abs(pz) < 13) points.push({ x: px, z: pz });
+      }
+    }
+    return points;
+  }, []);
+  const poles = useRef<THREE.InstancedMesh>(null);
+  const arms = useRef<THREE.InstancedMesh>(null);
+  const lamps = useRef<THREE.InstancedMesh>(null);
+  useLayoutEffect(() => {
+    if (!poles.current || !arms.current || !lamps.current) return;
+    const matrix = new THREE.Matrix4();
+    const position = new THREE.Vector3();
+    const scale = new THREE.Vector3(1, 1, 1);
+    const quaternion = new THREE.Quaternion();
+    positions.forEach(({ x, z }, index) => {
+      position.set(x, 0.36, z);
+      matrix.compose(position, quaternion, scale);
+      poles.current?.setMatrixAt(index, matrix);
+      position.set(x + 0.07, 0.72, z);
+      arms.current?.setMatrixAt(index, matrix.compose(position, quaternion, scale));
+      position.set(x + 0.15, 0.71, z);
+      lamps.current?.setMatrixAt(index, matrix.compose(position, quaternion, scale));
+    });
+    poles.current.instanceMatrix.needsUpdate = true;
+    arms.current.instanceMatrix.needsUpdate = true;
+    lamps.current.instanceMatrix.needsUpdate = true;
+  }, [positions]);
+  if (!positions.length) return null;
+  return <>
+    <instancedMesh ref={poles} args={[undefined, undefined, positions.length]}>
+      <cylinderGeometry args={[0.018, 0.026, 0.72, 5]} /><meshStandardMaterial color="#687b8c" metalness={0.35} roughness={0.65} />
+    </instancedMesh>
+    <instancedMesh ref={arms} args={[undefined, undefined, positions.length]}>
+      <boxGeometry args={[0.16, 0.025, 0.025]} /><meshStandardMaterial color="#687b8c" metalness={0.35} roughness={0.65} />
+    </instancedMesh>
+    <instancedMesh ref={lamps} args={[undefined, undefined, positions.length]}>
+      <boxGeometry args={[0.09, 0.04, 0.06]} /><meshStandardMaterial color="#d4c994" emissive="#d4c994" emissiveIntensity={0.55} roughness={0.4} />
+    </instancedMesh>
+  </>;
 }
 
 function DistrictPad({
@@ -452,21 +541,41 @@ function DistrictPad({
 function mixDistrictHeat(openCount: number, scene: (typeof THEMES)['dark']['scene']): string {
   const t = Math.min(1, openCount / 4);
   const rose = '#f43f5e';
-  const from = scene.district === '#101a2e' ? '#101a2e' : '#f1f4fb';
-  return mixHex(from, rose, t);
+  return mixHex(scene.district, rose, t);
 }
 
 function Terrain({ scene, openCounts, availableByZone }: { scene: (typeof THEMES)['dark']['scene']; openCounts: Record<string, number>; availableByZone: Record<string, number> }) {
   const zoneFocus = useOpsStore((s) => s.zoneFocus);
   const showZones = useOpsStore((s) => s.layers.zones);
   const showBuildings = useOpsStore((s) => s.layers.buildings);
+  const ground = useMemo(() => {
+    const geometry = new THREE.PlaneGeometry(34, 34, 40, 40);
+    geometry.rotateX(-Math.PI / 2);
+    const position = geometry.attributes.position as THREE.BufferAttribute;
+    const colors = new Float32Array(position.count * 3);
+    const base = new THREE.Color(scene.ground);
+    const highlight = new THREE.Color('#34485f');
+    const color = new THREE.Color();
+    for (let i = 0; i < position.count; i++) {
+      const x = position.getX(i);
+      const z = position.getZ(i);
+      const relief = Math.sin(x * 0.24 + Math.sin(z * 0.12)) * 0.018 + Math.cos(z * 0.31) * 0.012;
+      position.setY(i, relief);
+      const texture = (Math.sin(x * 0.47) * Math.cos(z * 0.39) + 1) * 0.025;
+      color.lerpColors(base, highlight, texture);
+      color.toArray(colors, i * 3);
+    }
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geometry.computeVertexNormals();
+    return geometry;
+  }, [scene.ground]);
   return (
     <>
-      <mesh position={[0, -0.16, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[34, 34]} />
-        <meshStandardMaterial color={scene.ground} roughness={1} />
+      <mesh geometry={ground} position={[0, -0.16, 0]} receiveShadow>
+        <meshStandardMaterial vertexColors roughness={0.96} metalness={0.015} />
       </mesh>
       {showBuildings && <UrbanFabric scene={scene} />}
+      <Streetlights />
       {showZones && ZONES.map((z) => (
         <DistrictPad
           key={z}
@@ -483,14 +592,40 @@ function Terrain({ scene, openCounts, availableByZone }: { scene: (typeof THEMES
 
 // ---------------------------------------------------------------- entities
 
+function EmergencyLightBar({ active, reducedMotion, opacity }: { active: boolean; reducedMotion: boolean; opacity: number }) {
+  const red = useRef<THREE.MeshStandardMaterial>(null);
+  const blue = useRef<THREE.MeshStandardMaterial>(null);
+  useFrame((state) => {
+    const alternating = !reducedMotion && Math.sin(state.clock.elapsedTime * 7) > 0;
+    if (red.current) red.current.emissiveIntensity = active ? (reducedMotion ? 0.85 : alternating ? 1.8 : 0.2) : 0.12;
+    if (blue.current) blue.current.emissiveIntensity = active ? (reducedMotion ? 0.85 : alternating ? 0.2 : 1.8) : 0.12;
+  });
+  return (
+    <group position={[0, 0.86, 0.14]}>
+      <mesh position={[-0.09, 0, 0]}>
+        <boxGeometry args={[0.13, 0.07, 0.1]} />
+        <meshStandardMaterial ref={red} color="#ef4444" emissive="#ef4444" emissiveIntensity={active ? 0.9 : 0.3} transparent opacity={opacity} />
+      </mesh>
+      <mesh position={[0.09, 0, 0]}>
+        <boxGeometry args={[0.13, 0.07, 0.1]} />
+        <meshStandardMaterial ref={blue} color="#3b82f6" emissive="#3b82f6" emissiveIntensity={active ? 0.9 : 0.3} transparent opacity={opacity} />
+      </mesh>
+    </group>
+  );
+}
+
 function UnitBody({
   type,
   beacon,
   opacity = 1,
+  active,
+  reducedMotion,
 }: {
   type: Resource['type'];
   beacon: string;
   opacity?: number;
+  active: boolean;
+  reducedMotion: boolean;
 }) {
   const mat = (color: string, roughness = 0.5, metalness = 0) => (
     <meshStandardMaterial
@@ -512,37 +647,48 @@ function UnitBody({
         </mesh>
       )))}
       {type === 'ambulance' && <>
-        <mesh position={[0, 0.43, -0.01]} castShadow><boxGeometry args={[0.56, 0.46, 0.9]} />{mat('#e8edf1', 0.42)}</mesh>
-        <mesh position={[0, 0.67, 0.22]}><boxGeometry args={[0.5, 0.36, 0.42]} />{mat('#f1f5f9', 0.38)}</mesh>
+        <RoundedBox args={[0.56, 0.46, 0.9]} radius={0.055} smoothness={2} position={[0, 0.43, -0.01]} castShadow>{mat('#e8edf1', 0.42)}</RoundedBox>
+        <RoundedBox args={[0.5, 0.36, 0.42]} radius={0.045} smoothness={2} position={[0, 0.67, 0.22]}>{mat('#f1f5f9', 0.38)}</RoundedBox>
         <mesh position={[0, 0.68, 0.437]}><boxGeometry args={[0.38, 0.2, 0.018]} />{mat('#10283b', 0.2, 0.2)}</mesh>
-        <mesh position={[0, 0.46, 0.19]}><boxGeometry args={[0.59, 0.09, 0.14]} />{mat('#dc3e4d')}</mesh>
-        <mesh position={[0, 0.88, -0.06]}><boxGeometry args={[0.3, 0.07, 0.11]} />{mat(beacon)}</mesh>
+        {[-1, 1].map((side) => <group key={side}>
+          <mesh position={[side * 0.286, 0.68, 0.2]}><boxGeometry args={[0.018, 0.16, 0.24]} />{mat('#183348', 0.24, 0.2)}</mesh>
+          <mesh position={[side * 0.286, 0.46, 0.05]}><boxGeometry args={[0.02, 0.075, 0.62]} />{mat('#d7424c')}</mesh>
+        </group>)}
       </>}
       {type === 'fire_truck' && <>
-        <mesh position={[0, 0.43, -0.05]} castShadow><boxGeometry args={[0.59, 0.45, 0.98]} />{mat('#d63d35', 0.46)}</mesh>
-        <mesh position={[0, 0.67, 0.35]}><boxGeometry args={[0.51, 0.35, 0.39]} />{mat('#ef5146', 0.4)}</mesh>
+        <RoundedBox args={[0.59, 0.45, 0.98]} radius={0.055} smoothness={2} position={[0, 0.43, -0.05]} castShadow>{mat('#d63d35', 0.46)}</RoundedBox>
+        <RoundedBox args={[0.51, 0.35, 0.39]} radius={0.05} smoothness={2} position={[0, 0.67, 0.35]}>{mat('#ef5146', 0.4)}</RoundedBox>
         <mesh position={[0, 0.67, 0.55]}><boxGeometry args={[0.38, 0.2, 0.02]} />{mat('#173047', 0.2)}</mesh>
         <mesh position={[0, 0.72, -0.08]}><boxGeometry args={[0.2, 0.1, 0.7]} />{mat('#bdc7ce', 0.35, 0.45)}</mesh>
         <mesh position={[0, 0.91, -0.08]}><boxGeometry args={[0.06, 0.08, 0.72]} />{mat('#d6dfe5', 0.35, 0.5)}</mesh>
+        {[-1, 1].map((side) => <group key={side}>
+          <mesh position={[side * 0.3, 0.66, 0.34]}><boxGeometry args={[0.018, 0.2, 0.22]} />{mat('#173047', 0.22, 0.2)}</mesh>
+          {[-0.37, -0.08].map((z) => <mesh key={z} position={[side * 0.3, 0.4, z]}><boxGeometry args={[0.02, 0.16, 0.2]} />{mat('#a92f2b', 0.62)}</mesh>)}
+        </group>)}
       </>}
       {type === 'police_unit' && <>
-        <mesh position={[0, 0.4, -0.02]} castShadow><boxGeometry args={[0.56, 0.34, 0.85]} />{mat('#172c48', 0.35, 0.25)}</mesh>
-        <mesh position={[0, 0.61, 0.07]}><boxGeometry args={[0.45, 0.25, 0.43]} />{mat('#0e1d30', 0.25, 0.2)}</mesh>
-        <mesh position={[0, 0.73, -0.02]}><boxGeometry args={[0.34, 0.07, 0.12]} />{mat(beacon)}</mesh>
-        <mesh position={[0, 0.42, 0.23]}><boxGeometry args={[0.58, 0.07, 0.1]} />{mat('#38bdf8', 0.4, 0.25)}</mesh>
+        <RoundedBox args={[0.56, 0.34, 0.85]} radius={0.07} smoothness={2} position={[0, 0.4, -0.02]} castShadow>{mat('#172c48', 0.35, 0.25)}</RoundedBox>
+        <RoundedBox args={[0.45, 0.25, 0.43]} radius={0.06} smoothness={2} position={[0, 0.61, 0.07]}>{mat('#0e1d30', 0.25, 0.2)}</RoundedBox>
+        {[-1, 1].map((side) => <group key={side}>
+          <mesh position={[side * 0.285, 0.62, 0.1]}><boxGeometry args={[0.018, 0.13, 0.2]} />{mat('#24445e', 0.23, 0.2)}</mesh>
+          <mesh position={[side * 0.29, 0.4, 0.02]}><boxGeometry args={[0.02, 0.14, 0.36]} />{mat('#e2e8ef', 0.45)}</mesh>
+        </group>)}
       </>}
       {type === 'flood_response_unit' && <>
-        <mesh position={[0, 0.41, -0.03]} castShadow><boxGeometry args={[0.62, 0.4, 0.94]} />{mat('#147e91', 0.5)}</mesh>
-        <mesh position={[0, 0.65, 0.23]}><boxGeometry args={[0.5, 0.35, 0.43]} />{mat('#159bb1', 0.4)}</mesh>
+        <RoundedBox args={[0.62, 0.4, 0.94]} radius={0.065} smoothness={2} position={[0, 0.41, -0.03]} castShadow>{mat('#147e91', 0.5)}</RoundedBox>
+        <RoundedBox args={[0.5, 0.35, 0.43]} radius={0.055} smoothness={2} position={[0, 0.65, 0.23]}>{mat('#159bb1', 0.4)}</RoundedBox>
         <mesh position={[0, 0.65, 0.45]}><boxGeometry args={[0.38, 0.19, 0.02]} />{mat('#132b3e', 0.2)}</mesh>
         <mesh position={[0, 0.83, -0.08]}><boxGeometry args={[0.35, 0.07, 0.2]} />{mat('#f0b547', 0.4)}</mesh>
+        {[-1, 1].map((side) => <mesh key={side} position={[side * 0.316, 0.64, 0.2]}><boxGeometry args={[0.018, 0.15, 0.22]} />{mat('#17384b', 0.25, 0.15)}</mesh>)}
       </>}
       {type === 'traffic_management_unit' && <>
-        <mesh position={[0, 0.41, -0.02]} castShadow><boxGeometry args={[0.58, 0.42, 0.91]} />{mat('#d88924', 0.55)}</mesh>
-        <mesh position={[0, 0.64, 0.22]}><boxGeometry args={[0.48, 0.33, 0.42]} />{mat('#e9a331', 0.45)}</mesh>
+        <RoundedBox args={[0.58, 0.42, 0.91]} radius={0.06} smoothness={2} position={[0, 0.41, -0.02]} castShadow>{mat('#d88924', 0.55)}</RoundedBox>
+        <RoundedBox args={[0.48, 0.33, 0.42]} radius={0.05} smoothness={2} position={[0, 0.64, 0.22]}>{mat('#e9a331', 0.45)}</RoundedBox>
         <mesh position={[0, 0.64, 0.43]}><boxGeometry args={[0.37, 0.18, 0.02]} />{mat('#152b3c', 0.2)}</mesh>
         <mesh position={[0, 0.86, -0.04]}><boxGeometry args={[0.34, 0.08, 0.13]} />{mat('#f5c04d')}</mesh>
+        {[-1, 1].map((side) => <mesh key={side} position={[side * 0.29, 0.65, 0.2]}><boxGeometry args={[0.018, 0.15, 0.22]} />{mat('#213949', 0.23, 0.2)}</mesh>)}
       </>}
+      <EmergencyLightBar active={active} reducedMotion={reducedMotion} opacity={opacity} />
       {/* status beacon */}
       <mesh position={[0, 0.96, 0]}>
         <boxGeometry args={[0.18, 0.08, 0.12]} />
@@ -692,7 +838,13 @@ function UnitVehicle({
           document.body.style.cursor = 'auto';
         }}
       >
-        <UnitBody type={res.type} beacon={res.status === 'offline' ? '#475569' : meta.color} opacity={dim} />
+        <UnitBody
+          type={res.type}
+          beacon={res.status === 'offline' ? '#475569' : meta.color}
+          opacity={dim}
+          active={res.status === 'assigned' || res.status === 'busy'}
+          reducedMotion={reducedMotion}
+        />
         <mesh position={[0, 0.05, 0]}>
           <circleGeometry args={[0.5, 20]} />
           <meshBasicMaterial color={meta.color} transparent opacity={0.16 * dim} />
@@ -1008,14 +1160,14 @@ export function OpsScene({ snapshot }: { snapshot: OpsSnapshot }) {
   return (
     <>
       <color attach="background" args={[scene.background]} />
-      <fog attach="fog" args={[scene.fog, 60, 160]} />
-      <ambientLight intensity={themeName === 'dark' ? 0.5 : 0.9} color={scene.ambient} />
+      <fog attach="fog" args={[scene.fog, 32, 78]} />
+      <ambientLight intensity={themeName === 'dark' ? 0.88 : 0.9} color={scene.ambient} />
       <hemisphereLight
-        args={[scene.ambient, scene.ground, themeName === 'dark' ? 0.35 : 0.6]}
+        args={[scene.ambient, scene.ground, themeName === 'dark' ? 0.62 : 0.6]}
       />
       <directionalLight
         position={[18, 26, 14]}
-        intensity={themeName === 'dark' ? 0.7 : 1.15}
+        intensity={themeName === 'dark' ? 1.35 : 1.15}
         color={scene.sun}
         castShadow
         shadow-camera-left={-26}
@@ -1025,7 +1177,7 @@ export function OpsScene({ snapshot }: { snapshot: OpsSnapshot }) {
         shadow-mapSize={[1024, 1024]}
       />
       {themeName === 'dark' && (
-        <pointLight position={[8, 12, 8]} color={scene.accent} intensity={45} distance={42} decay={2} />
+        <pointLight position={[8, 12, 8]} color={scene.accent} intensity={18} distance={36} decay={2} />
       )}
 
       <IsoRig />
