@@ -1,6 +1,7 @@
 import { Suspense, lazy, useState, useMemo } from 'react';
 import { useDashboardData } from './hooks/useDashboardData';
-import { Header, type DashboardTab } from './components/Header';
+import { Header } from './components/Header';
+import { AppSidebar, type DashboardTab } from './components/AppSidebar';
 import { KpiStrip } from './components/KpiStrip';
 import { ContextStrip } from './components/ContextStrip';
 import { MapLayer } from './components/MapLayer';
@@ -10,7 +11,7 @@ import { PolicySandbox } from './components/PolicySandbox';
 import { OverrideModal } from './components/OverrideModal';
 import { AuditTrail } from './components/AuditTrail';
 import { WhatIfSandbox } from './components/WhatIfSandbox';
-import { AlertTriangle, ShieldAlert, WifiOff } from 'lucide-react';
+import { AlertTriangle, Brain, ShieldAlert, WifiOff } from 'lucide-react';
 import { api } from './services/api';
 import { currentDecisions } from './lib/decisions';
 
@@ -42,6 +43,8 @@ export function App() {
   } = useDashboardData(1500);
 
   const [activeTab, setActiveTab] = useState<DashboardTab>('command');
+  const [sidebarPinned, setSidebarPinned] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [isOverrideModalOpen, setIsOverrideModalOpen] = useState(false);
   const [playPauseError, setPlayPauseError] = useState<string | null>(null);
 
@@ -83,17 +86,26 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-indigo-500 selection:text-white">
+    <div className="app-frame min-h-screen bg-slate-950 text-slate-100 font-sans selection:bg-blue-500 selection:text-white">
+      <AppSidebar
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        pinned={sidebarPinned}
+        onTogglePinned={() => setSidebarPinned((value) => !value)}
+        mobileOpen={mobileNavOpen}
+        onCloseMobile={() => setMobileNavOpen(false)}
+      />
+      <div className="app-content">
       {/* Top Command Center Header */}
       <Header
         state={state}
         isConnected={isConnected}
         isRefreshing={isRefreshing}
         activeTab={activeTab}
-        setActiveTab={setActiveTab}
         onRefresh={refresh}
         onTogglePlayPause={handleTogglePlayPause}
         lastUpdatedAt={lastUpdatedAt}
+        onMenuClick={() => setMobileNavOpen(true)}
       />
 
       {/* Connectivity Alert Banner */}
@@ -157,7 +169,7 @@ export function App() {
       )}
 
       {/* Main Content Area */}
-      <main className="flex-1 p-4 md:p-6 2xl:px-10 w-full space-y-4">
+      <main className="app-main flex-1 p-4 md:p-6 2xl:px-10 w-full space-y-4">
         {activeTab === 'command' && (
           <div className="space-y-4">
             {/* Live KPI strip — real telemetry from the polled feed */}
@@ -180,7 +192,34 @@ export function App() {
               selectedIncidentId={selectedIncidentId}
               onSelectIncident={(id) => setSelectedIncidentId(id)}
               newIncidentIds={newIds.incidents}
+              hasSnapshot={state !== null}
             />
+
+            <section className="surface-panel decision-activity">
+              <div className="panel-heading">
+                <div className="panel-title"><span className="panel-icon blue"><Brain size={17} /></span><div><h3>AI Decision Activity</h3><p>Recent decisions from the live decision record</p></div></div>
+                <span className="panel-count">{decisions.length} records</span>
+              </div>
+              {decisions.length === 0 ? (
+                <div className="decision-empty"><Brain size={22} /><strong>{state ? 'No decisions recorded yet' : 'Waiting for operational data'}</strong><span>{state ? 'AI-generated decisions will appear here as incidents are processed.' : 'Decision records will appear here when the backend snapshot arrives.'}</span></div>
+              ) : (
+                <div className="decision-list">
+                  {[...decisions].reverse().slice(0, 6).map((decision) => {
+                    const statusLabel = decision.state === 'HOLD_FOR_HUMAN' ? 'REVIEW' : decision.state === 'CONTENTION_ESCALATION' ? 'ESCALATE' : decision.state === 'AUTO_APPROVED' ? 'AUTO_DECIDE' : decision.state.replaceAll('_', ' ');
+                    const assigned = decision.assigned_resource_ids.map((id) => resources.find((resource) => resource.resource_id === id)?.resource_id ?? id);
+                    return <details className="decision-details" key={decision.decision_id}>
+                      <summary className="decision-row" onClick={() => setSelectedIncidentId(decision.incident_id)}>
+                        <span className={`decision-state ${decision.state === 'AUTO_APPROVED' ? 'auto' : decision.state === 'HOLD_FOR_HUMAN' ? 'review' : decision.state === 'CONTENTION_ESCALATION' ? 'escalated' : ''}`}>{statusLabel}</span>
+                        <span className="decision-main"><strong>{decision.incident_id}</strong><small>{decision.priority} priority · {decision.recommended_resources.length ? decision.recommended_resources.map((resource) => resource.replaceAll('_', ' ')).join(', ') : 'No resource recommendation'}</small></span>
+                        {decision.overall_confidence != null && <span className="decision-confidence">{Math.round(decision.overall_confidence * 100)}% confidence</span>}
+                        <time>{new Date(decision.decision_time_simulated).toLocaleTimeString('en-GB', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit' })} UTC</time>
+                      </summary>
+                      <div className="decision-expanded"><span>Decision: {decision.decision_id}</span><span>Assigned: {assigned.length ? assigned.join(', ') : 'N/A'}</span><span>Review state: {statusLabel}</span></div>
+                    </details>;
+                  })}
+                </div>
+              )}
+            </section>
 
             {/* Bottom: Split Pane (Incident Inspection on left, Simulation Controls on right) */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -189,6 +228,7 @@ export function App() {
                   incident={selectedIncident}
                   decision={selectedDecision}
                   resources={resources}
+                  auditEntries={auditEntries}
                   onOpenOverrideModal={() => setIsOverrideModalOpen(true)}
                 />
               </div>
@@ -276,6 +316,7 @@ export function App() {
         )}
         <span className="ml-auto">JevCity Command Center</span>
       </footer>
+      </div>
     </div>
   );
 }

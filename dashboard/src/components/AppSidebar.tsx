@@ -1,0 +1,70 @@
+import { useState } from 'react';
+import type React from 'react';
+import { Activity, Boxes, GitBranch, LayoutDashboard, Pin, PinOff, ShieldCheck, X } from 'lucide-react';
+
+export type DashboardTab = 'command' | 'whatif' | 'audit' | 'cityops';
+
+interface AppSidebarProps {
+  activeTab: DashboardTab;
+  setActiveTab: (tab: DashboardTab) => void;
+  pinned: boolean;
+  onTogglePinned: () => void;
+  mobileOpen: boolean;
+  onCloseMobile: () => void;
+}
+
+const NAV_ITEMS: { id: DashboardTab; label: string; description: string; icon: typeof LayoutDashboard }[] = [
+  { id: 'command', label: 'Command Center', description: 'City overview', icon: LayoutDashboard },
+  { id: 'cityops', label: 'City Operations', description: 'Operational city view', icon: Boxes },
+  { id: 'whatif', label: 'What-If Simulator', description: 'Scenario planning', icon: GitBranch },
+  { id: 'audit', label: 'Audit & Verification', description: 'Decision records', icon: ShieldCheck },
+];
+
+export const AppSidebar: React.FC<AppSidebarProps> = ({ activeTab, setActiveTab, pinned, onTogglePinned, mobileOpen, onCloseMobile }) => {
+  const [pointerInside, setPointerInside] = useState(false);
+  const expanded = pinned || pointerInside || mobileOpen;
+
+  const handleMouseEnter = () => {
+    if (window.matchMedia('(min-width: 901px)').matches) setPointerInside(true);
+  };
+  const handleFocus = () => setPointerInside(true);
+  const handleBlur: React.FocusEventHandler<HTMLElement> = (event) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null) && !pinned) setPointerInside(false);
+  };
+
+  return (
+    <>
+      {mobileOpen && <button className="sidebar-scrim" type="button" onClick={onCloseMobile} aria-label="Close navigation" />}
+      <aside
+        className={`app-sidebar ${expanded ? 'is-expanded' : ''} ${pinned ? 'is-pinned' : ''} ${mobileOpen ? 'mobile-open' : ''}`}
+        onMouseEnter={handleMouseEnter}
+        onMouseLeave={() => setPointerInside(false)}
+        onFocusCapture={handleFocus}
+        onBlurCapture={handleBlur}
+      >
+        <div className="sidebar-brand">
+          <div className="brand-mark"><Activity size={20} /></div>
+          {expanded && <div className="brand-copy"><strong>JevCity</strong><span>Autonomous Decision Intelligence Platform</span></div>}
+          <button className="sidebar-mobile-close" type="button" onClick={onCloseMobile} aria-label="Close navigation"><X size={18} /></button>
+        </div>
+        {expanded && <div className="nav-section-label">WORKSPACE</div>}
+        <nav className="sidebar-nav" aria-label="Main navigation">
+          {NAV_ITEMS.map(({ id, label, description, icon: Icon }) => (
+            <button key={id} type="button" className={`nav-item ${activeTab === id ? 'active' : ''}`} onClick={() => { setActiveTab(id); onCloseMobile(); }} aria-current={activeTab === id ? 'page' : undefined} title={expanded ? undefined : label}>
+              <Icon size={19} strokeWidth={1.8} />
+              {expanded && <span className="nav-copy"><strong>{label}</strong><small>{description}</small></span>}
+              {!expanded && <span className="nav-tooltip">{label}</span>}
+            </button>
+          ))}
+        </nav>
+        <div className="sidebar-bottom">
+          {expanded && <div className="platform-badge"><span className="platform-dot" /><div><strong>ADIP platform</strong><small>Operations workspace</small></div></div>}
+          <button className="collapse-button" type="button" onClick={onTogglePinned} aria-label={pinned ? 'Unpin sidebar' : 'Pin sidebar open'} aria-pressed={pinned} title={pinned ? 'Unpin sidebar' : 'Pin sidebar open'}>
+            {pinned ? <PinOff size={17} /> : <Pin size={17} />}
+            {expanded && <span>{pinned ? 'Unpin sidebar' : 'Pin sidebar open'}</span>}
+          </button>
+        </div>
+      </aside>
+    </>
+  );
+};
