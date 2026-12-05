@@ -11,6 +11,7 @@ import { SimulationControls } from './components/SimulationControls';
 import { PolicySandbox } from './components/PolicySandbox';
 import { OverrideModal } from './components/OverrideModal';
 import { AuditTrail } from './components/AuditTrail';
+import { GovernanceCenter } from './components/GovernanceCenter';
 import { WhatIfSandbox } from './components/WhatIfSandbox';
 import { AlertTriangle, Brain, ChevronDown, PanelRightClose, PanelRightOpen, ShieldAlert, WifiOff } from 'lucide-react';
 import { api } from './services/api';
@@ -351,6 +352,21 @@ function DashboardApp() {
           <>
             <AuditTrail entries={auditEntries} newIds={newIds} />
           </>
+        )}
+
+        {activeTab === 'governance' && (
+          <GovernanceCenter
+            incidents={incidents}
+            decisions={decisions}
+            resources={resources}
+            auditEntries={auditEntries}
+            selectedIncidentId={selectedIncidentId}
+            onSelectIncident={setSelectedIncidentId}
+            onOpenOverride={(incidentId) => {
+              setSelectedIncidentId(incidentId);
+              setIsOverrideModalOpen(true);
+            }}
+          />
         )}
 
         {activeTab === 'cityops' && (

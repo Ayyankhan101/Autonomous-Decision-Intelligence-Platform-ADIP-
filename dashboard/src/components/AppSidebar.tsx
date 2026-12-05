@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type React from 'react';
 import { Activity, Boxes, GitBranch, LayoutDashboard, Pin, PinOff, ShieldCheck, X } from 'lucide-react';
 
-export type DashboardTab = 'command' | 'whatif' | 'audit' | 'cityops';
+export type DashboardTab = 'command' | 'whatif' | 'audit' | 'cityops' | 'governance';
 
 interface AppSidebarProps {
   activeTab: DashboardTab;
@@ -18,6 +18,7 @@ const NAV_ITEMS: { id: DashboardTab; label: string; description: string; icon: t
   { id: 'cityops', label: 'City Operations', description: 'Operational city view', icon: Boxes },
   { id: 'whatif', label: 'What-If Simulator', description: 'Scenario planning', icon: GitBranch },
   { id: 'audit', label: 'Audit & Verification', description: 'Decision records', icon: ShieldCheck },
+  { id: 'governance', label: 'Governance & Assurance', description: 'Decision evidence and oversight', icon: ShieldCheck },
 ];
 
 export const AppSidebar: React.FC<AppSidebarProps> = ({ activeTab, setActiveTab, pinned, onTogglePinned, mobileOpen, onCloseMobile }) => {

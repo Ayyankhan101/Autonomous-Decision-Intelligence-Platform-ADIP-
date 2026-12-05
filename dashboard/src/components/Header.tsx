@@ -20,6 +20,7 @@ const PAGE: Record<DashboardTab, { title: string; description: string }> = {
   cityops: { title: 'City Operations', description: 'Explore the operational city view and manage active response activity.' },
   whatif: { title: 'What-If Simulator', description: 'Test response scenarios against the current operational state.' },
   audit: { title: 'Audit & Verification', description: 'Review decision history and verify the append-only audit record.' },
+  governance: { title: 'AI Governance & Assurance', description: 'Inspect decision evidence, oversight signals and audit integrity.' },
 };
 
 export const Header: React.FC<HeaderProps> = ({ state, isConnected, isRefreshing, activeTab, onRefresh, onTogglePlayPause, lastUpdatedAt, onMenuClick }) => {
