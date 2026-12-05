@@ -1,4 +1,4 @@
-import { Fragment, Suspense, lazy, useState, useMemo } from 'react';
+import { Fragment, Suspense, lazy, useState, useMemo, useEffect, useRef } from 'react';
 import { useDashboardData } from './hooks/useDashboardData';
 import { Header } from './components/Header';
 import { AppSidebar, type DashboardTab } from './components/AppSidebar';
@@ -74,6 +74,11 @@ function DashboardApp() {
   const [expandedDecisionId, setExpandedDecisionId] = useState<string | null>(null);
   const [isOverrideModalOpen, setIsOverrideModalOpen] = useState(false);
   const [playPauseError, setPlayPauseError] = useState<string | null>(null);
+  const inspectorDetailsRef = useRef<HTMLDetailsElement>(null);
+
+  useEffect(() => {
+    if (selectedIncidentId && inspectorDetailsRef.current) inspectorDetailsRef.current.open = true;
+  }, [selectedIncidentId]);
 
   // Close override modal when selected decision disappears (e.g. after reset)
   // Derived during render instead of effect to avoid cascading renders
@@ -276,13 +281,17 @@ function DashboardApp() {
                   </div>}
                   <div className="context-incident-list">
                     <div className="context-subheading"><strong>Incident queue</strong><span>{incidents.length}</span></div>
-                    {incidents.length ? incidents.slice(0, 6).map((incident) => {
+                    {incidents.length ? incidents.map((incident) => {
                       const incidentDecision = current.find((decision) => decision.incident_id === incident.incident_id);
                       const confidence = incidentDecision?.overall_confidence;
                       const decisionStatus = incidentDecision?.state.replaceAll('_', ' ') ?? incident.lifecycle.replaceAll('_', ' ');
-                      return <button type="button" key={incident.incident_id} className={`context-incident ${selectedIncidentId === incident.incident_id ? 'selected' : ''}`} onClick={() => setSelectedIncidentId(incident.incident_id)}>
+                      const priority = incidentDecision?.priority ?? incident.severity_hint ?? 'N/A';
+                      const priorityTone = priority === 'CRITICAL' || priority === 'severe' ? 'critical' : priority === 'HIGH' ? 'high' : priority === 'MEDIUM' || priority === 'moderate' ? 'moderate' : priority === 'LOW' || priority === 'minor' ? 'low' : 'unknown';
+                      const reportedAt = new Date(incident.first_seen_simulated);
+                      const reportedLabel = Number.isNaN(reportedAt.getTime()) ? 'Reported time unavailable' : `${reportedAt.toLocaleString('en-GB', { timeZone: 'UTC', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })} UTC`;
+                      return <button type="button" key={incident.incident_id} aria-pressed={selectedIncidentId === incident.incident_id} className={`context-incident ${selectedIncidentId === incident.incident_id ? 'selected' : ''}`} onClick={() => setSelectedIncidentId(incident.incident_id)}>
                       <span className={`incident-priority priority-${incident.severity_hint?.toLowerCase() ?? 'unknown'}`} />
-                      <span className="context-incident-copy"><strong>{incident.incident_id} · {incident.severity_hint ?? incidentDecision?.priority ?? 'N/A'}</strong><small>{incident.incident_type.replaceAll('_', ' ')} · {incident.zone}</small><small>{decisionStatus} · {confidence != null ? `${Math.round(confidence * 100)}% confidence` : 'Confidence N/A'}</small></span>
+                      <span className="context-incident-copy"><strong>{incident.incident_id} <i className={`queue-priority priority-tone-${priorityTone}`}>{priority}</i></strong><small>{incident.incident_type.replaceAll('_', ' ')} · {incident.zone}</small><small>{decisionStatus} · {confidence != null ? `${Math.round(confidence * 100)}% confidence` : 'Confidence N/A'}</small><small>Validation: {incident.validation_status.replaceAll('_', ' ')} · {reportedLabel}</small><small>{incident.report_count} report{incident.report_count === 1 ? '' : 's'} · {incident.source_ids.length} source{incident.source_ids.length === 1 ? '' : 's'}</small></span>
                     </button>;
                     }) : <div className="context-empty">{state ? 'No active incident notifications.' : 'Waiting for the incident feed.'}</div>}
                   </div>
@@ -305,9 +314,8 @@ function DashboardApp() {
                       <div><span>Deterministic policy</span><strong>{selectedDecision ? `${selectedDecision.policy_id} · ${selectedDecision.priority} · ${selectedDecision.state.replaceAll('_', ' ')}` : 'N/A'}</strong></div>
                       <div><span>Human approval</span><strong>{selectedDecision ? selectedDecision.state === 'HOLD_FOR_HUMAN' ? 'Required' : 'Not required by current decision' : 'N/A'}</strong></div>
                     </div>
-                    {selectedDecision && <button type="button" className="override-action" onClick={() => setIsOverrideModalOpen(true)}>Open human override</button>}
                   </div> : <div className="context-empty selected-empty">Select an incident from the map or queue to view its response details.</div>}
-                  <details className="full-decision-trace">
+                  <details ref={inspectorDetailsRef} className="full-decision-trace">
                     <summary><span>Full decision trace and evidence</span><ChevronDown size={14} /></summary>
                     <IncidentInspector incident={selectedIncident} decision={selectedDecision} resources={resources} auditEntries={auditEntries} onOpenOverrideModal={() => setIsOverrideModalOpen(true)} />
                   </details>
@@ -336,7 +344,7 @@ function DashboardApp() {
         )}
 
         {activeTab === 'whatif' && (
-          <WhatIfSandbox latestDecision={selectedDecision} />
+          <WhatIfSandbox latestDecision={selectedDecision} decisions={decisions} resources={resources} />
         )}
 
         {activeTab === 'audit' && (
