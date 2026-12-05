@@ -97,6 +97,38 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
     decision.priority &&
     laya.suggested_priority !== decision.priority;
 
+  const reviewRequired = decision?.state === 'HOLD_FOR_HUMAN' || decision?.state === 'CONTENTION_ESCALATION';
+  const reviewStatus = !decision
+    ? 'Decision unavailable'
+    : decision.state === 'HOLD_FOR_HUMAN'
+      ? 'Human review required'
+      : decision.state === 'CONTENTION_ESCALATION'
+        ? 'Escalated for review'
+        : decision.state === 'OVERRIDE_ACTIVE'
+          ? 'Override recorded'
+          : decision.state === 'AUTO_APPROVED'
+            ? 'Automatic approval recorded'
+            : 'Review requirement not exposed';
+  const finalStageStatus = !decision
+    ? 'pending'
+    : decision.state === 'HOLD_FOR_HUMAN' || decision.state === 'CONTENTION_ESCALATION'
+      ? 'review'
+      : decision.state === 'REJECTED_INPUT' || decision.state === 'MODEL_DEGRADED'
+        ? 'failed'
+        : 'completed';
+  const pipeline = [
+    { label: 'Incident Received', icon: Inbox, status: 'completed', target: 'incident-overview' },
+    { label: 'Incident Validation', icon: ShieldAlert, status: incident.validation_status === 'hard_rejected' ? 'failed' : incident.validation_status === 'soft_flagged' ? 'review' : incident.validation_status === 'valid' ? 'completed' : 'pending', target: 'incident-overview' },
+    { label: 'Independent ML Signals', icon: Cpu, status: decision?.signals ? 'completed' : 'pending', target: 'ml-signals' },
+    { label: 'LAYA AI Advisory', icon: Brain, status: !laya ? 'pending' : laya.status === 'ok' ? 'completed' : ['unavailable', 'error', 'invalid_response', 'timeout'].includes(laya.status) ? 'failed' : 'pending', target: 'laya-advisory' },
+    { label: 'Deterministic Policy', icon: Scale, status: decision ? 'completed' : 'pending', target: 'policy-decision' },
+    { label: 'Decision / Human Review', icon: UserCheck, status: finalStageStatus, target: 'human-review' },
+  ];
+
+  const jumpTo = (target: string) => {
+    document.getElementById(target)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   const getPriorityColor = (p?: Priority | string | null) => {
     switch (p) {
       case 'CRITICAL':
@@ -134,6 +166,8 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
   return (
     <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4 shadow-md flex flex-col gap-4">
       <div className="inspector-title-row"><div><div className="section-kicker">RESPONSE TRACE</div><h3>Decision Inspector</h3></div>{decision && <span className={`inspector-outcome ${getStateColor(decision.state)}`}>{decision.state.replaceAll('_', ' ')}</span>}</div>
+      <div id="incident-overview" className="inspector-section-anchor">
+      <div className="inspector-section-heading"><h4>Incident Overview</h4><span>Source record</span></div>
       <div className="inspector-summary-grid">
         <section className="inspector-summary-card"><h4>Incident Information</h4><dl>
           <div><dt>Incident</dt><dd>{incident.incident_id}</dd></div>
@@ -156,6 +190,17 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
           <div><dt>Entry hash</dt><dd className="hash-value" title={relatedAudit?.entry_hash}>{relatedAudit ? `${relatedAudit.entry_hash.slice(0, 14)}…` : 'N/A'}</dd></div>
         </dl></section>
       </div>
+      </div>
+      <section className="incident-pipeline-section" aria-labelledby="incident-pipeline-title">
+        <div className="inspector-section-heading"><h4 id="incident-pipeline-title">Decision Pipeline</h4><span>Statuses from the selected incident and decision record</span></div>
+        <ol className="pipeline-flow live-pipeline">
+          {pipeline.map(({ label, icon: Icon, status, target }, index) => <li key={label} className={`pipeline-stage pipeline-${status}`}>
+            <button type="button" className="pipeline-stage-button" onClick={() => jumpTo(target)} aria-label={`View ${label}`}>
+              <span className="pipeline-icon"><Icon size={16} /></span><span>{label}</span><small>{status === 'review' ? 'Requires human review' : status}</small>
+            </button>{index < pipeline.length - 1 && <ArrowRight className="pipeline-arrow" size={14} />}
+          </li>)}
+        </ol>
+      </section>
       <section className="inspector-processing" aria-label="Recorded processing statuses">
         <div className="processing-title"><Activity size={15} /><h4>Recorded Processing Status</h4></div>
         <span>Incident: {incident.lifecycle.replaceAll('_', ' ')}</span>
@@ -240,17 +285,7 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
         </div>
 
         {/* Human Override Trigger */}
-        <div className="flex items-center gap-2">
-          {decision && (
-            <button
-              onClick={onOpenOverrideModal}
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white flex items-center gap-1.5 transition-all shadow-md shadow-blue-900/30"
-            >
-              <UserCheck className="w-4 h-4" />
-              <span>Apply Human Override</span>
-            </button>
-          )}
-        </div>
+        <span className="text-xs text-slate-400">Incident record and available evidence</span>
       </div>
 
       {/* Active Override Banner if present */}
@@ -276,7 +311,8 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
       )}
 
       {/* ML Triad Predictions Bar */}
-      <div className="bg-slate-950/70 border border-slate-800/80 rounded-lg p-3">
+      <section id="ml-signals" className="inspector-detail-section bg-slate-950/70 border border-slate-800/80 rounded-lg p-3">
+        <div className="inspector-section-heading"><h4>Independent ML Signals</h4><span>Upstream model outputs</span></div>
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-1.5">
             <Cpu className="w-3.5 h-3.5 text-blue-400" />
@@ -284,9 +320,7 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
               Independent Upstream ML Signals
             </h4>
           </div>
-          <span className="text-[10px] text-slate-500 font-mono">
-            Requires ≥2 independent signals for CRITICAL
-          </span>
+          <span className="text-[10px] text-slate-500 font-mono">Recorded signal data</span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -294,7 +328,7 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
           <div className="bg-slate-900/90 border border-slate-800/80 rounded-lg p-2.5 flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold text-slate-300">Severity Model</span>
-              <span className="text-[9px] font-mono text-slate-500">sev-gb-1.0.0</span>
+              <span className="text-[9px] font-mono text-slate-500">Version N/A</span>
             </div>
             <div className="my-1.5 flex items-baseline justify-between">
               <span className="text-sm font-bold font-mono text-slate-100">
@@ -318,7 +352,7 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
           <div className="bg-slate-900/90 border border-slate-800/80 rounded-lg p-2.5 flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold text-slate-300">Traffic Congestion</span>
-              <span className="text-[9px] font-mono text-slate-500">traffic-gbr-1.0.0</span>
+              <span className="text-[9px] font-mono text-slate-500">Version N/A</span>
             </div>
             <div className="my-1.5 flex items-baseline justify-between">
               <span className="text-sm font-bold font-mono text-slate-100">
@@ -345,18 +379,20 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
           <div className="bg-slate-900/90 border border-slate-800/80 rounded-lg p-2.5 flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold text-slate-300">Anomaly & Data Quality</span>
-              <span className="text-[9px] font-mono text-slate-500">anom-ml-1.0.0</span>
+              <span className="text-[9px] font-mono text-slate-500">Version N/A</span>
             </div>
             <div className="my-1.5 flex items-baseline justify-between">
               <span className="text-sm font-bold font-mono text-slate-100">
-                {signals?.data_quality.anomaly ? (
+                {!signals ? (
+                  <span className="text-slate-400">Unavailable</span>
+                ) : signals.data_quality.anomaly ? (
                   <span className="text-amber-400">ANOMALY DETECTED</span>
                 ) : (
                   <span className="text-emerald-400">NORMAL DATA</span>
                 )}
               </span>
               <span className="text-xs font-mono text-slate-300 font-bold">
-                DQ: {((1 - (signals?.data_quality.data_quality_score || 0)) * 100).toFixed(0)}%
+                {signals ? `DQ: ${((1 - signals.data_quality.data_quality_score) * 100).toFixed(0)}%` : 'N/A'}
               </span>
             </div>
             <div className="w-full bg-slate-800 h-1 rounded-full overflow-hidden">
@@ -377,7 +413,7 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
             DQ Reasons: {signals.data_quality.reasons.join(' • ')}
           </div>
         )}
-      </div>
+      </section>
 
       {/* Guardrail Divergence Alert if Policy Overrode Laya */}
       {isDiverged && (
@@ -398,20 +434,20 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
       )}
 
       {/* Decision Authority Comparison: Laya Advisory vs Final Policy */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+      <div className="decision-authority-grid grid grid-cols-1 md:grid-cols-2 gap-3.5">
         {/* Left: Laya Advisory Proposal */}
-        <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between">
+        <section id="laya-advisory" className="inspector-detail-section bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between border-b border-slate-800 pb-2 mb-2.5">
               <div className="flex items-center gap-2">
                 <Brain className="w-4 h-4 text-cyan-400" />
                 <h4 className="text-xs font-bold text-cyan-300 uppercase tracking-wider">
-                  Laya Advisory (Model Proposal)
+                  LAYA — AI MODEL PROPOSAL
                 </h4>
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-800/40">
-                  PROPOSES
+                  AI RECOMMENDATION — NOT FINAL AUTHORITY
                 </span>
                 <button
                   onClick={() => setAdvisoryVisible((v) => !v)}
@@ -545,18 +581,18 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
           </div>
 
           <div className="mt-3 pt-2 border-t border-slate-800/80 text-[10px] text-slate-500 font-mono">
-            Laya never finalizes decisions — policy authority
+            AI proposal only · deterministic policy remains final authority
           </div>
-        </div>
+        </section>
 
         {/* Right: Deterministic Policy Decision */}
-        <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between">
+        <section id="policy-decision" className="inspector-detail-section bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between border-b border-slate-800 pb-2 mb-2.5">
               <div className="flex items-center gap-2">
                 <Scale className="w-4 h-4 text-emerald-400" />
                 <h4 className="text-xs font-bold text-emerald-300 uppercase tracking-wider">
-                  Deterministic Policy (Final Authority)
+                  DETERMINISTIC POLICY ENGINE — FINAL AUTHORITY
                 </h4>
               </div>
               <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800/40">
@@ -591,21 +627,21 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
                 <div className="flex items-center justify-between">
                   <span className="text-slate-400">Final Decision Source:</span>
                   <span className="font-mono text-slate-200">
-                    {decision.state === 'OVERRIDE_ACTIVE'
-                      ? `override_active (original: ${laya?.final_decision_source || 'policy_finalized'})`
-                      : laya?.final_decision_source || 'policy_finalized'}
+                    {laya?.final_decision_source ?? 'N/A — not exposed in this record'}
                   </span>
                 </div>
 
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-400">Overall Confidence Gate:</span>
+                  <span className="text-slate-400">Overall confidence:</span>
                   <span className="font-mono font-bold text-emerald-400">
                     {decision.overall_confidence !== null &&
                     decision.overall_confidence !== undefined
-                      ? `${(decision.overall_confidence * 100).toFixed(1)}% (gate ≥60%)`
+                      ? `${(decision.overall_confidence * 100).toFixed(1)}%`
                       : 'N/A'}
                   </span>
                 </div>
+                <div className="flex items-center justify-between"><span className="text-slate-400">Minimum confidence threshold:</span><span className="font-mono text-slate-300">N/A — not exposed in this record</span></div>
+                <div className="flex items-center justify-between"><span className="text-slate-400">Guardrail:</span><span className="font-mono text-slate-300">{laya ? laya.guardrail_applied ? 'Applied' : 'Not applied' : 'N/A'}</span></div>
 
                 <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono">
                   <span>Policy Version:</span>
@@ -622,7 +658,7 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
           <div className="mt-3 pt-2 border-t border-slate-800/80 text-[10px] text-slate-500 font-mono">
             Deterministic rule guardrail has final authority
           </div>
-        </div>
+        </section>
       </div>
 
       {/* Decision Lineage (enhancement 3) */}
@@ -731,7 +767,7 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
 
       {/* Matched Rules & Structured Rationale */}
       {decision && (
-        <div className="bg-slate-950/70 border border-slate-800/80 rounded-lg p-3">
+        <section id="decision-explanation" className="inspector-detail-section bg-slate-950/70 border border-slate-800/80 rounded-lg p-3">
           <div className="flex items-center gap-1.5 mb-2">
             <FileCheck className="w-3.5 h-3.5 text-cyan-400" />
             <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300">
@@ -777,8 +813,16 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
               </ul>
             </div>
           </div>
-        </div>
+        </section>
       )}
+
+      <section id="human-review" className={`human-review-section ${reviewRequired ? 'review-required' : ''}`}>
+        <div><div className="inspector-section-heading"><h4>Human Review &amp; Override</h4><span>{reviewStatus}</span></div>
+          <p>{decision ? `Policy outcome: ${decision.state.replaceAll('_', ' ')} · AI proposal: ${laya?.suggested_priority ?? 'N/A'} · governed priority: ${decision.priority}.` : 'A policy decision has not been recorded for this incident.'}</p>
+          {override && <p className="human-review-record">Override by {override.operator_id}: {override.reason} · {new Date(override.timestamp).toLocaleString('en-GB', { timeZone: 'UTC' })} UTC</p>}
+        </div>
+        {decision && <button type="button" className="override-action" onClick={onOpenOverrideModal}><UserCheck size={16} />Open human override</button>}
+      </section>
 
       {/* Resource Allocation */}
       {decision && (
