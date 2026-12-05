@@ -94,7 +94,7 @@ export function OpsView({ snapshot, isConnected, onOverride, onOpenInCommand }: 
             <div id="ops-viewport" className="absolute inset-0">
               <Canvas
                 orthographic
-                shadows={themeName === 'light'}
+                shadows
                 gl={{ antialias: true }}
                 dpr={[1, 1.75]}
                 camera={{ position: [30, 30, 30], zoom: 56, near: -100, far: 400 }}
