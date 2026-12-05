@@ -14,6 +14,8 @@ import {
   Sliders,
   Users,
   Zap,
+  X,
+  RefreshCw,
 } from 'lucide-react';
 import { api } from '../services/api';
 import { useActionToast } from '../hooks/useActionToast';
@@ -36,6 +38,7 @@ interface SimulationControlsProps {
   layaStatus?: string | null;
   visionStatus?: string | null;
   isLive?: boolean;
+  isRefreshing?: boolean;
 }
 
 export const SimulationControls: React.FC<SimulationControlsProps> = ({
@@ -50,10 +53,12 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
   layaStatus,
   visionStatus,
   isLive = false,
+  isRefreshing = false,
 }) => {
   const [sSeed, setSSeed] = useState(sessionSeed);
   const [rSeed, setRSeed] = useState(scenarioSeed);
   const [harnessOpen, setHarnessOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
 
   // Inject incident form state
   const [incType, setIncType] = useState<IncidentType>('accident');
@@ -127,26 +132,32 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
     });
   };
 
-  const handleInjectBadData = () =>
-    run(async () => {
+  const handleInjectBadData = () => {
+    if (!window.confirm(`Run the ${badDataMode.replaceAll('_', ' ')} fault-injection test?`)) return;
+    return run(async () => {
       const res = await api.injectBadData({ mode: badDataMode });
       onRefresh();
       return `Bad data injected (${badDataMode}): ${res.incident_id || 'OK'}`;
     });
+  };
 
-  const handleSecondEmergency = () =>
-    run(async () => {
+  const handleSecondEmergency = () => {
+    if (!window.confirm('Trigger a second emergency in North Sector for the resource contention test?')) return;
+    return run(async () => {
       const res = await api.injectSecondEmergency({ incident_type: 'fire', zone: 'north' });
       onRefresh();
       return `Second Emergency triggered: ${res.incident_id || 'OK'}`;
     });
+  };
 
-  const handleSybilFlood = () =>
-    run(async () => {
+  const handleSybilFlood = () => {
+    if (!window.confirm('Run the Sybil flood test? This submits five simulated reports using fake identities.')) return;
+    return run(async () => {
       const res = await api.injectSybil({ reports: 5 });
       onRefresh();
       return `Sybil flood: ${res.fake_sources.length} fake sources on ${res.incident_id}`;
     });
+  };
 
   const handleLayaMode = () =>
     run(async () => {
@@ -170,9 +181,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
       {/* Simulation Controls */}
       <section className="control-section">
         <div className="flex items-center justify-between mb-2.5">
-          <h3 className="text-sm font-semibold text-slate-100">
-            Simulation Controls
-          </h3>
+          <h3 className="text-sm font-semibold text-slate-100">Quick Actions</h3>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -199,6 +208,14 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Reset</span>
           </button>
+          <button
+            onClick={onRefresh}
+            disabled={isRefreshing || isSubmitting}
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-1.5 transition-all disabled:opacity-50 disabled:cursor-wait"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'spin' : ''}`} />
+            <span>Refresh</span>
+          </button>
         </div>
 
         <div className="flex items-center gap-3 mt-2 text-[11px] font-mono">
@@ -207,7 +224,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
           </span>
           <span className="text-slate-600">•</span>
           <span className="text-slate-400">
-            Decisions: <strong className="text-indigo-300">{decisionCount}</strong>
+            Decisions: <strong className="text-blue-300">{decisionCount}</strong>
           </span>
         </div>
       </section>
@@ -272,12 +289,18 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
       </section>
       </div>
 
-      {/* Inject Incident Form — live mode labels it Manual Report */}
-      <form onSubmit={handleInjectIncident} className="border-t border-slate-800/80 pt-3">
-        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300 mb-2 flex items-center gap-1.5">
-          <Zap className="w-3.5 h-3.5 text-yellow-400" />
-          <span>{isLive ? 'Manual Report' : 'Report Incident'}</span>
-        </h4>
+      <button type="button" className="report-incident-trigger" onClick={() => setReportOpen(true)}>
+        <Zap className="w-4 h-4" />
+        <span>{isLive ? 'Report Incident' : 'Report Test Incident'}</span>
+      </button>
+
+      {reportOpen && <div className="report-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setReportOpen(false); }} onKeyDown={(event) => { if (event.key === 'Escape') setReportOpen(false); }}>
+        <section className="report-modal" role="dialog" aria-modal="true" aria-labelledby="report-incident-title">
+      <form onSubmit={handleInjectIncident}>
+        <div className="report-modal-heading">
+          <div><span className="section-kicker">INCIDENT INTAKE</span><h2 id="report-incident-title">{isLive ? 'Manual Incident Report' : 'Report Test Incident'}</h2></div>
+          <button className="icon-button" type="button" onClick={() => setReportOpen(false)} aria-label="Close incident report"><X size={18} /></button>
+        </div>
 
         <div className="grid grid-cols-2 gap-2 text-xs mb-2">
           <div>
@@ -285,7 +308,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
             <select
               value={incType}
               onChange={(e) => setIncType(e.target.value as IncidentType)}
-              className="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1.5 text-slate-200 focus:border-indigo-500 focus:outline-none capitalize"
+              className="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1.5 text-slate-200 focus:border-blue-500 focus:outline-none capitalize"
             >
               <option value="accident">Accident</option>
               <option value="fire">Fire</option>
@@ -299,7 +322,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
             <select
               value={incZone}
               onChange={(e) => setIncZone(e.target.value as Zone)}
-              className="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1.5 text-slate-200 focus:border-indigo-500 focus:outline-none capitalize"
+              className="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1.5 text-slate-200 focus:border-blue-500 focus:outline-none capitalize"
             >
               <option value="north">North Sector</option>
               <option value="central">Central Core</option>
@@ -316,7 +339,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
             <select
               value={incSeverity}
               onChange={(e) => setIncSeverity(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1.5 text-slate-200 focus:border-indigo-500 focus:outline-none capitalize"
+              className="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1.5 text-slate-200 focus:border-blue-500 focus:outline-none capitalize"
             >
               <option value="minor">Minor</option>
               <option value="moderate">Moderate</option>
@@ -330,7 +353,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
               id="multiReport"
               checked={multiReport}
               onChange={(e) => setMultiReport(e.target.checked)}
-              className="rounded bg-slate-950 border-slate-800 text-indigo-600 focus:ring-0"
+              className="rounded bg-slate-950 border-slate-800 text-blue-600 focus:ring-0"
             />
             <label htmlFor="multiReport" className="text-[11px] text-slate-300">
               Multi-report (contradiction)
@@ -339,24 +362,24 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
         </div>
 
         <div className="mb-2.5">
-          <input
-            type="text"
+          <textarea
+            rows={3}
             placeholder="Incident notes (optional free text)..."
             value={incNotes}
             onChange={(e) => setIncNotes(e.target.value)}
-            className="w-full bg-slate-950 border border-slate-800 rounded px-2.5 py-1.5 text-xs text-slate-200 focus:border-indigo-500 focus:outline-none placeholder:text-slate-600"
+            className="w-full bg-slate-950 border border-slate-800 rounded px-2.5 py-1.5 text-xs text-slate-200 focus:border-blue-500 focus:outline-none placeholder:text-slate-600"
           />
         </div>
 
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="w-full py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white flex items-center justify-center gap-1.5 shadow-sm transition-all"
-        >
-          <Send className="w-3.5 h-3.5" />
-          <span>Submit Report</span>
-        </button>
+        <div className="report-modal-actions">
+          <button type="button" className="secondary-action" onClick={() => setReportOpen(false)}>Cancel</button>
+          <button type="submit" disabled={isSubmitting} className="primary-action">
+            <Send className="w-3.5 h-3.5" /><span>{isSubmitting ? 'Submitting…' : 'Submit Report'}</span>
+          </button>
+        </div>
       </form>
+        </section>
+      </div>}
 
       {/* Test Harness — collapsed by default, dev/test controls live here */}
       <div className="border-t border-slate-800/80 pt-3">

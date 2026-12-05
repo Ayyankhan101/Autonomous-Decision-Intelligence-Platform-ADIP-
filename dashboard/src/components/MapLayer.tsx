@@ -13,11 +13,13 @@ interface MapLayerProps {
   onSelectIncident: (id: string) => void;
   newIncidentIds?: string[];
   hasSnapshot: boolean;
+  showIncidentQueue?: boolean;
+  showFleet?: boolean;
 }
 
-export const MapLayer: React.FC<MapLayerProps> = ({ incidents, decisions, resources, selectedIncidentId, onSelectIncident, newIncidentIds, hasSnapshot }) => (
+export const MapLayer: React.FC<MapLayerProps> = ({ incidents, decisions, resources, selectedIncidentId, onSelectIncident, newIncidentIds, hasSnapshot, showIncidentQueue = true, showFleet = true }) => (
   <section className="space-y-4" aria-label="City monitoring">
-    <div className="monitoring-grid">
+    <div className={`monitoring-grid ${showIncidentQueue ? '' : 'map-only'}`}>
       <section className="surface-panel map-panel">
         <div className="panel-heading">
           <div className="panel-title"><span className="panel-icon cyan"><MapPin size={17} /></span><div><h3>Live City Monitoring</h3><p>Peshawar incident and response map</p></div></div>
@@ -34,7 +36,7 @@ export const MapLayer: React.FC<MapLayerProps> = ({ incidents, decisions, resour
           <span className="map-attribution">OpenStreetMap</span>
         </div>
       </section>
-      <section className="surface-panel incidents-panel">
+      {showIncidentQueue && <section className="surface-panel incidents-panel">
         <div className="panel-heading">
           <div className="panel-title"><span className="panel-icon blue"><Radio size={17} /></span><div><h3>Active Incidents</h3><p>Select an incident to inspect its response</p></div></div>
           <span className="count-badge">{incidents.length}</span>
@@ -42,8 +44,8 @@ export const MapLayer: React.FC<MapLayerProps> = ({ incidents, decisions, resour
         {incidents.length === 0 ? (
           <div className="empty-state"><Radio size={24} /><strong>{hasSnapshot ? 'No active incidents' : 'Waiting for operational data'}</strong><span>{hasSnapshot ? 'Your city is currently being monitored. New incidents will appear here.' : 'The incident feed will appear here when the backend snapshot arrives.'}</span></div>
         ) : <IncidentList incidents={incidents} decisions={decisions} selectedIncidentId={selectedIncidentId} onSelectIncident={onSelectIncident} newIncidentIds={newIncidentIds} />}
-      </section>
+      </section>}
     </div>
-    <FleetPool resources={resources} />
+    {showFleet && <FleetPool resources={resources} />}
   </section>
 );

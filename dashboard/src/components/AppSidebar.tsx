@@ -43,27 +43,34 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ activeTab, setActiveTab,
         onFocusCapture={handleFocus}
         onBlurCapture={handleBlur}
       >
-        <div className="sidebar-brand">
-          <div className="brand-mark"><Activity size={20} /></div>
-          {expanded && <div className="brand-copy"><strong>JevCity</strong><span>Autonomous Decision Intelligence Platform</span></div>}
-          <button className="sidebar-mobile-close" type="button" onClick={onCloseMobile} aria-label="Close navigation"><X size={18} /></button>
-        </div>
-        {expanded && <div className="nav-section-label">WORKSPACE</div>}
-        <nav className="sidebar-nav" aria-label="Main navigation">
-          {NAV_ITEMS.map(({ id, label, description, icon: Icon }) => (
-            <button key={id} type="button" className={`nav-item ${activeTab === id ? 'active' : ''}`} onClick={() => { setActiveTab(id); onCloseMobile(); }} aria-current={activeTab === id ? 'page' : undefined} title={expanded ? undefined : label}>
-              <Icon size={19} strokeWidth={1.8} />
-              {expanded && <span className="nav-copy"><strong>{label}</strong><small>{description}</small></span>}
-              {!expanded && <span className="nav-tooltip">{label}</span>}
-            </button>
-          ))}
-        </nav>
-        <div className="sidebar-bottom">
-          {expanded && <div className="platform-badge"><span className="platform-dot" /><div><strong>ADIP platform</strong><small>Operations workspace</small></div></div>}
+        <div className="sidebar-top">
+          <div className="sidebar-brand">
+            <div className="brand-mark"><Activity size={20} /></div>
+            {expanded && <div className="brand-copy"><strong>JevCity</strong><span>Autonomous Decision Intelligence Platform</span></div>}
+            <button className="sidebar-mobile-close" type="button" onClick={onCloseMobile} aria-label="Close navigation"><X size={18} /></button>
+          </div>
           <button className="collapse-button" type="button" onClick={onTogglePinned} aria-label={pinned ? 'Unpin sidebar' : 'Pin sidebar open'} aria-pressed={pinned} title={pinned ? 'Unpin sidebar' : 'Pin sidebar open'}>
             {pinned ? <PinOff size={17} /> : <Pin size={17} />}
             {expanded && <span>{pinned ? 'Unpin sidebar' : 'Pin sidebar open'}</span>}
           </button>
+        </div>
+        <div className="sidebar-middle">
+          {expanded && <div className="nav-section-label">WORKSPACE</div>}
+          <nav className="sidebar-nav" aria-label="Main navigation">
+            {NAV_ITEMS.map(({ id, label, description, icon: Icon }) => (
+              <button key={id} type="button" className={`nav-item ${activeTab === id ? 'active' : ''}`} onClick={() => { setActiveTab(id); onCloseMobile(); }} aria-current={activeTab === id ? 'page' : undefined} title={expanded ? undefined : label}>
+                <Icon size={19} strokeWidth={1.8} />
+                {expanded && <span className="nav-copy"><strong>{label}</strong><small>{description}</small></span>}
+                {!expanded && <span className="nav-tooltip">{label}</span>}
+              </button>
+            ))}
+          </nav>
+        </div>
+        <div className="sidebar-bottom">
+          <div className="platform-badge" role="status" aria-label="ADIP operations workspace active">
+            <span className="platform-dot" />
+            {expanded && <div><strong>ADIP platform</strong><small>Operations workspace</small></div>}
+          </div>
         </div>
       </aside>
     </>
