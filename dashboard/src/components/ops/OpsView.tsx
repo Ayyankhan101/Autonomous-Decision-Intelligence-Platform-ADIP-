@@ -68,7 +68,7 @@ export function OpsView({ snapshot, isConnected, onOverride, onOpenInCommand }: 
   return (
     <OpsErrorBoundary>
       <div
-        className={`relative h-full min-h-[480px] w-full overflow-hidden rounded-lg ${cls.page} ${
+        className={`ops-view-shell relative h-full min-h-[480px] w-full overflow-hidden rounded-lg ${cls.page} ${
           themeName === 'dark' ? 'dark' : ''
         }`}
         data-testid="ops-view-root"

@@ -4,54 +4,23 @@
  * LIVE polled snapshot (baselines live in the ops store via noteLivePoll).
  */
 import { useEffect, useMemo } from 'react';
-import { AlertOctagon, CarFront, ShieldCheck, TrendingDown, TrendingUp, Users } from 'lucide-react';
-import { deriveKpis, type KpiDelta, type OpsKpis, type OpsSnapshot } from './opsData';
+import { AlertOctagon, MapPinned, Truck, Users } from 'lucide-react';
+import { deriveKpis, type OpsKpis, type OpsSnapshot } from './opsData';
 import { useOpsStore } from './opsStore';
 import { OpsCard } from './opsUi';
-
-type Tone = 'good' | 'bad' | 'neutral';
-
-const DELTA_CLS: Record<'up' | 'down', Record<Tone, string>> = {
-  up: {
-    good: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border-emerald-400/50',
-    bad: 'bg-rose-500/15 text-rose-600 dark:text-rose-300 border-rose-400/50',
-    neutral: 'bg-slate-500/10 text-slate-500 border-slate-300/60 dark:text-slate-300 dark:border-slate-600',
-  },
-  down: {
-    good: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border-emerald-400/50',
-    bad: 'bg-rose-500/15 text-rose-600 dark:text-rose-300 border-rose-400/50',
-    neutral: 'bg-slate-500/10 text-slate-500 border-slate-300/60 dark:text-slate-300 dark:border-slate-600',
-  },
-};
-
-function Delta({ dir, text, tone }: { dir: 'up' | 'down' | 'flat'; text: string; tone: Tone }) {
-  if (dir === 'flat') return <span className="font-mono text-[10px] opacity-40">—</span>;
-  const Icon = dir === 'up' ? TrendingUp : TrendingDown;
-  return (
-    <span className={`inline-flex items-center gap-0.5 rounded border px-1 py-0.5 font-mono text-[9px] ${DELTA_CLS[dir][tone]}`}>
-      <Icon className="h-3 w-3" />
-      {text}
-    </span>
-  );
-}
-
-function pct(v: number | null): string {
-  return v == null ? 'N/A' : `${Math.round(v * 100)}%`;
-}
+import { ZONE_GEO } from '../../data/peshawarZones';
 
 function Card({
   label,
   value,
   sub,
   icon: Icon,
-  delta,
   testid,
 }: {
   label: string;
   value: string;
   sub?: string;
-  icon: typeof CarFront;
-  delta?: KpiDelta | null;
+  icon: typeof MapPinned;
   testid: string;
 }) {
   return (
@@ -71,7 +40,6 @@ function Card({
           </div>
           {sub && <div className="mt-0.5 font-mono text-[9px] opacity-50">{sub}</div>}
         </div>
-        {delta && <Delta dir={delta.dir} text={delta.text} tone={delta.tone} />}
       </div>
     </OpsCard>
   );
@@ -82,28 +50,22 @@ export function OpsKpiCards({ snapshot, live }: { snapshot: OpsSnapshot; live: b
     () => deriveKpis(snapshot.incidents, snapshot.decisions, snapshot.resources),
     [snapshot],
   );
-  const kpiDeltas = useOpsStore((s) => s.kpiDeltas);
   const noteLivePoll = useOpsStore((s) => s.noteLivePoll);
 
   // live polls only: a stale (disconnected) snapshot never moves the baseline
   useEffect(() => {
     if (live) noteLivePoll(snapshot, kpis);
   }, [noteLivePoll, snapshot, kpis, live]);
-  const deltas = kpiDeltas;
+  const activeIncidents = snapshot.incidents.filter((incident) => incident.lifecycle !== 'resolved').length;
+  const availableUnits = snapshot.resources.filter((resource) => resource.status === 'available').length;
+  const deployedUnits = snapshot.resources.filter((resource) => resource.status === 'assigned' || resource.status === 'busy').length;
 
   return (
     <div className="pointer-events-none absolute left-2 top-14 z-20 flex flex-wrap gap-2" data-testid="ops-kpis">
-      <Card testid="ops-kpi-open" label="Open incidents" value={String(kpis.openIncidents)} icon={AlertOctagon} delta={deltas?.open} />
-      <Card testid="ops-kpi-units" label="Units on scene" value={String(kpis.unitsOnScene)} icon={Users} delta={deltas?.units} />
-      <Card
-        testid="ops-kpi-auto"
-        label="Auto-approval"
-        value={pct(kpis.autoApprovalRate)}
-        sub={kpis.autoApprovalRate == null ? 'no decisions' : undefined}
-        icon={CarFront}
-        delta={deltas?.auto}
-      />
-      <Card testid="ops-kpi-holds" label="Guardrail holds" value={String(kpis.guardrailHolds)} icon={ShieldCheck} delta={deltas?.holds} />
+      <Card testid="ops-kpi-zones" label="Operational zones" value={String(ZONE_GEO.length)} icon={MapPinned} />
+      <Card testid="ops-kpi-open" label="Active incidents" value={String(activeIncidents)} icon={AlertOctagon} sub={live ? 'current feed' : 'last known feed'} />
+      <Card testid="ops-kpi-available" label="Available units" value={String(availableUnits)} icon={Users} />
+      <Card testid="ops-kpi-deployed" label="Deployed units" value={String(deployedUnits)} icon={Truck} />
     </div>
   );
 }

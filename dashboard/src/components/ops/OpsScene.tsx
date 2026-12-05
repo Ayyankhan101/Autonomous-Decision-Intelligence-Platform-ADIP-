@@ -315,15 +315,20 @@ function Tree({
 function DistrictPad({
   zone,
   openCount,
+  availableCount,
   scene,
   dimmed,
+  showBuildings,
 }: {
   zone: string;
   openCount: number;
+  availableCount: number;
   scene: (typeof THEMES)['dark']['scene'];
   dimmed: boolean;
+  showBuildings: boolean;
 }) {
   const heatOn = useOpsStore((s) => s.heatOn);
+  const showLabels = useOpsStore((s) => s.layers.zones);
   const c = zoneCentroidXZ(zone);
   const h = 0.14 + 0.1 * Math.min(openCount, 6); // hangs DOWNWARD from -0.06
   const padColor = heatOn
@@ -371,12 +376,12 @@ function DistrictPad({
         <boxGeometry args={[10, h, 10]} />
         <meshStandardMaterial color={padColor} roughness={0.92} transparent opacity={opacity} />
       </mesh>
-      {decor}
-      <OpsHtml position={[0, 1.7, 0]} center style={{ pointerEvents: 'none' }}>
+      {showBuildings && decor}
+      {showLabels && <OpsHtml position={[0, 1.7, 0]} center style={{ pointerEvents: 'none' }}>
         <div className="rounded border border-slate-300/70 bg-white/85 px-2 py-0.5 font-mono text-[9px] uppercase tracking-widest text-slate-600 backdrop-blur dark:bg-slate-950/85 dark:text-slate-300 dark:border-slate-700">
-          {zone.toUpperCase()} · {openCount} OPEN
+          {zone.toUpperCase()} · {openCount} OPEN · {availableCount} READY
         </div>
-      </OpsHtml>
+      </OpsHtml>}
     </group>
   );
 }
@@ -388,21 +393,25 @@ function mixDistrictHeat(openCount: number, scene: (typeof THEMES)['dark']['scen
   return mixHex(from, rose, t);
 }
 
-function Terrain({ scene, openCounts }: { scene: (typeof THEMES)['dark']['scene']; openCounts: Record<string, number> }) {
+function Terrain({ scene, openCounts, availableByZone }: { scene: (typeof THEMES)['dark']['scene']; openCounts: Record<string, number>; availableByZone: Record<string, number> }) {
   const zoneFocus = useOpsStore((s) => s.zoneFocus);
+  const showZones = useOpsStore((s) => s.layers.zones);
+  const showBuildings = useOpsStore((s) => s.layers.buildings);
   return (
     <>
       <mesh position={[0, -0.16, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[160, 160]} />
         <meshStandardMaterial color={scene.ground} roughness={1} />
       </mesh>
-      {ZONES.map((z) => (
+      {showZones && ZONES.map((z) => (
         <DistrictPad
           key={z}
           zone={z}
           openCount={openCounts[z] ?? 0}
+          availableCount={availableByZone[z] ?? 0}
           scene={scene}
           dimmed={zoneFocus != null && zoneFocus !== z}
+          showBuildings={showBuildings}
         />
       ))}
     </>
@@ -865,6 +874,8 @@ export function OpsScene({ snapshot }: { snapshot: OpsSnapshot }) {
   const zoom = useOpsStore((s) => s.zoom);
   const search = useOpsStore((s) => s.search);
   const zoneFocus = useOpsStore((s) => s.zoneFocus);
+  const layers = useOpsStore((s) => s.layers);
+  const resourceTypes = useOpsStore((s) => s.resourceTypes);
   const reducedMotion = useReducedMotion();
   const scene = THEMES[themeName].scene;
 
@@ -879,6 +890,14 @@ export function OpsScene({ snapshot }: { snapshot: OpsSnapshot }) {
     }
     return m;
   }, [snapshot.incidents]);
+
+  const availableByZone = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const resource of snapshot.resources) {
+      if (resource.status === 'available') counts[resource.zone] = (counts[resource.zone] ?? 0) + 1;
+    }
+    return counts;
+  }, [snapshot.resources]);
 
   const searchKey = search.trim().toLowerCase();
   const isSearchDim = (zone: string, id: string, label: string): boolean => {
@@ -933,11 +952,11 @@ export function OpsScene({ snapshot }: { snapshot: OpsSnapshot }) {
 
       <IsoRig />
 
-      <Terrain scene={scene} openCounts={openCounts} />
+      <Terrain scene={scene} openCounts={openCounts} availableByZone={availableByZone} />
       <Roads scene={scene} />
 
       {/* entities */}
-      {snapshot.resources.map((r) => (
+      {layers.resources && snapshot.resources.filter((r) => resourceTypes[r.type]).map((r) => (
         <UnitVehicle
           key={r.resource_id}
           res={r}
@@ -952,7 +971,7 @@ export function OpsScene({ snapshot }: { snapshot: OpsSnapshot }) {
       ))}
 
       {/* incidents: clustered at low zoom, pins otherwise */}
-      {clusterOn && clusters
+      {layers.incidents && (clusterOn && clusters
         ? snapshot.incidents
             .filter((inc) => !zoneFocus || inc.zone === zoneFocus)
             .filter((inc) => {
@@ -968,8 +987,8 @@ export function OpsScene({ snapshot }: { snapshot: OpsSnapshot }) {
             .filter((inc) => !zoneFocus || inc.zone === zoneFocus)
             .map((inc) => (
               <IncidentPin key={inc.incident_id} inc={inc} theme={themeName} reducedMotion={reducedMotion} dimmed={!!searchKey} />
-            ))}
-      {clusterOn && clusters?.map((c) => <ClusterMarker key={`cl${c.x}:${c.z}`} x={c.x} z={c.z} count={c.n} theme={themeName} />)}
+            )))}
+      {layers.incidents && clusterOn && clusters?.map((c) => <ClusterMarker key={`cl${c.x}:${c.z}`} x={c.x} z={c.z} count={c.n} theme={themeName} />)}
 
       <ContactShadows
         position={[0, -0.15, 0]}

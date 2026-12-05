@@ -22,11 +22,12 @@ export function OpsResourcePanel({ snapshot }: { snapshot: OpsSnapshot }) {
   const selection = useOpsStore((s) => s.selection);
   const search = useOpsStore((s) => s.search);
   const zoneFocus = useOpsStore((s) => s.zoneFocus);
+  const resourceTypes = useOpsStore((s) => s.resourceTypes);
 
   const zoneOk = (z: string) => zoneFocus == null || z === zoneFocus;
 
   const units = snapshot.resources.filter(
-    (r) => zoneOk(r.zone) && matchesSearch(search, [r.resource_id, r.type, r.zone, r.assigned_incident_id]),
+    (r) => resourceTypes[r.type] && zoneOk(r.zone) && matchesSearch(search, [r.resource_id, r.type, r.zone, r.assigned_incident_id]),
   );
   const incidents = snapshot.incidents.filter(
     (i) => zoneOk(i.zone) && matchesSearch(search, [i.incident_id, i.incident_type, i.zone, i.notes]),
