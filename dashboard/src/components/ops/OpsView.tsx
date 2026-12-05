@@ -100,7 +100,7 @@ export function OpsView({ snapshot, isConnected, onOverride, onOpenInCommand }: 
                   shadows
                   gl={{ antialias: true }}
                   dpr={[1, 1.75]}
-                  camera={{ position: [28, 38, 30], zoom: 56, near: -100, far: 400 }}
+                  camera={{ position: [23, 35, 44], zoom: 56, near: -100, far: 400 }}
                 >
                   <Suspense fallback={null}>
                     <OpsScene snapshot={view} />

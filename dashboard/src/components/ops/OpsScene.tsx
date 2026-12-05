@@ -9,7 +9,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type RefObject } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Html, Line, ContactShadows, RoundedBox } from '@react-three/drei';
+import { Html, Line, ContactShadows, RoundedBox, Sky } from '@react-three/drei';
 import { PESHAWAR_ROADS, ROAD_WIDTH, type RoadCls } from '../../data/peshawarRoads';
 import { ZONE_GEO } from '../../data/peshawarZones';
 import type { DecisionState, IncidentRecord, Resource } from '../../types/api';
@@ -211,9 +211,9 @@ function Roads({ scene }: { scene: (typeof THEMES)['dark']['scene'] }) {
   const layers = useMemo(() => {
     const majors = new Set<RoadCls>(['motorway', 'trunk', 'primary']);
     return [
-      { key: 'urban', cls: 'urban' as const, geo: buildRibbonLayer(() => true, (c) => ROAD_WIDTH[c] + 0.5), y: -0.07 },
-      { key: 'casing', cls: 'casing' as const, geo: buildRibbonLayer(() => true, (c) => ROAD_WIDTH[c] + 0.12), y: -0.05 },
-      { key: 'surface', cls: 'surface' as const, geo: buildRibbonLayer(() => true, (c) => ROAD_WIDTH[c]), y: -0.03 },
+      { key: 'urban', cls: 'urban' as const, geo: buildRibbonLayer(() => true, (c) => DAY_ROAD_WIDTH[c] + 0.52), y: -0.07 },
+      { key: 'casing', cls: 'casing' as const, geo: buildRibbonLayer(() => true, (c) => DAY_ROAD_WIDTH[c] + 0.12), y: -0.05 },
+      { key: 'surface', cls: 'surface' as const, geo: buildRibbonLayer(() => true, (c) => DAY_ROAD_WIDTH[c]), y: -0.03 },
       { key: 'centre', cls: 'centre' as const, geo: buildRibbonLayer((c) => majors.has(c), () => 0.02), y: -0.012 },
     ];
   }, []);
@@ -242,8 +242,111 @@ function Roads({ scene }: { scene: (typeof THEMES)['dark']['scene'] }) {
             </mesh>
           ),
       )}
+      <BikeLaneMarkings />
+      <LaneDividers />
+      <CrosswalkMarkings />
     </>
   );
+}
+
+/** Muted painted cycle lanes on a few mapped local streets; markings sit on the
+ * road surface and do not create or alter any operational route. */
+function BikeLaneMarkings() {
+  const lanes = useMemo(() => PESHAWAR_ROADS
+    .filter((way) => way.cls === 'tertiary' && way.pts.length >= 9)
+    .filter((way) => way.pts.reduce((length, point, index) => index === 0 ? length : length + Math.hypot(point[0] - way.pts[index - 1][0], point[1] - way.pts[index - 1][1]), 0) > 1.8)
+    .slice(0, 4)
+    .map((way) => {
+      const side = way.id % 2 ? 1 : -1;
+      return way.pts.map(([x, z], index) => {
+        const before = way.pts[Math.max(0, index - 1)];
+        const after = way.pts[Math.min(way.pts.length - 1, index + 1)];
+        const dx = after[0] - before[0];
+        const dz = after[1] - before[1];
+        const length = Math.hypot(dx, dz) || 1;
+        return new THREE.Vector3(x - (dz / length) * 0.11 * side, -0.004, z + (dx / length) * 0.11 * side);
+      });
+    }), []);
+  return <>{lanes.map((points, index) => <Line key={`cycle-lane-${index}`} points={points} color="#8aa995" lineWidth={0.7} transparent opacity={0.38} dashed dashSize={0.18} gapSize={0.22} />)}</>;
+}
+
+function LaneDividers() {
+  const dividers = useMemo(() => {
+    const majorRoads = new Set<RoadCls>(['trunk', 'primary']);
+    return PESHAWAR_ROADS
+    .filter((way) => majorRoads.has(way.cls) && way.pts.length >= 6)
+    .slice(0, 7)
+    .flatMap((way) => [-0.3, 0.3].map((side) => way.pts.map(([x, z], index) => {
+      const before = way.pts[Math.max(0, index - 1)];
+      const after = way.pts[Math.min(way.pts.length - 1, index + 1)];
+      const dx = after[0] - before[0];
+      const dz = after[1] - before[1];
+      const length = Math.hypot(dx, dz) || 1;
+      return new THREE.Vector3(x - (dz / length) * side, -0.006, z + (dx / length) * side);
+    })));
+  }, []);
+  return <>{dividers.map((points, index) => <Line key={`lane-divider-${index}`} points={points} color="#e5dcc1" lineWidth={0.55} transparent opacity={0.58} dashed dashSize={0.22} gapSize={0.2} />)}</>;
+}
+
+function CrosswalkMarkings() {
+  const crossings = useMemo(() => {
+    type Node = { x: number; z: number; ways: Map<number, { angle: number; width: number }> };
+    const nodes = new Map<string, Node>();
+    const urbanRoads = new Set<RoadCls>(['trunk', 'primary', 'secondary', 'tertiary']);
+    for (const way of PESHAWAR_ROADS) {
+      if (!urbanRoads.has(way.cls)) continue;
+      way.pts.forEach(([x, z], index) => {
+        const before = way.pts[Math.max(0, index - 1)];
+        const after = way.pts[Math.min(way.pts.length - 1, index + 1)];
+        const key = `${x.toFixed(2)}:${z.toFixed(2)}`;
+        const node = nodes.get(key) ?? { x, z, ways: new Map() };
+        node.ways.set(way.id, { angle: Math.atan2(after[1] - before[1], after[0] - before[0]), width: DAY_ROAD_WIDTH[way.cls] });
+        nodes.set(key, node);
+      });
+    }
+    const selected: Array<{ x: number; z: number; angle: number; width: number }> = [];
+    for (const node of nodes.values()) {
+      const directions = [...node.ways.values()];
+      let mainRoad: { angle: number; width: number } | undefined;
+      for (let i = 0; i < directions.length && !mainRoad; i++) {
+        for (const crossing of directions.slice(i + 1)) {
+          if (Math.abs(Math.sin(directions[i].angle - crossing.angle)) > 0.48) {
+            mainRoad = directions[i].width >= crossing.width ? directions[i] : crossing;
+            break;
+          }
+        }
+      }
+      if (!mainRoad || Math.abs(node.x) > 13 || Math.abs(node.z) > 13) continue;
+      if (selected.some((placed) => Math.hypot(placed.x - node.x, placed.z - node.z) < 2.2)) continue;
+      selected.push({ x: node.x, z: node.z, angle: mainRoad.angle, width: mainRoad.width * 0.92 });
+      if (selected.length >= 12) break;
+    }
+    return selected;
+  }, []);
+  const stripes = useRef<THREE.InstancedMesh>(null);
+  useLayoutEffect(() => {
+    if (!stripes.current) return;
+    const matrix = new THREE.Matrix4();
+    const position = new THREE.Vector3();
+    const scale = new THREE.Vector3(1, 1, 1);
+    const rotation = new THREE.Quaternion();
+    let index = 0;
+    crossings.forEach((crossing) => {
+      rotation.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -crossing.angle);
+      scale.z = crossing.width / 0.56;
+      for (let stripe = -2; stripe <= 2; stripe++) {
+        const along = stripe * 0.085;
+        position.set(crossing.x + Math.cos(crossing.angle) * along, -0.02, crossing.z + Math.sin(crossing.angle) * along);
+        matrix.compose(position, rotation, scale);
+        stripes.current?.setMatrixAt(index++, matrix);
+      }
+    });
+    stripes.current.instanceMatrix.needsUpdate = true;
+  }, [crossings]);
+  if (!crossings.length) return null;
+  return <instancedMesh ref={stripes} args={[undefined, undefined, crossings.length * 5]}>
+    <boxGeometry args={[0.042, 0.009, 0.56]} /><meshStandardMaterial color="#e8e4d4" roughness={0.92} />
+  </instancedMesh>;
 }
 
 // ---------------------------------------------------------------- terrain
@@ -251,6 +354,13 @@ function Roads({ scene }: { scene: (typeof THEMES)['dark']['scene'] }) {
 const GEO_SCALE = 95;
 const GEO_LAT = 34.008;
 const GEO_LON = 71.578;
+const DAY_ROAD_WIDTH: Record<RoadCls, number> = {
+  motorway: 1.7,
+  trunk: 1.5,
+  primary: 1.22,
+  secondary: 0.82,
+  tertiary: 0.56,
+};
 const ZONE_TINT: Record<string, string> = {
   central: '#22d3ee', north: '#3b82f6', south: '#22c55e', east: '#f59e0b', west: '#818cf8',
 };
@@ -282,15 +392,33 @@ function distanceToSegmentSq(px: number, pz: number, ax: number, az: number, bx:
   return x * x + z * z;
 }
 
-interface CityLot { x: number; z: number; w: number; d: number; h: number; zone: string }
-interface CityPlan { lots: CityLot[]; parks: Array<{ x: number; z: number }> }
+interface CityLot {
+  x: number;
+  z: number;
+  w: number;
+  d: number;
+  h: number;
+  zone: string;
+  tower?: boolean;
+  towerStyle?: 'spire' | 'mechanical';
+}
+interface CityTree { x: number; z: number; scale: number; kind: 'canopy' | 'evergreen' }
+interface CityPlan {
+  lots: CityLot[];
+  signs: CityLot[];
+  parks: Array<{ x: number; z: number; zone: string }>;
+  trees: CityTree[];
+}
 
 /** City massing is seeded from the real zone footprints and leaves mapped OSM
  * street corridors clear. Operational entities still come only from the snapshot. */
 function makeCityPlan(): CityPlan {
   const zones = ZONE_GEO.map((zone) => ({ ...zone, polygonXZ: zone.polygon.map(zoneXZ) }));
   const lots: CityLot[] = [];
+  const signs: CityLot[] = [];
   const parks: CityPlan['parks'] = [];
+  const trees: CityPlan['trees'] = [];
+  let towerCount = 0;
   for (let z = -11.8; z <= 11.8; z += 0.9) {
     for (let x = -12.2; x <= 12.2; x += 0.96) {
       const zone = zones.find((candidate) => pointInPolygon(x, z, candidate.polygonXZ));
@@ -312,33 +440,76 @@ function makeCityPlan(): CityPlan {
       if (nearRoad) continue;
       const r = seed / 0xffffffff;
       if (seed % 47 === 0) {
-        parks.push({ x: bx, z: bz });
+        parks.push({ x: bx, z: bz, zone: zone.id });
         continue;
       }
-      const centralScale = zone.id === 'central' ? 1.35 : 1;
-      lots.push({
+      const tower = zone.id === 'central' && towerCount < 8 && seed % 9 === 0;
+      if (tower) towerCount++;
+      const centralScale = zone.id === 'central' ? 1.6 : 1;
+      const lot: CityLot = {
         x: bx, z: bz,
-        w: 0.46 + (r % 0.34), d: 0.46 + ((r * 7.31) % 0.34),
-        h: (0.58 + r * 1.12) * centralScale,
+        w: tower ? 0.56 + ((seed % 13) / 100) : 0.46 + (r % 0.34),
+        d: tower ? 0.56 + (((seed >>> 4) % 13) / 100) : 0.46 + ((r * 7.31) % 0.34),
+        h: tower ? 5.2 + (((seed >>> 8) % 100) / 100) * 2.1 : (0.58 + r * 1.12) * centralScale,
         zone: zone.id,
+        tower,
+        towerStyle: tower ? (seed % 2 ? 'spire' : 'mechanical') : undefined,
+      };
+      lots.push(lot);
+      if (zone.id === 'central' && !tower && seed % 17 === 0 && signs.length < 7) signs.push(lot);
+    }
+  }
+  // Place a restrained, deterministic tree row along mapped local streets.
+  // Tree points stay outside the road corridor and clear nearby building lots.
+  const treeRoads = new Set<RoadCls>(['primary', 'secondary', 'tertiary']);
+  const candidates: CityTree[] = [];
+  for (const way of PESHAWAR_ROADS) {
+    if (!treeRoads.has(way.cls) || way.pts.length < 3) continue;
+    const step = Math.max(8, Math.ceil((way.pts.length - 2) / 2));
+    for (let i = step; i < way.pts.length - 1; i += step) {
+      const [x, z] = way.pts[i];
+      const [ax, az] = way.pts[i - 1];
+      const [bx, bz] = way.pts[i + 1];
+      const dx = bx - ax;
+      const dz = bz - az;
+      const length = Math.hypot(dx, dz) || 1;
+      const side = hashStr(`${way.id}:${i}`) % 2 ? 1 : -1;
+      const offset = ROAD_WIDTH[way.cls] / 2 + 0.78;
+      const tree = { x: x - (dz / length) * offset * side, z: z + (dx / length) * offset * side };
+      if (!zones.some((zone) => pointInPolygon(tree.x, tree.z, zone.polygonXZ))) continue;
+      const nearBuilding = lots.some((lot) =>
+        Math.abs(tree.x - lot.x) < lot.w / 2 + 0.3 && Math.abs(tree.z - lot.z) < lot.d / 2 + 0.3,
+      );
+      if (nearBuilding || parks.some((park) => Math.hypot(tree.x - park.x, tree.z - park.z) < 0.9)) continue;
+      const seed = hashStr(`${way.id}:${i}:tree`);
+      candidates.push({
+        ...tree,
+        scale: 0.78 + ((seed % 100) / 100) * 0.34,
+        kind: seed % 3 === 0 ? 'evergreen' : 'canopy',
       });
     }
   }
-  return { lots, parks };
+  // Greedy spacing both avoids clumps and caps the static scene cost.
+  for (const tree of candidates) {
+    if (trees.length >= 38) break;
+    if (trees.some((placed) => Math.hypot(tree.x - placed.x, tree.z - placed.z) < 1.35)) continue;
+    trees.push(tree);
+  }
+  return { lots, signs, parks, trees };
 }
 
 function UrbanFabric({ scene }: { scene: (typeof THEMES)['dark']['scene'] }) {
   const plan = useMemo(() => makeCityPlan(), []);
-  const { lots, parks } = plan;
+  const { lots, signs, parks, trees } = plan;
   const windows = useMemo(() => lots.flatMap((lot) => {
     const floors = Math.max(1, Math.floor(lot.h / 0.36));
     return Array.from({ length: floors }, (_, floor) => {
       const y = 0.2 + floor * 0.34;
       return [
-        { x: lot.x - lot.w * 0.22, y, z: lot.z + lot.d / 2 + 0.012, sx: lot.w * 0.18, sy: 0.12, sz: 0.024, side: false },
-        { x: lot.x + lot.w * 0.22, y, z: lot.z + lot.d / 2 + 0.012, sx: lot.w * 0.18, sy: 0.12, sz: 0.024, side: false },
-        { x: lot.x + lot.w / 2 + 0.012, y, z: lot.z - lot.d * 0.22, sx: lot.d * 0.18, sy: 0.12, sz: 0.024, side: true },
-        { x: lot.x + lot.w / 2 + 0.012, y, z: lot.z + lot.d * 0.22, sx: lot.d * 0.18, sy: 0.12, sz: 0.024, side: true },
+        { x: lot.x - lot.w * 0.22, y, z: lot.z + lot.d / 2 + 0.012, sx: lot.w * 0.18, sy: 0.12, sz: 0.024, side: false, tower: lot.tower },
+        { x: lot.x + lot.w * 0.22, y, z: lot.z + lot.d / 2 + 0.012, sx: lot.w * 0.18, sy: 0.12, sz: 0.024, side: false, tower: lot.tower },
+        { x: lot.x + lot.w / 2 + 0.012, y, z: lot.z - lot.d * 0.22, sx: lot.d * 0.18, sy: 0.12, sz: 0.024, side: true, tower: lot.tower },
+        { x: lot.x + lot.w / 2 + 0.012, y, z: lot.z + lot.d * 0.22, sx: lot.d * 0.18, sy: 0.12, sz: 0.024, side: true, tower: lot.tower },
       ];
     }).flat();
   }), [lots]);
@@ -363,7 +534,7 @@ function UrbanFabric({ scene }: { scene: (typeof THEMES)['dark']['scene'] }) {
       scale.set(lot.w, lot.h, lot.d);
       matrix.compose(position, quaternion, scale);
       body.setMatrixAt(i, matrix);
-      body.setColorAt(i, colors.get(lot.zone) ?? new THREE.Color(scene.building));
+      body.setColorAt(i, lot.tower ? new THREE.Color('#819bad') : colors.get(lot.zone) ?? new THREE.Color(scene.building));
       position.set(lot.x, lot.h + 0.035, lot.z);
       scale.set(lot.w + 0.08, 0.07, lot.d + 0.08);
       matrix.compose(position, quaternion, scale);
@@ -381,6 +552,7 @@ function UrbanFabric({ scene }: { scene: (typeof THEMES)['dark']['scene'] }) {
       else quaternion.identity();
       matrix.compose(position, quaternion, scale);
       glass.setMatrixAt(i, matrix);
+      glass.setColorAt(i, new THREE.Color(window.tower ? '#c2d8e1' : scene.window));
     });
     body.instanceMatrix.needsUpdate = true;
     roof.instanceMatrix.needsUpdate = true;
@@ -388,28 +560,113 @@ function UrbanFabric({ scene }: { scene: (typeof THEMES)['dark']['scene'] }) {
     glass.instanceMatrix.needsUpdate = true;
     if (body.instanceColor) body.instanceColor.needsUpdate = true;
     if (roof.instanceColor) roof.instanceColor.needsUpdate = true;
-  }, [lots, windows, colors, scene.building, scene.buildingRoof]);
+  }, [lots, windows, colors, scene.building, scene.buildingRoof, scene.window]);
 
   if (!lots.length) return null;
   return (
     <>
       {parks.map((park, index) => <PocketPark key={`park-${index}`} x={park.x} z={park.z} scene={scene} />)}
+      {parks.find((park) => park.zone === 'central') && <WelcomeBanner park={parks.find((park) => park.zone === 'central')!} />}
+      <StreetTrees trees={trees} scene={scene} />
+      <PublicRealm parks={parks} scene={scene} />
+      <StorefrontSigns lots={signs} />
+      {lots.filter((lot) => lot.tower).map((lot, index) => <TowerRoof key={`tower-roof-${index}`} lot={lot} scene={scene} />)}
       <instancedMesh ref={footprints} args={[undefined, undefined, lots.length]} receiveShadow>
         <boxGeometry args={[1, 1, 1]} /><meshStandardMaterial color="#1a2b40" roughness={0.92} />
       </instancedMesh>
       <instancedMesh ref={buildings} args={[undefined, undefined, lots.length]} castShadow receiveShadow>
         <boxGeometry args={[1, 1, 1]} />
-        <meshStandardMaterial color={scene.building} roughness={0.82} metalness={0.08} emissive={scene.emissiveWindows ? scene.window : '#000000'} emissiveIntensity={scene.emissiveWindows ? 0.12 : 0} />
+        <meshStandardMaterial color={scene.building} roughness={0.88} metalness={0.04} emissive={scene.emissiveWindows ? scene.window : '#000000'} emissiveIntensity={scene.emissiveWindows ? 0.035 : 0} />
       </instancedMesh>
       <instancedMesh ref={rooftops} args={[undefined, undefined, lots.length]}>
         <boxGeometry args={[1, 1, 1]} /><meshStandardMaterial color={scene.buildingRoof} roughness={0.86} metalness={0.12} />
       </instancedMesh>
       <instancedMesh ref={facadeWindows} args={[undefined, undefined, windows.length]}>
         <boxGeometry args={[1, 1, 1]} />
-        <meshStandardMaterial color={scene.window} emissive={scene.emissiveWindows ? scene.window : '#000000'} emissiveIntensity={scene.emissiveWindows ? 0.2 : 0} roughness={0.32} metalness={0.18} />
+        <meshStandardMaterial color={scene.window} emissive={scene.emissiveWindows ? scene.window : '#000000'} emissiveIntensity={scene.emissiveWindows ? 0.075 : 0} roughness={0.42} metalness={0.08} />
       </instancedMesh>
     </>
   );
+}
+
+/** A small set of understated shop fascia boards makes the mapped blocks feel inhabited. */
+function StorefrontSigns({ lots }: { lots: CityLot[] }) {
+  const signs = useRef<THREE.InstancedMesh>(null);
+  useLayoutEffect(() => {
+    if (!signs.current) return;
+    const matrix = new THREE.Matrix4();
+    const position = new THREE.Vector3();
+    const scale = new THREE.Vector3();
+    const rotation = new THREE.Quaternion();
+    const colors = ['#5f8291', '#8d7657', '#567c70'];
+    lots.forEach((lot, index) => {
+      position.set(lot.x, Math.min(0.46, lot.h * 0.45), lot.z + lot.d / 2 + 0.016);
+      scale.set(Math.min(0.34, lot.w * 0.56), 0.075, 0.022);
+      matrix.compose(position, rotation, scale);
+      signs.current?.setMatrixAt(index, matrix);
+      signs.current?.setColorAt(index, new THREE.Color(colors[index % colors.length]));
+    });
+    signs.current.instanceMatrix.needsUpdate = true;
+    if (signs.current.instanceColor) signs.current.instanceColor.needsUpdate = true;
+  }, [lots]);
+  if (!lots.length) return null;
+  return <instancedMesh ref={signs} args={[undefined, undefined, lots.length]}>
+    <boxGeometry args={[1, 1, 1]} /><meshStandardMaterial roughness={0.78} metalness={0.04} />
+  </instancedMesh>;
+}
+
+function TowerRoof({ lot, scene }: { lot: CityLot; scene: (typeof THEMES)['dark']['scene'] }) {
+  return <group position={[lot.x, lot.h + 0.07, lot.z]}>
+    <mesh position={[0, 0.17, 0]} castShadow>
+      <boxGeometry args={[lot.w * 0.58, 0.32, lot.d * 0.58]} />
+      <meshStandardMaterial color="#718795" roughness={0.66} metalness={0.12} />
+    </mesh>
+    {lot.towerStyle === 'spire' ? <>
+      <mesh position={[0, 0.52, 0]}><cylinderGeometry args={[0.018, 0.035, 0.42, 6]} /><meshStandardMaterial color="#5e7482" metalness={0.38} roughness={0.55} /></mesh>
+      <mesh position={[0, 0.43, 0]}><boxGeometry args={[lot.w * 0.34, 0.1, lot.d * 0.34]} /><meshStandardMaterial color={scene.window} roughness={0.35} metalness={0.18} /></mesh>
+    </> : <>
+      <mesh position={[-lot.w * 0.13, 0.39, 0]}><boxGeometry args={[lot.w * 0.2, 0.12, lot.d * 0.2]} /><meshStandardMaterial color="#9aa8ae" roughness={0.82} /></mesh>
+      <mesh position={[lot.w * 0.13, 0.39, 0]}><boxGeometry args={[lot.w * 0.2, 0.12, lot.d * 0.2]} /><meshStandardMaterial color="#9aa8ae" roughness={0.82} /></mesh>
+    </>}
+  </group>;
+}
+
+function WelcomeBanner({ park }: { park: { x: number; z: number } }) {
+  return <group position={[park.x, -0.04, park.z - 0.31]}>
+    {[-0.31, 0.31].map((x) => <mesh key={x} position={[x, 0.34, 0]}>
+      <cylinderGeometry args={[0.014, 0.02, 0.68, 6]} /><meshStandardMaterial color="#697d87" metalness={0.24} roughness={0.68} />
+    </mesh>)}
+    <mesh position={[0, 0.55, 0]}><boxGeometry args={[0.62, 0.2, 0.025]} /><meshStandardMaterial color="#294557" roughness={0.82} /></mesh>
+    <mesh position={[0, 0.66, 0.016]}><boxGeometry args={[0.62, 0.018, 0.012]} /><meshStandardMaterial color="#668d7b" roughness={0.85} /></mesh>
+    <OpsHtml position={[0, 0.55, 0.02]} center style={{ pointerEvents: 'none' }}>
+      <div className="rounded-sm border border-slate-500/50 bg-[#172a38]/95 px-2 py-1 font-sans text-[9px] font-semibold tracking-[0.12em] text-slate-100 shadow-sm">
+        WELCOME TO PESHAWAR
+      </div>
+    </OpsHtml>
+  </group>;
+}
+
+function DaySky() {
+  return <>
+    <Sky distance={450000} sunPosition={[95, 125, 80]} turbidity={4.1} rayleigh={1.7} mieCoefficient={0.003} mieDirectionalG={0.78} />
+    <group position={[-16, 12, -9]}>
+      <CloudPuff position={[-0.6, 0, 0]} scale={[1.5, 0.23, 0.58]} />
+      <CloudPuff position={[0.35, 0.08, 0.12]} scale={[1.05, 0.28, 0.7]} />
+      <CloudPuff position={[1.05, -0.02, -0.06]} scale={[0.82, 0.2, 0.55]} />
+    </group>
+    <group position={[17, 15, -5]}>
+      <CloudPuff position={[-0.6, 0, 0]} scale={[1.25, 0.2, 0.62]} />
+      <CloudPuff position={[0.25, 0.06, 0.08]} scale={[0.98, 0.25, 0.72]} />
+      <CloudPuff position={[0.9, 0, -0.06]} scale={[0.7, 0.18, 0.5]} />
+    </group>
+  </>;
+}
+
+function CloudPuff({ position, scale }: { position: [number, number, number]; scale: [number, number, number] }) {
+  return <mesh position={position} scale={scale}>
+    <sphereGeometry args={[1, 12, 8]} />
+    <meshBasicMaterial color="#ffffff" transparent opacity={0.58} depthWrite={false} fog={false} />
+  </mesh>;
 }
 
 function PocketPark({ x, z, scene }: { x: number; z: number; scene: (typeof THEMES)['dark']['scene'] }) {
@@ -419,38 +676,147 @@ function PocketPark({ x, z, scene }: { x: number; z: number; scene: (typeof THEM
         <boxGeometry args={[0.82, 0.06, 0.82]} />
         <meshStandardMaterial color={scene.tree} roughness={0.95} />
       </mesh>
-      {[-0.2, 0.2].map((offset) => <group key={offset} position={[offset, 0, offset * -0.65]}>
+      {[-0.24, 0.22].map((offset, index) => <group key={offset} position={[offset, 0, offset * -0.65]} scale={index === 0 ? 0.9 : 1.08}>
         <mesh position={[0, 0.16, 0]}>
           <cylinderGeometry args={[0.035, 0.045, 0.32, 6]} />
           <meshStandardMaterial color={scene.trunk} roughness={1} />
         </mesh>
-        <mesh position={[0, 0.39, 0]}>
-          <coneGeometry args={[0.19, 0.42, 7]} />
-          <meshStandardMaterial color={scene.tree} roughness={0.9} />
-        </mesh>
+        {index === 0
+          ? <mesh position={[0, 0.42, 0]}><icosahedronGeometry args={[0.22, 1]} /><meshStandardMaterial color="#47765d" roughness={0.95} /></mesh>
+          : <mesh position={[0, 0.4, 0]}><coneGeometry args={[0.19, 0.46, 7]} /><meshStandardMaterial color="#3b694f" roughness={0.95} /></mesh>}
       </group>)}
+      <group position={[0.02, 0, 0.27]}>
+        <mesh position={[0, 0.16, 0]}><boxGeometry args={[0.38, 0.045, 0.12]} /><meshStandardMaterial color="#816b50" roughness={0.9} /></mesh>
+        <mesh position={[0, 0.24, -0.045]}><boxGeometry args={[0.38, 0.16, 0.035]} /><meshStandardMaterial color="#816b50" roughness={0.9} /></mesh>
+        {[-0.14, 0.14].map((x) => <mesh key={x} position={[x, 0.08, 0]}><boxGeometry args={[0.025, 0.16, 0.035]} /><meshStandardMaterial color="#637587" roughness={0.8} /></mesh>)}
+      </group>
+      <group position={[-0.31, 0.015, 0.31]}>
+        <mesh position={[0, 0.1, 0]}><cylinderGeometry args={[0.045, 0.055, 0.18, 7]} /><meshStandardMaterial color="#526875" roughness={0.82} /></mesh>
+        <mesh position={[0, 0.2, 0]}><cylinderGeometry args={[0.052, 0.052, 0.025, 7]} /><meshStandardMaterial color="#84949a" roughness={0.75} /></mesh>
+      </group>
     </group>
   );
+}
+
+/** Low-poly roadside canopy, instanced to keep the streetscape inexpensive. */
+function StreetTrees({ trees, scene }: { trees: CityTree[]; scene: (typeof THEMES)['dark']['scene'] }) {
+  const trunk = useRef<THREE.InstancedMesh>(null);
+  const canopy = useRef<THREE.InstancedMesh>(null);
+  const evergreen = useRef<THREE.InstancedMesh>(null);
+  const broadleafCount = trees.filter((tree) => tree.kind === 'canopy').length;
+  const evergreenCount = trees.length - broadleafCount;
+  useLayoutEffect(() => {
+    if (!trunk.current || (broadleafCount > 0 && !canopy.current) || (evergreenCount > 0 && !evergreen.current)) return;
+    const matrix = new THREE.Matrix4();
+    const position = new THREE.Vector3();
+    const scale = new THREE.Vector3();
+    const rotation = new THREE.Quaternion();
+    let canopyIndex = 0;
+    let evergreenIndex = 0;
+    trees.forEach((tree, index) => {
+      const height = 0.68 * tree.scale;
+      position.set(tree.x, height * 0.42 - 0.16, tree.z);
+      scale.set(0.045 * tree.scale, height * 0.72, 0.045 * tree.scale);
+      matrix.compose(position, rotation, scale);
+      trunk.current?.setMatrixAt(index, matrix);
+      if (tree.kind === 'evergreen') {
+        position.set(tree.x, height * 0.95 - 0.16, tree.z);
+        scale.set(0.29 * tree.scale, 0.68 * tree.scale, 0.29 * tree.scale);
+        matrix.compose(position, rotation, scale);
+        evergreen.current?.setMatrixAt(evergreenIndex, matrix);
+        evergreen.current?.setColorAt(evergreenIndex++, new THREE.Color(index % 2 ? '#466e55' : '#3f674e'));
+      } else {
+        position.set(tree.x, height * 1.03 - 0.16, tree.z);
+        scale.set(0.34 * tree.scale, 0.3 * tree.scale, 0.34 * tree.scale);
+        matrix.compose(position, rotation, scale);
+        canopy.current?.setMatrixAt(canopyIndex, matrix);
+        canopy.current?.setColorAt(canopyIndex++, new THREE.Color(index % 2 ? '#557d61' : '#47745a'));
+      }
+    });
+    trunk.current.instanceMatrix.needsUpdate = true;
+    if (canopy.current) {
+      canopy.current.instanceMatrix.needsUpdate = true;
+      if (canopy.current.instanceColor) canopy.current.instanceColor.needsUpdate = true;
+    }
+    if (evergreen.current) {
+      evergreen.current.instanceMatrix.needsUpdate = true;
+      if (evergreen.current.instanceColor) evergreen.current.instanceColor.needsUpdate = true;
+    }
+  }, [trees, broadleafCount, evergreenCount]);
+  if (!trees.length) return null;
+  return <>
+    <instancedMesh ref={trunk} args={[undefined, undefined, trees.length]} castShadow receiveShadow>
+      <cylinderGeometry args={[1, 1.15, 1, 6]} /><meshStandardMaterial color={scene.trunk} roughness={1} />
+    </instancedMesh>
+    {broadleafCount > 0 && <instancedMesh ref={canopy} args={[undefined, undefined, broadleafCount]} castShadow receiveShadow>
+      <icosahedronGeometry args={[1, 1]} /><meshStandardMaterial color="#4c7659" roughness={0.96} />
+    </instancedMesh>}
+    {evergreenCount > 0 && <instancedMesh ref={evergreen} args={[undefined, undefined, evergreenCount]} castShadow receiveShadow>
+      <coneGeometry args={[1, 1, 7]} /><meshStandardMaterial color="#416d50" roughness={0.96} />
+    </instancedMesh>}
+  </>;
+}
+
+/** A few compact bicycle stands and bus shelters in existing planted pockets. */
+function PublicRealm({ parks, scene }: { parks: Array<{ x: number; z: number }>; scene: (typeof THEMES)['dark']['scene'] }) {
+  const stops = parks.filter((_, index) => index % 3 === 1).slice(0, 2);
+  const bicycleParks = parks.filter((_, index) => index % 2 === 0).slice(0, 4);
+  return <>
+    {bicycleParks.map((park, index) => <BicycleStand key={`bikes-${index}`} x={park.x} z={park.z} scale={0.72} />)}
+    {stops.map((park, index) => <BusStop key={`stop-${index}`} x={park.x} z={park.z} scene={scene} />)}
+  </>;
+}
+
+function BicycleStand({ x, z, scale = 1 }: { x: number; z: number; scale?: number }) {
+  return <group position={[x + 0.02, -0.055, z - 0.02]} scale={scale}>
+    <mesh position={[0, 0.045, 0]}><boxGeometry args={[0.52, 0.025, 0.035]} /><meshStandardMaterial color="#687c8b" metalness={0.4} roughness={0.65} /></mesh>
+    {[-0.18, 0, 0.18].map((offset) => <group key={offset} position={[offset, 0, 0]}>
+      <mesh position={[0, 0.14, 0]}><torusGeometry args={[0.105, 0.012, 5, 10, Math.PI]} /><meshStandardMaterial color="#8195a0" metalness={0.42} roughness={0.58} /></mesh>
+      <Bicycle color={offset === 0 ? '#557e74' : '#8a9baa'} />
+    </group>)}
+    <mesh position={[0.31, 0.12, -0.16]}><cylinderGeometry args={[0.035, 0.04, 0.16, 7]} /><meshStandardMaterial color="#5a6873" roughness={0.85} /></mesh>
+  </group>;
+}
+
+function Bicycle({ color }: { color: string }) {
+  return <group position={[0, 0.08, 0.02]} rotation={[0, Math.PI / 2, 0]} scale={0.54}>
+    {[-0.31, 0.31].map((x) => <mesh key={x} position={[x, 0.16, 0]}>
+      <torusGeometry args={[0.145, 0.016, 5, 12]} /><meshStandardMaterial color="#26343e" roughness={0.82} />
+    </mesh>)}
+    <Line points={[[-0.31, 0.16, 0], [-0.1, 0.37, 0], [0.03, 0.16, 0], [-0.31, 0.16, 0]]} color={color} lineWidth={1.5} />
+    <Line points={[[0.03, 0.16, 0], [0.22, 0.38, 0], [-0.1, 0.37, 0]]} color={color} lineWidth={1.5} />
+    <Line points={[[-0.1, 0.37, 0], [-0.16, 0.44, 0], [-0.04, 0.44, 0]]} color="#34434c" lineWidth={2} />
+    <Line points={[[0.22, 0.38, 0], [0.29, 0.45, 0], [0.34, 0.45, 0]]} color="#34434c" lineWidth={2} />
+    <Line points={[[0.03, 0.16, 0], [0.03, 0.27, 0]]} color="#7d8d95" lineWidth={1.2} />
+  </group>;
+}
+
+function BusStop({ x, z, scene }: { x: number; z: number; scene: (typeof THEMES)['dark']['scene'] }) {
+  return <group position={[x - 0.25, -0.04, z + 0.2]}>
+    <mesh position={[0, 0.33, 0]}><boxGeometry args={[0.66, 0.045, 0.32]} /><meshStandardMaterial color="#677c8e" metalness={0.25} roughness={0.72} /></mesh>
+    {[-0.29, 0.29].map((side) => <mesh key={side} position={[side, 0.16, 0]}><boxGeometry args={[0.035, 0.32, 0.28]} /><meshStandardMaterial color="#65798a" metalness={0.25} roughness={0.7} /></mesh>)}
+    <mesh position={[0, 0.12, -0.08]}><boxGeometry args={[0.38, 0.055, 0.1]} /><meshStandardMaterial color="#806b51" roughness={0.9} /></mesh>
+    <mesh position={[0.35, 0.29, 0.1]}><boxGeometry args={[0.06, 0.28, 0.04]} /><meshStandardMaterial color={scene.accent} roughness={0.7} /></mesh>
+  </group>;
 }
 
 function Streetlights() {
   const positions = useMemo(() => {
     const points: Array<{ x: number; z: number }> = [];
-    const eligibleRoads = new Set<RoadCls>(['trunk', 'primary', 'secondary']);
+    const eligibleRoads = new Set<RoadCls>(['trunk', 'primary']);
     for (const way of PESHAWAR_ROADS) {
-      if (!eligibleRoads.has(way.cls)) continue;
-      for (let i = 2; i < way.pts.length - 1; i += 12) {
-        const [x, z] = way.pts[i];
-        const [ax, az] = way.pts[i - 1];
-        const [bx, bz] = way.pts[i + 1];
-        const dx = bx - ax;
-        const dz = bz - az;
-        const length = Math.hypot(dx, dz) || 1;
-        const side = (i % 2 ? 1 : -1) * 0.76;
-        const px = x - (dz / length) * side;
-        const pz = z + (dx / length) * side;
-        if (Math.abs(px) < 13 && Math.abs(pz) < 13) points.push({ x: px, z: pz });
-      }
+      if (!eligibleRoads.has(way.cls) || way.pts.length < 4) continue;
+      const i = Math.floor((way.pts.length - 1) / 2);
+      const [x, z] = way.pts[i];
+      const [ax, az] = way.pts[i - 1];
+      const [bx, bz] = way.pts[i + 1];
+      const dx = bx - ax;
+      const dz = bz - az;
+      const length = Math.hypot(dx, dz) || 1;
+      const side = (i % 2 ? 1 : -1) * 0.76;
+      const px = x - (dz / length) * side;
+      const pz = z + (dx / length) * side;
+      if (Math.abs(px) < 13 && Math.abs(pz) < 13 && points.every((p) => Math.hypot(p.x - px, p.z - pz) > 4.2) && points.length < 10) points.push({ x: px, z: pz });
     }
     return points;
   }, []);
@@ -485,7 +851,7 @@ function Streetlights() {
       <boxGeometry args={[0.16, 0.025, 0.025]} /><meshStandardMaterial color="#687b8c" metalness={0.35} roughness={0.65} />
     </instancedMesh>
     <instancedMesh ref={lamps} args={[undefined, undefined, positions.length]}>
-      <boxGeometry args={[0.09, 0.04, 0.06]} /><meshStandardMaterial color="#d4c994" emissive="#d4c994" emissiveIntensity={0.55} roughness={0.4} />
+      <boxGeometry args={[0.09, 0.04, 0.06]} /><meshStandardMaterial color="#c8c3a8" emissive="#c8c3a8" emissiveIntensity={0.16} roughness={0.55} />
     </instancedMesh>
   </>;
 }
@@ -527,7 +893,7 @@ function DistrictPad({
         <mesh geometry={boundary.fill} rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.08, 0]}>
           <meshBasicMaterial color={padColor} transparent opacity={opacity * 0.23} side={THREE.DoubleSide} depthWrite={false} />
         </mesh>
-        <Line points={boundary.points} color={ZONE_TINT[zone] ?? scene.accent} lineWidth={1.05} transparent opacity={opacity * 0.72} />
+        <Line points={boundary.points} color={ZONE_TINT[zone] ?? scene.accent} lineWidth={0.85} transparent opacity={opacity * 0.48} />
       </>}
       {showLabels && <OpsHtml position={[c.x, 1.45, c.z]} center style={{ pointerEvents: 'none' }}>
         <div className="rounded-md border bg-slate-950/85 px-2.5 py-1 font-mono text-[10px] tracking-wide text-slate-100 shadow-lg backdrop-blur" style={{ borderColor: `${ZONE_TINT[zone] ?? scene.accent}80` }}>
@@ -597,8 +963,8 @@ function EmergencyLightBar({ active, reducedMotion, opacity }: { active: boolean
   const blue = useRef<THREE.MeshStandardMaterial>(null);
   useFrame((state) => {
     const alternating = !reducedMotion && Math.sin(state.clock.elapsedTime * 7) > 0;
-    if (red.current) red.current.emissiveIntensity = active ? (reducedMotion ? 0.85 : alternating ? 1.8 : 0.2) : 0.12;
-    if (blue.current) blue.current.emissiveIntensity = active ? (reducedMotion ? 0.85 : alternating ? 0.2 : 1.8) : 0.12;
+    if (red.current) red.current.emissiveIntensity = active ? (reducedMotion ? 0.65 : alternating ? 1.2 : 0.18) : 0.1;
+    if (blue.current) blue.current.emissiveIntensity = active ? (reducedMotion ? 0.65 : alternating ? 0.18 : 1.2) : 0.1;
   });
   return (
     <group position={[0, 0.86, 0.14]}>
@@ -695,7 +1061,7 @@ function UnitBody({
         <meshStandardMaterial
           color={beacon}
           emissive={beacon}
-          emissiveIntensity={1.4}
+          emissiveIntensity={0.4}
           toneMapped={false}
           transparent={opacity < 1}
           opacity={opacity}
@@ -740,7 +1106,7 @@ function AssignmentEdge({
       {animate && (
         <mesh ref={pulse}>
           <sphereGeometry args={[0.11, 8, 8]} />
-          <meshStandardMaterial color={pulseColor} emissive={pulseColor} emissiveIntensity={2} toneMapped={false} transparent opacity={dim} />
+          <meshStandardMaterial color={pulseColor} emissive={pulseColor} emissiveIntensity={1.25} toneMapped={false} transparent opacity={dim} />
         </mesh>
       )}
     </>
@@ -1061,7 +1427,7 @@ function ClusterMarker({
         <meshStandardMaterial
           color={theme === 'dark' ? '#00e5ff' : '#2266ff'}
           emissive={theme === 'dark' ? '#00e5ff' : '#2266ff'}
-          emissiveIntensity={0.6}
+          emissiveIntensity={0.32}
           roughness={0.4}
           transparent
           opacity={0.9}
@@ -1160,14 +1526,15 @@ export function OpsScene({ snapshot }: { snapshot: OpsSnapshot }) {
   return (
     <>
       <color attach="background" args={[scene.background]} />
-      <fog attach="fog" args={[scene.fog, 32, 78]} />
-      <ambientLight intensity={themeName === 'dark' ? 0.88 : 0.9} color={scene.ambient} />
+      <DaySky />
+      <fog attach="fog" args={[scene.fog, 68, 150]} />
+      <ambientLight intensity={1.08} color={scene.ambient} />
       <hemisphereLight
-        args={[scene.ambient, scene.ground, themeName === 'dark' ? 0.62 : 0.6]}
+        args={[scene.ambient, scene.ground, 0.8]}
       />
       <directionalLight
-        position={[18, 26, 14]}
-        intensity={themeName === 'dark' ? 1.35 : 1.15}
+        position={[-24, 34, -16]}
+        intensity={2.05}
         color={scene.sun}
         castShadow
         shadow-camera-left={-26}
@@ -1176,10 +1543,6 @@ export function OpsScene({ snapshot }: { snapshot: OpsSnapshot }) {
         shadow-camera-bottom={-26}
         shadow-mapSize={[1024, 1024]}
       />
-      {themeName === 'dark' && (
-        <pointLight position={[8, 12, 8]} color={scene.accent} intensity={18} distance={36} decay={2} />
-      )}
-
       <IsoRig />
 
       <Terrain scene={scene} openCounts={openCounts} availableByZone={availableByZone} />
