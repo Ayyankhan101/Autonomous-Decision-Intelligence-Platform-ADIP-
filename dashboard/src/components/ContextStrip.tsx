@@ -76,7 +76,7 @@ export const ContextStrip: React.FC<ContextStripProps> = ({ feeds }) => {
           rel="noopener noreferrer"
           className="flex items-center gap-1.5 bg-slate-900/80 border border-slate-800 rounded-md px-2.5 py-1 text-slate-400 hover:text-slate-200 hover:border-slate-700 transition-colors"
         >
-          <Info className="w-3.5 h-3.5 text-indigo-400" />
+          <Info className="w-3.5 h-3.5 text-blue-400" />
           <span className="max-w-[300px] truncate">{reliefweb.title}</span>
           <ExternalLink className="w-3 h-3" />
         </a>

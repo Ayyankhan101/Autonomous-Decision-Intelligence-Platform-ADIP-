@@ -69,7 +69,7 @@ export const WhatIfSandbox: React.FC<WhatIfSandboxProps> = ({ latestDecision }) 
       {/* Header & Isolation Guarantees */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 bg-purple-950/80 border border-purple-500/40 rounded-xl text-purple-400">
+          <div className="p-2.5 bg-cyan-950/70 border border-cyan-700/50 rounded-xl text-cyan-300">
             <Cpu className="w-6 h-6" />
           </div>
           <div>
@@ -77,7 +77,7 @@ export const WhatIfSandbox: React.FC<WhatIfSandboxProps> = ({ latestDecision }) 
               <h3 className="text-base font-bold text-white">
                 Counterfactual What-If Sandbox
               </h3>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-purple-950 text-purple-300 border border-purple-800/50">
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-950/70 text-cyan-200 border border-cyan-800/50">
               </span>
             </div>
             <p className="text-xs text-slate-400">
@@ -119,7 +119,7 @@ export const WhatIfSandbox: React.FC<WhatIfSandboxProps> = ({ latestDecision }) 
           <select
             value={scenario}
             onChange={(e) => setScenario(e.target.value as WhatIfScenario)}
-            className="w-full md:w-96 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
+            className="w-full md:w-96 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:border-cyan-500 focus:outline-none"
           >
             <option value="remove_one_ambulance">Scarcity: Remove 1 Ambulance Unit</option>
             <option value="second_emergency">Contention: Simultaneous Second Emergency</option>
@@ -132,7 +132,7 @@ export const WhatIfSandbox: React.FC<WhatIfSandboxProps> = ({ latestDecision }) 
         <button
           onClick={handleRunWhatIf}
           disabled={isRunning}
-          className="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-semibold text-xs flex items-center justify-center gap-2 shadow-lg shadow-purple-900/40 transition-all shrink-0"
+          className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs flex items-center justify-center gap-2 shadow-lg shadow-blue-900/30 transition-all shrink-0"
         >
           <GitBranch className="w-4 h-4" />
           <span>{isRunning ? 'Branching Sandbox...' : 'Run Counterfactual Fork'}</span>
@@ -144,7 +144,7 @@ export const WhatIfSandbox: React.FC<WhatIfSandboxProps> = ({ latestDecision }) 
         <div className="space-y-4 animate-fade-in">
           <div className="flex items-center justify-between">
             <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-purple-400" />
+              <Sparkles className="w-4 h-4 text-cyan-300" />
               <span>Counterfactual Comparison: Live Baseline vs Sandbox Fork</span>
             </h4>
             <span className="text-[10px] font-mono text-slate-400">
@@ -201,7 +201,7 @@ export const WhatIfSandbox: React.FC<WhatIfSandboxProps> = ({ latestDecision }) 
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-400">Laya Advisory:</span>
-                    <span className="text-purple-300">{latestDecision?.laya?.suggested_priority ?? '—'}</span>
+                    <span className="text-cyan-300">{latestDecision?.laya?.suggested_priority ?? '—'}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-400">Dispatched Units:</span>
@@ -220,13 +220,13 @@ export const WhatIfSandbox: React.FC<WhatIfSandboxProps> = ({ latestDecision }) 
             </div>
 
             {/* Counterfactual Sandbox Fork */}
-            <div className="bg-purple-950/20 border border-purple-800/60 rounded-xl p-4 flex flex-col justify-between">
+            <div className="bg-cyan-950/20 border border-cyan-800/50 rounded-xl p-4 flex flex-col justify-between">
               <div>
-                <div className="flex items-center justify-between border-b border-purple-800/60 pb-2 mb-3">
-                  <h5 className="text-xs font-bold text-purple-200 uppercase tracking-wide">
+                <div className="flex items-center justify-between border-b border-cyan-800/50 pb-2 mb-3">
+                  <h5 className="text-xs font-bold text-cyan-100 uppercase tracking-wide">
                     Sandbox Fork Outcome ({result.scenario})
                   </h5>
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-purple-900/60 text-purple-300 border border-purple-700/50">
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-950/70 text-cyan-200 border border-cyan-800/50">
                     COUNTERFACTUAL
                   </span>
                 </div>
@@ -234,19 +234,19 @@ export const WhatIfSandbox: React.FC<WhatIfSandboxProps> = ({ latestDecision }) 
                 <div className="space-y-2.5 text-xs font-mono">
                   <div className="flex justify-between">
                     <span className="text-slate-400">Priority:</span>
-                    <span className="font-bold text-purple-200">{result.decision.priority}</span>
+                    <span className="font-bold text-cyan-100">{result.decision.priority}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-400">Decision State:</span>
-                    <span className="font-bold text-purple-300">{result.decision.state}</span>
+                    <span className="font-bold text-cyan-200">{result.decision.state}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-400">Laya Status:</span>
-                    <span className="text-purple-300">{result.laya_mode} ({result.decision.laya?.status || 'ok'})</span>
+                    <span className="text-cyan-200">{result.laya_mode} ({result.decision.laya?.status || 'ok'})</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-400">Dispatched Units:</span>
-                    <span className="text-purple-200">
+                    <span className="text-cyan-100">
                       {result.decision.assigned_resource_ids.length > 0
                         ? result.decision.assigned_resource_ids.join(', ')
                         : 'None (Contention Escalation)'}
@@ -255,7 +255,7 @@ export const WhatIfSandbox: React.FC<WhatIfSandboxProps> = ({ latestDecision }) 
                 </div>
               </div>
 
-              <div className="mt-4 pt-2 border-t border-purple-800/50 text-[10px] text-purple-400/80 font-mono flex items-center justify-between">
+              <div className="mt-4 pt-2 border-t border-cyan-800/50 text-[10px] text-cyan-200/80 font-mono flex items-center justify-between">
                 <span>Zero live writes executed</span>
                 <span>Isolated cache namespace</span>
               </div>
@@ -270,7 +270,7 @@ export const WhatIfSandbox: React.FC<WhatIfSandboxProps> = ({ latestDecision }) 
             <ul className="space-y-1 text-slate-300">
               {result.decision.reasons.map((r, i) => (
                 <li key={i} className="flex items-start gap-1.5">
-                  <span className="text-purple-400">•</span>
+                  <span className="text-cyan-300">•</span>
                   <span>{r}</span>
                 </li>
               ))}

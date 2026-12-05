@@ -197,7 +197,7 @@ export const IncidentList: React.FC<IncidentListProps> = ({
               >
                 {/* Active selection bar indicator */}
                 {isSelected && (
-                  <div className="absolute top-0 left-0 bottom-0 w-1 bg-gradient-to-b from-cyan-400 to-indigo-500 shadow-[0_0_8px_rgba(6,182,212,0.8)]" />
+                  <div className="absolute top-0 left-0 bottom-0 w-1 bg-gradient-to-b from-cyan-400 to-blue-500 shadow-[0_0_8px_rgba(6,182,212,0.8)]" />
                 )}
 
                 {/* Top row: ID, type, age */}

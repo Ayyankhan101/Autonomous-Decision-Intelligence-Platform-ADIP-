@@ -117,7 +117,7 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
       case 'AUTO_APPROVED':
         return 'text-emerald-400 bg-emerald-950/60 border-emerald-500/50';
       case 'HOLD_FOR_HUMAN':
-        return 'text-purple-400 bg-purple-950/60 border-purple-500/50';
+        return 'text-cyan-400 bg-cyan-950/60 border-cyan-500/50';
       case 'CONTENTION_ESCALATION':
         return 'text-rose-400 bg-rose-950/60 border-rose-500/50';
       case 'OVERRIDE_ACTIVE':
@@ -244,7 +244,7 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
           {decision && (
             <button
               onClick={onOpenOverrideModal}
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white flex items-center gap-1.5 transition-all shadow-md shadow-indigo-900/30"
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white flex items-center gap-1.5 transition-all shadow-md shadow-blue-900/30"
             >
               <UserCheck className="w-4 h-4" />
               <span>Apply Human Override</span>
@@ -279,7 +279,7 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
       <div className="bg-slate-950/70 border border-slate-800/80 rounded-lg p-3">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-1.5">
-            <Cpu className="w-3.5 h-3.5 text-indigo-400" />
+            <Cpu className="w-3.5 h-3.5 text-blue-400" />
             <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300">
               Independent Upstream ML Signals
             </h4>
@@ -300,7 +300,7 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
               <span className="text-sm font-bold font-mono text-slate-100">
                 {signals?.severity.prediction || 'N/A'}
               </span>
-              <span className="text-xs font-mono text-indigo-300 font-bold">
+              <span className="text-xs font-mono text-blue-300 font-bold">
                 {signals?.severity.confidence !== undefined && signals?.severity.confidence !== null
                   ? `${(signals.severity.confidence * 100).toFixed(1)}% conf`
                   : '--'}
@@ -308,7 +308,7 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
             </div>
             <div className="w-full bg-slate-800 h-1 rounded-full overflow-hidden">
               <div
-                className="h-full bg-indigo-500"
+                className="h-full bg-blue-500"
                 style={{ width: `${(signals?.severity.confidence || 0) * 100}%` }}
               />
             </div>
@@ -404,13 +404,13 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
           <div>
             <div className="flex items-center justify-between border-b border-slate-800 pb-2 mb-2.5">
               <div className="flex items-center gap-2">
-                <Brain className="w-4 h-4 text-purple-400" />
-                <h4 className="text-xs font-bold text-purple-300 uppercase tracking-wider">
+                <Brain className="w-4 h-4 text-cyan-400" />
+                <h4 className="text-xs font-bold text-cyan-300 uppercase tracking-wider">
                   Laya Advisory (Model Proposal)
                 </h4>
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-purple-950 text-purple-300 border border-purple-800/40">
+                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-800/40">
                   PROPOSES
                 </span>
                 <button
@@ -444,7 +444,7 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
 
                 <div className="flex items-center justify-between">
                   <span className="text-slate-400">Answer Confidence:</span>
-                  <span className="font-mono font-bold text-purple-300">
+                  <span className="font-mono font-bold text-cyan-300">
                     {laya.answer_confidence_priority !== null &&
                     laya.answer_confidence_priority !== undefined
                       ? `${(laya.answer_confidence_priority * 100).toFixed(1)}%`
@@ -486,7 +486,7 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
                             <span className="w-14 text-[10px] text-slate-500 font-mono">{p}</span>
                             <div className="flex-1 bg-slate-800 h-1.5 rounded-full overflow-hidden">
                               <div
-                                className="h-full bg-purple-500"
+                                className="h-full bg-cyan-500"
                                 style={{ width: `${Math.min(v, 1) * 100}%` }}
                               />
                             </div>
@@ -747,7 +747,7 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
                   decision.matched_rules.map((rule) => (
                     <span
                       key={rule}
-                      className="px-2 py-0.5 rounded text-[11px] font-mono bg-slate-900 text-indigo-300 border border-slate-700"
+                      className="px-2 py-0.5 rounded text-[11px] font-mono bg-slate-900 text-blue-300 border border-slate-700"
                     >
                       {rule}
                     </span>

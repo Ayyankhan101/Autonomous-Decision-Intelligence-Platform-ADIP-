@@ -122,7 +122,7 @@ export const KpiStrip: React.FC<KpiStripProps> = ({
         accent="text-rose-400"
       />
       <KpiCard
-        icon={<Layers className="w-4 h-4 text-indigo-400" />}
+        icon={<Layers className="w-4 h-4 text-blue-400" />}
         label="AI Decisions"
         value={state ? String(decisions.length) : 'N/A'}
         delta={state ? dDec : null}
@@ -152,7 +152,7 @@ export const KpiStrip: React.FC<KpiStripProps> = ({
       />
       <KpiCard
         icon={<Gauge className="w-4 h-4 text-emerald-400" />}
-        label="Available Units"
+        label="Available Emergency Units"
         value={state ? String(available) : 'N/A'}
         sub={
           <>

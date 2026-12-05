@@ -160,7 +160,7 @@ export const CommandDrawer: React.FC<CommandDrawerProps> = ({
                 {decision.matched_rules.map((rule) => (
                   <span
                     key={rule}
-                    className="rounded border border-slate-800/60 bg-white/70 px-1.5 py-0.5 font-mono text-[10px] text-indigo-300"
+                    className="rounded border border-slate-800/60 bg-white/70 px-1.5 py-0.5 font-mono text-[10px] text-blue-300"
                   >
                     {rule}
                   </span>
