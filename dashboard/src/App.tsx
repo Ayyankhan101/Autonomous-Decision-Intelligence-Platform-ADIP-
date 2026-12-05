@@ -14,6 +14,7 @@ import { WhatIfSandbox } from './components/WhatIfSandbox';
 import { AlertTriangle, Brain, ShieldAlert, WifiOff } from 'lucide-react';
 import { api } from './services/api';
 import { currentDecisions } from './lib/decisions';
+import { LandingPage } from './landing/LandingPage';
 
 const OpsView = lazy(() =>
   import('./components/ops/OpsView').then((m) => ({
@@ -21,7 +22,7 @@ const OpsView = lazy(() =>
   })),
 );
 
-export function App() {
+function DashboardApp() {
   const {
     state,
     incidents,
@@ -69,6 +70,7 @@ export function App() {
       ...current.filter((d) => d.state === 'REJECTED_INPUT').map((d) => d.incident_id),
     ],
   ).size;
+  const latestVisionStatus = [...incidents].reverse().find((incident) => incident.vision)?.vision?.facts.status ?? null;
 
   const handleTogglePlayPause = async () => {
     if (!state) return;
@@ -243,6 +245,8 @@ export function App() {
                   onRefresh={refresh}
                   layaMode={state?.laya_mode ?? 'mock'}
                   visionMode={state?.vision_mode ?? 'mock'}
+                  layaStatus={state?.last_laya_status}
+                  visionStatus={latestVisionStatus}
                   isLive={state?.feed_mode === 'live'}
                 />
 
@@ -319,6 +323,12 @@ export function App() {
       </div>
     </div>
   );
+}
+
+/** Keep the existing dashboard mounted for all established application paths. */
+export function App() {
+  if (window.location.pathname === '/') return <LandingPage />;
+  return <DashboardApp />;
 }
 
 export default App;
