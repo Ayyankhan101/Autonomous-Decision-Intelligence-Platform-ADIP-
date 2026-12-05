@@ -3,7 +3,8 @@
  * incident; connectors between; first_seen under "Detected", latest under the
  * current stage; cycle-next-open button.
  */
-import { ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight, ChevronUp } from 'lucide-react';
+import { useState } from 'react';
 import type { IncidentRecord } from '../../types/api';
 import { LIFECYCLE_STAGES, lifecycleIndex, type OpsSnapshot } from './opsData';
 import { useOpsStore } from './opsStore';
@@ -16,6 +17,7 @@ function fmt(iso: string | null | undefined): string {
 }
 
 export function OpsLifecycleStepper({ snapshot }: { snapshot: OpsSnapshot }) {
+  const [collapsed, setCollapsed] = useState(true);
   const selection = useOpsStore((s) => s.selection);
   const select = useOpsStore((s) => s.select);
 
@@ -41,11 +43,11 @@ export function OpsLifecycleStepper({ snapshot }: { snapshot: OpsSnapshot }) {
 
   return (
     <div
-      className="pointer-events-auto absolute bottom-16 left-2 z-20 max-w-[52%] rounded-lg border border-slate-300/70 bg-white/90 p-3 shadow-lg backdrop-blur dark:border-slate-700 dark:bg-slate-950/85"
+      className="pointer-events-auto absolute bottom-3 left-2 z-20 max-w-[42%] rounded-lg border border-slate-300/60 bg-white/75 p-2 shadow-lg backdrop-blur dark:border-slate-600/70 dark:bg-slate-900/65"
       data-testid="ops-stepper"
     >
       <div className="mb-2 flex items-center gap-2">
-        <span className="font-mono text-[10px] uppercase tracking-widest text-slate-500 dark:text-slate-400">
+        <span className="font-mono text-[9px] uppercase tracking-widest text-slate-500 dark:text-slate-400">
           Lifecycle · {inc.incident_id}
         </span>
         <Chip tone="info" className="ml-auto">{LIFECYCLE_STAGES[cur].replace(/_/g, ' ')}</Chip>
@@ -59,8 +61,17 @@ export function OpsLifecycleStepper({ snapshot }: { snapshot: OpsSnapshot }) {
             next <ChevronRight className="h-3 w-3" />
           </button>
         )}
+        <button
+          type="button"
+          onClick={() => setCollapsed((value) => !value)}
+          className="rounded p-1 text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+          aria-label={collapsed ? 'Expand incident lifecycle' : 'Collapse incident lifecycle'}
+          aria-expanded={!collapsed}
+        >
+          {collapsed ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+        </button>
       </div>
-      <div className="flex items-center" data-testid="ops-stepper-track">
+      {!collapsed && <div className="flex items-center" data-testid="ops-stepper-track">
         {LIFECYCLE_STAGES.map((s, i) => {
           const done = i < cur;
           const active = i === cur;
@@ -107,7 +118,7 @@ export function OpsLifecycleStepper({ snapshot }: { snapshot: OpsSnapshot }) {
             </div>
           );
         })}
-      </div>
+      </div>}
     </div>
   );
 }

@@ -646,8 +646,8 @@ body {
 .sandbox-empty strong { color: #e2e8f0; font-size: 12px; }.sandbox-empty p { margin: 4px 0 0; color: var(--app-muted); font-size: 11px; line-height: 1.5; }
 
 .ops-view-shell [data-testid="ops-layer-panel"] { max-height: min(72vh, 620px); overflow-y: auto; }
-.ops-view-shell [data-testid="ops-inspector"] { width: min(17rem, calc(100% - 4.5rem)); }
-.ops-view-shell [data-testid="ops-roster"] { width: min(18rem, calc(100% - 1rem)); }
+.ops-view-shell [data-testid="ops-inspector"] { width: min(17rem, calc(100% - 3.5rem)); }
+.ops-view-shell [data-testid="ops-roster"] { width: min(16rem, calc(100% - 1rem)); }
 
 @media (max-width: 960px) {
   .scenario-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -667,17 +667,16 @@ body {
   .sandbox-primary-button { width: 100%; }
   .sandbox-result-actions { width: 100%; }
   .sandbox-result-actions button { flex: 1 1 auto; }
-  .ops-view-shell [data-testid="ops-topbar"] { flex-wrap: wrap; }
-  .ops-view-shell [data-testid="ops-kpis"] { top: 5.5rem; right: 3.25rem; gap: 5px; }
-  .ops-view-shell [data-testid="ops-kpis"] > * { width: calc(50% - 3px); padding: 7px; }
-  .ops-view-shell [data-testid="ops-kpis"] > * > div:first-child { gap: 5px; }
-  .ops-view-shell [data-testid="ops-kpis"] > * > div:first-child span { font-size: 8px; letter-spacing: .07em; }
-  .ops-view-shell [data-testid="ops-kpis"] [data-testid$="-value"] { font-size: 17px; }
-  .ops-view-shell [data-testid="ops-inspector"] { top: 9.8rem; right: 2.9rem; max-height: 38%; }
-  .ops-view-shell [data-testid="ops-roster"] { right: 2px; bottom: 8px; max-height: 32%; }
-  .ops-view-shell [data-testid="ops-stepper"] { right: 3rem; bottom: 8px; left: 2px; max-width: none; overflow-x: auto; }
-  .ops-view-shell [data-testid="ops-minimap"] { right: 8px; bottom: calc(32% + 18px); left: auto; transform: none; }
-  .ops-view-shell [data-testid="ops-minimap"] svg { width: 6.5rem; height: 6.5rem; }
+  .ops-view-shell [data-testid="ops-topbar"] { flex-wrap: wrap; align-items: center; }
+  .ops-view-shell [data-testid="ops-topbar"] > div:nth-child(2) { order: 10; flex: 1 1 100%; max-width: none; }
+  .ops-view-shell [data-testid="ops-kpis"] { gap: 5px; }
+  .ops-view-shell [data-testid="ops-kpis"] > * { min-width: 0; width: calc(50% - 3px); flex: 1 1 calc(50% - 3px); padding: 6px; }
+  .ops-view-shell [data-testid="ops-kpis"] [data-testid$="-value"] { font-size: 15px; }
+  .ops-view-shell [data-testid="ops-inspector"] { top: 6px; right: 42px; max-height: 45%; }
+  .ops-view-shell [data-testid="ops-roster"] { right: 2px; bottom: 4px; max-height: 34%; width: min(16rem, 49vw); }
+  .ops-view-shell [data-testid="ops-stepper"] { right: auto; bottom: 4px; left: 2px; max-width: 43vw; overflow-x: auto; }
+  .ops-view-shell [data-testid="ops-minimap"] { right: 50%; bottom: 4px; left: auto; transform: translateX(50%); }
+  .ops-view-shell [data-testid="ops-minimap"] svg { width: 5.5rem; height: 5.5rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .scenario-card, .sandbox-primary-button, .sandbox-secondary-button { transition: none; }

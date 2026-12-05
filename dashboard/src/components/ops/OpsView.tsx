@@ -68,7 +68,7 @@ export function OpsView({ snapshot, isConnected, onOverride, onOpenInCommand }: 
   return (
     <OpsErrorBoundary>
       <div
-        className={`ops-view-shell relative h-full min-h-[480px] w-full overflow-hidden rounded-lg ${cls.page} ${
+        className={`ops-view-shell relative flex h-full min-h-[480px] w-full flex-col overflow-hidden rounded-lg ${cls.page} ${
           themeName === 'dark' ? 'dark' : ''
         }`}
         data-testid="ops-view-root"
@@ -91,54 +91,55 @@ export function OpsView({ snapshot, isConnected, onOverride, onOpenInCommand }: 
 
         {view && (
           <>
-            <div id="ops-viewport" className="absolute inset-0">
-              <Canvas
-                orthographic
-                shadows
-                gl={{ antialias: true }}
-                dpr={[1, 1.75]}
-                camera={{ position: [30, 30, 30], zoom: 56, near: -100, far: 400 }}
-              >
-                <Suspense fallback={null}>
-                  <OpsScene snapshot={view} />
-                  <OrbitControls
-                    makeDefault
-                    enableDamping
-                    minZoom={MIN_ZOOM}
-                    maxZoom={MAX_ZOOM}
-                    enablePan
-                  />
-                </Suspense>
-              </Canvas>
+            <OpsTopBar snapshot={view} live={isConnected} />
+            <OpsKpiCards snapshot={view} live={isConnected} />
+            <div id="ops-viewport" className="relative min-h-0 w-full flex-1 overflow-hidden">
+              <div className="absolute inset-0">
+                <Canvas
+                  orthographic
+                  shadows
+                  gl={{ antialias: true }}
+                  dpr={[1, 1.75]}
+                  camera={{ position: [28, 38, 30], zoom: 56, near: -100, far: 400 }}
+                >
+                  <Suspense fallback={null}>
+                    <OpsScene snapshot={view} />
+                    <OrbitControls
+                      makeDefault
+                      enableDamping
+                      minZoom={MIN_ZOOM}
+                      maxZoom={MAX_ZOOM}
+                      enablePan
+                    />
+                  </Suspense>
+                </Canvas>
+              </div>
               {/* host for the scene's HTML labels (see OpsHtml) */}
               <div
                 ref={setHtmlHost}
                 className="pointer-events-none absolute inset-0 isolate overflow-hidden"
               />
+              {/* HUD layer remains inside the canvas viewport so its corners track the map at every size. */}
+              <OpsToolRail />
+              <OpsInspector
+                snapshot={view}
+                onOpenInCommand={onOpenInCommand}
+                onOverride={
+                  onOverride
+                    ? () => {
+                        const sel = useOpsStore.getState().selection;
+                        if (sel?.kind === 'incident') onOverride(sel.id);
+                      }
+                    : undefined
+                }
+              />
+              <OpsLifecycleStepper snapshot={view} />
+              <OpsResourcePanel snapshot={view} />
+              <OpsMinimap snapshot={view} />
+              <small className="pointer-events-none absolute bottom-1 right-2 z-10 font-mono text-[8px] text-slate-400">
+                OpenStreetMap © OpenStreetMap contributors (ODbL)
+              </small>
             </div>
-
-            {/* HUD layer */}
-            <OpsTopBar snapshot={view} live={isConnected} />
-            <OpsKpiCards snapshot={view} live={isConnected} />
-            <OpsToolRail />
-            <OpsInspector
-              snapshot={view}
-              onOpenInCommand={onOpenInCommand}
-              onOverride={
-                onOverride
-                  ? () => {
-                      const sel = useOpsStore.getState().selection;
-                      if (sel?.kind === 'incident') onOverride(sel.id);
-                    }
-                  : undefined
-              }
-            />
-            <OpsLifecycleStepper snapshot={view} />
-            <OpsResourcePanel snapshot={view} />
-            <OpsMinimap snapshot={view} />
-            <small className="absolute right-2 bottom-1 z-10 font-mono text-[8px] text-slate-400">
-              OpenStreetMap © OpenStreetMap contributors (ODbL)
-            </small>
           </>
         )}
       </div>

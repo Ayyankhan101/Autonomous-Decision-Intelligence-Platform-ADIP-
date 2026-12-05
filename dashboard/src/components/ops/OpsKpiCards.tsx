@@ -24,23 +24,18 @@ function Card({
   testid: string;
 }) {
   return (
-    <OpsCard className="pointer-events-auto w-36 px-3 py-2.5 md:w-40" testid={testid}>
-      <div className="flex items-center gap-2">
-        <span className="flex h-7 w-7 items-center justify-center rounded-md bg-blue-600/10 text-blue-600 dark:bg-cyan-500/15 dark:text-cyan-300">
-          <Icon className="h-4 w-4" />
-        </span>
-        <span className="font-mono text-[9px] uppercase leading-tight tracking-widest text-slate-500 dark:text-slate-400">
+    <OpsCard className="pointer-events-auto flex min-h-9 min-w-[122px] flex-1 items-center gap-2 px-2.5 py-1" testid={testid}>
+      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-blue-600/10 text-blue-600 dark:bg-cyan-500/15 dark:text-cyan-300">
+        <Icon className="h-3.5 w-3.5" />
+      </span>
+      <span className="min-w-0">
+        <span className="block truncate font-mono text-[8px] uppercase leading-tight tracking-wider text-slate-500 dark:text-slate-400" title={label}>
           {label}
         </span>
-      </div>
-      <div className="mt-1 flex items-end justify-between gap-1">
-        <div>
-          <div data-testid={`${testid}-value`} className="font-mono text-xl font-bold leading-none text-slate-900 dark:text-white">
-            {value}
-          </div>
-          {sub && <div className="mt-0.5 font-mono text-[9px] opacity-50">{sub}</div>}
-        </div>
-      </div>
+        <span data-testid={`${testid}-value`} className="mt-0.5 block font-mono text-base font-bold leading-none text-slate-900 dark:text-white" title={sub}>
+          {value}
+        </span>
+      </span>
     </OpsCard>
   );
 }
@@ -61,7 +56,7 @@ export function OpsKpiCards({ snapshot, live }: { snapshot: OpsSnapshot; live: b
   const deployedUnits = snapshot.resources.filter((resource) => resource.status === 'assigned' || resource.status === 'busy').length;
 
   return (
-    <div className="pointer-events-none absolute left-2 top-14 z-20 flex flex-wrap gap-2" data-testid="ops-kpis">
+    <div className="pointer-events-none relative z-20 flex w-full shrink-0 flex-wrap gap-1.5 px-2 py-1" data-testid="ops-kpis">
       <Card testid="ops-kpi-zones" label="Operational zones" value={String(ZONE_GEO.length)} icon={MapPinned} />
       <Card testid="ops-kpi-open" label="Active incidents" value={String(activeIncidents)} icon={AlertOctagon} sub={live ? 'current feed' : 'last known feed'} />
       <Card testid="ops-kpi-available" label="Available units" value={String(availableUnits)} icon={Users} />

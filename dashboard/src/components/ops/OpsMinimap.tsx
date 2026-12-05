@@ -96,10 +96,10 @@ export function OpsMinimap({ snapshot }: { snapshot: OpsSnapshot }) {
 
   return (
     <div
-      className={`pointer-events-auto absolute bottom-16 left-1/2 z-20 -translate-x-1/2 rounded-lg border border-slate-300/70 bg-white/90 p-1 shadow-lg backdrop-blur dark:border-slate-700 dark:bg-slate-950/85`}
+      className={`pointer-events-auto absolute bottom-3 left-1/2 z-20 -translate-x-1/2 rounded-lg border border-slate-300/60 bg-white/75 p-1 shadow-lg backdrop-blur dark:border-slate-600/70 dark:bg-slate-900/65`}
       data-testid="ops-minimap"
     >
-      <svg viewBox="-17 -17 34 34" className="h-32 w-32" role="img" aria-label="tacmap minimap">
+      <svg viewBox="-17 -17 34 34" className="h-24 w-24" role="img" aria-label="tacmap minimap">
         {/* zone pads */}
         {layers.zones && ZONE_GEO.map((g) => {
           const c = zoneCentroidXZ(g.id);
