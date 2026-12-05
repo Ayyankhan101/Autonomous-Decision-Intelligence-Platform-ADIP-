@@ -22,14 +22,15 @@ const NAV_ITEMS: { id: DashboardTab; label: string; description: string; icon: t
 
 export const AppSidebar: React.FC<AppSidebarProps> = ({ activeTab, setActiveTab, pinned, onTogglePinned, mobileOpen, onCloseMobile }) => {
   const [pointerInside, setPointerInside] = useState(false);
-  const expanded = pinned || pointerInside || mobileOpen;
+  const [focusWithin, setFocusWithin] = useState(false);
+  const expanded = pinned || pointerInside || focusWithin || mobileOpen;
 
   const handleMouseEnter = () => {
     if (window.matchMedia('(min-width: 901px)').matches) setPointerInside(true);
   };
-  const handleFocus = () => setPointerInside(true);
+  const handleFocus = () => setFocusWithin(true);
   const handleBlur: React.FocusEventHandler<HTMLElement> = (event) => {
-    if (!event.currentTarget.contains(event.relatedTarget as Node | null) && !pinned) setPointerInside(false);
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocusWithin(false);
   };
 
   return (

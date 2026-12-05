@@ -33,6 +33,8 @@ interface SimulationControlsProps {
   onRefresh: () => void;
   layaMode?: string;
   visionMode?: string;
+  layaStatus?: string | null;
+  visionStatus?: string | null;
   isLive?: boolean;
 }
 
@@ -45,6 +47,8 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
   onRefresh,
   layaMode = 'mock',
   visionMode = 'mock',
+  layaStatus,
+  visionStatus,
   isLive = false,
 }) => {
   const [sSeed, setSSeed] = useState(sessionSeed);
@@ -98,12 +102,14 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
       return text;
     });
 
-  const handleReset = () =>
+  const handleReset = () => {
+    if (!window.confirm('Reset the simulation and clear its current scenario state?')) return;
     run(async () => {
       await api.resetSimulation(sSeed, rSeed);
       onRefresh();
       return `Simulation reset with seeds S:${sSeed} / R:${rSeed}`;
     });
+  };
 
   const handleInjectIncident = (e: React.FormEvent) => {
     e.preventDefault();
@@ -157,14 +163,15 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
     });
 
   return (
-    <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4 shadow-md flex flex-col gap-4">
+      <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4 shadow-md flex flex-col gap-4 simulation-panel">
       <ToastBanner message={message} onDismiss={dismiss} />
 
-      {/* Primary Simulator Controls */}
-      <div>
+      <div className="control-sections-grid">
+      {/* Simulation Controls */}
+      <section className="control-section">
         <div className="flex items-center justify-between mb-2.5">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
-            Simulation Control
+          <h3 className="text-sm font-semibold text-slate-100">
+            Simulation Controls
           </h3>
         </div>
 
@@ -203,31 +210,27 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
             Decisions: <strong className="text-indigo-300">{decisionCount}</strong>
           </span>
         </div>
-      </div>
+      </section>
 
-      {/* Laya Runtime Mode Toggle (demo-liveness) */}
-      <div className="border-t border-slate-800/80 pt-3">
+      <section className="engine-config-section">
+      <h3 className="text-sm font-semibold text-slate-100">AI Engine Configuration</h3>
+      <div className="engine-config-grid">
+      {/* LAYA runtime adapter selection */}
+      <div className="engine-config-card">
         <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300 mb-2 flex items-center gap-1.5">
           <Brain className="w-3.5 h-3.5 text-teal-400" />
-          <span>Laya Runtime</span>
-          <span className="ml-auto text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-950 border border-slate-800 text-teal-300 uppercase">
-            {layaMode}
-          </span>
+          <span>LAYA Decision Engine</span>
         </h4>
-        <p className="text-[10px] text-slate-500 mb-2 leading-relaxed">
-          Hot-swap the LLM adapter live — inject the same incident under{' '}
-          <span className="text-slate-300">mock</span> vs{' '}
-          <span className="text-slate-300">live</span> and watch confidence change.
-        </p>
+        <div className="engine-status-line"><span>Current mode</span><strong>{layaMode}</strong><span className={`engine-status ${layaMode === 'mock' ? 'mock' : layaStatus === 'ok' ? 'good' : layaStatus === 'error' || layaStatus === 'unavailable' ? 'bad' : layaStatus ? 'warn' : ''}`}>{layaMode === 'mock' ? 'Mock' : layaStatus === 'ok' ? 'Active' : layaStatus ?? 'Status unavailable'}</span></div>
         <div className="flex gap-2">
           <select
             value={modeTarget}
             onChange={(e) => setModeTarget(e.target.value as 'mock' | 'cache' | 'live')}
             className="flex-1 bg-slate-950 border border-slate-800 rounded px-2 py-1.5 text-xs text-slate-200 focus:border-teal-500 focus:outline-none"
           >
-            <option value="mock">Mock (deterministic)</option>
-            <option value="cache">Cache (recorded)</option>
-            <option value="live">Live (MLX checkpoint)</option>
+            <option value="mock">Mock adapter</option>
+            <option value="cache">Cache adapter</option>
+            <option value="live">Live adapter</option>
           </select>
           <button
             onClick={handleLayaMode}
@@ -239,29 +242,22 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
         </div>
       </div>
 
-      {/* Vision Runtime Mode Toggle (demo-liveness) */}
-      <div className="border-t border-slate-800 pt-3">
+      {/* Vision runtime adapter selection */}
+      <div className="engine-config-card">
         <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300 mb-2 flex items-center gap-1.5">
           <Camera className="w-3.5 h-3.5 text-teal-400" />
-          <span>Vision Runtime</span>
-          <span className="ml-auto text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-950 border border-slate-800 text-teal-300 uppercase">
-            {visionMode}
-          </span>
+          <span>Vision Analysis Engine</span>
         </h4>
-        <p className="text-[10px] text-slate-500 mb-2 leading-relaxed">
-          Hot-swap the vision analyzer live — mock is deterministic, cache replays
-          recorded facts, live runs the mlx-vlm checkpoint (fails closed if the
-          model is unavailable).
-        </p>
+        <div className="engine-status-line"><span>Current mode</span><strong>{visionMode}</strong><span className={`engine-status ${visionMode === 'mock' ? 'mock' : visionStatus === 'ok' ? 'good' : visionStatus === 'unavailable' || visionStatus === 'invalid_response' ? 'bad' : ''}`}>{visionMode === 'mock' ? 'Mock' : visionStatus === 'ok' ? 'Active' : visionStatus ?? 'No result recorded'}</span></div>
         <div className="flex gap-2">
           <select
             value={visionTarget}
             onChange={(e) => setVisionTarget(e.target.value as 'mock' | 'cache' | 'live')}
             className="flex-1 bg-slate-950 border border-slate-800 rounded px-2 py-1.5 text-xs text-slate-200 focus:border-teal-500 focus:outline-none"
           >
-            <option value="mock">Mock (deterministic)</option>
-            <option value="cache">Cache (recorded)</option>
-            <option value="live">Live (MLX checkpoint)</option>
+            <option value="mock">Mock adapter</option>
+            <option value="cache">Cache adapter</option>
+            <option value="live">Live adapter</option>
           </select>
           <button
             onClick={handleVisionMode}
@@ -271,6 +267,9 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
             Switch
           </button>
         </div>
+      </div>
+      </div>
+      </section>
       </div>
 
       {/* Inject Incident Form — live mode labels it Manual Report */}

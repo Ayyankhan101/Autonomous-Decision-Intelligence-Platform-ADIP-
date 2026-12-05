@@ -1,17 +1,23 @@
 import type React from 'react';
 import { useState } from 'react';
 import {
+  Activity,
+  ArrowRight,
   Brain,
+  ClipboardCheck,
   CheckCircle2,
   Cpu,
   FileCheck,
   HelpCircle,
+  Inbox,
   Lock,
   Scale,
+  Siren,
   ShieldAlert,
   UserCheck,
 } from 'lucide-react';
 import type {
+  AuditEntry,
   DecisionRecord,
   DecisionState,
   IncidentRecord,
@@ -24,6 +30,7 @@ interface IncidentInspectorProps {
   incident: IncidentRecord | null;
   decision: DecisionRecord | null;
   resources: Resource[];
+  auditEntries?: AuditEntry[];
   onOpenOverrideModal: () => void;
 }
 
@@ -31,16 +38,29 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
   incident,
   decision,
   resources,
+  auditEntries = [],
   onOpenOverrideModal,
 }) => {
   const [advisoryVisible, setAdvisoryVisible] = useState(true);
 
   if (!incident) {
+    const pipeline = [
+      { label: 'Incident Received', icon: Inbox },
+      { label: 'Privacy Screening', icon: ShieldAlert },
+      { label: 'Fairness Screening', icon: Scale },
+      { label: 'AI Analysis', icon: Brain },
+      { label: 'Resource Allocation', icon: Siren },
+      { label: 'Decision Issued', icon: ClipboardCheck },
+    ];
     return (
-      <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-8 text-center text-slate-500 font-mono flex flex-col items-center justify-center min-h-[400px]">
-        <HelpCircle className="w-10 h-10 mb-2 text-slate-600" />
-        <p className="text-sm">Select an incident from the map or list to inspect decision lineage.</p>
-      </div>
+      <section className="inspector-empty">
+        <div className="inspector-empty-heading"><span className="panel-icon blue"><Activity size={18} /></span><div><h3>Decision Inspector</h3><p>Select an incident to explore how ADIP evaluates situations and generates decisions.</p></div></div>
+        <div className="pipeline-note">Decision process overview · these stages are illustrative and do not represent a live incident.</div>
+        <ol className="pipeline-flow" aria-label="ADIP decision process overview">
+          {pipeline.map(({ label, icon: Icon }, index) => <li key={label} className="pipeline-stage"><span className="pipeline-icon"><Icon size={17} /></span><span>{label}</span>{index < pipeline.length - 1 && <ArrowRight className="pipeline-arrow" size={14} />}</li>)}
+        </ol>
+        <div className="inspector-hint"><HelpCircle size={15} /><span>Select an incident from the city map or active incidents list to inspect it.</span></div>
+      </section>
     );
   }
 
@@ -51,6 +71,9 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
   const assignedUnits = resources.filter((r) =>
     incident.assigned_resource_ids.includes(r.resource_id)
   );
+  const relatedAudit = auditEntries.filter((entry) =>
+    (decision && entry.decision_id === decision.decision_id) || entry.incident_id === incident.incident_id
+  ).at(-1);
 
   const ageSec = Math.max(
     0,
@@ -110,6 +133,38 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
 
   return (
     <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4 shadow-md flex flex-col gap-4">
+      <div className="inspector-title-row"><div><div className="section-kicker">RESPONSE TRACE</div><h3>Decision Inspector</h3></div>{decision && <span className={`inspector-outcome ${getStateColor(decision.state)}`}>{decision.state.replaceAll('_', ' ')}</span>}</div>
+      <div className="inspector-summary-grid">
+        <section className="inspector-summary-card"><h4>Incident Information</h4><dl>
+          <div><dt>Incident</dt><dd>{incident.incident_id}</dd></div>
+          <div><dt>Type / zone</dt><dd>{incident.incident_type.replaceAll('_', ' ')} · {incident.zone}</dd></div>
+          <div><dt>Severity</dt><dd>{incident.severity_hint ?? decision?.priority ?? 'N/A'}</dd></div>
+          <div><dt>Status</dt><dd>{incident.lifecycle.replaceAll('_', ' ')}</dd></div>
+          <div><dt>First seen</dt><dd>{new Date(incident.first_seen_simulated).toLocaleString('en-GB', { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'short' })} UTC</dd></div>
+        </dl></section>
+        <section className="inspector-summary-card"><h4>AI Decision</h4><dl>
+          <div><dt>Outcome</dt><dd>{decision?.state.replaceAll('_', ' ') ?? 'N/A'}</dd></div>
+          <div><dt>Priority</dt><dd>{decision?.priority ?? 'N/A'}</dd></div>
+          <div><dt>Assigned units</dt><dd>{assignedUnits.length ? assignedUnits.map((unit) => unit.resource_id).join(', ') : 'N/A'}</dd></div>
+          <div><dt>Confidence</dt><dd>{decision?.overall_confidence != null ? `${(decision.overall_confidence * 100).toFixed(1)}%` : 'N/A'}</dd></div>
+          <div><dt>Review</dt><dd>{decision?.state === 'HOLD_FOR_HUMAN' ? 'Human review required' : decision?.state === 'CONTENTION_ESCALATION' ? 'Escalated' : decision?.state === 'AUTO_APPROVED' ? 'Automatic' : decision?.state?.replaceAll('_', ' ') ?? 'N/A'}</dd></div>
+        </dl></section>
+        <section className="inspector-summary-card"><h4>Audit Information</h4><dl>
+          <div><dt>Audit record</dt><dd>{relatedAudit?.entry_id ?? 'N/A'}</dd></div>
+          <div><dt>Recorded at</dt><dd>{relatedAudit ? new Date(relatedAudit.timestamp).toLocaleString('en-GB', { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'short' }) : 'N/A'}</dd></div>
+          <div><dt>Verification</dt><dd>{relatedAudit ? 'Chain verification is available in Audit & Verification' : 'No matching audit record in current feed'}</dd></div>
+          <div><dt>Entry hash</dt><dd className="hash-value" title={relatedAudit?.entry_hash}>{relatedAudit ? `${relatedAudit.entry_hash.slice(0, 14)}…` : 'N/A'}</dd></div>
+        </dl></section>
+      </div>
+      <section className="inspector-processing" aria-label="Recorded processing statuses">
+        <div className="processing-title"><Activity size={15} /><h4>Recorded Processing Status</h4></div>
+        <span>Incident: {incident.lifecycle.replaceAll('_', ' ')}</span>
+        <span>Data quality: {incident.validation_status.replaceAll('_', ' ')}</span>
+        <span>Privacy screening: N/A · not exposed in this record</span>
+        <span>Fairness screening: N/A · not exposed in this record</span>
+        <span>AI analysis: {laya?.status ?? 'N/A'}</span>
+        <span>Decision: {decision?.state.replaceAll('_', ' ') ?? 'N/A'}</span>
+      </section>
       {/* Incident Header & Actions */}
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-800/80 pb-3">
         <div>
@@ -680,7 +735,7 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
           <div className="flex items-center gap-1.5 mb-2">
             <FileCheck className="w-3.5 h-3.5 text-cyan-400" />
             <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300">
-              Structured Policy Rules & Auditable Rationale
+              Decision Explanation · policy rules and rationale
             </h4>
           </div>
 
