@@ -26,6 +26,10 @@ const api = async (route, init) => {
 };
 const post = (route, body) =>
   api(route, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body ?? {}) });
+const navigate = async (label) => {
+  await page.locator('.app-sidebar').hover();
+  await page.getByRole('button', { name: label, exact: true }).click();
+};
 
 // --- seed the backend: a running simulation, a HOLD, and enough same-zone incidents to cluster
 await post('/api/simulation/reset', { session_seed: 1, scenario_seed: 1 });
@@ -64,13 +68,19 @@ page.on('response', (r) => {
 });
 
 await page.goto(BASE + '/', { waitUntil: 'networkidle' });
-await page.getByText('Command Center').first().waitFor({ timeout: 15000 });
-check('dashboard loads (Command Center tab visible)', true);
+await page.getByRole('link', { name: /Launch Command Center/i }).first().waitFor({ timeout: 15000 });
+check('landing page loads with Command Center launch link', true);
+await page.getByRole('link', { name: /Launch Command Center/i }).first().click();
+await page.getByRole('button', { name: 'Command Center' }).waitFor({ timeout: 15000 });
+check('Command Center loads from the landing page', true);
 await page.screenshot({ path: `${OUT}/01-command.png` });
 check('no UNREACHABLE banner on load', (await page.getByText(/UNREACHABLE/i).count()) === 0);
+const deepLinkResponse = await page.goto(`${BASE}/dashboard`, { waitUntil: 'networkidle' });
+await page.getByRole('button', { name: 'Command Center' }).waitFor({ timeout: 15000 });
+check('production /dashboard deep link serves the Command Center', deepLinkResponse?.ok() === true);
 
 // --- City Ops
-await page.getByRole('button', { name: /City Ops/i }).click();
+await navigate('City Operations');
 await page.getByTestId('ops-mode-pill').waitFor({ timeout: 20000 });
 const pill = (await page.getByTestId('ops-mode-pill').innerText()).trim();
 check('City Ops loads with LIVE pill', /LIVE/.test(pill), pill);
@@ -168,7 +178,7 @@ await page.screenshot({ path: `${OUT}/06-after-override.png` });
 await page.getByTestId('ops-bell').click();
 
 // --- Audit tab
-await page.getByRole('button', { name: /Audit Trail/i }).click();
+await navigate('Audit & Verification');
 await page.getByText('Cryptographic Audit Log').waitFor();
 check('Audit tab renders', true);
 check('Audit tab has no duplicate "Hash Chain" panel', (await page.getByText('Hash Chain').count()) === 0);
@@ -178,12 +188,12 @@ check('Verify chain reports CHAIN INTACT', true);
 await page.screenshot({ path: `${OUT}/07-audit.png` });
 
 // --- What-If: close_road hidden
-await page.getByRole('button', { name: /What-If Sandbox/i }).click();
+await navigate('What-If Simulator');
 await page.waitForTimeout(800);
 check('What-If hides close_road', (await page.locator('option[value="close_road"]').count()) === 0);
 
 // --- back to Command
-await page.getByRole('button', { name: /Command Center/i }).click();
+await navigate('Command Center');
 await page.waitForTimeout(1500);
 await page.screenshot({ path: `${OUT}/08-command-after.png` });
 

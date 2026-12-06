@@ -59,7 +59,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ activeTab, setActiveTab,
           {expanded && <div className="nav-section-label">WORKSPACE</div>}
           <nav className="sidebar-nav" aria-label="Main navigation">
             {NAV_ITEMS.map(({ id, label, description, icon: Icon }) => (
-              <button key={id} type="button" className={`nav-item ${activeTab === id ? 'active' : ''}`} onClick={() => { setActiveTab(id); onCloseMobile(); }} aria-current={activeTab === id ? 'page' : undefined} title={expanded ? undefined : label}>
+              <button key={id} type="button" className={`nav-item ${activeTab === id ? 'active' : ''}`} onClick={() => { setActiveTab(id); onCloseMobile(); }} aria-label={label} aria-current={activeTab === id ? 'page' : undefined} title={expanded ? undefined : label}>
                 <Icon size={19} strokeWidth={1.8} />
                 {expanded && <span className="nav-copy"><strong>{label}</strong><small>{description}</small></span>}
                 {!expanded && <span className="nav-tooltip">{label}</span>}
