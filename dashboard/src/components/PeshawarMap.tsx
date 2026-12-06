@@ -183,7 +183,7 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
             className: '',
             iconSize: [120, 28],
             iconAnchor: [60, 14],
-            html: `<div style="text-align:center;pointer-events:none;"><div style="font:600 10px 'JetBrains Mono',monospace;color:#94a3b8;text-shadow:0 1px 3px #000;letter-spacing:.05em;text-transform:uppercase;">${z.name}</div><div style="font:400 9px 'JetBrains Mono',monospace;color:#64748b;text-shadow:0 1px 3px #000;">${(incidentByZone.get(z.id) ?? 0)} inc</div></div>`,
+            html: `<div style="text-align:center;pointer-events:none;"><div style="font:600 10px 'Manrope',sans-serif;color:#94a3b8;text-shadow:0 1px 3px #000;letter-spacing:.05em;text-transform:uppercase;">${z.name}</div><div style="font:400 9px 'Manrope',sans-serif;color:#64748b;text-shadow:0 1px 3px #000;">${(incidentByZone.get(z.id) ?? 0)} inc</div></div>`,
           })}
         />
       ))}

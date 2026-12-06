@@ -4,7 +4,7 @@
  * Theme persists in localStorage['jevcity-ops-theme'].
  */
 import { create } from 'zustand';
-import type { Zone } from '../../types/api';
+import type { ResourceType, Zone } from '../../types/api';
 import { kpiDeltasOf, type KpiDelta, type OpsKpis } from './opsData';
 
 export interface Selection {
@@ -42,6 +42,14 @@ function persistTheme(name: 'light' | 'dark'): void {
 }
 
 export type ListTab = 'units' | 'incidents' | 'decisions';
+export interface OpsLayerVisibility {
+  zones: boolean;
+  buildings: boolean;
+  incidents: boolean;
+  resources: boolean;
+}
+
+const RESOURCE_TYPES: ResourceType[] = ['ambulance', 'fire_truck', 'police_unit', 'flood_response_unit', 'traffic_management_unit'];
 
 interface OpsState {
   themeName: 'light' | 'dark';
@@ -83,6 +91,11 @@ interface OpsState {
 
   heatOn: boolean;
   toggleHeat: () => void;
+
+  layers: OpsLayerVisibility;
+  toggleLayer: (layer: keyof OpsLayerVisibility) => void;
+  resourceTypes: Record<ResourceType, boolean>;
+  toggleResourceType: (type: ResourceType) => void;
 }
 
 export const useOpsStore = create<OpsState>((set, get) => ({
@@ -119,6 +132,11 @@ export const useOpsStore = create<OpsState>((set, get) => ({
 
   heatOn: false,
   toggleHeat: () => set((s) => ({ heatOn: !s.heatOn })),
+
+  layers: { zones: true, buildings: true, incidents: true, resources: true },
+  toggleLayer: (layer) => set((s) => ({ layers: { ...s.layers, [layer]: !s.layers[layer] } })),
+  resourceTypes: Object.fromEntries(RESOURCE_TYPES.map((type) => [type, true])) as Record<ResourceType, boolean>,
+  toggleResourceType: (type) => set((s) => ({ resourceTypes: { ...s.resourceTypes, [type]: !s.resourceTypes[type] } })),
 
   kpiDeltas: null,
   noteLivePoll: (snap, kpis) => {

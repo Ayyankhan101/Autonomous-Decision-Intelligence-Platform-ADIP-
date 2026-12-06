@@ -1,20 +1,9 @@
-import React from 'react';
-import {
-  Flame,
-  LifeBuoy,
-  MapPin,
-  Shield,
-  Siren,
-  Truck,
-  Wind,
-} from 'lucide-react';
-import type {
-  DecisionRecord,
-  IncidentRecord,
-  Resource,
-  ResourceType,
-} from '../types/api';
+import type React from 'react';
+import { MapPin, Radio } from 'lucide-react';
+import type { DecisionRecord, IncidentRecord, Resource } from '../types/api';
 import { PeshawarMap } from './PeshawarMap';
+import { IncidentList } from './IncidentList';
+import { FleetPool } from './FleetPool';
 
 interface MapLayerProps {
   incidents: IncidentRecord[];
@@ -23,163 +12,40 @@ interface MapLayerProps {
   selectedIncidentId: string | null;
   onSelectIncident: (id: string) => void;
   newIncidentIds?: string[];
+  hasSnapshot: boolean;
+  showIncidentQueue?: boolean;
+  showFleet?: boolean;
 }
 
-const getResourceIcon = (type: ResourceType) => {
-  switch (type) {
-    case 'ambulance':
-      return <LifeBuoy className="w-3.5 h-3.5 text-rose-400" />;
-    case 'fire_truck':
-      return <Flame className="w-3.5 h-3.5 text-orange-400" />;
-    case 'police_unit':
-      return <Shield className="w-3.5 h-3.5 text-blue-400" />;
-    case 'flood_response_unit':
-      return <Wind className="w-3.5 h-3.5 text-cyan-400" />;
-    case 'traffic_management_unit':
-      return <Truck className="w-3.5 h-3.5 text-yellow-400" />;
-  }
-};
-
-export const MapLayer: React.FC<MapLayerProps> = ({
-  incidents,
-  decisions,
-  resources,
-  selectedIncidentId,
-  onSelectIncident,
-  newIncidentIds,
-}) => {
-  const resourceSummary = React.useMemo(() => {
-    const summary: Record<ResourceType, { total: number; available: number }> = {
-      ambulance: { total: 0, available: 0 },
-      fire_truck: { total: 0, available: 0 },
-      police_unit: { total: 0, available: 0 },
-      flood_response_unit: { total: 0, available: 0 },
-      traffic_management_unit: { total: 0, available: 0 },
-    };
-
-    resources.forEach((r) => {
-      if (summary[r.type]) {
-        summary[r.type].total += 1;
-        if (r.status === 'available') {
-          summary[r.type].available += 1;
-        }
-      }
-    });
-
-    return summary;
-  }, [resources]);
-
-  return (
-    <div className="flex flex-col gap-4">
-      {/* Fleet Resource Bar */}
-      <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-3 shadow-md">
-        <div className="flex items-center justify-between mb-2">
-          <div className="flex items-center gap-2">
-            <Siren className="w-4 h-4 text-indigo-400" />
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
-              Fleet Resource Deployment Pool
-            </h3>
-          </div>
-          <span className="text-xs text-slate-500 font-mono">
-            Total Units: {resources.length}
-          </span>
+export const MapLayer: React.FC<MapLayerProps> = ({ incidents, decisions, resources, selectedIncidentId, onSelectIncident, newIncidentIds, hasSnapshot, showIncidentQueue = true, showFleet = true }) => (
+  <section className="space-y-4" aria-label="City monitoring">
+    <div className={`monitoring-grid ${showIncidentQueue ? '' : 'map-only'}`}>
+      <section className="surface-panel map-panel">
+        <div className="panel-heading">
+          <div className="panel-title"><span className="panel-icon cyan"><MapPin size={17} /></span><div><h3>Live City Monitoring</h3><p>Peshawar incident and response map</p></div></div>
+          <div className="panel-count"><span className="status-dot" />{incidents.length} {incidents.length === 1 ? 'incident' : 'incidents'}</div>
         </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-          {(Object.entries(resourceSummary) as [ResourceType, { total: number; available: number }][]).map(
-            ([type, counts]) => {
-              const inUse = counts.total - counts.available;
-              const pct = counts.total > 0 ? (counts.available / counts.total) * 100 : 0;
-              return (
-                <div
-                  key={type}
-                  className="bg-slate-950/80 border border-slate-800/80 rounded-lg p-2.5 flex flex-col justify-between"
-                >
-                  <div className="flex items-center justify-between mb-1.5">
-                    <div className="flex items-center gap-1.5">
-                      {getResourceIcon(type)}
-                      <span className="text-xs font-semibold capitalize text-slate-200">
-                        {type.replaceAll('_', ' ')}
-                      </span>
-                    </div>
-                    <span
-                      className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded ${
-                        counts.available > 0
-                          ? 'bg-emerald-950 text-emerald-300 border border-emerald-800/40'
-                          : 'bg-red-950 text-red-300 border border-red-800/40'
-                      }`}
-                    >
-                      {counts.available} / {counts.total}
-                    </span>
-                  </div>
-
-                  <div className="w-full bg-slate-800/80 h-1.5 rounded-full overflow-hidden mt-1">
-                    <div
-                      className={`h-full transition-all duration-500 ${
-                        pct > 50 ? 'bg-emerald-500' : pct > 20 ? 'bg-amber-500' : 'bg-red-500'
-                      }`}
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                  <div className="flex justify-between items-center text-[10px] text-slate-500 mt-1 font-mono">
-                    <span>Avail: {counts.available}</span>
-                    <span>Dispatched: {inUse}</span>
-                  </div>
-                </div>
-              );
-            }
-          )}
+        <div className="map-canvas"><PeshawarMap incidents={incidents} decisions={decisions} resources={resources} selectedIncidentId={selectedIncidentId} onSelectIncident={onSelectIncident} newIncidentIds={newIncidentIds} /></div>
+        <div className="map-legend" aria-label="Map legend">
+          <span><i className="legend-dot incident" />Incidents · color by priority</span>
+          <span><i className="legend-symbol ambulance">▲</i>Ambulance</span>
+          <span><i className="legend-symbol fire">■</i>Fire</span>
+          <span><i className="legend-symbol police">●</i>Police</span>
+          <span><i className="legend-symbol flood">◆</i>Flood response</span>
+          <span><i className="legend-symbol traffic">▬</i>Traffic</span>
+          <span className="map-attribution">OpenStreetMap</span>
         </div>
-      </div>
-
-      {/* Live Map — Peshawar zones, units, incidents */}
-      <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4 shadow-md relative">
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-2">
-            <MapPin className="w-4 h-4 text-cyan-400" />
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
-              City Surveillance & Incident Zones — Peshawar
-            </h3>
-          </div>
-          <span className="text-xs text-slate-400 font-mono">
-            {incidents.length} active registered incident{incidents.length === 1 ? '' : 's'}
-          </span>
+      </section>
+      {showIncidentQueue && <section className="surface-panel incidents-panel">
+        <div className="panel-heading">
+          <div className="panel-title"><span className="panel-icon blue"><Radio size={17} /></span><div><h3>Active Incidents</h3><p>Select an incident to inspect its response</p></div></div>
+          <span className="count-badge">{incidents.length}</span>
         </div>
-
-        <div className="h-[420px] xl:h-[520px] rounded-lg overflow-hidden border border-slate-800">
-          <PeshawarMap
-            incidents={incidents}
-            decisions={decisions}
-            resources={resources}
-            selectedIncidentId={selectedIncidentId}
-            onSelectIncident={onSelectIncident}
-            newIncidentIds={newIncidentIds}
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2.5 text-[10px] font-mono text-slate-500">
-          <span className="flex items-center gap-1.5">
-            <span className="inline-block w-2.5 h-2.5 rounded-full bg-cyan-400" />
-            incident (size/color = priority, click to inspect)
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="inline-block text-emerald-400">▲</span> ambulance
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="inline-block text-orange-400">■</span> fire
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="inline-block text-blue-400">●</span> police
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="inline-block text-cyan-400">◆</span> flood
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="inline-block text-yellow-400">▬</span> traffic
-          </span>
-          <span className="ml-auto text-slate-600">tiles © OpenStreetMap contributors</span>
-        </div>
-      </div>
+        {incidents.length === 0 ? (
+          <div className="empty-state"><Radio size={24} /><strong>{hasSnapshot ? 'No active incidents' : 'Waiting for operational data'}</strong><span>{hasSnapshot ? 'Your city is currently being monitored. New incidents will appear here.' : 'The incident feed will appear here when the backend snapshot arrives.'}</span></div>
+        ) : <IncidentList incidents={incidents} decisions={decisions} selectedIncidentId={selectedIncidentId} onSelectIncident={onSelectIncident} newIncidentIds={newIncidentIds} />}
+      </section>}
     </div>
-  );
-};
+    {showFleet && <FleetPool resources={resources} />}
+  </section>
+);

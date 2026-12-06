@@ -172,13 +172,13 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
 
         {/* Modal Header */}
         <div className="flex items-center gap-2.5 mb-4 border-b border-slate-800 pb-3">
-          <div className="p-2 bg-indigo-950/80 border border-indigo-500/40 rounded-lg text-indigo-400">
+          <div className="p-2 bg-blue-950/80 border border-blue-500/40 rounded-lg text-blue-400">
             <Lock className="w-5 h-5" />
           </div>
           <div>
             <h3 className="text-sm font-bold text-white flex items-center gap-2">
               Apply Human Override
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-950 text-indigo-300 border border-indigo-800/40">
+              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-950 text-blue-300 border border-blue-800/40">
                 Zero-trust friction
               </span>
             </h3>
@@ -207,7 +207,7 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
               value={operatorId}
               onChange={(e) => setOperatorId(e.target.value)}
               placeholder="e.g. op-commander-01"
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 font-mono focus:border-indigo-500 focus:outline-none"
+              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 font-mono focus:border-blue-500 focus:outline-none"
             />
             <span className="text-[10px] text-slate-500 mt-0.5 block">
               Operator ID must be a non-empty string. System reserves &apos;system&apos;.
@@ -227,7 +227,7 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
                   setOverrideType(t);
                   if (t === 'CHANGE_PRIORITY') setNewPriority('CRITICAL');
                 }}
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-slate-200 focus:border-indigo-500 focus:outline-none"
+                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-slate-200 focus:border-blue-500 focus:outline-none"
               >
                 <option value="CHANGE_PRIORITY">CHANGE PRIORITY</option>
                 <option value="ASSIGN_RESOURCES">ASSIGN RESOURCES</option>
@@ -245,7 +245,7 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
               <select
                 value={newPriority}
                 onChange={(e) => setNewPriority(e.target.value as Priority)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-slate-200 focus:border-indigo-500 focus:outline-none uppercase font-mono"
+                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-slate-200 focus:border-blue-500 focus:outline-none uppercase font-mono"
               >
                 <option value="CRITICAL">CRITICAL</option>
                 <option value="HIGH">HIGH</option>
@@ -264,7 +264,7 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
               required
               value={basis}
               onChange={(e) => setBasis(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-slate-200 font-mono focus:border-indigo-500 focus:outline-none"
+              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-slate-200 font-mono focus:border-blue-500 focus:outline-none"
             >
               <option value="">Select the clause you are overriding…</option>
               {decision.matched_rules.map((rule) => (
@@ -390,7 +390,7 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder="Provide verifiable situational context justifying this human override (e.g., on-scene report confirms hazmat leak)..."
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-slate-200 focus:border-indigo-500 focus:outline-none placeholder:text-slate-600"
+              className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-slate-200 focus:border-blue-500 focus:outline-none placeholder:text-slate-600"
             />
             <span className="text-[10px] text-slate-500 mt-0.5 block">
               Written permanently to the immutable audit log with cryptographic entry hash.
@@ -399,7 +399,7 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
 
           {/* Automated Context Baseline */}
           <div className="bg-slate-950/60 p-2.5 rounded-lg border border-slate-800 text-[11px] font-mono text-slate-400">
-            Current automated baseline: <strong className="text-slate-200">{decision.priority}</strong> ({decision.state}) • Laya proposed: <strong className="text-purple-300">{decision.laya?.suggested_priority || 'N/A'}</strong>
+            Current automated baseline: <strong className="text-slate-200">{decision.priority}</strong> ({decision.state}) • Laya proposed: <strong className="text-cyan-300">{decision.laya?.suggested_priority || 'N/A'}</strong>
           </div>
 
           {/* Modal Actions */}
@@ -414,7 +414,7 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold transition-all shadow-md shadow-indigo-900/40 flex items-center gap-1.5"
+              className="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold transition-all shadow-md shadow-blue-900/40 flex items-center gap-1.5"
             >
               <UserCheck className="w-4 h-4" />
               <span>{isSubmitting ? 'Recording...' : 'Authorize & Sign Override'}</span>

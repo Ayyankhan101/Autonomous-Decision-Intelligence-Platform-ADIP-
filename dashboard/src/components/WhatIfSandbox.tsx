@@ -1,37 +1,110 @@
 import type React from 'react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  CircleHelp,
   Cpu,
   GitBranch,
+  LoaderCircle,
+  RotateCcw,
+  ShieldCheck,
   Sparkles,
 } from 'lucide-react';
 import { api } from '../services/api';
+import { currentDecisions } from '../lib/decisions';
 import type {
   DecisionRecord,
+  Resource,
+  ResourceType,
   WhatIfResult,
   WhatIfScenario,
 } from '../types/api';
 
 interface WhatIfSandboxProps {
   latestDecision: DecisionRecord | null;
+  decisions: DecisionRecord[];
+  resources: Resource[];
 }
 
-export const WhatIfSandbox: React.FC<WhatIfSandboxProps> = ({ latestDecision }) => {
+const RESOURCE_TYPES: Array<{ type: ResourceType; label: string }> = [
+  { type: 'ambulance', label: 'Ambulance' },
+  { type: 'fire_truck', label: 'Fire truck' },
+  { type: 'police_unit', label: 'Police unit' },
+  { type: 'flood_response_unit', label: 'Flood response' },
+  { type: 'traffic_management_unit', label: 'Traffic unit' },
+];
+
+const SCENARIOS: Array<{
+  id: WhatIfScenario;
+  title: string;
+  summary: string;
+  changes: string;
+  observe: string;
+  enabled: boolean;
+}> = [
+  {
+    id: 'remove_one_ambulance',
+    title: 'Remove one ambulance',
+    summary: 'Test resource scarcity against the current decidable incident.',
+    changes: 'One ambulance is removed from the sandbox allocation pool.',
+    observe: 'Allocation, contention, and whether policy holds the decision.',
+    enabled: true,
+  },
+  {
+    id: 'second_emergency',
+    title: 'Second emergency',
+    summary: 'Introduce a simultaneous emergency inside the isolated fork.',
+    changes: 'The sandbox creates a secondary emergency for evaluation.',
+    observe: 'Resource contention, selected response, and human review state.',
+    enabled: true,
+  },
+  {
+    id: 'close_road',
+    title: 'Close a road',
+    summary: 'Reserved by the API; this scenario currently has no effect.',
+    changes: 'No sandbox state changes are implemented for this option.',
+    observe: 'Not runnable until the backend scenario is implemented.',
+    enabled: false,
+  },
+];
+
+function Flag({ label, value, expected }: { label: string; value: boolean | null; expected: boolean }) {
+  const text = value === null ? 'Awaiting run result' : value ? 'Yes' : 'No';
+  const tone = value === null ? 'neutral' : value === expected ? 'good' : 'bad';
+  return <div className={`sandbox-flag ${tone}`}><span>{label}</span><strong>{text}</strong></div>;
+}
+
+function decisionLabel(decision: DecisionRecord | null | undefined): string {
+  if (!decision) return 'No matching baseline decision';
+  return decision.state.replaceAll('_', ' ');
+}
+
+export const WhatIfSandbox: React.FC<WhatIfSandboxProps> = ({ latestDecision, decisions, resources }) => {
   const [scenario, setScenario] = useState<WhatIfScenario>('remove_one_ambulance');
   const [isRunning, setIsRunning] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
   const [result, setResult] = useState<WhatIfResult | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [verifyState, setVerifyState] = useState<'ok' | 'expired' | 'error' | null>(null);
+  const [baselineResources, setBaselineResources] = useState<Resource[] | null>(null);
+  const [baselineDecisions, setBaselineDecisions] = useState<DecisionRecord[] | null>(null);
+
+  const baselineDecision = useMemo(() => {
+    if (!result) return latestDecision;
+    return currentDecisions(baselineDecisions ?? []).find((item) => item.incident_id === result.decision.incident_id) ?? null;
+  }, [baselineDecisions, latestDecision, result]);
 
   const handleRunWhatIf = async () => {
     setIsRunning(true);
     setErrorMsg(null);
     setVerifyState(null);
+    setResult(null);
+    setBaselineResources([...resources]);
+    setBaselineDecisions([...decisions]);
     try {
-      const res = await api.runWhatIf(scenario);
-      setResult(res);
+      const response = await api.runWhatIf(scenario);
+      setResult(response);
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : String(err));
     } finally {
@@ -40,7 +113,9 @@ export const WhatIfSandbox: React.FC<WhatIfSandboxProps> = ({ latestDecision }) 
   };
 
   const handleVerifyStored = async () => {
-    if (!result) return;
+    if (!result || isVerifying) return;
+    setIsVerifying(true);
+    setErrorMsg(null);
     try {
       const fresh = await api.getWhatIfResult(result.sandbox_id);
       setResult(fresh);
@@ -50,242 +125,123 @@ export const WhatIfSandbox: React.FC<WhatIfSandboxProps> = ({ latestDecision }) 
       const isNotFound = /\[404\]/.test(msg);
       setVerifyState(isNotFound ? 'expired' : 'error');
       if (!isNotFound) setErrorMsg(msg);
+    } finally {
+      setIsVerifying(false);
     }
   };
 
-  const getScenarioDescription = (sc: WhatIfScenario) => {
-    switch (sc) {
-      case 'remove_one_ambulance':
-        return 'Simulates acute fleet scarcity by removing one ambulance before allocation to test fallback and contention logic.';
-      case 'close_road':
-        return 'Reserved: the API accepts this scenario but it does not change the sandbox yet.';
-      case 'second_emergency':
-        return 'Injects an unpredicted secondary structure fire into the sandbox to measure resource contention without affecting live state.';
-    }
+  const clearResult = () => {
+    setResult(null);
+    setBaselineResources(null);
+    setBaselineDecisions(null);
+    setVerifyState(null);
+    setErrorMsg(null);
   };
+
+  const resourceById = new Map((baselineResources ?? []).map((resource) => [resource.resource_id, resource]));
+  const simulatedAvailableIds = new Set(result?.decision.available_resource_ids ?? []);
+  const simulatedAssignedIds = new Set(result?.decision.assigned_resource_ids ?? []);
+
+  const baselineCounts = (type: ResourceType) => {
+    const units = (baselineResources ?? []).filter((resource) => resource.type === type);
+    return {
+      total: units.length,
+      available: units.filter((resource) => resource.status === 'available').length,
+      deployed: units.filter((resource) => resource.status === 'assigned' || resource.status === 'busy').length,
+    };
+  };
+  const scenarioCount = (ids: Set<string>, type: ResourceType) => {
+    const knownPool = baselineResources?.some((resource) => resource.type === type) ?? false;
+    if (!knownPool) return 'N/A';
+    if (ids.size === 0) return '0';
+    if ([...ids].some((id) => !resourceById.has(id))) return 'N/A';
+    return String([...ids].filter((id) => resourceById.get(id)?.type === type).length);
+  };
+
+  const activeScenario = SCENARIOS.find((item) => item.id === scenario);
+  const resultScenario = result ? SCENARIOS.find((item) => item.id === result.scenario) : undefined;
+  const safetyMismatch = result && (!result.dry_run || result.audit_written || result.live_state_mutated);
+  const reviewRequired = result?.decision.state === 'HOLD_FOR_HUMAN' || result?.decision.state === 'CONTENTION_ESCALATION';
 
   return (
-    <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-5 shadow-md flex flex-col gap-5">
-      {/* Header & Isolation Guarantees */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 bg-purple-950/80 border border-purple-500/40 rounded-xl text-purple-400">
-            <Cpu className="w-6 h-6" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h3 className="text-base font-bold text-white">
-                Counterfactual What-If Sandbox
-              </h3>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-purple-950 text-purple-300 border border-purple-800/50">
-              </span>
-            </div>
-            <p className="text-xs text-slate-400">
-              Isolated state-fork simulation • Zero live database mutations • Non-audited dry run
-            </p>
-          </div>
+    <main className="whatif-page">
+      <header className="whatif-header">
+        <div className="whatif-title">
+          <span className="whatif-title-icon"><Cpu size={20} /></span>
+          <div><span className="whatif-kicker">CONTROLLED EXPERIMENTATION</span><h1>Counterfactual What-If Sandbox</h1><p>Test alternative emergency scenarios without changing live city operations.</p></div>
+        </div>
+        <div className="sandbox-isolation-label"><ShieldCheck size={16} /> SIMULATION ONLY — LIVE OPERATIONS UNAFFECTED</div>
+      </header>
+
+      <section className="sandbox-safety-grid" aria-label="Sandbox isolation status">
+        <Flag label="Dry run active" value={result ? result.dry_run : null} expected />
+        <Flag label="Audit written" value={result ? result.audit_written : null} expected={false} />
+        <Flag label="Live state mutated" value={result ? result.live_state_mutated : null} expected={false} />
+      </section>
+
+      {errorMsg && <div className="sandbox-error" role="alert"><AlertTriangle size={17} /><div><strong>Sandbox request failed</strong><p>{errorMsg}</p></div></div>}
+      {safetyMismatch && <div className="sandbox-error" role="alert"><AlertTriangle size={17} /><div><strong>Isolation flags need review</strong><p>The returned result does not match the expected sandbox isolation flags. No additional operation was started.</p></div></div>}
+
+      <section className="sandbox-section scenario-section">
+        <div className="sandbox-section-heading"><div><span className="whatif-kicker">01 · SCENARIO</span><h2>Choose a scenario</h2></div><p>Select a supported counterfactual to see how the decision changes.</p></div>
+        <div className="scenario-grid">
+          {SCENARIOS.map((item) => <button key={item.id} type="button" disabled={!item.enabled || isRunning} aria-pressed={scenario === item.id} onClick={() => setScenario(item.id)} className={`scenario-card ${scenario === item.id ? 'selected' : ''} ${!item.enabled ? 'reserved' : ''}`}>
+            <span className="scenario-card-top"><span className="scenario-radio" />{!item.enabled && <span className="scenario-reserved-tag">Reserved</span>}</span>
+            <strong>{item.title}</strong><span className="scenario-summary">{item.summary}</span>
+            <span className="scenario-detail"><b>Changes</b>{item.changes}</span>
+            <span className="scenario-detail"><b>Observe</b>{item.observe}</span>
+          </button>)}
+        </div>
+        <div className="sandbox-run-row">
+          <div><strong>{isRunning ? `Evaluating: ${activeScenario?.title ?? scenario}` : activeScenario?.title ?? 'Scenario selected'}</strong><span>{isRunning ? 'The isolated run is in progress. Repeated submissions are disabled.' : 'Results use the backend response and the live resource snapshot captured at execution.'}</span></div>
+          <button type="button" className="sandbox-primary-button" disabled={isRunning} onClick={handleRunWhatIf}>{isRunning ? <LoaderCircle className="spinning" size={17} /> : <GitBranch size={17} />}{isRunning ? 'Running scenario…' : 'Run counterfactual'}</button>
+        </div>
+        {isRunning && <div className="sandbox-loading" role="status"><LoaderCircle className="spinning" size={18} /><span>Evaluating {activeScenario?.title ?? scenario} in an isolated dry run…</span></div>}
+      </section>
+
+      {result ? <section className="sandbox-section sandbox-results" aria-live="polite">
+        <div className="sandbox-section-heading results-heading"><div><span className="whatif-kicker">02 · RESULT</span><h2>Baseline vs counterfactual</h2><p>Sandbox {result.sandbox_id} · {resultScenario?.title ?? result.scenario}</p></div>
+          <div className="sandbox-result-actions"><button type="button" className="sandbox-secondary-button" disabled={isVerifying} onClick={handleVerifyStored}>{isVerifying ? <LoaderCircle className="spinning" size={15} /> : <ShieldCheck size={15} />}{isVerifying ? 'Verifying…' : 'Verify stored result'}</button><button type="button" className="sandbox-secondary-button" onClick={clearResult}><RotateCcw size={15} />Clear results</button></div>
+        </div>
+        {verifyState === 'ok' && <p className="sandbox-feedback success"><CheckCircle2 size={15} />Stored result re-fetched from the sandbox endpoint.</p>}
+        {verifyState === 'expired' && <p className="sandbox-feedback warning"><CircleHelp size={15} />The stored result is no longer available.</p>}
+        {verifyState === 'error' && <p className="sandbox-feedback warning"><AlertTriangle size={15} />Could not verify the stored result.</p>}
+
+        <div className="decision-compare-grid">
+          <DecisionSummary title="Baseline decision" decision={baselineDecision} tone="baseline" />
+          <DecisionSummary title="Counterfactual decision" decision={result.decision} tone="scenario" />
         </div>
 
-        {/* Safety Guarantees Badges */}
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-mono px-2.5 py-1 rounded-md bg-emerald-950/70 text-emerald-300 border border-emerald-800/50 flex items-center gap-1.5">
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-            <span>dry_run=true</span>
-          </span>
-          <span className="text-[11px] font-mono px-2.5 py-1 rounded-md bg-emerald-950/70 text-emerald-300 border border-emerald-800/50 flex items-center gap-1.5">
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-            <span>audit_written=false</span>
-          </span>
-          <span className="text-[11px] font-mono px-2.5 py-1 rounded-md bg-emerald-950/70 text-emerald-300 border border-emerald-800/50 flex items-center gap-1.5">
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-            <span>live_state_mutated=false</span>
-          </span>
+        <div className="sandbox-section-heading resource-heading"><div><span className="whatif-kicker">RESOURCE IMPACT</span><h3>Availability and allocation</h3></div><p>Scenario availability uses returned resource IDs. The API does not return a full counterfactual fleet inventory, so scenario totals are unavailable.</p></div>
+        <div className="resource-compare-table-wrap"><table className="resource-compare-table"><thead><tr><th>Resource</th><th>Baseline total</th><th>Baseline available</th><th>Baseline deployed</th><th>Scenario total</th><th>Scenario available</th><th>Scenario assigned</th></tr></thead><tbody>
+          {RESOURCE_TYPES.map(({ type, label }) => { const base = baselineCounts(type); const remaining = scenarioCount(simulatedAvailableIds, type); const assigned = scenarioCount(simulatedAssignedIds, type); const pct = base.total ? Math.round(base.available / base.total * 100) : 0; return <tr key={type}><th scope="row">{label}</th><td>{baselineResources ? base.total : 'N/A'}</td><td>{baselineResources ? `${base.available} (${pct}%)` : 'N/A'}</td><td>{baselineResources ? base.deployed : 'N/A'}</td><td>N/A</td><td>{remaining}</td><td>{assigned}</td></tr>; })}
+        </tbody></table></div>
+
+        <div className="sandbox-section-heading analysis-heading"><div><span className="whatif-kicker">DECISION ANALYSIS</span><h3>How the scenario was evaluated</h3></div></div>
+        <div className="sandbox-analysis-grid">
+          <div className="sandbox-analysis-card"><span>Scenario incident</span><strong>{result.decision.incident_id}</strong><p>{baselineDecision ? 'A baseline decision exists for this incident.' : 'No matching baseline decision was recorded at run time.'}</p></div>
+          <div className="sandbox-analysis-card"><span>Independent ML signals</span><strong>{result.decision.signals?.severity?.prediction ?? 'Unavailable'}</strong><p>Severity confidence {result.decision.signals?.severity?.confidence != null ? `${(result.decision.signals.severity.confidence * 100).toFixed(1)}%` : 'N/A'} · traffic delta {result.decision.signals?.traffic?.predicted_congestion_delta != null ? `${result.decision.signals.traffic.predicted_congestion_delta.toFixed(1)}%` : 'N/A'} · data quality score {result.decision.signals?.data_quality?.data_quality_score != null ? result.decision.signals.data_quality.data_quality_score.toFixed(2) : 'N/A'}</p></div>
+          <div className="sandbox-analysis-card ai"><span>LAYA proposal</span><strong>{result.decision.laya?.suggested_priority ?? 'Unavailable'}</strong><p>{result.decision.laya?.recommended_resource_type?.replaceAll('_', ' ') ?? 'No resource recommendation recorded'} · {result.decision.laya?.status ?? 'No model status'}</p></div>
+          <div className="sandbox-analysis-card policy"><span>Deterministic policy · final authority</span><strong>{result.decision.priority} · {result.decision.state.replaceAll('_', ' ')}</strong><p>Policy {result.decision.policy_id} v{result.decision.policy_version} · guardrail {result.decision.laya ? result.decision.laya.guardrail_applied ? 'applied' : 'not applied' : 'N/A'}</p></div>
+          <div className={`sandbox-analysis-card ${reviewRequired ? 'review' : ''}`}><span>Human review</span><strong>{reviewRequired ? 'Required / escalated' : result.decision.state === 'AUTO_APPROVED' || result.decision.state === 'OVERRIDE_ACTIVE' ? 'Not required by recorded state' : 'Not exposed by this state'}</strong><p>Final state: {result.decision.state.replaceAll('_', ' ')}</p></div>
+          <div className="sandbox-analysis-card"><span>Decision confidence</span><strong>{result.decision.overall_confidence != null ? `${(result.decision.overall_confidence * 100).toFixed(1)}%` : 'N/A'}</strong><p>Recorded counterfactual confidence; no performance gain is inferred.</p></div>
         </div>
-      </div>
-
-      {errorMsg && (
-        <div className="p-3 rounded-lg bg-red-950/80 border border-red-500/50 text-red-300 text-xs font-mono flex items-center gap-2">
-          <AlertTriangle className="w-4 h-4 shrink-0 text-red-400" />
-          <span>{errorMsg}</span>
-        </div>
-      )}
-
-      {/* Scenario Controls */}
-      <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
-        <div className="flex-1 space-y-1">
-          <label className="text-xs font-bold uppercase tracking-wider text-slate-300 block">
-            Select Predefined Counterfactual Scenario
-          </label>
-          <select
-            value={scenario}
-            onChange={(e) => setScenario(e.target.value as WhatIfScenario)}
-            className="w-full md:w-96 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
-          >
-            <option value="remove_one_ambulance">Scarcity: Remove 1 Ambulance Unit</option>
-            <option value="second_emergency">Contention: Simultaneous Second Emergency</option>
-          </select>
-          <p className="text-[11px] text-slate-400 mt-1">
-            {getScenarioDescription(scenario)}
-          </p>
-        </div>
-
-        <button
-          onClick={handleRunWhatIf}
-          disabled={isRunning}
-          className="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-semibold text-xs flex items-center justify-center gap-2 shadow-lg shadow-purple-900/40 transition-all shrink-0"
-        >
-          <GitBranch className="w-4 h-4" />
-          <span>{isRunning ? 'Branching Sandbox...' : 'Run Counterfactual Fork'}</span>
-        </button>
-      </div>
-
-      {/* Simulation Results Display */}
-      {result ? (
-        <div className="space-y-4 animate-fade-in">
-          <div className="flex items-center justify-between">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-purple-400" />
-              <span>Counterfactual Comparison: Live Baseline vs Sandbox Fork</span>
-            </h4>
-            <span className="text-[10px] font-mono text-slate-400">
-              Sandbox ID: {result.sandbox_id}
-            </span>
-          </div>
-
-          {/* Server-side persistence check / expiry state */}
-          <div className="flex items-center gap-2 text-[11px] font-mono">
-            <button
-              onClick={handleVerifyStored}
-              className="px-2.5 py-1 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 transition-colors"
-            >
-              Verify Stored Result (GET)
-            </button>
-            {verifyState === 'ok' && (
-              <span className="text-emerald-300 bg-emerald-950/60 border border-emerald-800/50 px-2 py-1 rounded">
-                STORED RESULT RE-FETCHED — isolation badges confirmed server-side
-              </span>
-            )}
-            {verifyState === 'expired' && (
-              <span className="text-red-300 bg-red-950/60 border border-red-800/50 px-2 py-1 rounded animate-pulse">
-                SANDBOX EXPIRED — stored result no longer available (store cleared)
-              </span>
-            )}
-            {verifyState === 'error' && (
-              <span className="text-amber-300 bg-amber-950/60 border border-amber-800/50 px-2 py-1 rounded">
-                VERIFY FAILED — see error above
-              </span>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Live Baseline State */}
-            <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-4 flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between border-b border-slate-800 pb-2 mb-3">
-                  <h5 className="text-xs font-bold text-slate-200 uppercase tracking-wide">
-                    Live Operational State (Incident {latestDecision?.incident_id || 'Current'})
-                  </h5>
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300">
-                    LIVE BASELINE
-                  </span>
-                </div>
-
-                <div className="space-y-2.5 text-xs font-mono">
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">Priority:</span>
-                    <span className="font-bold text-slate-100">{latestDecision?.priority ?? '—'}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">Decision State:</span>
-                    <span className="font-bold text-emerald-400">{latestDecision?.state ?? '—'}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">Laya Advisory:</span>
-                    <span className="text-purple-300">{latestDecision?.laya?.suggested_priority ?? '—'}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">Dispatched Units:</span>
-                    <span className="text-slate-200">
-                      {latestDecision && latestDecision.assigned_resource_ids.length > 0
-                        ? latestDecision.assigned_resource_ids.join(', ')
-                        : '—'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-4 pt-2 border-t border-slate-800 text-[10px] text-slate-500 font-mono">
-                Dry run &middot; nothing is written to the audit log
-              </div>
-            </div>
-
-            {/* Counterfactual Sandbox Fork */}
-            <div className="bg-purple-950/20 border border-purple-800/60 rounded-xl p-4 flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between border-b border-purple-800/60 pb-2 mb-3">
-                  <h5 className="text-xs font-bold text-purple-200 uppercase tracking-wide">
-                    Sandbox Fork Outcome ({result.scenario})
-                  </h5>
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-purple-900/60 text-purple-300 border border-purple-700/50">
-                    COUNTERFACTUAL
-                  </span>
-                </div>
-
-                <div className="space-y-2.5 text-xs font-mono">
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">Priority:</span>
-                    <span className="font-bold text-purple-200">{result.decision.priority}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">Decision State:</span>
-                    <span className="font-bold text-purple-300">{result.decision.state}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">Laya Status:</span>
-                    <span className="text-purple-300">{result.laya_mode} ({result.decision.laya?.status || 'ok'})</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">Dispatched Units:</span>
-                    <span className="text-purple-200">
-                      {result.decision.assigned_resource_ids.length > 0
-                        ? result.decision.assigned_resource_ids.join(', ')
-                        : 'None (Contention Escalation)'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-4 pt-2 border-t border-purple-800/50 text-[10px] text-purple-400/80 font-mono flex items-center justify-between">
-                <span>Zero live writes executed</span>
-                <span>Isolated cache namespace</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Structured Divergence Analysis */}
-          <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-4 text-xs font-mono">
-            <span className="text-slate-400 block mb-1 font-bold uppercase tracking-wider text-[10px]">
-              Sandbox Decision Reasons:
-            </span>
-            <ul className="space-y-1 text-slate-300">
-              {result.decision.reasons.map((r, i) => (
-                <li key={i} className="flex items-start gap-1.5">
-                  <span className="text-purple-400">•</span>
-                  <span>{r}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      ) : (
-        <div className="py-16 text-center text-xs text-slate-500 font-mono border border-dashed border-slate-800 rounded-xl flex flex-col items-center justify-center">
-          <GitBranch className="w-8 h-8 mb-2 text-slate-600" />
-          <p>Choose a scenario above and execute a counterfactual simulation.</p>
-          <p className="text-[11px] text-slate-600 mt-1">
-            Replays state in sandbox memory without affecting live dispatch or audit log.
-          </p>
-        </div>
-      )}
-    </div>
+        <section className="sandbox-reasons"><div className="sandbox-section-heading"><h3>Recorded decision reasons</h3></div>{result.decision.reasons.length ? <ul>{result.decision.reasons.map((reason, index) => <li key={`${index}-${reason}`}>{reason}</li>)}</ul> : <p>No structured reasons were returned for this decision.</p>}</section>
+      </section> : <section className="sandbox-empty"><Sparkles size={23} /><div><strong>Run a scenario to inspect its outcome</strong><p>Baseline resource state is captured when you start a run; the counterfactual result appears here when returned.</p></div></section>}
+    </main>
   );
 };
+
+function DecisionSummary({ title, decision, tone }: { title: string; decision: DecisionRecord | null | undefined; tone: 'baseline' | 'scenario' }) {
+  return <article className={`decision-summary-card ${tone}`}>
+    <div className="decision-summary-header"><h3>{title}</h3><span>{decision ? decisionLabel(decision) : 'Unavailable'}</span></div>
+    {decision ? <dl>
+      <div><dt>Incident</dt><dd>{decision.incident_id}</dd></div>
+      <div><dt>Priority</dt><dd>{decision.priority}</dd></div>
+      <div><dt>LAYA proposal</dt><dd>{decision.laya?.suggested_priority ?? 'N/A'}</dd></div>
+      <div><dt>Recommended resources</dt><dd>{decision.recommended_resources.length ? decision.recommended_resources.map((item) => item.replaceAll('_', ' ')).join(', ') : 'None recorded'}</dd></div>
+      <div><dt>Resources assigned</dt><dd>{decision.assigned_resource_ids.length ? decision.assigned_resource_ids.join(', ') : 'None recorded'}</dd></div>
+      <div><dt>Confidence</dt><dd>{decision.overall_confidence != null ? `${(decision.overall_confidence * 100).toFixed(1)}%` : 'N/A'}</dd></div>
+    </dl> : <p className="decision-summary-unavailable">There is no recorded baseline decision for the simulated incident.</p>}
+  </article>;
+}

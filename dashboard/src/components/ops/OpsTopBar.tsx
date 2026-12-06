@@ -47,7 +47,7 @@ export function OpsTopBar({ snapshot, live }: { snapshot: OpsSnapshot; live: boo
   const hhmm = clock ? new Date(clock).toISOString().slice(11, 16) : '--:--';
 
   return (
-    <div className="pointer-events-auto absolute left-2 right-2 top-2 z-30 flex items-start gap-2" data-testid="ops-topbar">
+    <div className="pointer-events-auto relative z-30 flex w-full shrink-0 items-center gap-2 px-2 pt-2" data-testid="ops-topbar">
       {/* wordmark */}
       <div className="flex items-center gap-2 rounded-lg border border-slate-300/70 bg-white/90 px-3 py-2 shadow-lg backdrop-blur dark:border-slate-700 dark:bg-slate-950/85">
         <span className="flex h-6 w-6 items-center justify-center rounded bg-blue-600 text-white dark:bg-cyan-500/90 dark:text-slate-950">
