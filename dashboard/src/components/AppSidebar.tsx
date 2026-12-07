@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type React from 'react';
 import { Activity, Boxes, GitBranch, LayoutDashboard, MapPinned, Pin, PinOff, ShieldCheck, X } from 'lucide-react';
 
@@ -24,12 +24,15 @@ const NAV_ITEMS: { id: DashboardTab; label: string; description: string; icon: t
 export const AppSidebar: React.FC<AppSidebarProps> = ({ activeTab, setActiveTab, pinned, onTogglePinned, mobileOpen, onCloseMobile }) => {
   const [pointerInside, setPointerInside] = useState(false);
   const [focusWithin, setFocusWithin] = useState(false);
+  const pointerInteraction = useRef(false);
   const expanded = pinned || pointerInside || focusWithin || mobileOpen;
 
   const handleMouseEnter = () => {
     if (window.matchMedia('(min-width: 901px)').matches) setPointerInside(true);
   };
-  const handleFocus = () => setFocusWithin(true);
+  const handleFocus = () => {
+    if (!pointerInteraction.current) setFocusWithin(true);
+  };
   const handleBlur: React.FocusEventHandler<HTMLElement> = (event) => {
     if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocusWithin(false);
   };
@@ -40,7 +43,9 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ activeTab, setActiveTab,
       <aside
         className={`app-sidebar ${expanded ? 'is-expanded' : ''} ${pinned ? 'is-pinned' : ''} ${mobileOpen ? 'mobile-open' : ''}`}
         onMouseEnter={handleMouseEnter}
-        onMouseLeave={() => setPointerInside(false)}
+        onMouseLeave={() => { setPointerInside(false); pointerInteraction.current = false; }}
+        onPointerDownCapture={() => { pointerInteraction.current = true; }}
+        onKeyDownCapture={() => { pointerInteraction.current = false; }}
         onFocusCapture={handleFocus}
         onBlurCapture={handleBlur}
       >
@@ -50,7 +55,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ activeTab, setActiveTab,
             {expanded && <div className="brand-copy"><strong>JevCity</strong><span>Autonomous Decision Intelligence Platform</span></div>}
             <button className="sidebar-mobile-close" type="button" onClick={onCloseMobile} aria-label="Close navigation"><X size={18} /></button>
           </div>
-          <button className="collapse-button" type="button" onClick={onTogglePinned} aria-label={pinned ? 'Unpin sidebar' : 'Pin sidebar open'} aria-pressed={pinned} title={pinned ? 'Unpin sidebar' : 'Pin sidebar open'}>
+          <button className="collapse-button" type="button" onClick={(event) => { if (event.detail > 0) setFocusWithin(false); onTogglePinned(); }} aria-label={pinned ? 'Unpin sidebar' : 'Pin sidebar open'} aria-pressed={pinned} title={pinned ? 'Unpin sidebar' : 'Pin sidebar open'}>
             {pinned ? <PinOff size={17} /> : <Pin size={17} />}
             {expanded && <span>{pinned ? 'Unpin sidebar' : 'Pin sidebar open'}</span>}
           </button>
@@ -59,7 +64,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ activeTab, setActiveTab,
           {expanded && <div className="nav-section-label">WORKSPACE</div>}
           <nav className="sidebar-nav" aria-label="Main navigation">
             {NAV_ITEMS.map(({ id, label, description, icon: Icon }) => (
-              <button key={id} type="button" className={`nav-item ${activeTab === id ? 'active' : ''}`} onClick={() => { setActiveTab(id); onCloseMobile(); }} aria-current={activeTab === id ? 'page' : undefined} title={expanded ? undefined : label}>
+              <button key={id} type="button" className={`nav-item ${activeTab === id ? 'active' : ''}`} onClick={(event) => { if (event.detail > 0) setFocusWithin(false); setActiveTab(id); onCloseMobile(); }} aria-current={activeTab === id ? 'page' : undefined} title={expanded ? undefined : label}>
                 <Icon size={19} strokeWidth={1.8} />
                 {expanded && <span className="nav-copy"><strong>{label}</strong><small>{description}</small></span>}
                 {!expanded && <span className="nav-tooltip">{label}</span>}
