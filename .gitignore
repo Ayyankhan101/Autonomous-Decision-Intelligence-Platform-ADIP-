@@ -37,3 +37,7 @@ datasets/vision/images/
 
 # local vite cache from city-simulator scratch runs
 city-simulator/.vite/
+
+# local dashboard screenshots and responsive preview scratch config
+picsofdashboard/
+dashboard/vite.responsive.config.ts
