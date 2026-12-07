@@ -24,6 +24,7 @@ type Props = {
   lastUpdatedAt: number | null;
   onOperations: () => void;
   onOpenNavigation: () => void;
+  theme?: 'default' | 'research-lab' | 'civic-operations' | 'editorial-briefing';
 };
 
 function stamp(value?: string | null): string {
@@ -49,7 +50,7 @@ function ConfidenceTrack({ name, value, color }: { name: string; value: number |
   </div>;
 }
 
-export function DecisionFlow({ state, incidents, resources, auditEntries, selectedIncident, selectedDecision, selectedIncidentId, setSelectedIncidentId, isConnected, lastUpdatedAt, onOperations, onOpenNavigation }: Props) {
+export function DecisionFlow({ state, incidents, resources, auditEntries, selectedIncident, selectedDecision, selectedIncidentId, setSelectedIncidentId, isConnected, lastUpdatedAt, onOperations, onOpenNavigation, theme = 'default' }: Props) {
   const [stage, setStage] = useState<{ incidentId: string | null; index: number }>({ incidentId: null, index: 0 });
   const step = stage.incidentId === selectedIncidentId ? stage.index : 0;
   const changeStep = (index: number) => setStage({ incidentId: selectedIncidentId, index });
@@ -122,7 +123,7 @@ export function DecisionFlow({ state, incidents, resources, auditEntries, select
     'The resulting action is preserved in the audit record.',
   ];
 
-  return <section className="decision-flow" data-testid="decision-flow" aria-labelledby="flow-title">
+  return <section className="decision-flow" data-theme={theme} data-testid="decision-flow" aria-labelledby="flow-title">
     <div className="flow-topbar">
       <button className="flow-menu-button" type="button" aria-label="Open navigation" onClick={onOpenNavigation}><Menu size={20} /></button>
       <div className="flow-brand"><span className="flow-brand-mark"><Workflow size={19} /></span><div><span>JevCity · Research dashboard</span><h1 id="flow-title">Decision Flow</h1></div></div>
@@ -151,7 +152,7 @@ export function DecisionFlow({ state, incidents, resources, auditEntries, select
       </div>
 
       <nav className="flow-step-nav" aria-label="Decision process stages">
-        <div className="flow-progress-track"><span style={{ transform: `scaleX(${step / (STEPS.length - 1)})` }} /></div>
+        <div className="flow-progress-track"><span style={{ transform: theme === 'civic-operations' ? `scaleY(${step / (STEPS.length - 1)})` : `scaleX(${step / (STEPS.length - 1)})` }} /></div>
         <ol>{STEPS.map((item, index) => <li key={item.title} className={index < step ? 'complete' : index === step ? 'current' : 'pending'}>
           <button type="button" onClick={() => changeStep(index)} aria-current={index === step ? 'step' : undefined} aria-label={`Stage ${index + 1}: ${item.title}${index === step ? ', current stage' : ''}`}>
             <span className="flow-step-number">{index < step ? <Check size={14} /> : index + 1}</span><span className="flow-step-copy"><strong>{item.title}</strong><small>{item.description}</small></span>

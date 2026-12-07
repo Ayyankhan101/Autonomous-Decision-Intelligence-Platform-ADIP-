@@ -13,6 +13,7 @@ import { OverrideModal } from './components/OverrideModal';
 import { AuditTrail } from './components/AuditTrail';
 import { GovernanceCenter } from './components/GovernanceCenter';
 import { DecisionFlow } from './components/DecisionFlow';
+import { FlowDesignMockups } from './components/FlowDesignMockups';
 import { WhatIfSandbox } from './components/WhatIfSandbox';
 import { AlertTriangle, Brain, ChevronDown, PanelRightClose, PanelRightOpen, ShieldAlert, WifiOff } from 'lucide-react';
 import { api } from './services/api';
@@ -443,6 +444,7 @@ function DashboardApp() {
 /** Keep the existing dashboard mounted for all established application paths. */
 export function App() {
   if (window.location.pathname === '/') return <LandingPage />;
+  if (window.location.pathname === '/dashboard' && new URLSearchParams(window.location.search).has('mockups')) return <FlowDesignMockups />;
   return <DashboardApp />;
 }
 

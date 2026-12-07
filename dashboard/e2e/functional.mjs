@@ -217,6 +217,27 @@ await page.getByTestId('flow-stage-panel').waitFor();
 const mobileOverflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
 check('mobile Decision Flow has no horizontal overflow', !mobileOverflow);
 
+// --- compare the three requested visual directions on the same live data
+await page.goto(`${BASE}/dashboard?mockups=1`, { waitUntil: 'networkidle' });
+await page.getByRole('heading', { name: 'Choose the visual language' }).waitFor();
+check('design mockup comparison page loads', true);
+for (const [name, theme, background] of [
+  ['Research Lab', 'research-lab', 'rgb(241, 241, 233)'],
+  ['Civic Operations', 'civic-operations', 'rgb(7, 20, 33)'],
+  ['Editorial Briefing', 'editorial-briefing', 'rgb(246, 243, 236)'],
+]) {
+  await page.getByRole('button', { name: new RegExp(name) }).click();
+  await page.waitForFunction(({ theme, background }) => {
+    const page = document.querySelector(`.flow-mockups-page[data-theme="${theme}"]`);
+    return page && getComputedStyle(page).backgroundColor === background;
+  }, { theme, background });
+  check(`${name} theme switches on the live flow`, (await page.locator('.flow-mockup-caption strong').innerText()) === name);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mockupOverflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+  check(`${name} mockup fits mobile width`, !mockupOverflow);
+  await page.setViewportSize({ width: 1500, height: 950 });
+}
+
 check('no console errors', consoleErrors.length === 0, consoleErrors.slice(0, 5).join(' | '));
 check('no HTTP 429 during run', !statuses.has(429), JSON.stringify([...statuses]));
 check('no 5xx during run', ![...statuses.keys()].some((s) => s >= 500), JSON.stringify([...statuses]));

@@ -51,6 +51,7 @@ The example values above are layout placeholders only; the UI must render actual
 ## Branch and review workflow
 
 - Develop on local branch `develop` based on the existing `fix/pr64-dashboard-e2e` work, not on `main`.
+- Provide all three requested visual treatments on `/dashboard?mockups=1`, using the same live flow data. The selected preview is temporary; do not change the default dashboard theme until the user selects one.
 - Show the working UI and report validation results for user review. Do not merge `develop` into `main` or push it without the user's later explicit confirmation.
 - Keep `/` as the landing page and `/dashboard` as the flow-first dashboard. The Operations tab preserves the existing operator functions.
 

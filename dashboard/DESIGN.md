@@ -78,3 +78,13 @@ Extracted from `src/index.css`, `src/theme/colors.ts`, and existing dashboard co
 - Verify empty, loading, stale, disconnected, hold, rejection, approved, and override-active states.
 - Verify step boundaries, incident switching, keyboard/focus access, and reduced motion.
 - Keep existing Operations, City Operations, override, What-If, audit, and governance paths functional.
+
+## 7. Visual direction comparison
+
+Open `/dashboard?mockups=1` to compare three live-data treatments without changing the default `/dashboard` theme:
+
+- **Research Lab:** warm light surfaces, IBM Plex Sans/Mono, a grid-backed evidence field, and confidence bars.
+- **Civic Operations:** deep navy, Source Sans 3, a vertical process rail, spatial evidence grid, and restrained active-state motion.
+- **Editorial Briefing:** stone background, Source Serif 4 headlines, flat rules, and page-like stage transitions.
+
+All three reuse the same incident, decision, and audit payloads. Their visible content and interactions stay the same so the user can review styling alone. The selected option is temporary; the main dashboard remains on its default theme until the user chooses a direction.
