@@ -3,7 +3,8 @@
  * rows select entities in the scene; search + zone filtered; confidence
  * mini-bars on decisions.
  */
-import { BatteryLow, Siren, ListFilter } from 'lucide-react';
+import { BatteryLow, Siren, ListFilter, ChevronDown, ChevronUp } from 'lucide-react';
+import { useState } from 'react';
 import type { OpsSnapshot } from './opsData';
 import { decisionStateMeta, INCIDENT_TYPE_LABEL, LIFECYCLE_STAGES, lifecycleIndex, matchesSearch, RESOURCE_TYPE_LABEL } from './opsData';
 import { useOpsStore, type ListTab } from './opsStore';
@@ -16,17 +17,19 @@ const TABS: Array<{ id: ListTab; label: string }> = [
 ];
 
 export function OpsResourcePanel({ snapshot }: { snapshot: OpsSnapshot }) {
+  const [collapsed, setCollapsed] = useState(true);
   const listTab = useOpsStore((s) => s.listTab);
   const setListTab = useOpsStore((s) => s.setListTab);
   const select = useOpsStore((s) => s.select);
   const selection = useOpsStore((s) => s.selection);
   const search = useOpsStore((s) => s.search);
   const zoneFocus = useOpsStore((s) => s.zoneFocus);
+  const resourceTypes = useOpsStore((s) => s.resourceTypes);
 
   const zoneOk = (z: string) => zoneFocus == null || z === zoneFocus;
 
   const units = snapshot.resources.filter(
-    (r) => zoneOk(r.zone) && matchesSearch(search, [r.resource_id, r.type, r.zone, r.assigned_incident_id]),
+    (r) => resourceTypes[r.type] && zoneOk(r.zone) && matchesSearch(search, [r.resource_id, r.type, r.zone, r.assigned_incident_id]),
   );
   const incidents = snapshot.incidents.filter(
     (i) => zoneOk(i.zone) && matchesSearch(search, [i.incident_id, i.incident_type, i.zone, i.notes]),
@@ -43,14 +46,14 @@ export function OpsResourcePanel({ snapshot }: { snapshot: OpsSnapshot }) {
 
   return (
     <div
-      className="pointer-events-auto absolute bottom-16 right-2 z-20 w-72 max-h-[46%] overflow-hidden rounded-lg border border-slate-300/70 bg-white/95 shadow-lg backdrop-blur dark:border-slate-700 dark:bg-slate-950/90"
+      className="pointer-events-auto absolute bottom-3 right-2 z-20 w-[16rem] max-h-[34%] overflow-hidden rounded-lg border border-slate-300/60 bg-white/80 shadow-lg backdrop-blur dark:border-slate-600/70 dark:bg-slate-900/70"
       data-testid="ops-roster"
     >
       <div className="flex items-center border-b border-slate-200 dark:border-slate-700">
-        <span className="ml-2 flex items-center gap-1 font-mono text-[9px] uppercase tracking-widest text-slate-500 dark:text-slate-400">
+        <span className="ml-2 flex shrink-0 items-center gap-1 font-mono text-[9px] uppercase tracking-widest text-slate-500 dark:text-slate-400">
           <ListFilter className="h-3 w-3" /> Roster
         </span>
-        <div className="ml-auto flex">
+        {!collapsed && <div className="ml-auto flex">
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -65,10 +68,19 @@ export function OpsResourcePanel({ snapshot }: { snapshot: OpsSnapshot }) {
               {t.label} <span className="opacity-60">{counts[t.id]}</span>
             </button>
           ))}
-        </div>
+        </div>}
+        <button
+          type="button"
+          onClick={() => setCollapsed((value) => !value)}
+          className="ml-auto flex h-8 w-8 items-center justify-center text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+          aria-label={collapsed ? 'Expand resource roster' : 'Collapse resource roster'}
+          aria-expanded={!collapsed}
+        >
+          {collapsed ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+        </button>
       </div>
 
-      <div className="max-h-40 overflow-y-auto" data-testid={`roster-list-${listTab}`}>
+      {!collapsed && <div className="max-h-36 overflow-y-auto" data-testid={`roster-list-${listTab}`}>
         {listTab === 'units' &&
           units.map((r) => (
             <button
@@ -145,7 +157,7 @@ export function OpsResourcePanel({ snapshot }: { snapshot: OpsSnapshot }) {
             NO MATCHES {zoneFocus ? `· ZONE ${zoneFocus.toUpperCase()}` : ''}
           </div>
         )}
-      </div>
+      </div>}
     </div>
   );
 }

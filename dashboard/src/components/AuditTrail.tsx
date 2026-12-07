@@ -170,7 +170,7 @@ export const AuditTrail: React.FC<AuditTrailProps> = ({ entries, newIds }) => {
                         className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded border uppercase tracking-wide ${
                           isOverride
                             ? 'bg-cyan-950 text-cyan-300 border-cyan-500/50'
-                            : 'bg-indigo-950 text-indigo-300 border-indigo-500/50'
+                            : 'bg-blue-950 text-blue-200 border-blue-700/50'
                         }`}
                       >
                         {entry.action}
@@ -274,9 +274,9 @@ export const AuditTrail: React.FC<AuditTrailProps> = ({ entries, newIds }) => {
 
                     {/* Laya Metadata Block */}
                     {entry.laya && entry.laya.laya_checkpoint && (
-                      <div className="bg-purple-950/20 border border-purple-900/40 p-2.5 rounded-lg space-y-1.5">
-                        <div className="flex items-center gap-1.5 text-purple-300 font-bold text-[11px]">
-                          <Brain className="w-3.5 h-3.5 text-purple-400" />
+                      <div className="bg-cyan-950/20 border border-cyan-900/40 p-2.5 rounded-lg space-y-1.5">
+                        <div className="flex items-center gap-1.5 text-cyan-200 font-bold text-[11px]">
+                          <Brain className="w-3.5 h-3.5 text-cyan-300" />
                           <span>Recorded Laya Advisory Metadata</span>
                         </div>
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[10px] text-slate-300">
@@ -300,7 +300,7 @@ export const AuditTrail: React.FC<AuditTrailProps> = ({ entries, newIds }) => {
                           </div>
                           <div>
                             <span className="text-slate-500 block">Suggested Priority:</span>
-                            <span className="text-purple-300 font-bold">
+                            <span className="text-cyan-200 font-bold">
                               {entry.laya.laya_suggested_priority || 'N/A'}
                             </span>
                           </div>

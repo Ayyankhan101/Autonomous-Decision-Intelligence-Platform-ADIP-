@@ -255,10 +255,10 @@ export function OpsInspector({
   const selection = useOpsStore((s) => s.selection);
   if (!selection) return null;
 
-  // absolutely positioned card: right side, under KPIs
+  // Context details sit inside the map viewport, below the compact toolbar.
   return (
     <div
-      className="pointer-events-auto absolute right-14 top-14 z-20 w-64 max-h-[70%] overflow-y-auto"
+      className="pointer-events-auto absolute right-2 top-2 z-20 w-64 max-h-[54%] overflow-y-auto"
       data-testid="ops-inspector"
     >
       <OpsCard>

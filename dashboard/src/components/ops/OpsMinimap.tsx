@@ -75,6 +75,8 @@ export function OpsMinimap({ snapshot }: { snapshot: OpsSnapshot }) {
   const setZoneFocus = useOpsStore((s) => s.setZoneFocus);
   const heatOn = useOpsStore((s) => s.heatOn);
   const focusAt = useOpsStore((s) => s.focusAt);
+  const layers = useOpsStore((s) => s.layers);
+  const resourceTypes = useOpsStore((s) => s.resourceTypes);
 
   const open = zoneOpenCounts(snapshot.incidents);
   const latest = latestDecisionByIncident(snapshot.decisions);
@@ -94,12 +96,12 @@ export function OpsMinimap({ snapshot }: { snapshot: OpsSnapshot }) {
 
   return (
     <div
-      className={`pointer-events-auto absolute bottom-16 left-1/2 z-20 -translate-x-1/2 rounded-lg border border-slate-300/70 bg-white/90 p-1 shadow-lg backdrop-blur dark:border-slate-700 dark:bg-slate-950/85`}
+      className={`pointer-events-auto absolute bottom-3 left-1/2 z-20 -translate-x-1/2 rounded-lg border border-slate-300/60 bg-white/75 p-1 shadow-lg backdrop-blur dark:border-slate-600/70 dark:bg-slate-900/65`}
       data-testid="ops-minimap"
     >
-      <svg viewBox="-17 -17 34 34" className="h-32 w-32" role="img" aria-label="tacmap minimap">
+      <svg viewBox="-17 -17 34 34" className="h-24 w-24" role="img" aria-label="tacmap minimap">
         {/* zone pads */}
-        {ZONE_GEO.map((g) => {
+        {layers.zones && ZONE_GEO.map((g) => {
           const c = zoneCentroidXZ(g.id);
           const dim = zoneFocus != null && zoneFocus !== g.id;
           const fill = heatOn ? heatColor(open[g.id] ?? 0) : dim ? 'rgba(148,163,184,0.25)' : 'rgba(148,163,184,0.45)';
@@ -142,7 +144,7 @@ export function OpsMinimap({ snapshot }: { snapshot: OpsSnapshot }) {
         ))}
 
         {/* unit squares */}
-        {snapshot.resources.map((r: Resource) => {
+        {layers.resources && snapshot.resources.filter((r) => resourceTypes[r.type]).map((r: Resource) => {
           const p = entityPos(r.lat, r.lon, r.zone, r.resource_id);
           const selected = selection?.kind === 'resource' && selection.id === r.resource_id;
           return (
@@ -165,7 +167,7 @@ export function OpsMinimap({ snapshot }: { snapshot: OpsSnapshot }) {
         })}
 
         {/* incident dots */}
-        {snapshot.incidents.map((i) => {
+        {layers.incidents && snapshot.incidents.map((i) => {
           const p = entityPos(i.lat, i.lon, i.zone, i.incident_id);
           const selected = selection?.kind === 'incident' && selection.id === i.incident_id;
           return (

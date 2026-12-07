@@ -89,33 +89,32 @@ export const KpiStrip: React.FC<KpiStripProps> = ({
   latencySeries,
 }) => {
   const open = state?.open_incident_count ?? incidents.length;
-  const total = resources.length || 1;
+  const total = resources.length;
+  const available = resources.filter((r) => r.status === 'available').length;
   const busy = resources.filter((r) => r.status === 'assigned' || r.status === 'busy').length;
-  const utilPct = Math.round((busy / total) * 100);
+  const utilPct = total > 0 ? Math.round((busy / total) * 100) : 0;
   const latencies = latencySeries.map((p) => p.v);
   const lastLatency = latencies.length > 0 ? latencies[latencies.length - 1] : null;
 
   const openHist = useHistory(open);
   const decisionHist = useHistory(decisions.length);
-  const utilHist = useHistory(utilPct);
 
   const prev = (h: number[]) => (h.length >= 2 ? h[h.length - 2] : null);
   const dOpen = prev(openHist) !== null ? open - prev(openHist)! : null;
   const dDec = prev(decisionHist) !== null ? decisions.length - prev(decisionHist)! : null;
-  const dUtil = prev(utilHist) !== null ? utilPct - prev(utilHist)! : null;
 
   return (
     <div className="flex flex-wrap gap-3">
       <KpiCard
         icon={<Activity className="w-4 h-4 text-rose-400" />}
         label="Open Incidents"
-        value={String(open)}
-        delta={dOpen}
+        value={state ? String(open) : 'N/A'}
+        delta={state ? dOpen : null}
         sub={
           <>
             <Sparkline values={openHist} stroke="#fb7185" width={72} height={18} />
             <span className="text-[10px] font-mono text-slate-500">
-              of {incidents.length} total
+              {state ? `of ${incidents.length} total` : 'Waiting for API snapshot'}
               {open > 5 && <span className="text-rose-400"> · surge</span>}
             </span>
           </>
@@ -123,24 +122,24 @@ export const KpiStrip: React.FC<KpiStripProps> = ({
         accent="text-rose-400"
       />
       <KpiCard
-        icon={<Layers className="w-4 h-4 text-indigo-400" />}
-        label="Decisions Emitted"
-        value={String(decisions.length)}
-        delta={dDec}
+        icon={<Layers className="w-4 h-4 text-blue-400" />}
+        label="AI Decisions"
+        value={state ? String(decisions.length) : 'N/A'}
+        delta={state ? dDec : null}
         sub={
           <>
-            <Sparkline values={decisionHist} stroke="#818cf8" width={72} height={18} />
+            <Sparkline values={decisionHist} stroke="#60a5fa" width={72} height={18} />
             <span className="text-[10px] font-mono text-slate-500">
-              {state?.laya_mode ? state.laya_mode.toUpperCase() : '—'}
+              {state?.laya_mode ? state.laya_mode.toUpperCase() : 'Waiting for API snapshot'}
             </span>
           </>
         }
-        accent="text-indigo-400"
+        accent="text-blue-400"
       />
       <KpiCard
         icon={<Timer className="w-4 h-4 text-teal-400" />}
-        label="Avg Laya Latency"
-        value={lastLatency === null ? '—' : `${Math.round(lastLatency)} ms`}
+        label="AI Engine Latency"
+        value={!state ? 'N/A' : lastLatency === null ? '—' : `${Math.round(lastLatency)} ms`}
         sub={
           <>
             <Sparkline values={latencies} />
@@ -152,20 +151,17 @@ export const KpiStrip: React.FC<KpiStripProps> = ({
         accent="text-teal-400"
       />
       <KpiCard
-        icon={<Gauge className="w-4 h-4 text-amber-400" />}
-        label="Fleet Deployed"
-        value={`${utilPct}%`}
-        delta={dUtil}
+        icon={<Gauge className="w-4 h-4 text-emerald-400" />}
+        label="Available Emergency Units"
+        value={state ? String(available) : 'N/A'}
         sub={
           <>
-            <Sparkline values={utilHist} stroke="#fbbf24" width={72} height={18} />
             <span className="text-[10px] font-mono text-slate-500">
-              {busy}/{resources.length || 0} units
-              {utilPct >= 90 && <span className="text-amber-400"> · near max</span>}
+              {state ? `${available} of ${resources.length} ready · ${utilPct}% deployed` : 'Waiting for API snapshot'}
             </span>
           </>
         }
-        accent="text-amber-400"
+        accent="text-emerald-400"
       />
     </div>
   );
