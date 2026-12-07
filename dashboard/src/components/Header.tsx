@@ -16,7 +16,8 @@ interface HeaderProps {
 }
 
 const PAGE: Record<DashboardTab, { title: string; description: string }> = {
-  command: { title: 'City Operations Overview', description: 'Monitor incidents, emergency resources, and AI-driven response decisions across Peshawar.' },
+  flow: { title: 'Decision Flow', description: 'Follow the evidence behind one live incident.' },
+  command: { title: 'Operations', description: 'Manage incidents, response controls, and system configuration.' },
   cityops: { title: 'City Operations', description: 'Explore the operational city view and manage active response activity.' },
   whatif: { title: 'What-If Simulator', description: 'Test response scenarios against the current operational state.' },
   audit: { title: 'Audit & Verification', description: 'Review decision history and verify the append-only audit record.' },

@@ -71,13 +71,23 @@ await page.goto(BASE + '/', { waitUntil: 'networkidle' });
 await page.getByRole('link', { name: /Launch Command Center/i }).first().waitFor({ timeout: 15000 });
 check('landing page loads with Command Center launch link', true);
 await page.getByRole('link', { name: /Launch Command Center/i }).first().click();
-await page.getByRole('button', { name: 'Command Center' }).waitFor({ timeout: 15000 });
-check('Command Center loads from the landing page', true);
-await page.screenshot({ path: `${OUT}/01-command.png` });
+await page.getByRole('button', { name: 'Decision Flow' }).waitFor({ timeout: 15000 });
+check('Decision Flow loads from the landing page', true);
+await page.getByTestId('flow-stage-panel').getByRole('heading', { name: 'Detected' }).waitFor();
+check('Decision Flow starts at the detected stage', true);
+await page.getByRole('button', { name: 'Next stage' }).click();
+check('Next stage advances the walkthrough', (await page.getByTestId('flow-stage-panel').getByRole('heading').innerText()) === 'Validated');
+await page.getByRole('button', { name: 'Previous' }).click();
+check('Previous returns to the prior stage', (await page.getByTestId('flow-stage-panel').getByRole('heading').innerText()) === 'Detected');
+await page.waitForFunction(() => {
+  const panel = document.querySelector('[data-testid="flow-stage-panel"]');
+  return panel && getComputedStyle(panel).opacity === '1';
+});
+await page.screenshot({ path: `${OUT}/01-decision-flow.png` });
 check('no UNREACHABLE banner on load', (await page.getByText(/UNREACHABLE/i).count()) === 0);
 const deepLinkResponse = await page.goto(`${BASE}/dashboard`, { waitUntil: 'networkidle' });
-await page.getByRole('button', { name: 'Command Center' }).waitFor({ timeout: 15000 });
-check('production /dashboard deep link serves the Command Center', deepLinkResponse?.ok() === true);
+await page.getByRole('button', { name: 'Decision Flow' }).waitFor({ timeout: 15000 });
+check('production /dashboard deep link serves Decision Flow', deepLinkResponse?.ok() === true);
 
 // --- City Ops
 await navigate('City Operations');
@@ -193,9 +203,19 @@ await page.waitForTimeout(800);
 check('What-If hides close_road', (await page.locator('option[value="close_road"]').count()) === 0);
 
 // --- back to Command
-await navigate('Command Center');
+await navigate('Operations');
 await page.waitForTimeout(1500);
-await page.screenshot({ path: `${OUT}/08-command-after.png` });
+await page.screenshot({ path: `${OUT}/08-operations.png` });
+
+// --- mobile flow layout and sidebar navigation
+await page.setViewportSize({ width: 390, height: 844 });
+await page.getByRole('button', { name: 'Open navigation' }).click();
+await page.getByRole('button', { name: 'Decision Flow' }).waitFor();
+await page.getByRole('button', { name: 'Decision Flow' }).click();
+await page.locator('.app-sidebar.mobile-open').waitFor({ state: 'detached' });
+await page.getByTestId('flow-stage-panel').waitFor();
+const mobileOverflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+check('mobile Decision Flow has no horizontal overflow', !mobileOverflow);
 
 check('no console errors', consoleErrors.length === 0, consoleErrors.slice(0, 5).join(' | '));
 check('no HTTP 429 during run', !statuses.has(429), JSON.stringify([...statuses]));

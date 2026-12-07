@@ -12,6 +12,7 @@ import { PolicySandbox } from './components/PolicySandbox';
 import { OverrideModal } from './components/OverrideModal';
 import { AuditTrail } from './components/AuditTrail';
 import { GovernanceCenter } from './components/GovernanceCenter';
+import { DecisionFlow } from './components/DecisionFlow';
 import { WhatIfSandbox } from './components/WhatIfSandbox';
 import { AlertTriangle, Brain, ChevronDown, PanelRightClose, PanelRightOpen, ShieldAlert, WifiOff } from 'lucide-react';
 import { api } from './services/api';
@@ -68,7 +69,7 @@ function DashboardApp() {
     refresh,
   } = useDashboardData(1500);
 
-  const [activeTab, setActiveTab] = useState<DashboardTab>('command');
+  const [activeTab, setActiveTab] = useState<DashboardTab>('flow');
   const [sidebarPinned, setSidebarPinned] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [contextSidebarCollapsed, setContextSidebarCollapsed] = useState(false);
@@ -131,7 +132,7 @@ function DashboardApp() {
       />
       <div className="app-content">
       {/* Top Command Center Header */}
-      <Header
+      {activeTab !== 'flow' && <Header
         state={state}
         isConnected={isConnected}
         isRefreshing={isRefreshing}
@@ -140,10 +141,10 @@ function DashboardApp() {
         onTogglePlayPause={handleTogglePlayPause}
         lastUpdatedAt={lastUpdatedAt}
         onMenuClick={() => setMobileNavOpen(true)}
-      />
+      />}
 
       {/* Connectivity Alert Banner */}
-      {!isConnected && activeTab !== 'command' && (
+      {!isConnected && activeTab !== 'command' && activeTab !== 'flow' && (
         <div className="bg-red-950/90 border-b border-red-500/50 px-4 py-2 text-xs font-mono text-red-200 flex items-center justify-between shadow-lg">
           <div className="flex items-center gap-2">
             <WifiOff className="w-4 h-4 text-red-400 animate-pulse" />
@@ -167,7 +168,7 @@ function DashboardApp() {
       )}
 
       {/* Audit Write Failed — append-only log rejected a write; trail may be incomplete */}
-      {activeTab !== 'command' && isConnected && state?.audit_write_failed && (
+      {activeTab !== 'command' && activeTab !== 'flow' && isConnected && state?.audit_write_failed && (
         <div className="bg-red-950/90 border-b border-red-500/50 px-4 py-2 text-xs font-mono text-red-200 flex items-center gap-2 shadow-lg">
           <ShieldAlert className="w-4 h-4 text-red-400 animate-pulse" />
           <span>
@@ -179,7 +180,7 @@ function DashboardApp() {
       )}
 
       {/* Contention Alert */}
-      {activeTab !== 'command' && contentionCount > 0 && (
+      {activeTab !== 'command' && activeTab !== 'flow' && contentionCount > 0 && (
         <div className="bg-amber-950/80 border-b border-amber-500/50 px-4 py-1.5 text-xs font-mono text-amber-200 flex items-center gap-2">
           <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
           <span>
@@ -191,7 +192,7 @@ function DashboardApp() {
       )}
 
       {/* Bad-Data Hold */}
-      {activeTab !== 'command' && badDataCount > 0 && (
+      {activeTab !== 'command' && activeTab !== 'flow' && badDataCount > 0 && (
         <div className="bg-rose-950/80 border-b border-rose-500/50 px-4 py-1.5 text-xs font-mono text-rose-200 flex items-center gap-2">
           <ShieldAlert className="w-3.5 h-3.5 text-rose-400" />
           <span>
@@ -203,7 +204,22 @@ function DashboardApp() {
       )}
 
       {/* Main Content Area */}
-      <main className="app-main flex-1 p-4 md:p-6 2xl:px-10 w-full space-y-4">
+      <main className={`app-main flex-1 w-full space-y-4 ${activeTab === 'flow' ? 'decision-flow-main' : 'p-4 md:p-6 2xl:px-10'}`}>
+        {activeTab === 'flow' && <DecisionFlow
+          state={state}
+          incidents={incidents}
+          resources={resources}
+          auditEntries={auditEntries}
+          selectedIncident={selectedIncident}
+          selectedDecision={selectedDecision}
+          selectedIncidentId={selectedIncidentId}
+          setSelectedIncidentId={setSelectedIncidentId}
+          isConnected={isConnected}
+          lastUpdatedAt={lastUpdatedAt}
+          onOperations={() => setActiveTab('command')}
+          onOpenNavigation={() => setMobileNavOpen(true)}
+        />}
+
         {activeTab === 'command' && (
           <div className="command-dashboard">
             <div className="context-toolbar">
@@ -409,7 +425,7 @@ function DashboardApp() {
       )}
 
       {/* Status bar — build/runtime meta, dim by design */}
-      <footer className="border-t border-slate-900 bg-slate-950/90 px-4 md:px-6 2xl:px-10 py-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] font-mono text-slate-600">
+      {activeTab !== 'flow' && <footer className="border-t border-slate-900 bg-slate-950/90 px-4 md:px-6 2xl:px-10 py-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] font-mono text-slate-600">
         <span>ADIP v0.1.0</span>
         <span>PORT 8200</span>
         {state && (
@@ -418,7 +434,7 @@ function DashboardApp() {
           </span>
         )}
         <span className="ml-auto">JevCity Command Center</span>
-      </footer>
+      </footer>}
       </div>
     </div>
   );

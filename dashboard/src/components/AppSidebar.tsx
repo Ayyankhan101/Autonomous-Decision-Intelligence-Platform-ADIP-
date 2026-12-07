@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import type React from 'react';
-import { Activity, Boxes, GitBranch, LayoutDashboard, Pin, PinOff, ShieldCheck, X } from 'lucide-react';
+import { Activity, Boxes, GitBranch, LayoutDashboard, ListChecks, Pin, PinOff, ShieldCheck, X } from 'lucide-react';
 
-export type DashboardTab = 'command' | 'whatif' | 'audit' | 'cityops' | 'governance';
+export type DashboardTab = 'flow' | 'command' | 'whatif' | 'audit' | 'cityops' | 'governance';
 
 interface AppSidebarProps {
   activeTab: DashboardTab;
@@ -14,7 +14,8 @@ interface AppSidebarProps {
 }
 
 const NAV_ITEMS: { id: DashboardTab; label: string; description: string; icon: typeof LayoutDashboard }[] = [
-  { id: 'command', label: 'Command Center', description: 'City overview', icon: LayoutDashboard },
+  { id: 'flow', label: 'Decision Flow', description: 'Incident to outcome', icon: ListChecks },
+  { id: 'command', label: 'Operations', description: 'Live controls and incident workspace', icon: LayoutDashboard },
   { id: 'cityops', label: 'City Operations', description: 'Operational city view', icon: Boxes },
   { id: 'whatif', label: 'What-If Simulator', description: 'Scenario planning', icon: GitBranch },
   { id: 'audit', label: 'Audit & Verification', description: 'Decision records', icon: ShieldCheck },
