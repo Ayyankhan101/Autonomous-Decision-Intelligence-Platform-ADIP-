@@ -94,3 +94,11 @@ Open `/dashboard?mockups=1` to compare nine live-data treatments without changin
 - **Trust Graph:** cool light surfaces, connected-state accents, and a concise, evidence-forward hierarchy.
 
 The mockup page opens on Civic Hologram, the selected direction for further review. All nine reuse the same incident, decision, and audit payloads. Their visible content and interactions stay the same so the user can review styling alone. The selected option is temporary; the main dashboard remains on its default theme until the user chooses a direction.
+
+## 8. Presenter and Operations modes
+
+- `/dashboard` opens in **Presenter** mode: a read-only, manually paced walkthrough of detection, validation, AI advice, policy, response, and audit evidence.
+- The shared mode switch opens **Operations** without changing incident selection. Operations retains the existing queue, map, simulation controls, What-If, audit, and governance tools.
+- Presenter labels simulated event time separately from data refresh time and identifies whether external feeds are live or mocked. Operations keeps engine health in System Status and presents only open incidents in its active queue.
+- Weather, GDACS totals, and ReliefWeb advisories are labeled global feed context. The current API does not associate those payloads with individual incidents, so the interface must not present them as corroborating evidence for a selected incident.
+- Stage navigation is read-only and does not trigger engine actions. Mode changes do not authorize backend operations; existing operator action handling remains in Operations.

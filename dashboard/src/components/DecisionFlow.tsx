@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, CircleAlert, Clock3, LocateFixed, Menu, Radio, ShieldCheck, Workflow } from 'lucide-react';
 import type { AuditEntry, DecisionRecord, IncidentRecord, Resource, StatePayload } from '../types/api';
+import type { DashboardMode } from '../types/dashboard';
+import { ExperienceModeSwitch } from './ExperienceModeSwitch';
 
 const STEPS = [
   { title: 'Detected', description: 'Incident received' },
@@ -22,7 +24,7 @@ type Props = {
   setSelectedIncidentId: (id: string) => void;
   isConnected: boolean;
   lastUpdatedAt: number | null;
-  onOperations: () => void;
+  onModeChange: (mode: DashboardMode) => void;
   onOpenNavigation: () => void;
   theme?: 'default' | 'research-lab' | 'civic-operations' | 'editorial-briefing' | 'signal-spine' | 'civic-hologram' | 'atlas-hologram' | 'aurora-route' | 'daylight-dispatch' | 'trust-graph';
 };
@@ -31,6 +33,12 @@ function stamp(value?: string | null): string {
   if (!value) return 'Not available';
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+function simulatedStamp(value?: string | null): string {
+  if (!value) return 'Not available';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : `${date.toISOString().replace('T', ' ').slice(0, 16)} UTC · simulated`;
 }
 
 function label(value?: string | null): string {
@@ -50,7 +58,7 @@ function ConfidenceTrack({ name, value, color }: { name: string; value: number |
   </div>;
 }
 
-export function DecisionFlow({ state, incidents, resources, auditEntries, selectedIncident, selectedDecision, selectedIncidentId, setSelectedIncidentId, isConnected, lastUpdatedAt, onOperations, onOpenNavigation, theme = 'default' }: Props) {
+export function DecisionFlow({ state, incidents, resources, auditEntries, selectedIncident, selectedDecision, selectedIncidentId, setSelectedIncidentId, isConnected, lastUpdatedAt, onModeChange, onOpenNavigation, theme = 'default' }: Props) {
   const [stage, setStage] = useState<{ incidentId: string | null; index: number }>({ incidentId: null, index: 0 });
   const step = stage.incidentId === selectedIncidentId ? stage.index : 0;
   const changeStep = (index: number) => setStage({ incidentId: selectedIncidentId, index });
@@ -61,7 +69,7 @@ export function DecisionFlow({ state, incidents, resources, auditEntries, select
     : selectedIncident?.assigned_resource_ids ?? [];
   const assigned = assignedIds.map((id) => resources.find((resource) => resource.resource_id === id)).filter((resource): resource is Resource => Boolean(resource));
   const status = selectedDecision?.state ?? 'No decision recorded';
-  const updated = lastUpdatedAt == null ? 'Waiting for first update' : `Updated ${new Date(lastUpdatedAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+  const updated = lastUpdatedAt == null ? 'Waiting for data' : `Data refreshed ${new Date(lastUpdatedAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
 
   const stageContent = () => {
     if (!selectedIncident) return null;
@@ -73,7 +81,8 @@ export function DecisionFlow({ state, incidents, resources, auditEntries, select
             <Detail name="Incident" value={label(selectedIncident.incident_type)} />
             <Detail name="Zone" value={label(selectedIncident.zone)} />
             <Detail name="Severity" value={label(selectedIncident.severity_hint)} />
-            <Detail name="First reported" value={stamp(selectedIncident.first_seen_simulated)} />
+            <Detail name="First reported" value={simulatedStamp(selectedIncident.first_seen_simulated)} />
+            <Detail name="Reported by" value={selectedIncident.source_ids.length ? selectedIncident.source_ids.join(', ') : 'Source not recorded'} />
           </dl>
         </>;
       case 1: {
@@ -81,7 +90,7 @@ export function DecisionFlow({ state, incidents, resources, auditEntries, select
         const validationLabel = validation === 'valid' ? 'Valid input' : validation === 'soft_flagged' ? 'Flagged for review' : 'Rejected input';
         return <>
           <div className={`flow-validation ${validation}`}><ShieldCheck size={25} /><strong>{validationLabel}</strong><span>{selectedIncident.report_count} report{selectedIncident.report_count === 1 ? '' : 's'} from {selectedIncident.source_ids.length} source{selectedIncident.source_ids.length === 1 ? '' : 's'}</span></div>
-          <dl className="flow-detail-list"><Detail name="Lifecycle" value={label(selectedIncident.lifecycle)} /><Detail name="Sources" value={selectedIncident.source_ids.length ? selectedIncident.source_ids.join(', ') : 'Not recorded'} /></dl>
+          <dl className="flow-detail-list"><Detail name="Lifecycle" value={label(selectedIncident.lifecycle)} /><Detail name="Source count" value={String(selectedIncident.source_ids.length)} /><Detail name="Source IDs" value={selectedIncident.source_ids.length ? selectedIncident.source_ids.join(', ') : 'No source IDs recorded'} /></dl>
         </>;
       }
       case 2: {
@@ -98,7 +107,7 @@ export function DecisionFlow({ state, incidents, resources, auditEntries, select
       case 3:
         return selectedDecision ? <>
           <div className={`flow-outcome ${selectedDecision.state}`}><span>Deterministic policy outcome</span><strong>{label(selectedDecision.state)}</strong><small>{selectedDecision.priority} priority · {selectedDecision.policy_id} v{selectedDecision.policy_version}</small></div>
-          <div className="flow-reason"><span>Why this outcome</span><p>{selectedDecision.reasons[0] ?? 'No policy reason was recorded.'}</p></div>
+          <div className="flow-reason"><span>Why this outcome</span>{selectedDecision.reasons.length ? <ul>{selectedDecision.reasons.map((reason, index) => <li key={`${index}-${reason}`}>{reason}</li>)}</ul> : <p>No policy reason was recorded.</p>}</div>
         </> : <div className="flow-visual-empty"><Clock3 size={22} /><span>Policy decision is pending.</span></div>;
       case 4:
         return <>
@@ -109,7 +118,7 @@ export function DecisionFlow({ state, incidents, resources, auditEntries, select
       default:
         return latestAudit ? <>
           <div className="flow-audit-status"><Check size={22} /><div><strong>Audit entry recorded</strong><span>Entry #{latestAudit.entry_id} · {stamp(latestAudit.timestamp)}</span></div></div>
-          <dl className="flow-detail-list"><Detail name="Action" value={label(latestAudit.action)} /><Detail name="Actor" value={latestAudit.actor || 'Not recorded'} /><Detail name="Reason" value={latestAudit.reason || 'No reason recorded'} /><Detail name="Entry hash" value={latestAudit.entry_hash ? `${latestAudit.entry_hash.slice(0, 16)}…` : 'Not available'} /></dl>
+          <dl className="flow-detail-list"><Detail name="Action" value={label(latestAudit.action)} /><Detail name="Actor" value={latestAudit.actor || 'Not recorded'} /><Detail name="Reason" value={latestAudit.reason || 'No reason recorded'} /><Detail name="Entry hash" value={latestAudit.entry_hash || 'Not available'} /></dl>
         </> : <div className="flow-visual-empty"><Clock3 size={22} /><span>No related audit entry is present in the current dashboard records.</span></div>;
     }
   };
@@ -126,11 +135,12 @@ export function DecisionFlow({ state, incidents, resources, auditEntries, select
   return <section className="decision-flow" data-theme={theme} data-testid="decision-flow" aria-labelledby="flow-title">
     <div className="flow-topbar">
       <button className="flow-menu-button" type="button" aria-label="Open navigation" onClick={onOpenNavigation}><Menu size={20} /></button>
-      <div className="flow-brand"><span className="flow-brand-mark"><Workflow size={19} /></span><div><span>JevCity · Research dashboard</span><h1 id="flow-title">Decision Flow</h1></div></div>
+      <div className="flow-brand"><span className="flow-brand-mark"><Workflow size={19} /></span><div><span>JevCity · Presenter · read only</span><h1 id="flow-title">Decision Flow</h1></div></div>
       <div className="flow-topbar-actions">
+        <span className="flow-mode-context" data-testid="flow-data-mode"><strong>SIMULATION</strong><small>{state ? state.feed_mode === 'live' ? 'External feeds live' : 'External feeds mock' : 'Feed mode unavailable'}</small></span>
         <span className={`flow-connection ${isConnected ? 'connected' : 'disconnected'}`} aria-label={isConnected ? 'Backend connected' : 'Backend offline'}><i /><span>{isConnected ? 'Backend connected' : 'Backend offline'}</span></span>
         <span className="flow-updated">{updated}</span>
-        <button className="flow-operations-link" type="button" onClick={onOperations} aria-label="Open Operations"> <span>Operations</span><ArrowRight size={15} /></button>
+        <ExperienceModeSwitch mode="presenter" onChange={onModeChange} />
       </div>
     </div>
 
@@ -147,7 +157,7 @@ export function DecisionFlow({ state, incidents, resources, auditEntries, select
 
     {selectedIncident ? <>
       <div className="flow-current-incident">
-        <div><span className="flow-eyebrow">CURRENT INCIDENT</span><h2>{label(selectedIncident.incident_type)} <span>·</span> {label(selectedIncident.zone)}</h2><p>{selectedIncident.incident_id} <span>·</span> {label(selectedIncident.severity_hint)} severity <span>·</span> {selectedIncident.report_count} report{selectedIncident.report_count === 1 ? '' : 's'}</p></div>
+        <div><span className="flow-eyebrow">CURRENT INCIDENT</span><h2>{label(selectedIncident.incident_type)} <span>·</span> {label(selectedIncident.zone)}</h2><p>{selectedIncident.incident_id} <span>·</span> {label(selectedIncident.severity_hint)} severity <span>·</span> {selectedIncident.report_count} report{selectedIncident.report_count === 1 ? '' : 's'} <span>·</span> {selectedIncident.source_ids.length} source{selectedIncident.source_ids.length === 1 ? '' : 's'}</p></div>
         <div className={`flow-current-outcome ${selectedDecision?.state ?? 'pending'}`}><span>Latest outcome</span><strong>{label(status)}</strong></div>
       </div>
 
@@ -166,6 +176,6 @@ export function DecisionFlow({ state, incidents, resources, auditEntries, select
       </article>
 
       <div className="flow-stage-controls"><button type="button" onClick={() => changeStep(Math.max(0, step - 1))} disabled={step === 0}><ArrowLeft size={16} />Previous</button><span>{step + 1} <i>/</i> {STEPS.length}</span><button type="button" onClick={() => changeStep(Math.min(STEPS.length - 1, step + 1))} disabled={step === STEPS.length - 1}>Next stage<ArrowRight size={16} /></button></div>
-    </> : <div className="flow-empty-state"><LocateFixed size={30} /><h2>No incident to follow yet</h2><p>When an incident enters the system, its decision path will appear here.</p><button type="button" onClick={onOperations}>Open Operations</button></div>}
+    </> : <div className="flow-empty-state"><LocateFixed size={30} /><h2>No incident to follow yet</h2><p>When an incident enters the system, its decision path will appear here.</p><button type="button" onClick={() => onModeChange('operations')}>Open Operations</button></div>}
   </section>;
 }

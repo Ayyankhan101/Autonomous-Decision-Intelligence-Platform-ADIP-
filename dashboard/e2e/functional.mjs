@@ -28,7 +28,7 @@ const post = (route, body) =>
   api(route, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body ?? {}) });
 const navigate = async (label) => {
   await page.locator('.app-sidebar').hover();
-  await page.getByRole('button', { name: label, exact: true }).click();
+  await page.locator('.app-sidebar').getByRole('button', { name: label, exact: true }).click();
 };
 
 // --- seed the backend: a running simulation, a HOLD, and enough same-zone incidents to cluster
@@ -73,6 +73,20 @@ check('landing page loads with Command Center launch link', true);
 await page.getByRole('link', { name: /Launch Command Center/i }).first().click();
 await page.getByRole('button', { name: 'Decision Flow' }).waitFor({ timeout: 15000 });
 check('Decision Flow loads from the landing page', true);
+check('Presenter mode is selected by default', (await page.getByTestId('mode-presenter').getAttribute('aria-pressed')) === 'true');
+check('Presenter is explicitly read-only', (await page.locator('.flow-brand').innerText()).toLowerCase().includes('read only'));
+check('incident provenance separates simulation from external feed mode', (await page.getByTestId('flow-data-mode').innerText()).includes('SIMULATION'));
+await page.getByTestId('mode-operations').click();
+await page.locator('[data-active-tab="command"]').waitFor();
+check('Operations mode opens the operator workspace', (await page.getByTestId('mode-operations').getAttribute('aria-pressed')) === 'true');
+check('Operations mode is preserved in the dashboard URL', new URL(page.url()).searchParams.get('mode') === 'operations');
+await page.reload({ waitUntil: 'networkidle' });
+await page.locator('[data-active-tab="command"]').waitFor();
+check('Operations mode survives a page reload', (await page.getByTestId('mode-operations').getAttribute('aria-pressed')) === 'true');
+check('Operations sidebar hides Presenter destination while operating', (await page.locator('.app-sidebar [aria-label="Decision Flow"]').count()) === 0);
+await page.getByTestId('mode-presenter').click();
+await page.locator('[data-active-tab="flow"]').waitFor();
+check('Presenter mode returns to the evidence walkthrough and clears its URL marker', new URL(page.url()).searchParams.has('mode') === false);
 await page.getByTestId('flow-stage-panel').getByRole('heading', { name: 'Detected' }).waitFor();
 check('Decision Flow starts at the detected stage', true);
 await page.getByRole('button', { name: 'Next stage' }).click();
@@ -90,6 +104,8 @@ await page.getByRole('button', { name: 'Decision Flow' }).waitFor({ timeout: 150
 check('production /dashboard deep link serves Decision Flow', deepLinkResponse?.ok() === true);
 
 // --- City Ops
+await page.getByTestId('mode-operations').click();
+await page.locator('[data-active-tab="command"]').waitFor();
 await navigate('City Operations');
 await page.getByTestId('ops-mode-pill').waitFor({ timeout: 20000 });
 const pill = (await page.getByTestId('ops-mode-pill').innerText()).trim();
@@ -205,10 +221,16 @@ check('What-If hides close_road', (await page.locator('option[value="close_road"
 // --- back to Command
 await navigate('Operations');
 await page.waitForTimeout(1500);
+check('operator queue is labeled for open incidents', await page.getByText('Open incidents', { exact: true }).count() === 1);
+await page.locator('.context-feed-details summary').click();
+check('global feeds are clearly marked as unlinked context', (await page.locator('.context-feed-note').innerText()).includes('does not link'));
+await page.locator('.context-feed-details summary').click();
 await page.screenshot({ path: `${OUT}/08-operations.png` });
 
 // --- mobile flow layout and sidebar navigation
 await page.setViewportSize({ width: 390, height: 844 });
+await page.getByTestId('mode-presenter').click();
+await page.locator('[data-active-tab="flow"]').waitFor();
 await page.getByRole('button', { name: 'Open navigation' }).click();
 await page.getByRole('button', { name: 'Decision Flow' }).waitFor();
 await page.getByRole('button', { name: 'Decision Flow' }).click();

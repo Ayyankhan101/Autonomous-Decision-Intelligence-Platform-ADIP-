@@ -108,7 +108,7 @@ export function FlowDesignMockups() {
       setSelectedIncidentId={setSelectedIncidentId}
       isConnected={isConnected}
       lastUpdatedAt={lastUpdatedAt}
-      onOperations={() => { window.location.href = '/dashboard'; }}
+      onModeChange={(mode) => { window.location.href = mode === 'operations' ? '/dashboard?mode=operations' : '/dashboard'; }}
       onOpenNavigation={() => { window.location.href = '/dashboard'; }}
       theme={theme}
     />

@@ -18,8 +18,10 @@ import { WhatIfSandbox } from './components/WhatIfSandbox';
 import { AlertTriangle, Brain, ChevronDown, PanelRightClose, PanelRightOpen, ShieldAlert, WifiOff } from 'lucide-react';
 import { api } from './services/api';
 import { currentDecisions } from './lib/decisions';
+import { filterOpenIncidents } from './lib/incidents';
 import { LandingPage } from './landing/LandingPage';
 import type { Resource, ResourceType } from './types/api';
+import type { DashboardMode } from './types/dashboard';
 
 const FLEET_CATEGORIES: { type: ResourceType; label: string }[] = [
   { type: 'ambulance', label: 'Ambulance' },
@@ -70,7 +72,17 @@ function DashboardApp() {
     refresh,
   } = useDashboardData(1500);
 
-  const [activeTab, setActiveTab] = useState<DashboardTab>('flow');
+  const [activeTab, setActiveTab] = useState<DashboardTab>(() =>
+    new URLSearchParams(window.location.search).get('mode') === 'operations' ? 'command' : 'flow',
+  );
+  const mode: DashboardMode = activeTab === 'flow' ? 'presenter' : 'operations';
+  const handleModeChange = (nextMode: DashboardMode) => {
+    setActiveTab((currentTab) => nextMode === 'presenter' ? 'flow' : currentTab === 'flow' ? 'command' : currentTab);
+    const url = new URL(window.location.href);
+    if (nextMode === 'operations') url.searchParams.set('mode', 'operations');
+    else url.searchParams.delete('mode');
+    window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+  };
   const [sidebarPinned, setSidebarPinned] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [contextSidebarCollapsed, setContextSidebarCollapsed] = useState(false);
@@ -97,6 +109,7 @@ function DashboardApp() {
 
   // banners reflect the CURRENT decision per incident (an override supersedes it)
   const current = currentDecisions(decisions);
+  const openIncidents = filterOpenIncidents(incidents);
   const contentionCount = current.filter((d) => d.state === 'CONTENTION_ESCALATION').length;
   const badDataCount = new Set(
     [
@@ -125,6 +138,7 @@ function DashboardApp() {
     <div className="app-frame min-h-screen bg-slate-950 text-slate-100 font-sans selection:bg-blue-500 selection:text-white" data-active-tab={activeTab}>
       <AppSidebar
         activeTab={activeTab}
+        mode={mode}
         setActiveTab={setActiveTab}
         pinned={sidebarPinned}
         onTogglePinned={() => setSidebarPinned((value) => !value)}
@@ -138,6 +152,8 @@ function DashboardApp() {
         isConnected={isConnected}
         isRefreshing={isRefreshing}
         activeTab={activeTab}
+        mode={mode}
+        onModeChange={handleModeChange}
         onRefresh={refresh}
         onTogglePlayPause={handleTogglePlayPause}
         lastUpdatedAt={lastUpdatedAt}
@@ -217,7 +233,7 @@ function DashboardApp() {
           setSelectedIncidentId={setSelectedIncidentId}
           isConnected={isConnected}
           lastUpdatedAt={lastUpdatedAt}
-          onOperations={() => setActiveTab('command')}
+          onModeChange={handleModeChange}
           onOpenNavigation={() => setMobileNavOpen(true)}
         />}
 
@@ -298,10 +314,9 @@ function DashboardApp() {
                     {badDataCount > 0 && <div className="context-alert warning"><ShieldAlert size={15} /><span><strong>{badDataCount} data-quality hold{badDataCount === 1 ? '' : 's'}</strong><small>Held for human review</small></span></div>}
                   </div>}
                   <div className="context-incident-list">
-                    <div className="context-subheading"><strong>Incident queue</strong><span>{incidents.length}</span></div>
-                    {incidents.length ? incidents.map((incident) => {
+                    <div className="context-subheading"><strong>Open incidents</strong><span>{openIncidents.length}</span></div>
+                    {openIncidents.length ? openIncidents.map((incident) => {
                       const incidentDecision = current.find((decision) => decision.incident_id === incident.incident_id);
-                      const confidence = incidentDecision?.overall_confidence;
                       const decisionStatus = incidentDecision?.state.replaceAll('_', ' ') ?? incident.lifecycle.replaceAll('_', ' ');
                       const priority = incidentDecision?.priority ?? incident.severity_hint ?? 'N/A';
                       const priorityTone = priority === 'CRITICAL' || priority === 'severe' ? 'critical' : priority === 'HIGH' ? 'high' : priority === 'MEDIUM' || priority === 'moderate' ? 'moderate' : priority === 'LOW' || priority === 'minor' ? 'low' : 'unknown';
@@ -309,11 +324,11 @@ function DashboardApp() {
                       const reportedLabel = Number.isNaN(reportedAt.getTime()) ? 'Reported time unavailable' : `${reportedAt.toLocaleString('en-GB', { timeZone: 'UTC', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })} UTC`;
                       return <button type="button" key={incident.incident_id} aria-pressed={selectedIncidentId === incident.incident_id} className={`context-incident ${selectedIncidentId === incident.incident_id ? 'selected' : ''}`} onClick={() => setSelectedIncidentId(incident.incident_id)}>
                       <span className={`incident-priority priority-${incident.severity_hint?.toLowerCase() ?? 'unknown'}`} />
-                      <span className="context-incident-copy"><strong>{incident.incident_id} <i className={`queue-priority priority-tone-${priorityTone}`}>{priority}</i></strong><small>{incident.incident_type.replaceAll('_', ' ')} · {incident.zone}</small><small>{decisionStatus} · {confidence != null ? `${Math.round(confidence * 100)}% confidence` : 'Confidence N/A'}</small><small>Validation: {incident.validation_status.replaceAll('_', ' ')} · {reportedLabel}</small><small>{incident.report_count} report{incident.report_count === 1 ? '' : 's'} · {incident.source_ids.length} source{incident.source_ids.length === 1 ? '' : 's'}</small></span>
+                      <span className="context-incident-copy"><strong>{incident.incident_id} <i className={`queue-priority priority-tone-${priorityTone}`}>{priority}</i></strong><small>{incident.incident_type.replaceAll('_', ' ')} · {incident.zone} · {decisionStatus}</small><small>{incident.validation_status.replaceAll('_', ' ')} · {reportedLabel} · {incident.report_count} report{incident.report_count === 1 ? '' : 's'} / {incident.source_ids.length} source{incident.source_ids.length === 1 ? '' : 's'}</small></span>
                     </button>;
                     }) : <div className="context-empty">{state ? 'No active incident notifications.' : 'Waiting for the incident feed.'}</div>}
                   </div>
-                  <details className="context-feed-details"><summary>External context feeds</summary><ContextStrip feeds={feeds} /></details>
+                  <details className="context-feed-details"><summary>Global feed status</summary><p className="context-feed-note">External feeds are global context; the current API does not link them to this incident.</p><ContextStrip feeds={feeds} /></details>
                 </section>
 
                 <section className="context-section fleet-context-section">
@@ -427,14 +442,7 @@ function DashboardApp() {
 
       {/* Status bar — build/runtime meta, dim by design */}
       {activeTab !== 'flow' && <footer className="border-t border-slate-900 bg-slate-950/90 px-4 md:px-6 2xl:px-10 py-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] font-mono text-slate-600">
-        <span>ADIP v0.1.0</span>
-        <span>PORT 8200</span>
-        {state && (
-          <span>
-            Seeds S:{state.session_seed} / R:{state.scenario_seed}
-          </span>
-        )}
-        <span className="ml-auto">JevCity Command Center</span>
+        <span className="ml-auto">JevCity · Research simulation</span>
       </footer>}
       </div>
     </div>

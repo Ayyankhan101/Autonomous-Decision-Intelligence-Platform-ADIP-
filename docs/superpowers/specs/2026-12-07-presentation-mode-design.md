@@ -55,6 +55,8 @@ The example values above are layout placeholders only; the UI must render actual
 - Open the mockup page on Civic Hologram, the user's preferred visual direction, while keeping `/dashboard` on the existing default theme.
 - Show the working UI and report validation results for user review. Do not merge `develop` into `main` or push it without the user's later explicit confirmation.
 - Keep `/` as the landing page and `/dashboard` as the flow-first dashboard. The Operations tab preserves the existing operator functions.
+- Provide a Presenter / Operations mode switch backed by the same application state. Presenter is read-only and guided; Operations exposes the live queue, map, simulation controls, What-If, audit, and governance tools. The Operations queue defaults to unresolved incidents and the initial selection prefers the newest open incident.
+- Label simulation time separately from wall-clock data freshness. Distinguish external `feed_mode` from simulation mode. Since current weather, GDACS, and ReliefWeb payloads are not incident-linked, disclose them as global feed context and keep them out of Presenter evidence.
 
 ## Validation
 
