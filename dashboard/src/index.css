@@ -832,3 +832,25 @@ body {
 .app-frame:not([data-active-tab="cityops"]) [class~="rounded-2xl"] { border-radius: 12px !important; }
 .app-frame:not([data-active-tab="cityops"]) button { font-family: var(--font-sans); transition-duration: .18s; }
 .app-frame:not([data-active-tab="cityops"]) :is(.surface-panel, .fleet-pool, .simulation-panel) { border-color: var(--app-border); border-radius: 12px; }
+
+/* Progressive disclosure: keep the map visible and reserve detail for intent. */
+.ops-city-status { color: #dbe6f3; }
+.ops-city-status > summary { min-height: 35px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid rgba(148,163,184,.2); border-radius: 8px; background: rgba(17,27,46,.92); color: #c5d5e5; cursor: pointer; list-style: none; }
+.ops-city-status > summary::-webkit-details-marker { display: none; }
+.ops-city-status > summary > strong { color: #e8f0f8; font-size: 10px; }
+.ops-city-status > summary > span { color: #94a8bc; font-size: 9px; }
+.ops-city-status > summary > small { color: #f0c16a; font-size: 9px; }
+.ops-city-status-chevron { margin-left: auto; color: #8295aa; transition: transform .18s ease; }
+.ops-city-status[open] .ops-city-status-chevron { transform: rotate(180deg); }
+.ops-city-status [data-testid="ops-kpis"] { pointer-events: none; }
+.operations-tools > summary::before, .operations-technical > summary::before { content: '+'; display: grid; place-items: center; width: 19px; height: 19px; margin-right: 8px; border: 1px solid var(--app-border); border-radius: 5px; color: #7dd9e8; }
+.operations-tools[open] > summary::before, .operations-technical[open] > summary::before { content: '−'; }
+.context-incident-action { opacity: .75; }
+@media (max-width: 640px) {
+  .simple-decision-item { grid-template-columns: minmax(0,1fr); }
+  .simple-decision-view { justify-self: start; }
+  .operations-override { width: 100%; min-height: 42px; }
+  .operations-summary-grid { gap: 6px; }
+  .ops-city-status > summary { flex-wrap: wrap; }
+  .ops-city-status > summary > span { white-space: nowrap; }
+}
