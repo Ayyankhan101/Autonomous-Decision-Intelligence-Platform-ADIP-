@@ -1,4 +1,4 @@
-import { Fragment, Suspense, lazy, useState, useMemo, useEffect, useRef } from 'react';
+import { Suspense, lazy, useState, useMemo, useEffect, useRef } from 'react';
 import { useDashboardData } from './hooks/useDashboardData';
 import { Header } from './components/Header';
 import { AppSidebar, type DashboardTab } from './components/AppSidebar';
@@ -13,7 +13,7 @@ import { OverrideModal } from './components/OverrideModal';
 import { AuditTrail } from './components/AuditTrail';
 import { GovernanceCenter } from './components/GovernanceCenter';
 import { WhatIfSandbox } from './components/WhatIfSandbox';
-import { AlertTriangle, Brain, ChevronDown, PanelRightClose, PanelRightOpen, ShieldAlert, WifiOff } from 'lucide-react';
+import { AlertTriangle, Brain, ChevronDown, PanelRightClose, PanelRightOpen, ShieldAlert, WifiOff, UserRoundCheck } from 'lucide-react';
 import { api } from './services/api';
 import { currentDecisions } from './lib/decisions';
 import { LandingPage } from './landing/LandingPage';
@@ -62,7 +62,6 @@ function DashboardApp() {
     lastError,
     isRefreshing,
     newIds,
-    latencySeries,
     lastUpdatedAt,
     feeds,
     refresh,
@@ -72,7 +71,7 @@ function DashboardApp() {
   const [sidebarPinned, setSidebarPinned] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [contextSidebarCollapsed, setContextSidebarCollapsed] = useState(false);
-  const [expandedDecisionId, setExpandedDecisionId] = useState<string | null>(null);
+  const [trustAuditView, setTrustAuditView] = useState<'assurance' | 'history'>('assurance');
   const [isOverrideModalOpen, setIsOverrideModalOpen] = useState(false);
   const [playPauseError, setPlayPauseError] = useState<string | null>(null);
   const inspectorDetailsRef = useRef<HTMLDetailsElement>(null);
@@ -207,13 +206,13 @@ function DashboardApp() {
         {activeTab === 'command' && (
           <div className="command-dashboard">
             <div className="context-toolbar">
-              <span>Operational workspace</span>
+              <span>City at a glance</span>
               <button type="button" className="context-toggle-button" onClick={() => setContextSidebarCollapsed((collapsed) => !collapsed)} aria-expanded={!contextSidebarCollapsed} aria-controls="command-context-sidebar">
                 {contextSidebarCollapsed ? <PanelRightOpen size={16} /> : <PanelRightClose size={16} />}
                 {contextSidebarCollapsed ? 'Open context panel' : 'Collapse context panel'}
               </button>
             </div>
-            <KpiStrip state={state} incidents={incidents} decisions={decisions} resources={resources} latencySeries={latencySeries} />
+            <KpiStrip state={state} incidents={incidents} decisions={decisions} resources={resources} isConnected={isConnected} />
             <div className={`command-layout ${contextSidebarCollapsed ? 'context-collapsed' : ''}`}>
               <section className="command-main-column" aria-label="City operations dashboard">
                 <MapLayer
@@ -229,33 +228,21 @@ function DashboardApp() {
                 />
                 <section className="surface-panel decision-activity">
                   <div className="panel-heading">
-                    <div className="panel-title"><span className="panel-icon blue"><Brain size={17} /></span><div><h3>AI Decision Activity</h3><p>Recent decisions from the live decision record</p></div></div>
-                    <span className="panel-count">{decisions.length} records</span>
+                    <div className="panel-title"><span className="panel-icon blue"><Brain size={17} /></span><div><h3>Recent AI decisions</h3><p>Recommendations and the recorded outcome</p></div></div>
+                    <span className="panel-count">{decisions.length} decisions</span>
                   </div>
                   {decisions.length === 0 ? (
                     <div className="decision-empty"><Brain size={22} /><strong>{state ? 'No decisions recorded yet' : 'Waiting for operational data'}</strong><span>{state ? 'AI-generated decisions will appear here as incidents are processed.' : 'Decision records will appear here when the backend snapshot arrives.'}</span></div>
                   ) : (
-                    <div className="decision-table-scroll">
-                      <table className="decision-table">
-                        <thead><tr><th>Incident ID</th><th>Decision</th><th>Assigned Resource</th><th>Confidence</th><th>Decision Status</th><th>Timestamp</th></tr></thead>
-                        <tbody>{[...decisions].reverse().slice(0, 8).map((decision) => {
-                          const statusLabel = decision.state === 'HOLD_FOR_HUMAN' ? 'REVIEW' : decision.state === 'CONTENTION_ESCALATION' ? 'ESCALATE' : decision.state === 'AUTO_APPROVED' ? 'AUTO_DECIDE' : decision.state.replaceAll('_', ' ');
-                          const assigned = decision.assigned_resource_ids.map((id) => resources.find((resource) => resource.resource_id === id)?.resource_id ?? id);
-                          const expanded = expandedDecisionId === decision.decision_id;
-                          return <Fragment key={decision.decision_id}>
-                            <tr>
-                              <td><button type="button" className="decision-select-button" onClick={() => { setSelectedIncidentId(decision.incident_id); setExpandedDecisionId(expanded ? null : decision.decision_id); }} aria-expanded={expanded}>{decision.incident_id}<ChevronDown size={13} /></button></td>
-                              <td>{decision.priority} · {decision.recommended_resources.length ? decision.recommended_resources.map((resource) => resource.replaceAll('_', ' ')).join(', ') : 'No recommendation'}</td>
-                              <td>{assigned.length ? assigned.join(', ') : 'N/A'}</td>
-                              <td>{decision.overall_confidence != null ? `${Math.round(decision.overall_confidence * 100)}%` : 'N/A'}</td>
-                              <td><span className={`decision-state ${decision.state === 'AUTO_APPROVED' ? 'auto' : decision.state === 'HOLD_FOR_HUMAN' ? 'review' : decision.state === 'CONTENTION_ESCALATION' ? 'escalated' : ''}`}>{statusLabel}</span></td>
-                              <td><time>{new Date(decision.decision_time_simulated).toLocaleString('en-GB', { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'short' })} UTC</time></td>
-                            </tr>
-                            {expanded && <tr className="decision-detail-row"><td colSpan={6}><div><span>Decision ID: {decision.decision_id}</span><span>Final state: {statusLabel}</span><span>Recorded reasons: {decision.reasons.length ? decision.reasons.join(' · ') : 'N/A'}</span><button type="button" onClick={() => setSelectedIncidentId(decision.incident_id)}>Inspect incident</button></div></td></tr>}
-                          </Fragment>;
-                        })}</tbody>
-                      </table>
-                    </div>
+                    <div className="simple-decision-list">{[...decisions].reverse().slice(0, 5).map((decision) => {
+                      const statusLabel = decision.state === 'HOLD_FOR_HUMAN' ? 'Needs review' : decision.state === 'CONTENTION_ESCALATION' ? 'Escalated' : decision.state === 'AUTO_APPROVED' ? 'Automatically approved' : decision.state.replaceAll('_', ' ').toLowerCase();
+                      const assigned = decision.assigned_resource_ids.map((id) => resources.find((resource) => resource.resource_id === id)?.resource_id ?? id);
+                      return <article className="simple-decision-item" key={decision.decision_id}>
+                        <div className="simple-decision-copy"><strong>{decision.incident_id}</strong><span>{decision.priority} priority · {decision.recommended_resources.length ? decision.recommended_resources.map((resource) => resource.replaceAll('_', ' ')).join(', ') : 'No resource recommendation recorded'}</span><small>{statusLabel} · {decision.overall_confidence != null ? `${Math.round(decision.overall_confidence * 100)}% confidence` : 'Confidence not available'}</small></div>
+                        <button type="button" className="simple-decision-view" onClick={() => setSelectedIncidentId(decision.incident_id)}>View details</button>
+                        <details className="simple-decision-details"><summary>Why this outcome?</summary><p>{decision.reasons.length ? decision.reasons.join(' · ') : 'No explanation was included in this decision record.'}</p><div><span>LAYA suggestion: {decision.laya?.suggested_priority ?? 'Not available'}</span><span>Recorded outcome: {statusLabel}</span><span>Assigned resources: {assigned.length ? assigned.join(', ') : 'None recorded'}</span></div><small>LAYA provides a recommendation; the recorded decision state is the system outcome.</small></details>
+                      </article>;
+                    })}</div>
                   )}
                 </section>
                 <FleetPool resources={resources} />
@@ -280,6 +267,12 @@ function DashboardApp() {
                     {contentionCount > 0 && <div className="context-alert warning"><AlertTriangle size={15} /><span><strong>{contentionCount} contention escalation{contentionCount === 1 ? '' : 's'}</strong><small>Resource pool exhausted</small></span></div>}
                     {badDataCount > 0 && <div className="context-alert warning"><ShieldAlert size={15} /><span><strong>{badDataCount} data-quality hold{badDataCount === 1 ? '' : 's'}</strong><small>Held for human review</small></span></div>}
                   </div>}
+                  <div className="context-attention-block">
+                    <div className="context-subheading"><strong>Attention required</strong><span>{current.filter((decision) => ['HOLD_FOR_HUMAN', 'CONTENTION_ESCALATION', 'REJECTED_INPUT', 'MODEL_DEGRADED'].includes(decision.state)).length + incidents.filter((incident) => incident.validation_status !== 'valid').length}</span></div>
+                    {current.filter((decision) => ['HOLD_FOR_HUMAN', 'CONTENTION_ESCALATION', 'REJECTED_INPUT', 'MODEL_DEGRADED'].includes(decision.state)).slice(0, 5).map((decision) => <button key={`attention-${decision.decision_id}`} type="button" className="attention-incident" onClick={() => setSelectedIncidentId(decision.incident_id)}><UserRoundCheck size={14} /><span><strong>{decision.incident_id}</strong><small>{decision.state === 'HOLD_FOR_HUMAN' ? 'Human review needed' : decision.state.replaceAll('_', ' ').toLowerCase()}</small></span></button>)}
+                    {incidents.filter((incident) => incident.validation_status !== 'valid' && !current.some((decision) => decision.incident_id === incident.incident_id && ['HOLD_FOR_HUMAN', 'CONTENTION_ESCALATION', 'REJECTED_INPUT', 'MODEL_DEGRADED'].includes(decision.state))).slice(0, 5).map((incident) => <button key={`attention-${incident.incident_id}`} type="button" className="attention-incident" onClick={() => setSelectedIncidentId(incident.incident_id)}><AlertTriangle size={14} /><span><strong>{incident.incident_id}</strong><small>{incident.validation_status.replaceAll('_', ' ')} · inspect before response</small></span></button>)}
+                    {!current.some((decision) => ['HOLD_FOR_HUMAN', 'CONTENTION_ESCALATION', 'REJECTED_INPUT', 'MODEL_DEGRADED'].includes(decision.state)) && incidents.every((incident) => incident.validation_status === 'valid') && <small className="attention-clear">No recorded human-review or validation issues.</small>}
+                  </div>
                   <div className="context-incident-list">
                     <div className="context-subheading"><strong>Incident queue</strong><span>{incidents.length}</span></div>
                     {incidents.length ? incidents.map((incident) => {
@@ -290,9 +283,9 @@ function DashboardApp() {
                       const priorityTone = priority === 'CRITICAL' || priority === 'severe' ? 'critical' : priority === 'HIGH' ? 'high' : priority === 'MEDIUM' || priority === 'moderate' ? 'moderate' : priority === 'LOW' || priority === 'minor' ? 'low' : 'unknown';
                       const reportedAt = new Date(incident.first_seen_simulated);
                       const reportedLabel = Number.isNaN(reportedAt.getTime()) ? 'Reported time unavailable' : `${reportedAt.toLocaleString('en-GB', { timeZone: 'UTC', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })} UTC`;
-                      return <button type="button" key={incident.incident_id} aria-pressed={selectedIncidentId === incident.incident_id} className={`context-incident ${selectedIncidentId === incident.incident_id ? 'selected' : ''}`} onClick={() => setSelectedIncidentId(incident.incident_id)}>
+                      return <button type="button" key={incident.incident_id} aria-pressed={selectedIncidentId === incident.incident_id} aria-label={`View details for ${incident.incident_id}, ${incident.incident_type.replaceAll('_', ' ')}`} className={`context-incident ${selectedIncidentId === incident.incident_id ? 'selected' : ''}`} onClick={() => setSelectedIncidentId(incident.incident_id)}>
                       <span className={`incident-priority priority-${incident.severity_hint?.toLowerCase() ?? 'unknown'}`} />
-                      <span className="context-incident-copy"><strong>{incident.incident_id} <i className={`queue-priority priority-tone-${priorityTone}`}>{priority}</i></strong><small>{incident.incident_type.replaceAll('_', ' ')} · {incident.zone}</small><small>{decisionStatus} · {confidence != null ? `${Math.round(confidence * 100)}% confidence` : 'Confidence N/A'}</small><small>Validation: {incident.validation_status.replaceAll('_', ' ')} · {reportedLabel}</small><small>{incident.report_count} report{incident.report_count === 1 ? '' : 's'} · {incident.source_ids.length} source{incident.source_ids.length === 1 ? '' : 's'}</small></span>
+                      <span className="context-incident-copy"><strong>{incident.incident_id} <i className={`queue-priority priority-tone-${priorityTone}`}>{priority}</i></strong><small>{incident.incident_type.replaceAll('_', ' ')} · {incident.zone}</small><small>{decisionStatus} · {confidence != null ? `${Math.round(confidence * 100)}% confidence` : 'Confidence not available'}</small><small>{reportedLabel} · {incident.report_count} report{incident.report_count === 1 ? '' : 's'}</small></span><span className="context-incident-action">View details</span>
                     </button>;
                     }) : <div className="context-empty">{state ? 'No active incident notifications.' : 'Waiting for the incident feed.'}</div>}
                   </div>
@@ -300,8 +293,7 @@ function DashboardApp() {
                 </section>
 
                 <section className="context-section fleet-context-section">
-                  <div className="context-section-heading"><div><span className="section-kicker">RESOURCE READINESS</span><h2>Emergency Fleet</h2></div><span className="context-section-meta">{resources.length} units</span></div>
-                  <FleetReadiness resources={resources} />
+                  <details className="context-disclosure"><summary><span><span className="section-kicker">RESOURCE READINESS</span><strong>Fleet availability</strong></span><span className="context-section-meta">{resources.filter((resource) => resource.status === 'available').length} available · {resources.length} total</span></summary><FleetReadiness resources={resources} /></details>
                 </section>
 
                 <section className="context-section inspector-context">
@@ -310,34 +302,37 @@ function DashboardApp() {
                     <div className="selected-incident-title"><strong>{selectedIncident.incident_id}</strong><span>{(selectedIncident.severity_hint ?? selectedDecision?.priority ?? 'N/A').toString().replaceAll('_', ' ')}</span></div>
                     <p>{selectedIncident.incident_type.replaceAll('_', ' ')} · {selectedIncident.zone} · {selectedIncident.lifecycle.replaceAll('_', ' ')}</p>
                     <div className="selected-decision-grid">
-                      <div><span>AI recommendation</span><strong>{selectedDecision?.recommended_resources.length ? selectedDecision.recommended_resources.map((item) => item.replaceAll('_', ' ')).join(', ') : 'N/A'}</strong></div>
+                      <div><span>AI recommendation</span><strong>{selectedDecision?.laya?.recommended_resource_type?.replaceAll('_', ' ') ?? (selectedDecision?.recommended_resources.length ? selectedDecision.recommended_resources.map((item) => item.replaceAll('_', ' ')).join(', ') : 'Not available')}</strong></div>
                       <div><span>Confidence</span><strong>{selectedDecision?.overall_confidence != null ? `${(selectedDecision.overall_confidence * 100).toFixed(1)}%` : 'N/A'}</strong></div>
                       <div><span>Deterministic policy</span><strong>{selectedDecision ? `${selectedDecision.policy_id} · ${selectedDecision.priority} · ${selectedDecision.state.replaceAll('_', ' ')}` : 'N/A'}</strong></div>
-                      <div><span>Human approval</span><strong>{selectedDecision ? selectedDecision.state === 'HOLD_FOR_HUMAN' ? 'Required' : 'Not required by current decision' : 'N/A'}</strong></div>
+                      <div><span>Human review</span><strong>{selectedDecision?.state === 'HOLD_FOR_HUMAN' ? 'Required' : selectedDecision?.state === 'CONTENTION_ESCALATION' ? 'Escalated' : selectedDecision?.override ? 'Override recorded' : selectedDecision?.state === 'AUTO_APPROVED' ? 'Automatic approval recorded' : 'Not indicated by this record'}</strong></div>
                     </div>
+                    {selectedDecision && <div className="selected-decision-reason"><span>Why this outcome</span><p>{selectedDecision.reasons[0] ?? 'No explanation was included in this decision record.'}</p></div>}
                   </div> : <div className="context-empty selected-empty">Select an incident from the map or queue to view its response details.</div>}
                   <details ref={inspectorDetailsRef} className="full-decision-trace">
-                    <summary><span>Full decision trace and evidence</span><ChevronDown size={14} /></summary>
+                    <summary><span>Advanced Technical Details</span><ChevronDown size={14} /></summary>
                     <IncidentInspector incident={selectedIncident} decision={selectedDecision} resources={resources} auditEntries={auditEntries} onOpenOverrideModal={() => setIsOverrideModalOpen(true)} />
                   </details>
                 </section>
 
                 <section className="context-section controls-context">
-                  <SimulationControls
-                    running={state?.running ?? false}
-                    sessionSeed={state?.session_seed ?? 42}
-                    scenarioSeed={state?.scenario_seed ?? 7}
-                    incidentCount={state?.incident_count ?? 0}
-                    decisionCount={state?.decision_count ?? 0}
-                    onRefresh={refresh}
-                    layaMode={state?.laya_mode ?? 'mock'}
-                    visionMode={state?.vision_mode ?? 'mock'}
-                    layaStatus={state?.last_laya_status}
-                    visionStatus={latestVisionStatus}
-                    isLive={state?.feed_mode === 'live'}
-                    isRefreshing={isRefreshing}
-                  />
-                  <details className="policy-settings-details"><summary>Policy configuration</summary><PolicySandbox position={state?.policy_position ?? 'RESPONSE_TIME'} objectiveWeights={state?.objective_weights} onRefresh={refresh} /></details>
+                  <details className="context-disclosure"><summary><span><span className="section-kicker">TOOLS</span><strong>Controls &amp; reporting</strong></span><ChevronDown size={15} /></summary>
+                    <SimulationControls
+                      running={state?.running ?? false}
+                      sessionSeed={state?.session_seed ?? 42}
+                      scenarioSeed={state?.scenario_seed ?? 7}
+                      incidentCount={state?.incident_count ?? 0}
+                      decisionCount={state?.decision_count ?? 0}
+                      onRefresh={refresh}
+                      layaMode={state?.laya_mode ?? 'mock'}
+                      visionMode={state?.vision_mode ?? 'mock'}
+                      layaStatus={state?.last_laya_status}
+                      visionStatus={latestVisionStatus}
+                      isLive={state?.feed_mode === 'live'}
+                      isRefreshing={isRefreshing}
+                    />
+                    <details className="policy-settings-details"><summary>Advanced policy settings</summary><PolicySandbox position={state?.policy_position ?? 'RESPONSE_TIME'} objectiveWeights={state?.objective_weights} onRefresh={refresh} /></details>
+                  </details>
                 </section>
               </aside>
             </div>
@@ -348,25 +343,33 @@ function DashboardApp() {
           <WhatIfSandbox latestDecision={selectedDecision} decisions={decisions} resources={resources} />
         )}
 
-        {activeTab === 'audit' && (
-          <>
-            <AuditTrail entries={auditEntries} newIds={newIds} />
-          </>
+        {activeTab === 'operations' && (
+          <div className="operations-workspace">
+            <div className="operations-intro"><div><span className="section-kicker">LIVE CITY</span><h2>City Operations</h2><p>Select an incident from the map or list to see its response details.</p></div><span className={`connection-indicator ${isConnected ? 'online' : 'offline'}`}><i />{isConnected ? 'City feed connected' : 'City feed offline'}</span></div>
+            <MapLayer
+              incidents={incidents}
+              decisions={decisions}
+              resources={resources}
+              selectedIncidentId={selectedIncidentId}
+              onSelectIncident={setSelectedIncidentId}
+              newIncidentIds={newIds.incidents}
+              hasSnapshot={state !== null}
+              showIncidentQueue
+              showFleet
+            />
+            <section className="surface-panel operations-inspector"><div className="panel-heading"><div className="panel-title"><span className="panel-icon blue"><Brain size={17} /></span><div><h3>Incident details</h3><p>Recommendation, outcome and review status</p></div></div></div>{selectedIncident ? <div className="operations-detail-content"><div className="operations-summary-grid"><div><span>Incident</span><strong>{selectedIncident.incident_id} · {selectedIncident.incident_type.replaceAll('_', ' ')}</strong></div><div><span>Location</span><strong>{selectedIncident.zone} sector</strong></div><div><span>Severity / status</span><strong>{selectedIncident.severity_hint ?? selectedDecision?.priority ?? 'Not available'} · {selectedIncident.lifecycle.replaceAll('_', ' ')}</strong></div><div><span>Resources assigned</span><strong>{selectedIncident.assigned_resource_ids.length ? selectedIncident.assigned_resource_ids.join(', ') : 'None recorded'}</strong></div><div><span>AI recommendation</span><strong>{selectedDecision?.laya?.recommended_resource_type?.replaceAll('_', ' ') ?? (selectedDecision?.recommended_resources.length ? selectedDecision.recommended_resources.map((item) => item.replaceAll('_', ' ')).join(', ') : 'Not available')}</strong></div><div><span>Recorded outcome / confidence</span><strong>{selectedDecision ? `${selectedDecision.state.replaceAll('_', ' ')} · ${selectedDecision.overall_confidence != null ? `${Math.round(selectedDecision.overall_confidence * 100)}%` : 'confidence unavailable'}` : 'No decision recorded'}</strong></div><div className="wide"><span>Why this outcome</span><strong>{selectedDecision?.reasons[0] ?? 'No explanation was included in the current record.'}</strong></div><div><span>Human review</span><strong>{selectedDecision?.state === 'HOLD_FOR_HUMAN' ? 'Required' : selectedDecision?.state === 'CONTENTION_ESCALATION' ? 'Escalated' : selectedDecision?.override ? 'Override recorded' : 'Not indicated by this record'}</strong></div></div>{selectedDecision && <button className="context-toggle-button operations-override" type="button" onClick={() => setIsOverrideModalOpen(true)}><UserRoundCheck size={15} />Open review / override options</button>}<details className="operations-technical"><summary>Advanced Technical Details</summary><IncidentInspector incident={selectedIncident} decision={selectedDecision} resources={resources} auditEntries={auditEntries} onOpenOverrideModal={() => setIsOverrideModalOpen(true)} /></details></div> : <div className="decision-empty"><strong>Select an incident</strong><span>Choose a marker or incident from the list to see its response.</span></div>}</section>
+            <details className="operations-tools"><summary>Simulation controls and incident reporting</summary><SimulationControls running={state?.running ?? false} sessionSeed={state?.session_seed ?? 42} scenarioSeed={state?.scenario_seed ?? 7} incidentCount={state?.incident_count ?? 0} decisionCount={state?.decision_count ?? 0} onRefresh={refresh} layaMode={state?.laya_mode ?? 'mock'} visionMode={state?.vision_mode ?? 'mock'} layaStatus={state?.last_laya_status} visionStatus={latestVisionStatus} isLive={state?.feed_mode === 'live'} isRefreshing={isRefreshing} /></details>
+          </div>
         )}
 
-        {activeTab === 'governance' && (
-          <GovernanceCenter
-            incidents={incidents}
-            decisions={decisions}
-            resources={resources}
-            auditEntries={auditEntries}
-            selectedIncidentId={selectedIncidentId}
-            onSelectIncident={setSelectedIncidentId}
-            onOpenOverride={(incidentId) => {
-              setSelectedIncidentId(incidentId);
-              setIsOverrideModalOpen(true);
-            }}
-          />
+        {activeTab === 'audit' && (
+          <div className="trust-audit-page">
+            <div className="trust-audit-switch" role="tablist" aria-label="Trust and audit views">
+              <button type="button" role="tab" aria-selected={trustAuditView === 'assurance'} className={trustAuditView === 'assurance' ? 'active' : ''} onClick={() => setTrustAuditView('assurance')}>Trust &amp; governance</button>
+              <button type="button" role="tab" aria-selected={trustAuditView === 'history'} className={trustAuditView === 'history' ? 'active' : ''} onClick={() => setTrustAuditView('history')}>Audit history</button>
+            </div>
+            {trustAuditView === 'assurance' ? <GovernanceCenter incidents={incidents} decisions={decisions} resources={resources} auditEntries={auditEntries} selectedIncidentId={selectedIncidentId} onSelectIncident={setSelectedIncidentId} onOpenOverride={(incidentId) => { setSelectedIncidentId(incidentId); setIsOverrideModalOpen(true); }} /> : <AuditTrail entries={auditEntries} newIds={newIds} />}
+          </div>
         )}
 
         {activeTab === 'cityops' && (

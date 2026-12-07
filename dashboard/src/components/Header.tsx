@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useEffect, useState } from 'react';
-import { Activity, Brain, Clock3, Menu, Pause, RefreshCw, Wifi, WifiOff } from 'lucide-react';
+import { Brain, ChevronDown, Clock3, Menu, Pause, RefreshCw, Wifi, WifiOff } from 'lucide-react';
 import type { StatePayload } from '../types/api';
 import type { DashboardTab } from './AppSidebar';
 
@@ -16,11 +16,11 @@ interface HeaderProps {
 }
 
 const PAGE: Record<DashboardTab, { title: string; description: string }> = {
-  command: { title: 'City Operations Overview', description: 'Monitor incidents, emergency resources, and AI-driven response decisions across Peshawar.' },
-  cityops: { title: 'City Operations', description: 'Explore the operational city view and manage active response activity.' },
-  whatif: { title: 'What-If Simulator', description: 'Test response scenarios against the current operational state.' },
-  audit: { title: 'Audit & Verification', description: 'Review decision history and verify the append-only audit record.' },
-  governance: { title: 'AI Governance & Assurance', description: 'Inspect decision evidence, oversight signals and audit integrity.' },
+  command: { title: 'Dashboard', description: 'A clear view of incidents, response resources and items needing attention.' },
+  operations: { title: 'City Operations', description: 'Monitor the live map, select an incident and review its response.' },
+  cityops: { title: '3D City View', description: 'Explore the city digital twin and its live operational activity.' },
+  whatif: { title: 'What-if Simulation', description: 'Test a response scenario without changing live operations.' },
+  audit: { title: 'Trust & Audit', description: 'Review decision evidence, oversight and audit history.' },
 };
 
 export const Header: React.FC<HeaderProps> = ({ state, isConnected, isRefreshing, activeTab, onRefresh, onTogglePlayPause, lastUpdatedAt, onMenuClick }) => {
@@ -31,8 +31,8 @@ export const Header: React.FC<HeaderProps> = ({ state, isConnected, isRefreshing
   }, []);
 
   const live = state?.feed_mode === 'live';
-  const status = state?.last_laya_status ?? 'ok';
-  const engineTone = status === 'ok' ? 'text-emerald-300' : status === 'timeout' || status === 'invalid_response' ? 'text-amber-300' : 'text-rose-300';
+  const status = state?.last_laya_status ?? null;
+  const engineTone = !status ? 'text-slate-400' : status === 'ok' ? 'text-emerald-300' : status === 'timeout' || status === 'invalid_response' ? 'text-amber-300' : 'text-rose-300';
   const simTime = state?.simulated_time
     ? live
       ? `${new Date(new Date(state.simulated_time).getTime() + 5 * 3600_000).toISOString().replace('T', ' ').slice(0, 19)} PKT`
@@ -52,8 +52,10 @@ export const Header: React.FC<HeaderProps> = ({ state, isConnected, isRefreshing
         <div className={`header-pill ${isConnected ? 'is-good' : 'is-bad'}`} title={isConnected ? 'Backend connected' : 'Backend unreachable'}>
           {isConnected ? <Wifi size={15} /> : <WifiOff size={15} />}<span>{isConnected ? 'Connected' : 'Offline'}</span>
         </div>
-        {state && <div className={`header-pill runtime-pill ${engineTone}`} title={`LAYA runtime: ${state.laya_mode} / ${status}`}><Brain size={15} /><span>AI engine · {state.laya_mode}</span><span className="runtime-detail">{status}</span></div>}
-        {state?.vision_mode && <div className="header-pill runtime-pill vision-pill" title={`Vision runtime: ${state.vision_mode}`}><Activity size={15} /><span>Vision · {state.vision_mode}</span></div>}
+        {state && <details className={`header-runtime-details ${engineTone}`}>
+          <summary title="Show AI service details"><Brain size={15} /><span>AI services</span><ChevronDown size={13} /></summary>
+          <div className="header-runtime-popover"><div><span>Decision engine · LAYA</span><strong>{state.laya_mode} · {status ?? 'status unavailable'}</strong></div>{state.vision_mode && <div><span>Visual analysis engine · Vision</span><strong>{state.vision_mode}</strong></div>}</div>
+        </details>}
         <div className="header-clock"><Clock3 size={15} /><span>{simTime}</span><span className={`mode-tag ${live ? 'live' : ''}`}>{live ? 'LIVE' : 'SIM'}</span></div>
         {!live && state && <button className={`run-toggle ${state.running ? 'running' : ''}`} type="button" onClick={onTogglePlayPause} title={state.running ? 'Pause simulation' : 'Resume simulation'}>{state.running ? <><span className="status-dot" />RUNNING</> : <><Pause size={13} />PAUSED</>}</button>}
         {age != null && <span className="header-freshness">Updated {age}s ago</span>}

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import type React from 'react';
-import { Activity, Boxes, GitBranch, LayoutDashboard, Pin, PinOff, ShieldCheck, X } from 'lucide-react';
+import { Activity, Boxes, GitBranch, LayoutDashboard, MapPinned, Pin, PinOff, ShieldCheck, X } from 'lucide-react';
 
-export type DashboardTab = 'command' | 'whatif' | 'audit' | 'cityops' | 'governance';
+export type DashboardTab = 'command' | 'operations' | 'cityops' | 'whatif' | 'audit';
 
 interface AppSidebarProps {
   activeTab: DashboardTab;
@@ -14,11 +14,11 @@ interface AppSidebarProps {
 }
 
 const NAV_ITEMS: { id: DashboardTab; label: string; description: string; icon: typeof LayoutDashboard }[] = [
-  { id: 'command', label: 'Command Center', description: 'City overview', icon: LayoutDashboard },
-  { id: 'cityops', label: 'City Operations', description: 'Operational city view', icon: Boxes },
-  { id: 'whatif', label: 'What-If Simulator', description: 'Scenario planning', icon: GitBranch },
-  { id: 'audit', label: 'Audit & Verification', description: 'Decision records', icon: ShieldCheck },
-  { id: 'governance', label: 'Governance & Assurance', description: 'Decision evidence and oversight', icon: ShieldCheck },
+  { id: 'command', label: 'Dashboard', description: 'City at a glance', icon: LayoutDashboard },
+  { id: 'operations', label: 'City Operations', description: 'Live map and incidents', icon: MapPinned },
+  { id: 'cityops', label: '3D City View', description: 'Explore the digital twin', icon: Boxes },
+  { id: 'whatif', label: 'What-if Simulation', description: 'Test a response scenario', icon: GitBranch },
+  { id: 'audit', label: 'Trust & Audit', description: 'Decision evidence and records', icon: ShieldCheck },
 ];
 
 export const AppSidebar: React.FC<AppSidebarProps> = ({ activeTab, setActiveTab, pinned, onTogglePinned, mobileOpen, onCloseMobile }) => {
