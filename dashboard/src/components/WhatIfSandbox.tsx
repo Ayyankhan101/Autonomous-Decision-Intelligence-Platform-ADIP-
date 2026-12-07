@@ -158,6 +158,9 @@ export const WhatIfSandbox: React.FC<WhatIfSandboxProps> = ({ latestDecision, de
     return String([...ids].filter((id) => resourceById.get(id)?.type === type).length);
   };
 
+  const baselineAvailableIds = new Set((baselineResources ?? []).filter((resource) => resource.status === 'available').map((resource) => resource.resource_id));
+  const noLongerAvailable = baselineResources ? [...baselineAvailableIds].filter((id) => !simulatedAvailableIds.has(id)).length : null;
+
   const activeScenario = SCENARIOS.find((item) => item.id === scenario);
   const resultScenario = result ? SCENARIOS.find((item) => item.id === result.scenario) : undefined;
   const safetyMismatch = result && (!result.dry_run || result.audit_written || result.live_state_mutated);
@@ -173,34 +176,38 @@ export const WhatIfSandbox: React.FC<WhatIfSandboxProps> = ({ latestDecision, de
         <div className="sandbox-isolation-label"><ShieldCheck size={16} /> SIMULATION ONLY — LIVE OPERATIONS UNAFFECTED</div>
       </header>
 
-      <section className="sandbox-safety-grid" aria-label="Sandbox isolation status">
-        <Flag label="Dry run active" value={result ? result.dry_run : null} expected />
-        <Flag label="Audit written" value={result ? result.audit_written : null} expected={false} />
-        <Flag label="Live state mutated" value={result ? result.live_state_mutated : null} expected={false} />
-      </section>
+      <details className="sandbox-safety-details">
+        <summary>Show simulation safeguards</summary>
+        <section className="sandbox-safety-grid" aria-label="Sandbox isolation status">
+          <Flag label="Dry run active" value={result ? result.dry_run : null} expected />
+          <Flag label="Audit written" value={result ? result.audit_written : null} expected={false} />
+          <Flag label="Live state mutated" value={result ? result.live_state_mutated : null} expected={false} />
+        </section>
+      </details>
 
       {errorMsg && <div className="sandbox-error" role="alert"><AlertTriangle size={17} /><div><strong>Sandbox request failed</strong><p>{errorMsg}</p></div></div>}
       {safetyMismatch && <div className="sandbox-error" role="alert"><AlertTriangle size={17} /><div><strong>Isolation flags need review</strong><p>The returned result does not match the expected sandbox isolation flags. No additional operation was started.</p></div></div>}
 
       <section className="sandbox-section scenario-section">
-        <div className="sandbox-section-heading"><div><span className="whatif-kicker">01 · SCENARIO</span><h2>Choose a scenario</h2></div><p>Select a supported counterfactual to see how the decision changes.</p></div>
+        <div className="sandbox-section-heading"><div><span className="whatif-kicker">STAGE 1</span><h2>Choose a scenario</h2></div><p>Select a supported test. Live city operations remain unchanged.</p></div>
         <div className="scenario-grid">
-          {SCENARIOS.map((item) => <button key={item.id} type="button" disabled={!item.enabled || isRunning} aria-pressed={scenario === item.id} onClick={() => setScenario(item.id)} className={`scenario-card ${scenario === item.id ? 'selected' : ''} ${!item.enabled ? 'reserved' : ''}`}>
-            <span className="scenario-card-top"><span className="scenario-radio" />{!item.enabled && <span className="scenario-reserved-tag">Reserved</span>}</span>
-            <strong>{item.title}</strong><span className="scenario-summary">{item.summary}</span>
-            <span className="scenario-detail"><b>Changes</b>{item.changes}</span>
-            <span className="scenario-detail"><b>Observe</b>{item.observe}</span>
-          </button>)}
+          {SCENARIOS.map((item) => <article key={item.id} className={`scenario-option ${!item.enabled ? 'reserved' : ''}`}>
+            <button type="button" disabled={!item.enabled || isRunning} aria-pressed={scenario === item.id} onClick={() => setScenario(item.id)} className={`scenario-card ${scenario === item.id ? 'selected' : ''}`}>
+              <span className="scenario-card-top"><span className="scenario-radio" />{!item.enabled && <span className="scenario-reserved-tag">Reserved</span>}</span>
+              <strong>{item.title}</strong><span className="scenario-summary">{item.summary}</span>
+            </button>
+            <details className="scenario-details"><summary>What this scenario tests</summary><span><b>Change:</b> {item.changes}</span><span><b>Observe:</b> {item.observe}</span></details>
+          </article>)}
         </div>
         <div className="sandbox-run-row">
           <div><strong>{isRunning ? `Evaluating: ${activeScenario?.title ?? scenario}` : activeScenario?.title ?? 'Scenario selected'}</strong><span>{isRunning ? 'The isolated run is in progress. Repeated submissions are disabled.' : 'Results use the backend response and the live resource snapshot captured at execution.'}</span></div>
-          <button type="button" className="sandbox-primary-button" disabled={isRunning} onClick={handleRunWhatIf}>{isRunning ? <LoaderCircle className="spinning" size={17} /> : <GitBranch size={17} />}{isRunning ? 'Running scenario…' : 'Run counterfactual'}</button>
+          <button type="button" className="sandbox-primary-button" disabled={isRunning} onClick={handleRunWhatIf}>{isRunning ? <LoaderCircle className="spinning" size={17} /> : <GitBranch size={17} />}{isRunning ? 'Running scenario…' : 'Stage 2 · Run simulation'}</button>
         </div>
         {isRunning && <div className="sandbox-loading" role="status"><LoaderCircle className="spinning" size={18} /><span>Evaluating {activeScenario?.title ?? scenario} in an isolated dry run…</span></div>}
       </section>
 
       {result ? <section className="sandbox-section sandbox-results" aria-live="polite">
-        <div className="sandbox-section-heading results-heading"><div><span className="whatif-kicker">02 · RESULT</span><h2>Baseline vs counterfactual</h2><p>Sandbox {result.sandbox_id} · {resultScenario?.title ?? result.scenario}</p></div>
+        <div className="sandbox-section-heading results-heading"><div><span className="whatif-kicker">STAGE 3</span><h2>Simulation results</h2><p>Sandbox {result.sandbox_id} · {resultScenario?.title ?? result.scenario}</p></div>
           <div className="sandbox-result-actions"><button type="button" className="sandbox-secondary-button" disabled={isVerifying} onClick={handleVerifyStored}>{isVerifying ? <LoaderCircle className="spinning" size={15} /> : <ShieldCheck size={15} />}{isVerifying ? 'Verifying…' : 'Verify stored result'}</button><button type="button" className="sandbox-secondary-button" onClick={clearResult}><RotateCcw size={15} />Clear results</button></div>
         </div>
         {verifyState === 'ok' && <p className="sandbox-feedback success"><CheckCircle2 size={15} />Stored result re-fetched from the sandbox endpoint.</p>}
@@ -212,12 +219,20 @@ export const WhatIfSandbox: React.FC<WhatIfSandboxProps> = ({ latestDecision, de
           <DecisionSummary title="Counterfactual decision" decision={result.decision} tone="scenario" />
         </div>
 
+        <div className="sandbox-simple-result-grid">
+          <article><span>Resources affected</span><strong>{noLongerAvailable == null ? 'Not available' : noLongerAvailable}</strong><small>{noLongerAvailable == null ? 'Baseline resource snapshot is missing.' : 'Baseline-available units absent from the scenario response.'}</small></article>
+          <article><span>Response performance</span><strong>Not returned</strong><small>This run does not include response-time or performance-change metrics.</small></article>
+          <article><span>System recommendation</span><strong>{result.decision.laya?.recommended_resource_type?.replaceAll('_', ' ') ?? (result.decision.recommended_resources.map((item) => item.replaceAll('_', ' ')).join(', ') || 'No recommendation recorded')}</strong><small>Recorded outcome: {result.decision.state.replaceAll('_', ' ').toLowerCase()}</small></article>
+        </div>
+
+        {result.decision.reasons.length > 0 && <section className="sandbox-reasons"><div className="sandbox-section-heading"><h3>Why the system chose this response</h3></div><ul>{result.decision.reasons.map((reason, index) => <li key={`${index}-${reason}`}>{reason}</li>)}</ul></section>}
+        <details className="sandbox-advanced-details"><summary>Advanced Technical Details</summary>
         <div className="sandbox-section-heading resource-heading"><div><span className="whatif-kicker">RESOURCE IMPACT</span><h3>Availability and allocation</h3></div><p>Scenario availability uses returned resource IDs. The API does not return a full counterfactual fleet inventory, so scenario totals are unavailable.</p></div>
         <div className="resource-compare-table-wrap"><table className="resource-compare-table"><thead><tr><th>Resource</th><th>Baseline total</th><th>Baseline available</th><th>Baseline deployed</th><th>Scenario total</th><th>Scenario available</th><th>Scenario assigned</th></tr></thead><tbody>
           {RESOURCE_TYPES.map(({ type, label }) => { const base = baselineCounts(type); const remaining = scenarioCount(simulatedAvailableIds, type); const assigned = scenarioCount(simulatedAssignedIds, type); const pct = base.total ? Math.round(base.available / base.total * 100) : 0; return <tr key={type}><th scope="row">{label}</th><td>{baselineResources ? base.total : 'N/A'}</td><td>{baselineResources ? `${base.available} (${pct}%)` : 'N/A'}</td><td>{baselineResources ? base.deployed : 'N/A'}</td><td>N/A</td><td>{remaining}</td><td>{assigned}</td></tr>; })}
         </tbody></table></div>
 
-        <div className="sandbox-section-heading analysis-heading"><div><span className="whatif-kicker">DECISION ANALYSIS</span><h3>How the scenario was evaluated</h3></div></div>
+        <div className="sandbox-section-heading analysis-heading"><div><span className="whatif-kicker">TECHNICAL EVIDENCE</span><h3>How the scenario was evaluated</h3></div></div>
         <div className="sandbox-analysis-grid">
           <div className="sandbox-analysis-card"><span>Scenario incident</span><strong>{result.decision.incident_id}</strong><p>{baselineDecision ? 'A baseline decision exists for this incident.' : 'No matching baseline decision was recorded at run time.'}</p></div>
           <div className="sandbox-analysis-card"><span>Independent ML signals</span><strong>{result.decision.signals?.severity?.prediction ?? 'Unavailable'}</strong><p>Severity confidence {result.decision.signals?.severity?.confidence != null ? `${(result.decision.signals.severity.confidence * 100).toFixed(1)}%` : 'N/A'} · traffic delta {result.decision.signals?.traffic?.predicted_congestion_delta != null ? `${result.decision.signals.traffic.predicted_congestion_delta.toFixed(1)}%` : 'N/A'} · data quality score {result.decision.signals?.data_quality?.data_quality_score != null ? result.decision.signals.data_quality.data_quality_score.toFixed(2) : 'N/A'}</p></div>
@@ -226,7 +241,7 @@ export const WhatIfSandbox: React.FC<WhatIfSandboxProps> = ({ latestDecision, de
           <div className={`sandbox-analysis-card ${reviewRequired ? 'review' : ''}`}><span>Human review</span><strong>{reviewRequired ? 'Required / escalated' : result.decision.state === 'AUTO_APPROVED' || result.decision.state === 'OVERRIDE_ACTIVE' ? 'Not required by recorded state' : 'Not exposed by this state'}</strong><p>Final state: {result.decision.state.replaceAll('_', ' ')}</p></div>
           <div className="sandbox-analysis-card"><span>Decision confidence</span><strong>{result.decision.overall_confidence != null ? `${(result.decision.overall_confidence * 100).toFixed(1)}%` : 'N/A'}</strong><p>Recorded counterfactual confidence; no performance gain is inferred.</p></div>
         </div>
-        <section className="sandbox-reasons"><div className="sandbox-section-heading"><h3>Recorded decision reasons</h3></div>{result.decision.reasons.length ? <ul>{result.decision.reasons.map((reason, index) => <li key={`${index}-${reason}`}>{reason}</li>)}</ul> : <p>No structured reasons were returned for this decision.</p>}</section>
+        </details>
       </section> : <section className="sandbox-empty"><Sparkles size={23} /><div><strong>Run a scenario to inspect its outcome</strong><p>Baseline resource state is captured when you start a run; the counterfactual result appears here when returned.</p></div></section>}
     </main>
   );
@@ -236,12 +251,11 @@ function DecisionSummary({ title, decision, tone }: { title: string; decision: D
   return <article className={`decision-summary-card ${tone}`}>
     <div className="decision-summary-header"><h3>{title}</h3><span>{decision ? decisionLabel(decision) : 'Unavailable'}</span></div>
     {decision ? <dl>
-      <div><dt>Incident</dt><dd>{decision.incident_id}</dd></div>
       <div><dt>Priority</dt><dd>{decision.priority}</dd></div>
-      <div><dt>LAYA proposal</dt><dd>{decision.laya?.suggested_priority ?? 'N/A'}</dd></div>
-      <div><dt>Recommended resources</dt><dd>{decision.recommended_resources.length ? decision.recommended_resources.map((item) => item.replaceAll('_', ' ')).join(', ') : 'None recorded'}</dd></div>
-      <div><dt>Resources assigned</dt><dd>{decision.assigned_resource_ids.length ? decision.assigned_resource_ids.join(', ') : 'None recorded'}</dd></div>
-      <div><dt>Confidence</dt><dd>{decision.overall_confidence != null ? `${(decision.overall_confidence * 100).toFixed(1)}%` : 'N/A'}</dd></div>
+      <div><dt>AI suggestion</dt><dd>{decision.laya?.suggested_priority ?? 'Not available'}</dd></div>
+      <div><dt>Recommended response</dt><dd>{decision.laya?.recommended_resource_type?.replaceAll('_', ' ') ?? (decision.recommended_resources.map((item) => item.replaceAll('_', ' ')).join(', ') || 'None recorded')}</dd></div>
+      <div><dt>Confidence</dt><dd>{decision.overall_confidence != null ? `${(decision.overall_confidence * 100).toFixed(1)}%` : 'Not available'}</dd></div>
     </dl> : <p className="decision-summary-unavailable">There is no recorded baseline decision for the simulated incident.</p>}
+    {decision && <details className="decision-summary-more"><summary>More decision details</summary><dl><div><dt>Incident</dt><dd>{decision.incident_id}</dd></div><div><dt>Assigned resources</dt><dd>{decision.assigned_resource_ids.join(', ') || 'None recorded'}</dd></div><div><dt>Final state</dt><dd>{decision.state.replaceAll('_', ' ')}</dd></div></dl></details>}
   </article>;
 }
