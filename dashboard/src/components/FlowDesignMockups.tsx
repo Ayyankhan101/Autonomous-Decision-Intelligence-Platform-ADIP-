@@ -24,6 +24,27 @@ const DIRECTIONS = [
     summary: 'Stone paper, serif headlines, a strong blue accent, and deliberate page-like transitions.',
     colors: ['#f6f3ec', '#252b31', '#315eb5', '#bd6c3b'],
   },
+  {
+    id: 'signal-spine',
+    name: 'Signal Spine',
+    descriptor: 'Futuristic · focused · kinetic',
+    summary: 'An ink-dark canvas, luminous cyan signal, mono telemetry labels, and a clear active stage.',
+    colors: ['#050b12', '#e4f6ff', '#55e6ff', '#a8ffcf'],
+  },
+  {
+    id: 'civic-hologram',
+    name: 'Civic Hologram',
+    descriptor: 'Spatial · mapped · responsive',
+    summary: 'A midnight map-grid, ice-blue route accents, lime response signals, and spatially framed evidence.',
+    colors: ['#09131c', '#e3f2f5', '#70d9ff', '#d4ff79'],
+  },
+  {
+    id: 'trust-graph',
+    name: 'Trust Graph',
+    descriptor: 'Connected · transparent · precise',
+    summary: 'Cool pale surfaces, connected evidence cues, and crisp cobalt, emerald, and violet signals.',
+    colors: ['#eef4f8', '#102b3c', '#356dff', '#28a982'],
+  },
 ] as const;
 
 type Theme = (typeof DIRECTIONS)[number]['id'];
@@ -46,7 +67,7 @@ export function FlowDesignMockups() {
 
   return <main className="flow-mockups-page" data-theme={theme}>
     <header className="flow-mockups-header">
-      <div><span className="flow-mockups-kicker">J E V C I T Y · DESIGN STUDIES</span><h1>Choose the visual language</h1><p>Compare three treatments of the same live decision flow. Each keeps the incident evidence and controls identical.</p></div>
+      <div><span className="flow-mockups-kicker">J E V C I T Y · DESIGN STUDIES</span><h1>Choose the visual language</h1><p>Compare six treatments of the same live decision flow. Each keeps the incident evidence and controls identical.</p></div>
       <a href="/dashboard">Return to Decision Flow</a>
     </header>
     <nav className="flow-mockup-choices" aria-label="Choose a dashboard style">

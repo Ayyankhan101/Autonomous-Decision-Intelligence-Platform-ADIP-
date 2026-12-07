@@ -102,8 +102,44 @@
 .decision-flow[data-theme='editorial-briefing'] .flow-operations-link,
 .decision-flow[data-theme='editorial-briefing'] .flow-stage-controls button { border-radius: 2px; }
 
+/* Signal Spine: keep attention on the active point in one luminous sequence. */
+.flow-mockups-page[data-theme='signal-spine'] { --app-bg: #050b12; --app-surface: #0b1520; --app-card: #0b1520; --app-elevated: #102330; --app-border: rgba(85, 230, 255, .24); --app-text: #e4f6ff; --app-muted: #91aebd; --app-blue: #70aaff; --app-cyan: #55e6ff; --app-success: #a8ffcf; --app-warning: #ffd17a; --app-critical: #ff8f9b; font-family: 'IBM Plex Sans', 'Segoe UI', sans-serif; }
+.decision-flow[data-theme='signal-spine'] { --flow-line: rgba(85, 230, 255, .24); }
+.decision-flow[data-theme='signal-spine'] .flow-current-incident,
+.decision-flow[data-theme='signal-spine'] .flow-stage-visual { background-image: linear-gradient(rgba(85, 230, 255, .035) 1px, transparent 1px), linear-gradient(90deg, rgba(85, 230, 255, .035) 1px, transparent 1px); background-size: 28px 28px; }
+.decision-flow[data-theme='signal-spine'] .flow-brand-mark { color: #55e6ff; border-color: rgba(85, 230, 255, .4); background: rgba(85, 230, 255, .08); box-shadow: 0 0 22px rgba(85, 230, 255, .08); }
+.decision-flow[data-theme='signal-spine'] .flow-step-number { background: #08121b; }
+.decision-flow[data-theme='signal-spine'] .flow-step-nav li.current .flow-step-number { color: #050b12; background: #55e6ff; box-shadow: 0 0 18px rgba(85, 230, 255, .38); }
+.decision-flow[data-theme='signal-spine'] .flow-progress-track span { box-shadow: 0 0 12px rgba(85, 230, 255, .65); }
+.decision-flow[data-theme='signal-spine'] .flow-stage-panel { animation: signal-stage-enter .42s ease both; }
+
+/* Civic Hologram: map-like grid and spatial evidence, without adding another data panel. */
+.flow-mockups-page[data-theme='civic-hologram'] { --app-bg: #09131c; --app-surface: #0d1c28; --app-card: #102431; --app-elevated: #173341; --app-border: rgba(112, 217, 255, .24); --app-text: #e3f2f5; --app-muted: #9ab5bf; --app-blue: #70d9ff; --app-cyan: #d4ff79; --app-success: #9be7a5; --app-warning: #ffd277; --app-critical: #ff9088; font-family: 'Source Sans 3', 'Segoe UI', sans-serif; }
+.decision-flow[data-theme='civic-hologram'] { --flow-line: rgba(112, 217, 255, .24); }
+.decision-flow[data-theme='civic-hologram'] .flow-current-incident,
+.decision-flow[data-theme='civic-hologram'] .flow-stage-visual { background-color: #0d1c28; background-image: linear-gradient(rgba(112, 217, 255, .07) 1px, transparent 1px), linear-gradient(90deg, rgba(112, 217, 255, .07) 1px, transparent 1px), radial-gradient(ellipse at 78% 18%, rgba(112, 217, 255, .1), transparent 45%); background-size: 30px 30px, 30px 30px, auto; }
+.decision-flow[data-theme='civic-hologram'] .flow-brand-mark { color: #d4ff79; border-color: rgba(212, 255, 121, .35); background: rgba(212, 255, 121, .08); }
+.decision-flow[data-theme='civic-hologram'] .flow-step-nav li.current .flow-step-number { color: #09131c; background: #d4ff79; box-shadow: 0 0 16px rgba(212, 255, 121, .3); }
+.decision-flow[data-theme='civic-hologram'] .flow-progress-track span { background: linear-gradient(90deg, #70d9ff, #d4ff79); }
+.decision-flow[data-theme='civic-hologram'] .flow-stage-panel { animation: hologram-stage-enter .5s cubic-bezier(.2,.8,.2,1) both; }
+
+/* Trust Graph: evidence-forward light surfaces with connected-state accents. */
+.flow-mockups-page[data-theme='trust-graph'] { --app-bg: #eef4f8; --app-surface: #fff; --app-card: #fff; --app-elevated: #e1ebf2; --app-border: rgba(16, 43, 60, .16); --app-text: #102b3c; --app-muted: #536d7b; --app-blue: #356dff; --app-cyan: #6554d9; --app-success: #168766; --app-warning: #a66a12; --app-critical: #b54651; font-family: 'IBM Plex Sans', 'Segoe UI', sans-serif; }
+.decision-flow[data-theme='trust-graph'] { --flow-line: rgba(53, 109, 255, .2); }
+.decision-flow[data-theme='trust-graph'] .flow-current-incident,
+.decision-flow[data-theme='trust-graph'] .flow-stage-visual { background-color: #f6f9fc; background-image: radial-gradient(circle, rgba(53, 109, 255, .12) 1px, transparent 1px); background-size: 18px 18px; }
+.decision-flow[data-theme='trust-graph'] .flow-brand-mark { color: #6554d9; border-color: rgba(101, 84, 217, .22); background: rgba(101, 84, 217, .07); }
+.decision-flow[data-theme='trust-graph'] .flow-step-number { background: #eef4f8; }
+.decision-flow[data-theme='trust-graph'] .flow-step-nav li.complete .flow-step-number { color: #fff; background: #168766; }
+.decision-flow[data-theme='trust-graph'] .flow-step-nav li.current .flow-step-number { color: #fff; background: #356dff; box-shadow: 0 0 0 4px rgba(53, 109, 255, .12); }
+.decision-flow[data-theme='trust-graph'] .flow-progress-track span { background: linear-gradient(90deg, #356dff, #6554d9); }
+.decision-flow[data-theme='trust-graph'] .flow-stage-panel { animation: trust-stage-enter .38s ease both; }
+
 @keyframes mockup-live-pulse { 50% { opacity: .38; transform: scale(.8); } }
 @keyframes editorial-stage-enter { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes signal-stage-enter { from { opacity: 0; filter: brightness(1.5); transform: translateY(7px); } to { opacity: 1; filter: brightness(1); transform: translateY(0); } }
+@keyframes hologram-stage-enter { from { opacity: 0; transform: perspective(900px) rotateX(2deg) translateY(8px); } to { opacity: 1; transform: perspective(900px) rotateX(0) translateY(0); } }
+@keyframes trust-stage-enter { from { opacity: 0; transform: scale(.985); } to { opacity: 1; transform: scale(1); } }
 @media (max-width: 760px) {
   .flow-mockups-header { align-items: flex-start; flex-direction: column; }
   .flow-mockup-choices { grid-template-columns: minmax(0, 1fr); }
