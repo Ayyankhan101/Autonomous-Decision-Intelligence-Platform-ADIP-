@@ -1,48 +1,68 @@
-# Presentation Mode Design
+# Flow-First Dashboard Design
 
 ## Goal
 
-Give a professor a calm, understandable walkthrough of one real JevCity incident from detection through its recorded outcome. Keep the existing Command Center and its operational tools available without placing those controls in the presentation surface.
+Make the main dashboard understandable at a glance during a professor-facing demonstration. The primary screen should explain what the system is doing and why, with live research data and a clear sequence. Dense operational controls and secondary evidence should be reachable without competing with that story.
 
-## Audience and visual direction
+## Proposed screen
 
-- Audience: a professor seeing the system during a short project presentation.
-- Density: low. One incident, one active stage, one concise explanation at a time.
-- Visual language: retain JevCity's dark navy and cyan identity, with neutral surfaces and clear status colors already used by the application.
-- Motion: restrained transitions between stages and a moving progress indicator. Honor `prefers-reduced-motion`; no continuous decorative animation.
+```text
+┌ JevCity   LIVE · updated 1s ago                    Presentation | Operations ┐
+│ INCIDENT FLOW                                                             │
+│  1 Detected ── 2 Validated ── 3 AI advice ── 4 Policy ── 5 Response ── 6 Audit │
+│                                                                            │
+│  ACTIVE INCIDENT                                  CURRENT OUTCOME           │
+│  Road accident · East · Moderate                 HOLD FOR HUMAN             │
+│  inc-00010 · received 10:00                      Why: [top policy reason]   │
+│                                                    [Inspect evidence →]     │
+│  [stage-specific short explanation and one small, meaningful visual]       │
+│                                                                            │
+│  ‹ Previous stage                         Next stage ›   3 of 6             │
+└────────────────────────────────────────────────────────────────────────────┘
+```
 
-## Route and layout
+The example values above are layout placeholders only; the UI must render actual API values or honest empty/pending labels. The screen uses the existing JevCity navy/cyan palette, generous spacing, one active incident, and one prominent outcome. The full incident table, fleet inventory, feeds, engine settings, and detailed records move behind the Operations view or a focused "Inspect evidence" drill-down. Keep backend connection and timestamp visible.
 
-- Add a dedicated `/presentation` route; keep `/` as the landing page and `/dashboard` as the operations dashboard.
-- The screen has a small header with JevCity identity, backend connection state, incident selector, and a link back to the Command Center.
-- A compact six-step timeline shows: **Incident detected → Data validated → AI recommendation → Policy decision → Human review / response → Audit record**.
-- The main panel explains only the selected stage, using live fields for the selected incident and its latest decision. Previous and Next controls let the presenter set the pace. Mark the final stage clearly; do not loop automatically.
-- Use a stable idle state when no incident is available and an honest offline state when the API cannot be reached.
-- Presentation Mode is read-only. It does not expose reset, injection, policy changes, override actions, or other operational controls.
+## Flow and visualizations
 
-## Data and stage mapping
+- The main sequence is: **Detected → Validated → AI recommendation → Policy decision → Response / human review → Audit record**.
+- A horizontal stepper highlights the active evidence stage. Previous/Next advances the explanation at the presenter's pace; it does not mutate backend state or assert that a missing backend event occurred.
+- The active stage contains at most one concise explanation and one focused visualization. Examples: an incident location marker, validation status, AI-vs-policy comparison, response resource marker, or audit-chain status. Do not show all charts at once.
+- Use short transitions on stage changes and an animated progress trace that pauses at the current step. Respect `prefers-reduced-motion`; do not use continuous motion or auto-advancing slides.
+- Provide a clear path to the existing operations and governance screens without adding their controls to the flow canvas.
 
-- Reuse `useDashboardData` and current decision-selection helpers; do not add backend routes or duplicate API polling.
-- Initialize the selected incident from the hook's current selection and let the presenter choose another live incident.
-- Show only values present in the current API payload. Use explicit "Not available" copy for a missing optional datum; never fabricate a recommendation or outcome.
-- Derive validation, recommendation, decision, override/response, and audit content from the selected incident, latest decision, and related audit entries. Distinguish AI advice from the deterministic policy result.
-- Stage navigation is a presentation aid, not a claim that each backend action occurred in time order for every incident. If evidence for a stage is absent, label it as pending or not recorded.
+## Data and behavior
 
-## Accessibility and behavior
+- Make the flow-first view the default Command Center dashboard; do not introduce a separate presentation-only data implementation.
+- Add a default **Decision Flow** tab and rename the current dense Command Center tab **Operations**. Keep City Operations, What-If, Audit, and Governance as secondary destinations.
+- `/dashboard` opens Decision Flow. Keep `/` as the landing page and let the dashboard nav switch to Operations without losing the selected live incident.
+- Reuse the existing `useDashboardData`, incident/decision helpers, API client, and backend contracts.
+- Select a live incident and its latest decision; allow switching incidents from a compact selector.
+- Distinguish model advice from deterministic policy outcome. Show source data and policy reason when present. If evidence is missing, say "Pending" or "Not recorded" rather than inferring or fabricating it.
+- The user can step through stages manually and open focused detail for the current incident. Existing simulation, override, feed, and audit functions remain available from the Operations/Governance area.
+- Maintain honest loading, empty, stale, and disconnected states.
 
-- Use semantic buttons with visible focus states and keyboard operation.
-- Identify the active step with text and `aria-current`; do not rely on color alone.
-- Keep transitions short and disable/reduce them for reduced-motion preferences.
-- Keep text concise and readable at typical classroom projector sizes; support narrow viewports by stacking the timeline above the detail panel.
+## Responsive and accessible behavior
+
+- Use a two-column detail layout on wide screens and stack content on narrow screens; no overlapping panels or fixed-width cockpit columns.
+- Use semantic navigation and buttons, visible focus, keyboard access, and `aria-current` for the active stage. Meaning must not depend on color alone.
+- Keep text and stage controls readable from a classroom projector. Motion reduces under `prefers-reduced-motion`.
+
+## Branch and review workflow
+
+- Develop on local branch `develop` based on the existing `fix/pr64-dashboard-e2e` work, not on `main`.
+- Show the working UI and report validation results for user review. Do not merge `develop` into `main` or push it without the user's later explicit confirmation.
+- Keep existing `/` landing and `/dashboard` operations paths working; the flow-first dashboard should have a clearly named route or tab and preserve current operator functions.
 
 ## Validation
 
-- Verify `/presentation`, `/dashboard`, and `/` each render their intended surface from the built backend.
-- Exercise selection of another incident, Previous/Next boundaries, pending and unavailable evidence, offline messaging, and reduced-motion behavior.
-- Run dashboard build, lint, unit tests, and the browser functional suite; keep the existing operational flows passing.
+- Run build, lint, dashboard unit tests, relevant backend tests, and browser checks against the built app.
+- Verify the flow with empty data, live data, held/rejected/approved outcomes, missing AI advice, and disconnected API states.
+- Verify stage boundaries, incident switching, drill-down and return navigation, narrow viewport layout, and reduced-motion behavior.
+- Confirm simulation and override controls still work in Operations and audit verification remains accessible.
 
 ## Scope boundaries
 
-- No changes to backend decision behavior, schemas, or audit semantics.
-- No automatic simulation mutation, reset, incident injection, override, or continuous autoplay in Presentation Mode.
-- No redesign of the operational Command Center as part of this slice.
+- No backend route, schema, or decision-policy changes.
+- No automatic simulation mutations, overrides, or auto-advancing presentation.
+- Do not remove the operational capabilities; reduce their prominence on the main dashboard and place them in clear secondary surfaces.
