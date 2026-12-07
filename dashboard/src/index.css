@@ -686,6 +686,100 @@ body {
 .ops-view-shell [data-testid="ops-inspector"] { width: min(17rem, calc(100% - 3.5rem)); }
 .ops-view-shell [data-testid="ops-roster"] { width: min(16rem, calc(100% - 1rem)); }
 
+/* Overview-led Dashboard; detailed incident work stays in City Operations. */
+.app-content { min-width: 0; container: app-content / inline-size; }
+.dashboard-overview { width: 100%; min-width: 0; display: grid; gap: 16px; }
+.overview-heading { min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.overview-heading h2 { margin: 4px 0; color: var(--app-text); font-size: clamp(20px, 1.8vw, 25px); line-height: 1.25; }
+.overview-heading p { margin: 0; color: var(--app-muted); font-size: 12px; line-height: 1.5; }
+.overview-open-ops { flex: 0 0 auto; }
+.overview-system-alert { min-width: 0; display: flex; align-items: flex-start; gap: 10px; padding: 11px 13px; border: 1px solid var(--app-border); border-radius: 9px; background: rgba(17,27,48,.78); }
+.overview-system-alert > svg { flex: 0 0 17px; margin-top: 1px; }
+.overview-system-alert span { display: grid; gap: 3px; }
+.overview-system-alert strong { color: #e2e8f0; font-size: 12px; }
+.overview-system-alert small { color: var(--app-muted); font-size: 11px; line-height: 1.45; }
+.overview-system-alert.warning { color: var(--app-warning); border-color: rgba(245,158,11,.25); }
+.overview-system-alert.critical { color: var(--app-critical); border-color: rgba(239,68,68,.28); }
+.overview-panels { min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.overview-panel { min-width: 0; }
+.overview-list { display: grid; }
+.overview-row { min-width: 0; display: grid; grid-template-columns: 30px minmax(0, 1fr) 16px; align-items: center; gap: 9px; padding: 11px 14px; border: 0; border-bottom: 1px solid rgba(148,163,184,.1); background: transparent; color: #9aacbf; text-align: left; cursor: pointer; }
+.overview-row:last-child { border-bottom: 0; }
+.overview-row:hover { background: rgba(23,36,58,.52); color: #d9e7f6; }
+.overview-row > svg { color: #71849d; }
+.overview-row-copy { min-width: 0; display: grid; gap: 4px; }
+.overview-row-copy strong { color: #dce6f2; font-size: 12px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.overview-row-copy small { color: #8b9db3; font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; text-transform: capitalize; }
+.overview-severity { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 8px; background: rgba(245,158,11,.1); color: #fbbf24; }
+.overview-severity.critical { background: rgba(239,68,68,.1); color: #f87171; }
+.overview-priority { width: 8px; height: 8px; justify-self: center; border-radius: 50%; background: #60a5fa; }
+.overview-priority.priority-critical, .overview-priority.priority-severe { background: var(--app-critical); }
+.overview-priority.priority-high { background: #f97316; }
+.overview-priority.priority-moderate, .overview-priority.priority-medium { background: var(--app-warning); }
+.overview-panel-footer { display: flex; justify-content: flex-end; padding: 9px 13px; border-top: 1px solid rgba(148,163,184,.1); }
+.overview-panel-footer button { min-height: 34px; display: inline-flex; align-items: center; gap: 7px; padding: 0 5px; border: 0; background: transparent; color: #7dd9e8; font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }
+.overview-empty { min-height: 110px; display: flex; align-items: center; justify-content: center; gap: 9px; padding: 18px; color: #8799af; font-size: 11px; text-align: center; }
+.overview-empty svg { flex: 0 0 auto; color: #5d7894; }
+
+/* Keep the brand and pin in separate rows at expanded widths. */
+.sidebar-top { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: 8px; }
+.sidebar-brand { width: 100%; min-width: 0; flex: initial; align-items: center; gap: 10px; padding-inline: 4px; }
+.brand-copy { flex: 1 1 auto; min-width: 0; }
+.brand-copy span { max-width: 100%; overflow-wrap: anywhere; }
+.collapse-button { width: 100%; min-width: 0; min-height: 40px; justify-content: flex-start; gap: 9px; padding-inline: 10px; white-space: nowrap; }
+.app-sidebar.is-expanded .sidebar-top { align-items: stretch; }
+.app-sidebar.is-expanded .sidebar-brand { align-self: auto; }
+.app-sidebar:not(.is-expanded) .sidebar-top { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.app-sidebar:not(.is-expanded) .sidebar-brand { width: 100%; justify-content: center; }
+.app-sidebar:not(.is-expanded) .collapse-button { width: 100%; justify-content: center; padding-inline: 0; }
+.app-sidebar.mobile-open .sidebar-top { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: 8px; }
+.app-sidebar.mobile-open .sidebar-brand { width: 100%; min-width: 0; justify-content: flex-start; padding-inline: 4px; }
+.app-sidebar.mobile-open .collapse-button { width: 100%; justify-content: flex-start; padding-inline: 10px; }
+.sidebar-mobile-close { flex: 0 0 36px; }
+
+.cityops-page-viewport { height: clamp(420px, calc(100dvh - 182px), 820px); min-height: 420px; min-width: 0; }
+.cityops-page-viewport > .ops-view-shell { min-height: 0 !important; }
+
+@container app-content (max-width: 1120px) {
+  .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .overview-panels { grid-template-columns: minmax(0, 1fr); }
+  .fleet-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .operations-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container app-content (max-width: 920px) {
+  .app-header { align-items: flex-start; flex-wrap: wrap; gap: 10px 14px; padding: 12px 18px; }
+  .header-page { flex: 1 1 100%; min-width: 0; }
+  .header-actions { width: 100%; justify-content: flex-start; }
+  .monitoring-grid { grid-template-columns: minmax(0, 1fr); }
+  .incidents-panel { min-height: 300px; }
+  .map-canvas { height: clamp(340px, 48vh, 560px); }
+  .ops-view-shell [data-testid="ops-topbar"] { flex-wrap: wrap; }
+}
+@container app-content (max-width: 680px) {
+  .app-main { padding: 14px !important; }
+  .overview-heading { align-items: flex-start; flex-direction: column; }
+  .overview-open-ops { width: 100%; }
+  .summary-grid { gap: 8px; }
+  .summary-card { padding: 11px; gap: 8px; }
+  .summary-card-icon { width: 30px; height: 30px; flex-basis: 30px; }
+  .summary-card > div { min-width: 0; }
+  .summary-card > div > span, .summary-card small { white-space: normal; overflow-wrap: anywhere; }
+  .summary-card small { font-size: 9px; }
+  .map-canvas { height: clamp(300px, 48vh, 440px); }
+  .operations-summary-grid > div.wide { grid-column: span 2; }
+  .ops-view-shell [data-testid="ops-topbar"] > div:nth-child(2) { flex: 1 1 100%; max-width: none; }
+  .cityops-page-viewport { height: clamp(420px, calc(100dvh - 160px), 680px); }
+}
+@media (max-width: 640px) {
+  .app-sidebar.mobile-open .sidebar-top { display: grid; }
+  .app-sidebar.mobile-open .sidebar-brand { padding-bottom: 0; }
+  .overview-panels { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .platform-dot::after { animation: none; }
+  .sidebar-top, .collapse-button { transition: none; }
+}
+
 @media (max-width: 960px) {
   .scenario-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .scenario-option.reserved { grid-column: 1 / -1; }
