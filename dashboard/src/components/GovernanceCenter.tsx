@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import {
-  AlertTriangle, BadgeCheck, CheckCircle2, ChevronDown, CircleHelp, ClipboardCheck,
+  AlertTriangle, CheckCircle2, ChevronDown, CircleHelp, ClipboardCheck,
   Download, FileSearch, Fingerprint, Scale, Search, ShieldAlert,
   ShieldCheck, UserRoundCheck, Workflow,
 } from 'lucide-react';
@@ -29,7 +29,7 @@ const sections: { id: Section; label: string; icon: typeof ShieldCheck }[] = [
   { id: 'overview', label: 'Overview', icon: Workflow },
   { id: 'explorer', label: 'Decision explorer', icon: FileSearch },
   { id: 'policies', label: 'Policy evidence', icon: ClipboardCheck },
-  { id: 'fairness', label: 'Zone analysis', icon: Scale },
+  { id: 'fairness', label: 'Fairness & bias', icon: Scale },
   { id: 'audit', label: 'Audit integrity', icon: Fingerprint },
 ];
 
@@ -140,12 +140,11 @@ export function GovernanceCenter({ incidents, decisions, resources, auditEntries
     {section === 'overview' && <div className="gov-content">
       <div className="gov-metrics-grid">
         <Metric label="Decisions evaluated" value={decisions.length} detail={`${latest.length} current incident outcomes`} icon={Workflow} />
-        <Metric label="Policy checks passed" value="Not exposed" detail="Per-check results are not in the current API" icon={BadgeCheck} tone="neutral" />
         <Metric label="Recorded warnings" value={warningDecisions.length} detail="Rejected, degraded or escalated outcomes" icon={AlertTriangle} tone={warningDecisions.length ? 'amber' : 'green'} />
         <Metric label="Human review required" value={reviewCount} detail="Current decisions in HOLD_FOR_HUMAN" icon={UserRoundCheck} tone={reviewCount ? 'amber' : 'blue'} />
-        <Metric label="Fairness assessment" value="Not evaluated" detail="No fairness result is supplied by the backend" icon={Scale} tone="neutral" />
         <Metric label="Audit chain" value={verify ? verify.ok ? 'Verified' : 'Failed' : 'Not verified'} detail={verify ? `${verify.entry_count} entries · ${stamp(verifiedAt)}` : 'Run a server-side verification to establish status'} icon={Fingerprint} tone={verify?.ok ? 'green' : verify && !verify.ok ? 'red' : 'neutral'} />
       </div>
+      <div className="gov-availability-strip"><div><span>Policy check detail</span><strong>Not exposed by current API</strong></div><div><span>Fairness assessment</span><strong>Not evaluated</strong></div><button type="button" onClick={() => setSection('policies')}>View evidence and limitations</button></div>
 
       <div className="gov-two-col">
         <section className="gov-panel">
