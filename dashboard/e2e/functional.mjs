@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 const BASE = process.env.BASE ?? 'http://127.0.0.1:8200';
+const WEB = process.env.WEB ?? BASE;
 const OUT = process.env.OUT ?? path.join(os.tmpdir(), 'jevcity-e2e');
 fs.mkdirSync(OUT, { recursive: true });
 const results = [];
@@ -63,14 +64,39 @@ page.on('response', (r) => {
   if (r.url().includes('/api/')) statuses.set(r.status(), (statuses.get(r.status()) ?? 0) + 1);
 });
 
-await page.goto(BASE + '/', { waitUntil: 'networkidle' });
-await page.getByText('Command Center').first().waitFor({ timeout: 15000 });
-check('dashboard loads (Command Center tab visible)', true);
+await page.goto(WEB + '/', { waitUntil: 'networkidle' });
+await page.getByRole('link', { name: /Launch Command Center/i }).first().click();
+// Sidebar labels are intentionally compact until the pointer enters the rail.
+await page.locator('.app-sidebar').hover();
+await page.locator('.nav-item.active').filter({ hasText: 'Dashboard' }).waitFor({ timeout: 15000 });
+check('landing page opens the existing Dashboard', true);
 await page.screenshot({ path: `${OUT}/01-command.png` });
 check('no UNREACHABLE banner on load', (await page.getByText(/UNREACHABLE/i).count()) === 0);
+check('dashboard shows four first-look summaries', await page.getByText('Available emergency units').count() === 1 && await page.getByText('Decisions needing review').count() === 1);
+
+// --- City Operations and incident selection
+await page.getByRole('button', { name: /City Operations/i }).click();
+await page.getByText('Live City Monitoring').waitFor({ timeout: 10000 });
+check('City Operations opens the interactive map and incident queue', true);
+const opIncident = page.locator('.hud-panel .cursor-pointer').filter({ hasText: target.incident_id }).first();
+await opIncident.click();
+await page.getByText('Incident details', { exact: true }).waitFor();
+check('selecting an incident shows its simple incident details', true, target.incident_id);
+await page.getByText('Advanced Technical Details', { exact: true }).first().waitFor();
+
+// The report modal remains available from the existing controls, with the same API handler.
+await page.locator('.operations-tools > summary').click();
+await page.getByRole('button', { name: /Report Test Incident/i }).click();
+await page.getByRole('dialog').getByText('Report Test Incident').waitFor();
+await page.getByRole('button', { name: /Submit Report/i }).click();
+await page.getByText(/Incident injected:/).waitFor({ timeout: 10000 });
+check('incident reporting completes through the existing handler', true);
+await page.getByRole('button', { name: 'Close incident report' }).click();
 
 // --- City Ops
-await page.getByRole('button', { name: /City Ops/i }).click();
+await page.locator('.app-sidebar').hover();
+await page.locator('.nav-item').filter({ hasText: '3D City View' }).click();
+await page.getByTestId('ops-view-root').waitFor({ timeout: 20000 });
 await page.getByTestId('ops-mode-pill').waitFor({ timeout: 20000 });
 const pill = (await page.getByTestId('ops-mode-pill').innerText()).trim();
 check('City Ops loads with LIVE pill', /LIVE/.test(pill), pill);
@@ -167,23 +193,36 @@ check(
 await page.screenshot({ path: `${OUT}/06-after-override.png` });
 await page.getByTestId('ops-bell').click();
 
-// --- Audit tab
-await page.getByRole('button', { name: /Audit Trail/i }).click();
+// --- Trust & Audit
+await page.getByRole('button', { name: /Trust & Audit/i }).click();
+await page.getByText('AI Governance & Assurance').waitFor();
+check('Trust & Audit opens its evidence-based governance overview', true);
+await page.getByRole('button', { name: /Policy evidence/i }).click();
+await page.getByText('Evidence view, not a new rules engine').waitFor();
+await page.getByRole('button', { name: /Fairness & bias/i }).click();
+await page.getByText('Descriptive operational comparison — not a fairness verdict').waitFor();
+check('policy and fairness views disclose their data limits', true);
+await page.getByRole('tab', { name: /Audit history/i }).click();
 await page.getByText('Cryptographic Audit Log').waitFor();
-check('Audit tab renders', true);
-check('Audit tab has no duplicate "Hash Chain" panel', (await page.getByText('Hash Chain').count()) === 0);
+check('existing Audit History renders inside Trust & Audit', true);
+check('Audit History has no duplicate "Hash Chain" panel', (await page.getByText('Hash Chain').count()) === 0);
 await page.getByRole('button', { name: /Verify chain/ }).click();
 await page.getByText(/CHAIN INTACT/).waitFor({ timeout: 8000 });
 check('Verify chain reports CHAIN INTACT', true);
 await page.screenshot({ path: `${OUT}/07-audit.png` });
 
-// --- What-If: close_road hidden
-await page.getByRole('button', { name: /What-If Sandbox/i }).click();
+// --- What-If isolated run and disabled backend scenario
+await page.getByRole('button', { name: /What-if Simulation/i }).click();
 await page.waitForTimeout(800);
-check('What-If hides close_road', (await page.locator('option[value="close_road"]').count()) === 0);
+check('What-if labels the guided stages', (await page.getByText('STAGE 1').count()) > 0 && (await page.getByText('Stage 2 · Run simulation').count()) > 0);
+check('unimplemented road-closure scenario remains disabled', await page.locator('.scenario-option.reserved button').isDisabled());
+await page.getByRole('button', { name: /Stage 2 · Run simulation/i }).click();
+await page.getByText('Simulation results').waitFor({ timeout: 20000 });
+await page.getByText('Show simulation safeguards').click();
+check('What-if result is returned without claiming performance metrics', (await page.getByText('Response performance').count()) === 1 && (await page.getByText('Not returned').count()) === 1);
 
-// --- back to Command
-await page.getByRole('button', { name: /Command Center/i }).click();
+// --- back to Dashboard
+await page.getByRole('button', { name: /Dashboard/i }).click();
 await page.waitForTimeout(1500);
 await page.screenshot({ path: `${OUT}/08-command-after.png` });
 
