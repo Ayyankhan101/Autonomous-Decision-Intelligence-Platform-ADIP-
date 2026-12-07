@@ -7,7 +7,7 @@ Make the main dashboard understandable at a glance during a professor-facing dem
 ## Proposed screen
 
 ```text
-┌ JevCity   LIVE · updated 1s ago                    Presentation | Operations ┐
+┌ JevCity   LIVE · updated 1s ago                  Decision Flow | Operations ┐
 │ INCIDENT FLOW                                                             │
 │  1 Detected ── 2 Validated ── 3 AI advice ── 4 Policy ── 5 Response ── 6 Audit │
 │                                                                            │
@@ -52,7 +52,7 @@ The example values above are layout placeholders only; the UI must render actual
 
 - Develop on local branch `develop` based on the existing `fix/pr64-dashboard-e2e` work, not on `main`.
 - Show the working UI and report validation results for user review. Do not merge `develop` into `main` or push it without the user's later explicit confirmation.
-- Keep existing `/` landing and `/dashboard` operations paths working; the flow-first dashboard should have a clearly named route or tab and preserve current operator functions.
+- Keep `/` as the landing page and `/dashboard` as the flow-first dashboard. The Operations tab preserves the existing operator functions.
 
 ## Validation
 
