@@ -81,13 +81,16 @@ Extracted from `src/index.css`, `src/theme/colors.ts`, and existing dashboard co
 
 ## 7. Visual direction comparison
 
-Open `/dashboard?mockups=1` to compare six live-data treatments without changing the default `/dashboard` theme:
+Open `/dashboard?mockups=1` to compare nine live-data treatments without changing the default `/dashboard` theme:
 
 - **Research Lab:** warm light surfaces, IBM Plex Sans/Mono, a grid-backed evidence field, and confidence bars.
 - **Civic Operations:** deep navy, Source Sans 3, a vertical process rail, spatial evidence grid, and restrained active-state motion.
 - **Editorial Briefing:** stone background, Source Serif 4 headlines, flat rules, and page-like stage transitions.
 - **Signal Spine:** ink-dark canvas, cyan active-state glow, telemetry labels, and a short signal-like stage transition.
 - **Civic Hologram:** midnight map grid, ice-blue route accent, lime active marker, and a spatial evidence surface.
+- **Atlas Hologram:** deep cartographic field, topographic contours, cyan route, and amber incident emphasis.
+- **Aurora Route:** blue-hour surfaces, violet-to-cyan progress route, and restrained atmospheric transitions.
+- **Daylight Dispatch:** mist-toned map surface, high-legibility labels, jade route cues, and field-ready contrast.
 - **Trust Graph:** cool light surfaces, connected-state accents, and a concise, evidence-forward hierarchy.
 
-All three reuse the same incident, decision, and audit payloads. Their visible content and interactions stay the same so the user can review styling alone. The selected option is temporary; the main dashboard remains on its default theme until the user chooses a direction.
+The mockup page opens on Civic Hologram, the selected direction for further review. All nine reuse the same incident, decision, and audit payloads. Their visible content and interactions stay the same so the user can review styling alone. The selected option is temporary; the main dashboard remains on its default theme until the user chooses a direction.

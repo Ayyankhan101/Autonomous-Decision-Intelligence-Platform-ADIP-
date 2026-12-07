@@ -217,17 +217,21 @@ await page.getByTestId('flow-stage-panel').waitFor();
 const mobileOverflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
 check('mobile Decision Flow has no horizontal overflow', !mobileOverflow);
 
-// --- compare six visual directions on the same live data
+// --- compare nine visual directions on the same live data
 await page.goto(`${BASE}/dashboard?mockups=1`, { waitUntil: 'networkidle' });
 await page.getByRole('heading', { name: 'Choose the visual language' }).waitFor();
 check('design mockup comparison page loads', true);
-check('all six design directions are selectable', await page.locator('.flow-mockup-choices button').count() === 6);
+check('all nine design directions are selectable', await page.locator('.flow-mockup-choices button').count() === 9);
+check('mockup page opens on Civic Hologram', await page.locator('.flow-mockups-page').getAttribute('data-theme') === 'civic-hologram');
 for (const [name, theme, background] of [
   ['Research Lab', 'research-lab', 'rgb(241, 241, 233)'],
   ['Civic Operations', 'civic-operations', 'rgb(7, 20, 33)'],
   ['Editorial Briefing', 'editorial-briefing', 'rgb(246, 243, 236)'],
   ['Signal Spine', 'signal-spine', 'rgb(5, 11, 18)'],
   ['Civic Hologram', 'civic-hologram', 'rgb(9, 19, 28)'],
+  ['Atlas Hologram', 'atlas-hologram', 'rgb(7, 25, 35)'],
+  ['Aurora Route', 'aurora-route', 'rgb(11, 16, 32)'],
+  ['Daylight Dispatch', 'daylight-dispatch', 'rgb(234, 243, 241)'],
   ['Trust Graph', 'trust-graph', 'rgb(238, 244, 248)'],
 ]) {
   await page.getByRole('button', { name: new RegExp(name) }).click();

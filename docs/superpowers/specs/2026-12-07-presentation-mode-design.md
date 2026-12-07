@@ -51,7 +51,8 @@ The example values above are layout placeholders only; the UI must render actual
 ## Branch and review workflow
 
 - Develop on local branch `develop` based on the existing `fix/pr64-dashboard-e2e` work, not on `main`.
-- Provide selectable visual treatments on `/dashboard?mockups=1`, using the same live flow data. The page includes the original three directions (Research Lab, Civic Operations, Editorial Briefing) plus three futuristic directions added on 2026-12-07 (Signal Spine, Civic Hologram, Trust Graph). The selected preview is temporary; do not change the default dashboard theme until the user selects one.
+- Provide selectable visual treatments on `/dashboard?mockups=1`, using the same live flow data. The page includes the original three directions (Research Lab, Civic Operations, Editorial Briefing), three futuristic directions (Signal Spine, Civic Hologram, Trust Graph), and three Civic Hologram variations (Atlas Hologram, Aurora Route, Daylight Dispatch) added on 2026-12-07. The selected preview is temporary; do not change the default dashboard theme until the user selects one.
+- Open the mockup page on Civic Hologram, the user's preferred visual direction, while keeping `/dashboard` on the existing default theme.
 - Show the working UI and report validation results for user review. Do not merge `develop` into `main` or push it without the user's later explicit confirmation.
 - Keep `/` as the landing page and `/dashboard` as the flow-first dashboard. The Operations tab preserves the existing operator functions.
 

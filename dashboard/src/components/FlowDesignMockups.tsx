@@ -39,6 +39,27 @@ const DIRECTIONS = [
     colors: ['#09131c', '#e3f2f5', '#70d9ff', '#d4ff79'],
   },
   {
+    id: 'atlas-hologram',
+    name: 'Atlas Hologram',
+    descriptor: 'Topographic · layered · precise',
+    summary: 'A deep cartographic field with contour lines, cyan route cues, and amber incident markers.',
+    colors: ['#071923', '#e2f4f5', '#58d7ed', '#ffc36c'],
+  },
+  {
+    id: 'aurora-route',
+    name: 'Aurora Route',
+    descriptor: 'Atmospheric · luminous · guided',
+    summary: 'A blue-hour canvas, violet-to-cyan route signal, and a soft horizon glow behind the active step.',
+    colors: ['#0b1020', '#edf1ff', '#8b83ff', '#53e9f2'],
+  },
+  {
+    id: 'daylight-dispatch',
+    name: 'Daylight Dispatch',
+    descriptor: 'Bright · spatial · field-ready',
+    summary: 'A clear mist-toned map surface with deep ink labels, jade routes, and high-visibility markers.',
+    colors: ['#eaf3f1', '#14333b', '#087f78', '#c36e32'],
+  },
+  {
     id: 'trust-graph',
     name: 'Trust Graph',
     descriptor: 'Connected · transparent · precise',
@@ -50,7 +71,7 @@ const DIRECTIONS = [
 type Theme = (typeof DIRECTIONS)[number]['id'];
 
 export function FlowDesignMockups() {
-  const [theme, setTheme] = useState<Theme>('research-lab');
+  const [theme, setTheme] = useState<Theme>('civic-hologram');
   const {
     state,
     incidents,
@@ -67,7 +88,7 @@ export function FlowDesignMockups() {
 
   return <main className="flow-mockups-page" data-theme={theme}>
     <header className="flow-mockups-header">
-      <div><span className="flow-mockups-kicker">J E V C I T Y · DESIGN STUDIES</span><h1>Choose the visual language</h1><p>Compare six treatments of the same live decision flow. Each keeps the incident evidence and controls identical.</p></div>
+      <div><span className="flow-mockups-kicker">J E V C I T Y · DESIGN STUDIES</span><h1>Choose the visual language</h1><p>Compare nine treatments of the same live decision flow. Each keeps the incident evidence and controls identical.</p></div>
       <a href="/dashboard">Return to Decision Flow</a>
     </header>
     <nav className="flow-mockup-choices" aria-label="Choose a dashboard style">

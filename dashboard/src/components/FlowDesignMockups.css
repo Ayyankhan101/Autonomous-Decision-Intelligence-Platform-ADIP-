@@ -123,12 +123,51 @@
 .decision-flow[data-theme='civic-hologram'] .flow-progress-track span { background: linear-gradient(90deg, #70d9ff, #d4ff79); }
 .decision-flow[data-theme='civic-hologram'] .flow-stage-panel { animation: hologram-stage-enter .5s cubic-bezier(.2,.8,.2,1) both; }
 
+/* Atlas Hologram: contour-map texture and amber incident emphasis. */
+.flow-mockups-page[data-theme='atlas-hologram'] { --app-bg: #071923; --app-surface: #0c202b; --app-card: #102833; --app-elevated: #173642; --app-border: rgba(88, 215, 237, .23); --app-text: #e2f4f5; --app-muted: #96b3bc; --app-blue: #58d7ed; --app-cyan: #ffc36c; --app-success: #8be2b2; --app-warning: #ffc36c; --app-critical: #ff9287; font-family: 'IBM Plex Sans', 'Segoe UI', sans-serif; }
+.decision-flow[data-theme='atlas-hologram'] { --flow-line: rgba(88, 215, 237, .24); }
+.decision-flow[data-theme='atlas-hologram'] .flow-current-incident,
+.decision-flow[data-theme='atlas-hologram'] .flow-stage-visual { background-color: #0c202b; background-image: repeating-radial-gradient(ellipse at 80% 20%, transparent 0 19px, rgba(88, 215, 237, .10) 20px 21px, transparent 22px 39px), linear-gradient(135deg, rgba(255, 195, 108, .045), transparent 48%); }
+.decision-flow[data-theme='atlas-hologram'] .flow-current-outcome strong { color: #ffc36c; }
+.decision-flow[data-theme='atlas-hologram'] .flow-brand-mark { color: #58d7ed; border-color: rgba(88, 215, 237, .38); background: rgba(88, 215, 237, .07); }
+.decision-flow[data-theme='atlas-hologram'] .flow-step-nav li.current .flow-step-number { color: #071923; background: #58d7ed; box-shadow: 0 0 0 4px rgba(88, 215, 237, .13); }
+.decision-flow[data-theme='atlas-hologram'] .flow-progress-track span { background: linear-gradient(90deg, #58d7ed, #ffc36c); }
+.decision-flow[data-theme='atlas-hologram'] .flow-stage-panel { animation: atlas-stage-enter .45s ease both; }
+
+/* Aurora Route: blue-hour depth and one animated route-color transition. */
+.flow-mockups-page[data-theme='aurora-route'] { --app-bg: #0b1020; --app-surface: #111a2c; --app-card: #131e33; --app-elevated: #1b2942; --app-border: rgba(139, 131, 255, .25); --app-text: #edf1ff; --app-muted: #a5b0cb; --app-blue: #8b83ff; --app-cyan: #53e9f2; --app-success: #75e4bd; --app-warning: #ffd17c; --app-critical: #ff8da2; font-family: 'Source Sans 3', 'Segoe UI', sans-serif; }
+.decision-flow[data-theme='aurora-route'] { --flow-line: rgba(139, 131, 255, .26); }
+.decision-flow[data-theme='aurora-route'] .flow-current-incident,
+.decision-flow[data-theme='aurora-route'] .flow-stage-visual { background-color: #111a2c; background-image: radial-gradient(ellipse at 80% 0%, rgba(139, 131, 255, .16), transparent 54%), radial-gradient(ellipse at 8% 100%, rgba(83, 233, 242, .08), transparent 48%); }
+.decision-flow[data-theme='aurora-route'] .flow-brand-mark { color: #b4adff; border-color: rgba(139, 131, 255, .38); background: rgba(139, 131, 255, .09); }
+.decision-flow[data-theme='aurora-route'] .flow-step-nav li.current .flow-step-number { color: #0b1020; background: #a9a0ff; box-shadow: 0 0 18px rgba(139, 131, 255, .35); }
+.decision-flow[data-theme='aurora-route'] .flow-progress-track span { background: linear-gradient(90deg, #8b83ff, #53e9f2); background-size: 180% 100%; animation: aurora-route-flow 3.6s ease-in-out infinite alternate; }
+.decision-flow[data-theme='aurora-route'] .flow-stage-panel { animation: aurora-stage-enter .55s cubic-bezier(.2,.7,.2,1) both; }
+
+/* Daylight Dispatch: outdoor legibility, clean map-paper, and jade route cues. */
+.flow-mockups-page[data-theme='daylight-dispatch'] { --app-bg: #eaf3f1; --app-surface: #fbfefd; --app-card: #fbfefd; --app-elevated: #dcebe7; --app-border: rgba(20, 63, 67, .2); --app-text: #14333b; --app-muted: #526d70; --app-blue: #286f9c; --app-cyan: #087f78; --app-success: #24734f; --app-warning: #a36318; --app-critical: #ae4943; font-family: 'Source Sans 3', 'Segoe UI', sans-serif; }
+.decision-flow[data-theme='daylight-dispatch'] { --flow-line: rgba(8, 127, 120, .22); }
+.decision-flow[data-theme='daylight-dispatch'] .flow-current-incident,
+.decision-flow[data-theme='daylight-dispatch'] .flow-stage-visual { background-color: #f5faf8; background-image: linear-gradient(rgba(8, 127, 120, .055) 1px, transparent 1px), linear-gradient(90deg, rgba(8, 127, 120, .055) 1px, transparent 1px), radial-gradient(ellipse at 86% 12%, rgba(8, 127, 120, .09), transparent 46%); background-size: 26px 26px, 26px 26px, auto; }
+.decision-flow[data-theme='daylight-dispatch'] .flow-brand-mark { color: #087f78; border-color: rgba(8, 127, 120, .25); background: #e1f0eb; }
+.decision-flow[data-theme='daylight-dispatch'] .flow-stage-copy { background: #fbfefd; }
+.decision-flow[data-theme='daylight-dispatch'] .flow-stage-copy > p,
+.decision-flow[data-theme='daylight-dispatch'] .flow-stage-disclaimer { color: #526d70; }
+.decision-flow[data-theme='daylight-dispatch'] .flow-detail dd { color: #14333b; }
+.decision-flow[data-theme='daylight-dispatch'] .flow-step-nav li.current .flow-step-number { color: #fff; background: #087f78; box-shadow: 0 0 0 4px rgba(8, 127, 120, .12); }
+.decision-flow[data-theme='daylight-dispatch'] .flow-progress-track span { background: linear-gradient(90deg, #087f78, #70a96d); }
+.decision-flow[data-theme='daylight-dispatch'] .flow-stage-panel { animation: daylight-stage-enter .4s ease both; }
+
 /* Trust Graph: evidence-forward light surfaces with connected-state accents. */
 .flow-mockups-page[data-theme='trust-graph'] { --app-bg: #eef4f8; --app-surface: #fff; --app-card: #fff; --app-elevated: #e1ebf2; --app-border: rgba(16, 43, 60, .16); --app-text: #102b3c; --app-muted: #536d7b; --app-blue: #356dff; --app-cyan: #6554d9; --app-success: #168766; --app-warning: #a66a12; --app-critical: #b54651; font-family: 'IBM Plex Sans', 'Segoe UI', sans-serif; }
 .decision-flow[data-theme='trust-graph'] { --flow-line: rgba(53, 109, 255, .2); }
 .decision-flow[data-theme='trust-graph'] .flow-current-incident,
 .decision-flow[data-theme='trust-graph'] .flow-stage-visual { background-color: #f6f9fc; background-image: radial-gradient(circle, rgba(53, 109, 255, .12) 1px, transparent 1px); background-size: 18px 18px; }
 .decision-flow[data-theme='trust-graph'] .flow-brand-mark { color: #6554d9; border-color: rgba(101, 84, 217, .22); background: rgba(101, 84, 217, .07); }
+.decision-flow[data-theme='trust-graph'] .flow-stage-copy { background: #fff; }
+.decision-flow[data-theme='trust-graph'] .flow-stage-copy > p,
+.decision-flow[data-theme='trust-graph'] .flow-stage-disclaimer { color: #536d7b; }
+.decision-flow[data-theme='trust-graph'] .flow-detail dd { color: #102b3c; }
 .decision-flow[data-theme='trust-graph'] .flow-step-number { background: #eef4f8; }
 .decision-flow[data-theme='trust-graph'] .flow-step-nav li.complete .flow-step-number { color: #fff; background: #168766; }
 .decision-flow[data-theme='trust-graph'] .flow-step-nav li.current .flow-step-number { color: #fff; background: #356dff; box-shadow: 0 0 0 4px rgba(53, 109, 255, .12); }
@@ -139,6 +178,10 @@
 @keyframes editorial-stage-enter { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: translateX(0); } }
 @keyframes signal-stage-enter { from { opacity: 0; filter: brightness(1.5); transform: translateY(7px); } to { opacity: 1; filter: brightness(1); transform: translateY(0); } }
 @keyframes hologram-stage-enter { from { opacity: 0; transform: perspective(900px) rotateX(2deg) translateY(8px); } to { opacity: 1; transform: perspective(900px) rotateX(0) translateY(0); } }
+@keyframes atlas-stage-enter { from { opacity: 0; transform: translateX(8px); clip-path: inset(0 0 0 8%); } to { opacity: 1; transform: translateX(0); clip-path: inset(0); } }
+@keyframes aurora-stage-enter { from { opacity: 0; filter: saturate(.65); transform: translateY(8px); } to { opacity: 1; filter: saturate(1); transform: translateY(0); } }
+@keyframes aurora-route-flow { to { background-position: 100% 0; } }
+@keyframes daylight-stage-enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes trust-stage-enter { from { opacity: 0; transform: scale(.985); } to { opacity: 1; transform: scale(1); } }
 @media (max-width: 760px) {
   .flow-mockups-header { align-items: flex-start; flex-direction: column; }

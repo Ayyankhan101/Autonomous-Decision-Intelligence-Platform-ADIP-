@@ -24,7 +24,7 @@ type Props = {
   lastUpdatedAt: number | null;
   onOperations: () => void;
   onOpenNavigation: () => void;
-  theme?: 'default' | 'research-lab' | 'civic-operations' | 'editorial-briefing' | 'signal-spine' | 'civic-hologram' | 'trust-graph';
+  theme?: 'default' | 'research-lab' | 'civic-operations' | 'editorial-briefing' | 'signal-spine' | 'civic-hologram' | 'atlas-hologram' | 'aurora-route' | 'daylight-dispatch' | 'trust-graph';
 };
 
 function stamp(value?: string | null): string {
