@@ -26,6 +26,10 @@ const api = async (route, init) => {
 };
 const post = (route, body) =>
   api(route, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body ?? {}) });
+const navigate = async (label) => {
+  await page.locator('.app-sidebar').hover();
+  await page.locator('.app-sidebar').getByRole('button', { name: label, exact: true }).click();
+};
 
 // --- seed the backend: a running simulation, a HOLD, and enough same-zone incidents to cluster
 await post('/api/simulation/reset', { session_seed: 1, scenario_seed: 1 });
@@ -64,13 +68,45 @@ page.on('response', (r) => {
 });
 
 await page.goto(BASE + '/', { waitUntil: 'networkidle' });
-await page.getByText('Command Center').first().waitFor({ timeout: 15000 });
-check('dashboard loads (Command Center tab visible)', true);
-await page.screenshot({ path: `${OUT}/01-command.png` });
+await page.getByRole('link', { name: /Launch Command Center/i }).first().waitFor({ timeout: 15000 });
+check('landing page loads with Command Center launch link', true);
+await page.getByRole('link', { name: /Launch Command Center/i }).first().click();
+await page.getByRole('button', { name: 'Decision Flow' }).waitFor({ timeout: 15000 });
+check('Decision Flow loads from the landing page', true);
+check('Presenter mode is selected by default', (await page.getByTestId('mode-presenter').getAttribute('aria-pressed')) === 'true');
+check('Presenter is explicitly read-only', (await page.locator('.flow-brand').innerText()).toLowerCase().includes('read only'));
+check('incident provenance separates simulation from external feed mode', (await page.getByTestId('flow-data-mode').innerText()).includes('SIMULATION'));
+await page.getByTestId('mode-operations').click();
+await page.locator('[data-active-tab="command"]').waitFor();
+check('Operations mode opens the operator workspace', (await page.getByTestId('mode-operations').getAttribute('aria-pressed')) === 'true');
+check('Operations mode is preserved in the dashboard URL', new URL(page.url()).searchParams.get('mode') === 'operations');
+await page.reload({ waitUntil: 'networkidle' });
+await page.locator('[data-active-tab="command"]').waitFor();
+check('Operations mode survives a page reload', (await page.getByTestId('mode-operations').getAttribute('aria-pressed')) === 'true');
+check('Operations sidebar hides Presenter destination while operating', (await page.locator('.app-sidebar [aria-label="Decision Flow"]').count()) === 0);
+await page.getByTestId('mode-presenter').click();
+await page.locator('[data-active-tab="flow"]').waitFor();
+check('Presenter mode returns to the evidence walkthrough and clears its URL marker', new URL(page.url()).searchParams.has('mode') === false);
+await page.getByTestId('flow-stage-panel').getByRole('heading', { name: 'Detected' }).waitFor();
+check('Decision Flow starts at the detected stage', true);
+await page.getByRole('button', { name: 'Next stage' }).click();
+check('Next stage advances the walkthrough', (await page.getByTestId('flow-stage-panel').getByRole('heading').innerText()) === 'Validated');
+await page.getByRole('button', { name: 'Previous' }).click();
+check('Previous returns to the prior stage', (await page.getByTestId('flow-stage-panel').getByRole('heading').innerText()) === 'Detected');
+await page.waitForFunction(() => {
+  const panel = document.querySelector('[data-testid="flow-stage-panel"]');
+  return panel && getComputedStyle(panel).opacity === '1';
+});
+await page.screenshot({ path: `${OUT}/01-decision-flow.png` });
 check('no UNREACHABLE banner on load', (await page.getByText(/UNREACHABLE/i).count()) === 0);
+const deepLinkResponse = await page.goto(`${BASE}/dashboard`, { waitUntil: 'networkidle' });
+await page.getByRole('button', { name: 'Decision Flow' }).waitFor({ timeout: 15000 });
+check('production /dashboard deep link serves Decision Flow', deepLinkResponse?.ok() === true);
 
 // --- City Ops
-await page.getByRole('button', { name: /City Ops/i }).click();
+await page.getByTestId('mode-operations').click();
+await page.locator('[data-active-tab="command"]').waitFor();
+await navigate('City Operations');
 await page.getByTestId('ops-mode-pill').waitFor({ timeout: 20000 });
 const pill = (await page.getByTestId('ops-mode-pill').innerText()).trim();
 check('City Ops loads with LIVE pill', /LIVE/.test(pill), pill);
@@ -168,7 +204,7 @@ await page.screenshot({ path: `${OUT}/06-after-override.png` });
 await page.getByTestId('ops-bell').click();
 
 // --- Audit tab
-await page.getByRole('button', { name: /Audit Trail/i }).click();
+await navigate('Audit & Verification');
 await page.getByText('Cryptographic Audit Log').waitFor();
 check('Audit tab renders', true);
 check('Audit tab has no duplicate "Hash Chain" panel', (await page.getByText('Hash Chain').count()) === 0);
@@ -178,14 +214,59 @@ check('Verify chain reports CHAIN INTACT', true);
 await page.screenshot({ path: `${OUT}/07-audit.png` });
 
 // --- What-If: close_road hidden
-await page.getByRole('button', { name: /What-If Sandbox/i }).click();
+await navigate('What-If Simulator');
 await page.waitForTimeout(800);
 check('What-If hides close_road', (await page.locator('option[value="close_road"]').count()) === 0);
 
 // --- back to Command
-await page.getByRole('button', { name: /Command Center/i }).click();
+await navigate('Operations');
 await page.waitForTimeout(1500);
-await page.screenshot({ path: `${OUT}/08-command-after.png` });
+check('operator queue is labeled for open incidents', await page.getByText('Open incidents', { exact: true }).count() === 1);
+await page.locator('.context-feed-details summary').click();
+check('global feeds are clearly marked as unlinked context', (await page.locator('.context-feed-note').innerText()).includes('does not link'));
+await page.locator('.context-feed-details summary').click();
+await page.screenshot({ path: `${OUT}/08-operations.png` });
+
+// --- mobile flow layout and sidebar navigation
+await page.setViewportSize({ width: 390, height: 844 });
+await page.getByTestId('mode-presenter').click();
+await page.locator('[data-active-tab="flow"]').waitFor();
+await page.getByRole('button', { name: 'Open navigation' }).click();
+await page.getByRole('button', { name: 'Decision Flow' }).waitFor();
+await page.getByRole('button', { name: 'Decision Flow' }).click();
+await page.locator('.app-sidebar.mobile-open').waitFor({ state: 'detached' });
+await page.getByTestId('flow-stage-panel').waitFor();
+const mobileOverflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+check('mobile Decision Flow has no horizontal overflow', !mobileOverflow);
+
+// --- compare nine visual directions on the same live data
+await page.goto(`${BASE}/dashboard?mockups=1`, { waitUntil: 'networkidle' });
+await page.getByRole('heading', { name: 'Choose the visual language' }).waitFor();
+check('design mockup comparison page loads', true);
+check('all nine design directions are selectable', await page.locator('.flow-mockup-choices button').count() === 9);
+check('mockup page opens on Civic Hologram', await page.locator('.flow-mockups-page').getAttribute('data-theme') === 'civic-hologram');
+for (const [name, theme, background] of [
+  ['Research Lab', 'research-lab', 'rgb(241, 241, 233)'],
+  ['Civic Operations', 'civic-operations', 'rgb(7, 20, 33)'],
+  ['Editorial Briefing', 'editorial-briefing', 'rgb(246, 243, 236)'],
+  ['Signal Spine', 'signal-spine', 'rgb(5, 11, 18)'],
+  ['Civic Hologram', 'civic-hologram', 'rgb(9, 19, 28)'],
+  ['Atlas Hologram', 'atlas-hologram', 'rgb(7, 25, 35)'],
+  ['Aurora Route', 'aurora-route', 'rgb(11, 16, 32)'],
+  ['Daylight Dispatch', 'daylight-dispatch', 'rgb(234, 243, 241)'],
+  ['Trust Graph', 'trust-graph', 'rgb(238, 244, 248)'],
+]) {
+  await page.getByRole('button', { name: new RegExp(name) }).click();
+  await page.waitForFunction(({ theme, background }) => {
+    const page = document.querySelector(`.flow-mockups-page[data-theme="${theme}"]`);
+    return page && getComputedStyle(page).backgroundColor === background;
+  }, { theme, background });
+  check(`${name} theme switches on the live flow`, (await page.locator('.flow-mockup-caption strong').innerText()) === name);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mockupOverflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+  check(`${name} mockup fits mobile width`, !mockupOverflow);
+  await page.setViewportSize({ width: 1500, height: 950 });
+}
 
 check('no console errors', consoleErrors.length === 0, consoleErrors.slice(0, 5).join(' | '));
 check('no HTTP 429 during run', !statuses.has(429), JSON.stringify([...statuses]));

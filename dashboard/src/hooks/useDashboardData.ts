@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { api, ThrottledError } from '../services/api';
 import { latestDecisionByIncident } from '../lib/decisions';
+import { chooseDefaultIncidentId } from '../lib/incidents';
 import type {
   AuditEntry,
   DecisionRecord,
@@ -126,17 +127,7 @@ export function useDashboardData(pollIntervalMs = 1500) {
         ]);
       }
 
-      // Auto-select first incident if none selected or previous disappeared
-      if (incsRes.length > 0) {
-        setSelectedIncidentId((prevSel) => {
-          if (!prevSel || !incsRes.some((i) => i.incident_id === prevSel)) {
-            return incsRes[incsRes.length - 1].incident_id;
-          }
-          return prevSel;
-        });
-      } else {
-        setSelectedIncidentId(null);
-      }
+      setSelectedIncidentId((prevSel) => chooseDefaultIncidentId(incsRes, prevSel));
     } catch (err: unknown) {
       if (mySeq !== seqRef.current) return;
       if (err instanceof ThrottledError) {
