@@ -625,6 +625,15 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
 
     dist_dir = Path(__file__).resolve().parents[2] / "dashboard" / "dist"
     if dist_dir.exists():
+        # The landing page links to /dashboard. Serve the SPA entry for that
+        # path while preserving normal static asset and API routing.
+        @app.get("/dashboard", include_in_schema=False)
+        def dashboard_entry() -> Response:
+            index = dist_dir / "index.html"
+            if not index.is_file():
+                raise HTTPException(status_code=404, detail="dashboard not built")
+            return Response(index.read_text(encoding="utf-8"), media_type="text/html")
+
         app.mount("/", StaticFiles(directory=str(dist_dir), html=True), name="dashboard")
 
     app.state.engine = engine
