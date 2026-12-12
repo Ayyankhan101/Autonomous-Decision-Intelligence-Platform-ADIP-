@@ -102,6 +102,15 @@ def assess(
         )
         return FrictionAssessment(ImpactTier.HIGH, warning, projected)
 
+    # ADIP V4: every resource allocation changes fleet coverage.
+    if override_type == OverrideType.ASSIGN_RESOURCES:
+        return FrictionAssessment(
+            ImpactTier.HIGH,
+            "HIGH RISK: assignment changes fleet coverage; confirm the reviewed "
+            f"incident, recommended types ({types}), and operator context.",
+            projected,
+        )
+
     if dismiss_with_units:
         warning = (
             f"HIGH RISK: dismissing this incident releases "

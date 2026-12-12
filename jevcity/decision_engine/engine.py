@@ -489,6 +489,11 @@ class JevCityEngine:
             incident.assigned_resource_ids = list(
                 override_record.assigned_resource_ids
             )
+            # Advance only after the operator action has been successfully audited.
+            if (override_record.assigned_resource_ids
+                    and incident.lifecycle != IncidentLifecycle.RESOLVED
+                    and incident.validation_status != ValidationStatus.HARD_REJECTED):
+                self._advance_lifecycle(incident, override_record)
         return override_record
 
     def _assign_recommended(self, record: DecisionRecord) -> list[str]:
