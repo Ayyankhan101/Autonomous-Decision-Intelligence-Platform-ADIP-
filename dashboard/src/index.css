@@ -1,12 +1,16 @@
 @import "tailwindcss";
 
+@font-face { font-family: "Space Grotesk"; src: url("/fonts/space-grotesk.woff2") format("woff2"); font-weight: 300 700; font-display: swap; }
+@font-face { font-family: "Manrope"; src: url("/fonts/manrope.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
+
 /* `dark:` follows the in-app City Ops theme (a `.dark` ancestor), not the OS setting,
    so the Ops panels always match the 3D scene they sit on. */
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-sans: "Manrope", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "Manrope", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --font-heading: "Space Grotesk", var(--font-sans);
   --animate-fade-in: fade-in 0.2s ease-out;
   @keyframes fade-in {
     from {
@@ -37,27 +41,50 @@
 
 body {
   margin: 0;
-  background-color: #080d19;
-  color: #f1f5f9;
+  background-color: var(--app-bg);
+  color: var(--app-text);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 :root {
-  --app-bg: #080d19;
-  --app-surface: #0d1525;
-  --app-card: #111b30;
-  --app-elevated: #17243a;
-  --app-border: rgba(148, 163, 184, 0.14);
-  --app-text: #f1f5f9;
-  --app-muted: #94a3b8;
-  --app-blue: #3b82f6;
-  --app-cyan: #22d3ee;
-  --app-success: #22c55e;
-  --app-warning: #f59e0b;
-  --app-critical: #ef4444;
+  --app-bg: #080f1c;
+  --app-surface: #101e30;
+  --app-card: #101e30;
+  --app-elevated: #172a40;
+  --app-border: #273b50;
+  --app-text: #edfaff;
+  --app-muted: #9db3c8;
+  --app-blue: #78b9ff;
+  --app-cyan: #69ece0;
+  --app-success: #69ece0;
+  --app-warning: #f6c781;
+  --app-critical: #ff725e;
 }
+
+.civic-loading { padding: 24px; color: var(--app-muted); }
+.app-frame :is(h1,h2,h3,.brand-copy strong) { font-family: var(--font-heading); }
+.app-frame :is(button,a,input,select,textarea,summary):focus-visible { outline: 2px solid var(--app-blue); outline-offset: 3px; }
+.app-frame :is(.brand-mark,.flow-brand-mark) { background: var(--app-blue); color: var(--app-bg); }
+.app-frame :is(.flow-stage-panel,.flow-current-incident,.app-panel) { border-radius: 20px; background: var(--app-surface); border-color: var(--app-border); }
+.app-frame .flow-current-outcome.AUTO_APPROVED strong { color: var(--app-success); }
+.app-frame :is(.flow-current-outcome.HOLD_FOR_HUMAN,.flow-current-outcome.CONTENTION_ESCALATION) strong { color: var(--app-critical); }
+.app-frame :is(.flow-step-number,.flow-updated,.nav-section-label,.section-kicker) { font-family: var(--font-mono); }
+.app-frame {
+  --color-slate-950: var(--app-bg);
+  --color-slate-900: var(--app-surface);
+  --color-slate-800: var(--app-border);
+  --color-slate-700: #38516a;
+  --color-slate-500: #8fa8bf;
+  --color-slate-400: var(--app-muted);
+  --color-slate-200: var(--app-text);
+}
+.app-frame :is(button,a).bg-blue-600 { background: var(--app-blue); color: var(--app-bg); }
+.app-frame :is(button,a).bg-blue-600:hover { background: #a4cfff; }
+.app-frame .leaflet-control-attribution, .app-frame .leaflet-bar a { background: var(--app-surface); color: var(--app-text); border-color: var(--app-border); }
+.app-frame .leaflet-control-attribution a { color: var(--app-blue); }
+@media (prefers-reduced-motion: reduce) { .app-frame .jev-map-incident { animation: none !important; } }
 
 .app-frame { display: flex; min-height: 100vh; background: var(--app-bg); color: var(--app-text); font-family: var(--font-sans); }
 .app-content { min-width: 0; flex: 1; display: flex; flex-direction: column; }
@@ -799,6 +826,6 @@ body {
 .app-frame:not([data-active-tab="cityops"]) [class*="text-slate-500"] { color: var(--app-muted) !important; }
 .app-frame:not([data-active-tab="cityops"]) [class*="text-slate-600"] { color: #74859b !important; }
 .app-frame:not([data-active-tab="cityops"]) [class~="rounded-xl"],
-.app-frame:not([data-active-tab="cityops"]) [class~="rounded-2xl"] { border-radius: 12px !important; }
+.app-frame:not([data-active-tab="cityops"]) [class~="rounded-2xl"] { border-radius: 20px !important; }
 .app-frame:not([data-active-tab="cityops"]) button { font-family: var(--font-sans); transition-duration: .18s; }
-.app-frame:not([data-active-tab="cityops"]) :is(.surface-panel, .fleet-pool, .simulation-panel) { border-color: var(--app-border); border-radius: 12px; }
+.app-frame:not([data-active-tab="cityops"]) :is(.surface-panel, .fleet-pool, .simulation-panel) { background: var(--app-surface); border-color: var(--app-border); border-radius: 20px; }

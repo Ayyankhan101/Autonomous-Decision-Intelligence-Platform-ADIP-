@@ -1,9 +1,11 @@
 import type React from 'react';
+import { lazy, Suspense } from 'react';
 import { MapPin, Radio } from 'lucide-react';
 import type { DecisionRecord, IncidentRecord, Resource } from '../types/api';
-import { PeshawarMap } from './PeshawarMap';
 import { IncidentList } from './IncidentList';
 import { FleetPool } from './FleetPool';
+
+const PeshawarMap = lazy(() => import('./PeshawarMap').then((module) => ({ default: module.PeshawarMap })));
 
 interface MapLayerProps {
   incidents: IncidentRecord[];
@@ -22,10 +24,10 @@ export const MapLayer: React.FC<MapLayerProps> = ({ incidents, decisions, resour
     <div className={`monitoring-grid ${showIncidentQueue ? '' : 'map-only'}`}>
       <section className="surface-panel map-panel">
         <div className="panel-heading">
-          <div className="panel-title"><span className="panel-icon cyan"><MapPin size={17} /></span><div><h3>Live City Monitoring</h3><p>Peshawar incident and response map</p></div></div>
+          <div className="panel-title"><span className="panel-icon cyan"><MapPin size={17} /></span><div><h3>City monitoring</h3><p>Server incident data · Bundled Peshawar roads</p></div></div>
           <div className="panel-count"><span className="status-dot" />{incidents.length} {incidents.length === 1 ? 'incident' : 'incidents'}</div>
         </div>
-        <div className="map-canvas"><PeshawarMap incidents={incidents} decisions={decisions} resources={resources} selectedIncidentId={selectedIncidentId} onSelectIncident={onSelectIncident} newIncidentIds={newIncidentIds} /></div>
+        <div className="map-canvas"><Suspense fallback={<p className="civic-loading" role="status">Loading Peshawar roads…</p>}><PeshawarMap incidents={incidents} decisions={decisions} resources={resources} selectedIncidentId={selectedIncidentId} onSelectIncident={onSelectIncident} newIncidentIds={newIncidentIds} /></Suspense></div>
         <div className="map-legend" aria-label="Map legend">
           <span><i className="legend-dot incident" />Incidents · color by priority</span>
           <span><i className="legend-symbol ambulance">▲</i>Ambulance</span>
@@ -33,6 +35,7 @@ export const MapLayer: React.FC<MapLayerProps> = ({ incidents, decisions, resour
           <span><i className="legend-symbol police">●</i>Police</span>
           <span><i className="legend-symbol flood">◆</i>Flood response</span>
           <span><i className="legend-symbol traffic">▬</i>Traffic</span>
+          <span><i className="legend-symbol" style={{ color: 'var(--app-success)' }}>━</i>Response route</span>
           <span className="map-attribution">OpenStreetMap</span>
         </div>
       </section>

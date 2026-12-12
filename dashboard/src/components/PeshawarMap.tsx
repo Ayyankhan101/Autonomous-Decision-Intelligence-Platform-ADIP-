@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo } from 'react';
-import { MapContainer, TileLayer, Polygon, Polyline, Marker } from 'react-leaflet';
+import { useMemo, type FC } from 'react';
+import { MapContainer, Polygon, Polyline, Marker } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type {
@@ -12,6 +12,8 @@ import type {
 import { ZONE_GEO, PESHAWAR_CENTER, jitteredPosition } from '../data/peshawarZones';
 import { latestDecisionByIncident } from '../lib/decisions';
 import { incidentColor } from '../theme/colors';
+import { PESHAWAR_ROADS } from '../data/peshawarRoads';
+import { buildGraph, nearest, routeOnGraph, type Pt } from './ops/opsRouter';
 
 interface PeshawarMapProps {
   incidents: IncidentRecord[];
@@ -23,10 +25,10 @@ interface PeshawarMapProps {
 }
 
 const UNIT_COLORS: Record<string, string> = {
-  available: '#34d399',
-  assigned: '#22d3ee',
-  busy: '#fbbf24',
-  offline: '#64748b',
+  available: '#78b9ff',
+  assigned: '#69ece0',
+  busy: '#f6c781',
+  offline: '#9db3c8',
 };
 
 const UNIT_SHAPES: Record<ResourceType, string> = {
@@ -44,7 +46,7 @@ function escapeHtml(s: string): string {
 function incidentIcon(inc: IncidentRecord, decision: DecisionRecord | undefined, isNew: boolean, selected: boolean): L.DivIcon {
   const color = incidentColor(decision?.priority, decision?.state);
   const ring = selected
-    ? 'box-shadow:0 0 0 3px rgba(99,102,241,.8), 0 0 12px rgba(99,102,241,.5);'
+    ? 'box-shadow:0 0 0 3px rgba(120,185,255,.8), 0 0 12px rgba(120,185,255,.5);'
     : isNew
       ? 'box-shadow:0 0 0 2px rgba(34,211,238,.9), 0 0 14px rgba(34,211,238,.6);'
       : 'box-shadow:0 0 8px ' + color + '66;';
@@ -53,7 +55,7 @@ function incidentIcon(inc: IncidentRecord, decision: DecisionRecord | undefined,
     className: '',
     iconSize: [18, 18],
     iconAnchor: [9, 9],
-    html: `<div title="${escapeHtml(inc.incident_id)}" style="width:18px;height:18px;border-radius:9999px;background:${color};border:2px solid #0b0f19;${ring}${pulse}"></div>`,
+    html: `<div class="jev-map-incident" title="${escapeHtml(inc.incident_id)}" style="width:18px;height:18px;border-radius:9999px;background:${color};border:2px solid #080f1c;${ring}${pulse}"></div>`,
   });
 }
 
@@ -68,10 +70,9 @@ function unitIcon(res: Resource): L.DivIcon {
   });
 }
 
-interface FlightLine {
-  key: string;
-  positions: [number, number][];
-}
+const toRoad = ([lat, lon]: [number, number]): Pt => ({ x: (lon - 71.578) * 95, z: (34.008 - lat) * 95 });
+const toMap = ({ x, z }: Pt): [number, number] => [34.008 - z / 95, 71.578 + x / 95];
+const roadPositions = PESHAWAR_ROADS.map(({ pts }) => pts.map(([x, z]) => toMap({ x, z })));
 
 function markerPos(
   zone: Zone,
@@ -84,7 +85,7 @@ function markerPos(
   return jitteredPosition(zone, id, spread);
 }
 
-export const PeshawarMap: React.FC<PeshawarMapProps> = ({
+export const PeshawarMap: FC<PeshawarMapProps> = ({
   incidents,
   decisions,
   resources,
@@ -92,62 +93,27 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
   onSelectIncident,
   newIncidentIds,
 }) => {
-  const prevAssignRef = React.useRef<Map<string, string>>(new Map());
-  const [flights, setFlights] = React.useState<FlightLine[]>([]);
-  const flightTimersRef = React.useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
-
-  useEffect(() => {
-    const timers = flightTimersRef.current;
-    const raf = requestAnimationFrame(() => {
-      const current = new Map<string, string>();
-      for (const d of decisions) {
-        for (const unitId of d.assigned_resource_ids) {
-          current.set(unitId, d.incident_id);
-        }
-      }
-      const prev = prevAssignRef.current;
-      if (prev.size > 0) {
-        const newFlights: FlightLine[] = [];
-        for (const [unitId, incId] of current) {
-          if (prev.get(unitId) === incId) continue;
-          const unit = resources.find((r) => r.resource_id === unitId);
-          const inc = incidents.find((i) => i.incident_id === incId);
-          if (!unit || !inc || unit.zone === inc.zone) continue;
-          newFlights.push({
-            key: `${unitId}-${incId}-${Date.now()}`,
-            positions: [
-              markerPos(unit.zone, unitId, unit.lat, unit.lon, 0.006),
-              markerPos(inc.zone, incId, inc.lat, inc.lon),
-            ],
-          });
-        }
-        if (newFlights.length > 0) {
-          setFlights((f) => [...f.slice(-3), ...newFlights]);
-          for (const nf of newFlights) {
-            const t = setTimeout(() => {
-              timers.delete(nf.key);
-              setFlights((cur) => cur.filter((x) => x.key !== nf.key));
-            }, 1600);
-            timers.set(nf.key, t);
-          }
-        }
-      }
-      prevAssignRef.current = current;
+  const decisionByIncident = useMemo(() => latestDecisionByIncident(decisions), [decisions]);
+  const routes = useMemo(() => {
+    const graph = buildGraph();
+    return resources.flatMap((unit) => {
+      if (!unit.assigned_incident_id) return [];
+      const incident = incidents.find(({ incident_id }) => incident_id === unit.assigned_incident_id);
+      const decision = decisionByIncident.get(unit.assigned_incident_id);
+      if (!incident || !decision?.assigned_resource_ids.includes(unit.resource_id)
+          || ['HOLD_FOR_HUMAN', 'REJECTED_INPUT', 'CONTENTION_ESCALATION'].includes(decision.state)) return [];
+      const from = nearest(graph, toRoad(markerPos(unit.zone, unit.resource_id, unit.lat, unit.lon, 0.006)));
+      const to = nearest(graph, toRoad(markerPos(incident.zone, incident.incident_id, incident.lat, incident.lon)));
+      const path = routeOnGraph(graph, from, to);
+      return path && path.length > 1 ? [{ id: unit.resource_id, points: path.map(toMap) }] : [];
     });
-    return () => {
-      cancelAnimationFrame(raf);
-      for (const t of timers.values()) clearTimeout(t);
-      timers.clear();
-    };
-  }, [decisions, resources, incidents]);
+  }, [decisionByIncident, incidents, resources]);
 
   const incidentByZone = useMemo(() => {
     const m = new Map<Zone, number>();
     for (const inc of incidents) m.set(inc.zone, (m.get(inc.zone) ?? 0) + 1);
     return m;
   }, [incidents]);
-
-  const decisionByIncident = useMemo(() => latestDecisionByIncident(decisions), [decisions]);
 
   const zoneFill = (zoneId: Zone): { color: string; fillColor: string; weight: number; fillOpacity: number } => {
     const count = incidentByZone.get(zoneId) ?? 0;
@@ -162,14 +128,14 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
       minZoom={11}
       maxZoom={16}
       className="h-full w-full rounded-lg z-0"
-      style={{ background: '#0b0f19' }}
+      style={{ background: 'var(--app-bg)' }}
       attributionControl
       zoomControl
     >
-      <TileLayer
-        url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+      <Polyline
+        positions={roadPositions}
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-        maxZoom={19}
+        pathOptions={{ color: '#436887', interactive: false, opacity: .8, weight: 1 }}
       />
       {ZONE_GEO.map((z) => (
         <Polygon key={z.id} positions={z.polygon} pathOptions={zoneFill(z.id)} />
@@ -187,11 +153,11 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
           })}
         />
       ))}
-      {flights.map((f) => (
+      {routes.map((route) => (
         <Polyline
-          key={f.key}
-          positions={f.positions}
-          pathOptions={{ color: '#22d3ee', weight: 2, dashArray: '6 8', opacity: 0.9 }}
+          key={route.id}
+          positions={route.points}
+          pathOptions={{ color: '#69ece0', weight: 3, interactive: false, opacity: 0.9 }}
         />
       ))}
       {resources.map((r) => (

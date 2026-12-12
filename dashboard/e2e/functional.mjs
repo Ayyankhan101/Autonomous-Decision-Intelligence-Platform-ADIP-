@@ -71,9 +71,11 @@ await page.goto(BASE + '/', { waitUntil: 'networkidle' });
 await page.getByRole('link', { name: /Launch Command Center/i }).first().waitFor({ timeout: 15000 });
 check('landing page loads with Command Center launch link', true);
 await page.getByRole('link', { name: /Launch Command Center/i }).first().click();
+await page.getByRole('button', { name: 'Advanced tools' }).click();
+await page.getByRole('link', { name: 'API decision flow' }).click();
 await page.getByRole('button', { name: 'Decision Flow' }).waitFor({ timeout: 15000 });
-check('Decision Flow loads from the landing page', true);
-check('Presenter mode is selected by default', (await page.getByTestId('mode-presenter').getAttribute('aria-pressed')) === 'true');
+check('API Decision Flow loads from Command Center tools', true);
+check('Presenter mode is selected on the API Decision Flow route', (await page.getByTestId('mode-presenter').getAttribute('aria-pressed')) === 'true');
 check('Presenter is explicitly read-only', (await page.locator('.flow-brand').innerText()).toLowerCase().includes('read only'));
 check('incident provenance separates simulation from external feed mode', (await page.getByTestId('flow-data-mode').innerText()).includes('SIMULATION'));
 await page.getByTestId('mode-operations').click();
@@ -86,7 +88,7 @@ check('Operations mode survives a page reload', (await page.getByTestId('mode-op
 check('Operations sidebar hides Presenter destination while operating', (await page.locator('.app-sidebar [aria-label="Decision Flow"]').count()) === 0);
 await page.getByTestId('mode-presenter').click();
 await page.locator('[data-active-tab="flow"]').waitFor();
-check('Presenter mode returns to the evidence walkthrough and clears its URL marker', new URL(page.url()).searchParams.has('mode') === false);
+check('Presenter mode returns to the evidence walkthrough and keeps its URL marker', new URL(page.url()).searchParams.get('mode') === 'presenter');
 await page.getByTestId('flow-stage-panel').getByRole('heading', { name: 'Detected' }).waitFor();
 check('Decision Flow starts at the detected stage', true);
 await page.getByRole('button', { name: 'Next stage' }).click();
@@ -99,9 +101,9 @@ await page.waitForFunction(() => {
 });
 await page.screenshot({ path: `${OUT}/01-decision-flow.png` });
 check('no UNREACHABLE banner on load', (await page.getByText(/UNREACHABLE/i).count()) === 0);
-const deepLinkResponse = await page.goto(`${BASE}/dashboard`, { waitUntil: 'networkidle' });
+const deepLinkResponse = await page.goto(`${BASE}/dashboard?mode=presenter`, { waitUntil: 'networkidle' });
 await page.getByRole('button', { name: 'Decision Flow' }).waitFor({ timeout: 15000 });
-check('production /dashboard deep link serves Decision Flow', deepLinkResponse?.ok() === true);
+check('production presenter deep link serves Decision Flow', deepLinkResponse?.ok() === true);
 
 // --- City Ops
 await page.getByTestId('mode-operations').click();

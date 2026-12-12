@@ -51,6 +51,10 @@ const OpsView = lazy(() =>
   })),
 );
 
+const CivicWorkspace = lazy(() =>
+  import('./civic/CivicWorkspace').then((module) => ({ default: module.CivicWorkspace })),
+);
+
 function DashboardApp() {
   const {
     state,
@@ -72,15 +76,18 @@ function DashboardApp() {
     refresh,
   } = useDashboardData(1500);
 
-  const [activeTab, setActiveTab] = useState<DashboardTab>(() =>
-    new URLSearchParams(window.location.search).get('mode') === 'operations' ? 'command' : 'flow',
-  );
+  const [activeTab, setActiveTab] = useState<DashboardTab>(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('mode') !== 'operations') return 'flow';
+    return params.get('tab') === 'audit' ? 'audit' : 'command';
+  });
   const mode: DashboardMode = activeTab === 'flow' ? 'presenter' : 'operations';
   const handleModeChange = (nextMode: DashboardMode) => {
     setActiveTab((currentTab) => nextMode === 'presenter' ? 'flow' : currentTab === 'flow' ? 'command' : currentTab);
     const url = new URL(window.location.href);
     if (nextMode === 'operations') url.searchParams.set('mode', 'operations');
-    else url.searchParams.delete('mode');
+    else url.searchParams.set('mode', 'presenter');
+    url.searchParams.delete('tab');
     window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
   };
   const [sidebarPinned, setSidebarPinned] = useState(false);
@@ -449,10 +456,15 @@ function DashboardApp() {
   );
 }
 
-/** Keep the existing dashboard mounted for all established application paths. */
 export function App() {
   if (window.location.pathname === '/') return <LandingPage />;
-  if (window.location.pathname === '/dashboard' && new URLSearchParams(window.location.search).has('mockups')) return <FlowDesignMockups />;
+  if (window.location.pathname.replace(/\/$/, '') === '/dashboard') {
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('mockups')) return <FlowDesignMockups />;
+    if (params.get('mode') !== 'operations' && params.get('mode') !== 'presenter') {
+      return <Suspense fallback={<p className="civic-loading" role="status">Loading Command Center…</p>}><CivicWorkspace /></Suspense>;
+    }
+  }
   return <DashboardApp />;
 }
 

@@ -216,6 +216,16 @@ def test_inv5_two_signals_allow_critical():
     assert record.priority == Priority.CRITICAL
 
 
+@pytest.mark.parametrize(("traffic_delta", "expected"), [(0.59, Priority.HIGH), (0.60, Priority.CRITICAL)])
+def test_critical_traffic_signal_includes_exact_boundary(traffic_delta, expected):
+    result = decide(_ctx(
+        severity=FixedSeverity("CRITICAL", 0.95),
+        traffic=FixedTraffic(traffic_delta, 0.9),
+        anomaly=_ok_anomaly(),
+    ))
+    assert result.priority == expected
+
+
 def test_equity_cannot_mint_critical_without_two_signals():
     """EQUITY lifts underserved zones one step, but Invariant 5 still binds."""
     ctx = _ctx(

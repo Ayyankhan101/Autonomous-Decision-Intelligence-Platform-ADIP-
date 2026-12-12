@@ -4,8 +4,7 @@ import { buildGraph, finalize, pointAlong, routeAlongRoads } from './opsRouter';
 import type { Graph, Pt } from './opsRouter';
 
 /** Two well-separated endpoints on the LARGEST connected component of the
- * real OSM graph (the asset has small disconnected way-slivers; scene code
- * beelines those per D.4 — tests route within the main city network). */
+ * real OSM graph. */
 function routeFixtures(): [Pt, Pt] {
   const g: Graph = buildGraph();
   const comp = new Array<number>(g.nodes.length).fill(-1);

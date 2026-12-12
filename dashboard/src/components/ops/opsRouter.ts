@@ -1,7 +1,7 @@
 /**
  * Street routing for unit animation (D.4): merged junction snap, binary-heap
  * Dijkstra over a bidirectional weighted graph, cached results keyed on
- * 2-dp endpoints. Returns null on disconnected pairs (caller beelines).
+ * 2-dp endpoints. Returns null on disconnected pairs.
  */
 import { PESHAWAR_ROADS } from '../../data/peshawarRoads';
 
@@ -119,7 +119,7 @@ class Heap {
 }
 
 /** nearest node index to pt */
-function nearest(g: Graph, p: Pt): number {
+export function nearest(g: Graph, p: Pt): number {
   let best = -1;
   let bd = Infinity;
   for (let i = 0; i < g.nodes.length; i++) {
@@ -129,11 +129,8 @@ function nearest(g: Graph, p: Pt): number {
   return best;
 }
 
-function route(g: Graph, from: Pt, to: Pt): Pt[] | null {
-  const s = nearest(g, from);
-  const e = nearest(g, to);
-  if (s < 0 || e < 0) return null;
-  if (s === e) return [{ x: from.x, z: from.z }, { x: to.x, z: to.z }];
+export function routeOnGraph(g: Graph, s: number, e: number): Pt[] | null {
+  if (!g.nodes[s] || !g.nodes[e]) return null;
   const dist = new Array<number>(g.nodes.length).fill(Infinity);
   const prev = new Array<number>(g.nodes.length).fill(-1);
   dist[s] = 0;
@@ -158,7 +155,15 @@ function route(g: Graph, from: Pt, to: Pt): Pt[] | null {
     const n = g.nodes[cur];
     path.push({ x: n.x, z: n.z });
   }
-  path.reverse();
+  return path.reverse();
+}
+
+function route(g: Graph, from: Pt, to: Pt): Pt[] | null {
+  const s = nearest(g, from);
+  const e = nearest(g, to);
+  if (s === e && s >= 0) return [{ x: from.x, z: from.z }, { x: to.x, z: to.z }];
+  const path = routeOnGraph(g, s, e);
+  if (!path) return null;
   // walk precise endpoints
   path[0] = { x: from.x, z: from.z };
   path[path.length - 1] = { x: to.x, z: to.z };
