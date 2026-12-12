@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from typing import Literal
 from .service import Workbench
+from evidence_workbench.geography import RECORDING, prepare_recording
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -26,6 +27,18 @@ class Approval(BaseModel):
     confirmed: bool
 
 
+class Scenario(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    incident_type: Literal['accident','fire','flood','traffic_spike']
+    zone: Literal['north','south','east','west','central']
+    severity: Literal['minor','moderate','severe']
+    multi_report: bool = False
+
+class Sandbox(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    scenario: Literal['remove_one_ambulance','second_emergency']
+
+
 def make_app(mode='mock', port=8212, output=OUTPUT, builder=None):
     token = secrets.token_urlsafe(32)
     if builder is None:
@@ -33,12 +46,15 @@ def make_app(mode='mock', port=8212, output=OUTPUT, builder=None):
             from fastapi.testclient import TestClient
             from jevcity.api.app import build_engine, create_app
             from jevcity.schemas import FeedMode, LayaMode
-            from run_demo import collect
-            from diagnostics import analyze
+            from evidence_workbench.run_demo import collect
+            from evidence_workbench.diagnostics import analyze
             engine = build_engine(mode=LayaMode(mode),audit_path=':memory:',feed_mode=FeedMode.MOCK)
             headers = {'Authorization':'Bearer '+os.environ['ADIP_API_TOKEN']} if os.environ.get('ADIP_API_TOKEN') else {}
             with TestClient(create_app(engine),headers=headers) as client:
-                report=collect(client,engine,ROOT,mode);report['diagnostics']=analyze(report)
+                manifest = prepare_recording(ROOT)
+                report=collect(client,engine,ROOT,mode,recording=RECORDING)
+                report['geography']=manifest
+                report['diagnostics']=analyze(report)
                 yield Workbench(client,engine,report,output)
     @asynccontextmanager
     async def lifespan(app):
@@ -46,7 +62,7 @@ def make_app(mode='mock', port=8212, output=OUTPUT, builder=None):
         with contextmanager(builder)() as service:
             app.state.service=service
             yield
-    app=FastAPI(title='ADIP 4 Workbench',docs_url=None,redoc_url=None,openapi_url=None,lifespan=lifespan)
+    app=FastAPI(title='ADIP 5 Command',docs_url=None,redoc_url=None,openapi_url=None,lifespan=lifespan)
     @app.middleware('http')
     async def local(request:Request, call_next):
         # No CORS; restrict Host to avoid DNS rebinding and require per-session token for writes.
@@ -77,19 +93,25 @@ def make_app(mode='mock', port=8212, output=OUTPUT, builder=None):
     def preview(did:str): return app.state.service.preview(did)
     @app.post('/approve')
     def approve(body:Approval): return app.state.service.assign(body.decision_id,body.operator,body.reason,body.context,body.confirmed)
+    @app.post('/scenario')
+    def scenario(body: Scenario):
+        return app.state.service.inject(body.model_dump())
+    @app.post('/sandbox')
+    def sandbox(body: Sandbox):
+        return app.state.service.sandbox(body.scenario)
     @app.get('/research')
     def research():
-        return {n:json.loads((output/n).read_text()) if (output/n).is_file() else None for n in ('benchmark-v3.json','benchmark-v4.json','stress-v4.json','review-benchmark.json')}
+        return {n:json.loads((output/n).read_text()) if (output/n).is_file() else None for n in ('benchmark-v3.json','benchmark-v4.json','stress-v4.json','stress-v5-mock.json','stress-v5-live.json','review-benchmark.json')}
     return app
 
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--mode',choices=['mock','live'],default='mock');p.add_argument('--port',type=int,default=8212);a=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--mode',choices=['mock','live'],default='mock');p.add_argument('--port',type=int,default=8213);a=p.parse_args()
     if a.mode=='live' and (sys.platform!='darwin' or os.uname().machine!='arm64'):p.error('Live mode requires Apple Silicon')
     os.environ.update(JEVCITY_AUDIT_PATH=':memory:',JEVCITY_FEED_MODE='mock',JEVCITY_RATE_LIMIT='0')
     sys.path.insert(0,str(ROOT));sys.path.insert(0,str(HERE.parent))
     import uvicorn
-    print(f'ADIP 4 | {a.mode.upper()} inference | isolated simulation | http://127.0.0.1:{a.port}',flush=True)
+    print(f'ADIP 5 | {a.mode.upper()} inference | isolated simulation | http://127.0.0.1:{a.port}',flush=True)
     uvicorn.run(make_app(a.mode,a.port),host='127.0.0.1',port=a.port)
 
 if __name__=='__main__':main()

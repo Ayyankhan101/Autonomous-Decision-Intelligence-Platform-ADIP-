@@ -21,7 +21,7 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def collect(client, engine, root, mode):
+def collect(client, engine, root, mode, *, recording=RECORDING):
     checks = []
     actions = []
 
@@ -42,9 +42,9 @@ def collect(client, engine, root, mode):
                         'output': data})
         return response.status_code, data
 
-    recording_path = root / 'datasets/jevcity' / RECORDING
+    recording_path = root / 'datasets/jevcity' / recording
     reports = [json.loads(line) for line in recording_path.read_text().splitlines() if line.strip()]
-    rc, replay = call('POST', '/api/simulation/start', {'session_seed': 42, 'scenario_seed': 7, 'recording': RECORDING, 'speed': 5.0})
+    rc, replay = call('POST', '/api/simulation/start', {'session_seed': 42, 'scenario_seed': 7, 'recording': recording, 'speed': 5.0})
     check('Historical replay processed', rc == 200 and replay.get('ok') is True and bool(replay.get('decision_ids')), f'{len(reports)} input reports; {len(replay.get("decision_ids", []))} decision IDs returned')
     cases = [
         {'incident_type': 'accident', 'zone': 'east', 'severity': 'severe', 'source_id': 'proof-road-01', 'multi_report': True},
@@ -79,6 +79,9 @@ def collect(client, engine, root, mode):
     check(f'{mode.upper()} Laya response recorded', bool(valid) and len(successful_model) == len(valid), f'{len(successful_model)}/{len(valid)} non-rejected decisions have successful Laya responses; this is not an accuracy metric')
     # Include actual injected raw event records, including deliberately invalid rows.
     raw_events = json.loads(json.dumps(engine.simulation.raw_events, default=str))
+    event_ids = [r.get('event_id') for r in raw_events]
+    if recording != RECORDING:
+        check('Unique replay and injection event IDs', None not in event_ids and len(event_ids) == len(set(event_ids)), f'{len(event_ids)} raw reports')
     evpath = root / 'evals/results/calibration-jevcity-20261208.json'
     mlpath = root / 'datasets/jevcity/ml/dataset.jsonl'
     evaluation = None
@@ -108,7 +111,7 @@ def main():
     parser.add_argument('--review', action='store_true', help='Interactively review a held incident and assign resources in the isolated simulation')
     args = parser.parse_args()
     root = args.repo.resolve()
-    if not (root / 'jevcity/api/app.py').is_file() or not (root / 'datasets/jevcity' / RECORDING).is_file():
+    if not (root / 'jevcity/api/app.py').is_file() or not (root / 'datasets/jevcity' / recording).is_file():
         parser.error('Run from your ADIP project folder or specify --repo /path/to/ADIP')
     if args.mode == 'live' and (sys.platform != 'darwin' or os.uname().machine != 'arm64'):
         parser.error('The live MLX checkpoint requires an Apple Silicon Mac')

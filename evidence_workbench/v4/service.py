@@ -41,9 +41,11 @@ class Workbench:
         self.client, self.engine, self.report, self.output = client, engine, report, Path(output)
         self.lock = threading.RLock()
         self.reviews = []
+        self.experiments = []
+        self.blocked = False
         self.initial = copy.deepcopy(report['snapshot'])
         self.snapshot = self.initial
-        self.path = self.output / ('v4-session-' + datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ') + '.json')
+        self.path = self.output / ('v5-session-' + datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ') + '.json')
         self.save()
 
     def save(self):
@@ -53,8 +55,8 @@ class Workbench:
         temp.replace(self.path)
 
     def evidence(self):
-        return {'schema':'adip.workbench.v4','initial_proof':self.report,'snapshot':self.snapshot,
-                'reviews':self.reviews,'scope':'isolated simulated resources; no live dispatch or GPS'}
+        return {'schema':'adip.workbench.v5','initial_proof':self.report,'snapshot':self.snapshot,
+                'reviews':self.reviews,'experiments':self.experiments,'blocked':self.blocked,'scope':'isolated simulated resources; no live dispatch or GPS'}
 
     def current(self):
         return read(self.client, '/api/dashboard?audit_limit=1000')
@@ -66,12 +68,12 @@ class Workbench:
             impact = read(self.client, '/api/overrides/impact', {'decision_id':did,'override_type':'ASSIGN_RESOURCES'})
             if impact.get('tier') != 'HIGH' or not impact.get('requires_ack') or not impact.get('requires_context_code'):
                 raise HTTPException(409, 'Assignment risk patch not active; review disabled')
-            return {'decision':d,'incident':i,'impact':impact,'raw_reports':[r for r in self.report['raw_events'] if r.get('incident_id') == i['incident_id']]}
+            return {'decision':d,'incident':i,'impact':impact,'raw_reports':[r for r in self.raw_events() if r.get('incident_id') == i['incident_id']]}
 
     def assign(self, did, operator, reason, context, confirmed):
         if not confirmed or not operator.strip() or not reason.strip():
             raise HTTPException(422, 'Explicit confirmation, operator and reason required')
-        if not all(c['passed'] for c in self.report['checks']):
+        if self.blocked or not all(c['passed'] for c in self.report['checks']):
             raise HTTPException(409, 'Initial proof failed; assignment disabled')
         with self.lock:
             preview = self.preview(did)
@@ -98,5 +100,63 @@ class Workbench:
                 'No duplicated unit assignments':len([r for x in after['incidents']['incidents'] for r in x['assigned_resource_ids']])==len({r for x in after['incidents']['incidents'] for r in x['assigned_resource_ids']})
             }
             record={'preview':preview,'result':result,'checks':checks,'before_decisions':before['state']['decision_count'],'after_decisions':after['state']['decision_count'],'audit_verification':verification}
-            self.reviews.append(record); self.save()
+            self.reviews.append(record)
+            self.blocked = not all(checks.values())
+            self.save()
+            return record
+
+
+    def raw_events(self):
+        if self.engine is None:
+            return self.report['raw_events']
+        return json.loads(json.dumps(self.engine.simulation.raw_events, default=str))
+
+    def _ready(self):
+        if self.blocked or not all(c['passed'] for c in self.report['checks']):
+            raise HTTPException(409, 'Verification failed; restart and inspect evidence')
+        if not read(self.client, '/api/audit/verify').get('ok') or self.current()['state'].get('audit_write_failed'):
+            raise HTTPException(409, 'Audit unhealthy')
+
+    def inject(self, body):
+        """New browser inputs use the same validated engine API as replay."""
+        with self.lock:
+            self._ready()
+            before = self.current()
+            if before['state']['incident_count'] >= 200:
+                raise HTTPException(409, 'Session limit reached; export and restart')
+            payload = dict(body, source_id=f'operator-sim-{before["state"]["incident_count"]+1}')
+            result = read(self.client, '/api/simulation/incident', payload)
+            after = self.current()
+            self.snapshot = after
+            ids = set(result.get('decision_ids', []))
+            entries = {a.get('decision_id') for a in after['audit']['entries'] if a.get('action') == 'DECISION_EMITTED'}
+            events = self.raw_events()
+            event_ids = [e.get('event_id') for e in events]
+            checks = {'New incident recorded': after['state']['incident_count'] == before['state']['incident_count'] + 1,
+                      'New decision audited': bool(ids) and ids <= entries,
+                      'Event identities unique': None not in event_ids and len(event_ids) == len(set(event_ids)),
+                      'Audit intact': read(self.client, '/api/audit/verify').get('ok') is True and not after['state'].get('audit_write_failed')}
+            record = {'kind':'incident','input':payload,'result':result,'checks':checks,
+                      'raw_reports':[e for e in events if e.get('incident_id') == result.get('incident_id')]}
+            self.experiments.append(record)
+            self.blocked = not all(checks.values())
+            self.save()
+            return record
+
+    def sandbox(self, scenario):
+        with self.lock:
+            self._ready()
+            before = self.current()
+            raw_before = self.raw_events()
+            result = read(self.client, '/api/what-if/run', {'scenario':scenario})
+            after = self.current()
+            self.snapshot = after
+            checks = {'Dashboard unchanged':before == after,
+                      'Raw inputs unchanged':raw_before == self.raw_events(),
+                      'Dry run only':result.get('dry_run') is True and result.get('audit_written') is False and result.get('live_state_mutated') is False,
+                      'Audit intact':read(self.client, '/api/audit/verify').get('ok') is True and not after['state'].get('audit_write_failed')}
+            record = {'kind':'sandbox','input':scenario,'result':result,'checks':checks}
+            self.experiments.append(record)
+            self.blocked = not all(checks.values())
+            self.save()
             return record

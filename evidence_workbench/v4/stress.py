@@ -12,16 +12,17 @@ from .service import read, latest
 
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--count',type=int,default=200);p.add_argument('--seed',type=int,default=42);a=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--count',type=int,default=200);p.add_argument('--seed',type=int,default=42);p.add_argument('--mode',choices=['mock','live'],default='mock');a=p.parse_args()
     if not 1<=a.count<=500:p.error('count must be 1–500')
+    if a.mode=='live' and (sys.platform!='darwin' or os.uname().machine!='arm64'):p.error('Live mode requires Apple Silicon')
     os.environ.update(JEVCITY_AUDIT_PATH=':memory:',JEVCITY_FEED_MODE='mock',JEVCITY_RATE_LIMIT='0');sys.path.insert(0,str(ROOT))
     from fastapi.testclient import TestClient
     from jevcity.api.app import build_engine,create_app
     from jevcity.schemas import FeedMode,LayaMode
-    rng=random.Random(a.seed);states=Counter();errors=[];times=[];processed=0;audited=0
+    rng=random.Random(a.seed);states=Counter();errors=[];times=[];processed=0;audited=0;model_status=Counter();model_latency=[]
     headers={'Authorization':'Bearer '+os.environ['ADIP_API_TOKEN']} if os.environ.get('ADIP_API_TOKEN') else {}
     for offset in range(0,a.count,50):
-        engine=build_engine(mode=LayaMode.MOCK,audit_path=':memory:',feed_mode=FeedMode.MOCK)
+        engine=build_engine(mode=LayaMode(a.mode),audit_path=':memory:',feed_mode=FeedMode.MOCK)
         with TestClient(create_app(engine),headers=headers) as c:
             read(c,'/api/simulation/start',{'session_seed':a.seed+offset,'scenario_seed':7})
             for n in range(offset,min(a.count,offset+50)):
@@ -33,6 +34,9 @@ def main():
                     if not ids:errors.append(f'{n}: no decision')
                     for did in ids:
                         d=read(c,'/api/decisions/'+did);states[d['state']]+=1
+                        if not bad:
+                            laya=d.get('laya') or {};model_status[laya.get('status','missing')]+=1
+                            if laya.get('latency_ms') is not None:model_latency.append(laya['latency_ms'])
                         if bad and (d['state']!='REJECTED_INPUT' or d.get('laya') or d.get('assigned_resource_ids')):errors.append(f'{n}: invalid input not isolated')
                 except Exception as e:errors.append(f'{n}: {e}')
                 times.append(round((time.perf_counter()-t)*1000,2))
@@ -45,6 +49,6 @@ def main():
                 if before!=after or not what['dry_run'] or what['audit_written'] or what['live_state_mutated']:errors.append(f'batch {offset}: sandbox mutated state')
             except Exception as e:errors.append(f'batch {offset}: sandbox {e}')
     from statistics import median
-    report={'schema':'adip.stress.v4','mode':'mock','source_kind':'seeded_simulator','seed':a.seed,'requested':a.count,'processed':processed,'decision_states':dict(states),'audit_entries':audited,'median_action_ms':median(times),'max_action_ms':max(times),'errors':errors,'passed':processed==a.count and not errors,'limits':'Mock inference. No accuracy labels, real emergency outcomes or live-model stress claim.'}
-    OUTPUT.mkdir(parents=True,exist_ok=True);(OUTPUT/'stress-v4.json').write_text(json.dumps(report,indent=2));print(json.dumps(report,indent=2));return int(not report['passed'])
+    report={'schema':'adip.stress.v5','mode':a.mode,'source_kind':'seeded_simulator','seed':a.seed,'requested':a.count,'processed':processed,'decision_states':dict(states),'audit_entries':audited,'median_action_ms':median(times),'max_action_ms':max(times),'laya_status_counts':dict(model_status),'median_laya_ms':median(model_latency) if model_latency else None,'errors':errors,'passed':processed==a.count and not errors,'limits':'Seeded simulator. Real inference only in live mode. No independent accuracy labels or real emergency outcomes; safety pass is not an inference success gate.'}
+    OUTPUT.mkdir(parents=True,exist_ok=True);(OUTPUT/f'stress-v5-{a.mode}.json').write_text(json.dumps(report,indent=2));print(json.dumps(report,indent=2));return int(not report['passed'])
 if __name__=='__main__':raise SystemExit(main())
