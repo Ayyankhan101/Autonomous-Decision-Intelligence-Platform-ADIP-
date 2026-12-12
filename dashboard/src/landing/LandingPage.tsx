@@ -125,7 +125,7 @@ export function LandingPage() {
             <div className="preview-body"><div className="preview-sidebar"><i className="selected" /><i /><i /><i /></div><div className="preview-content">
               <div className="preview-title"><span>City Operations Overview</span><small>INTERFACE PREVIEW</small></div>
               <div className="preview-metrics"><span>Incidents</span><span>Decisions</span><span>Fleet</span><span>Safety</span></div>
-              <div className="preview-panels"><div className="preview-map"><CityNetworkVisual /><span className="preview-label">Live City Monitoring</span></div><div className="preview-list"><span>Active Incidents</span><i /><i /><i /><i /></div></div>
+              <div className="preview-panels"><div className="preview-map"><CityNetworkVisual /><span className="preview-label">Incident map preview</span></div><div className="preview-list"><span>Active Incidents</span><i /><i /><i /><i /></div></div>
               <div className="preview-lower"><span>Emergency Fleet Availability</span><span>AI Decision Activity</span></div>
             </div></div>
             <div className="preview-stamp">Illustrative interface · no operational data shown</div>

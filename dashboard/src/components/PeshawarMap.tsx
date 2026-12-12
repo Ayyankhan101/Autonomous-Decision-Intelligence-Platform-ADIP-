@@ -24,10 +24,10 @@ interface PeshawarMapProps {
 }
 
 const UNIT_COLORS: Record<string, string> = {
-  available: '#34d399',
-  assigned: '#22d3ee',
-  busy: '#fbbf24',
-  offline: '#64748b',
+  available: '#78b9ff',
+  assigned: '#69ece0',
+  busy: '#f6c781',
+  offline: '#9db3c8',
 };
 
 const UNIT_SHAPES: Record<ResourceType, string> = {
@@ -45,7 +45,7 @@ function escapeHtml(s: string): string {
 function incidentIcon(inc: IncidentRecord, decision: DecisionRecord | undefined, isNew: boolean, selected: boolean): L.DivIcon {
   const color = incidentColor(decision?.priority, decision?.state);
   const ring = selected
-    ? 'box-shadow:0 0 0 3px rgba(99,102,241,.8), 0 0 12px rgba(99,102,241,.5);'
+    ? 'box-shadow:0 0 0 3px rgba(120,185,255,.8), 0 0 12px rgba(120,185,255,.5);'
     : isNew
       ? 'box-shadow:0 0 0 2px rgba(34,211,238,.9), 0 0 14px rgba(34,211,238,.6);'
       : 'box-shadow:0 0 8px ' + color + '66;';
@@ -54,7 +54,7 @@ function incidentIcon(inc: IncidentRecord, decision: DecisionRecord | undefined,
     className: '',
     iconSize: [18, 18],
     iconAnchor: [9, 9],
-    html: `<div title="${escapeHtml(inc.incident_id)}" style="width:18px;height:18px;border-radius:9999px;background:${color};border:2px solid #0b0f19;${ring}${pulse}"></div>`,
+    html: `<div class="jev-map-incident" title="${escapeHtml(inc.incident_id)}" style="width:18px;height:18px;border-radius:9999px;background:${color};border:2px solid #080f1c;${ring}${pulse}"></div>`,
   });
 }
 
@@ -98,6 +98,7 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
   onSelectIncident,
   newIncidentIds,
 }) => {
+  const decisionByIncident = useMemo(() => latestDecisionByIncident(decisions), [decisions]);
   const selected = incidents.find(i => i.incident_id === selectedIncidentId && i.lifecycle !== 'resolved');
   const assigned = selected ? resources.filter(r =>
     selected.assigned_resource_ids.includes(r.resource_id) &&
@@ -145,8 +146,6 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
     return m;
   }, [incidents]);
 
-  const decisionByIncident = useMemo(() => latestDecisionByIncident(decisions), [decisions]);
-
   const zoneFill = (zoneId: Zone): { color: string; fillColor: string; weight: number; fillOpacity: number } => {
     const count = incidentByZone.get(zoneId) ?? 0;
     const fillColor = count >= 3 ? '#7f1d1d' : count === 2 ? '#78350f' : count === 1 ? '#164e63' : '#1e293b';
@@ -161,7 +160,7 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
       minZoom={11}
       maxZoom={16}
       className="h-full w-full rounded-lg z-0"
-      style={{ background: '#0b0f19' }}
+      style={{ background: 'var(--app-bg)' }}
       attributionControl
       zoomControl
     >

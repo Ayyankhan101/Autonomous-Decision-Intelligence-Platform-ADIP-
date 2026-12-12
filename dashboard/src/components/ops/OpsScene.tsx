@@ -27,7 +27,7 @@ import {
   zoneCentroidXZ,
   type OpsSnapshot,
 } from './opsData';
-import { routeAlongRoads, finalize, pointAlong, type Finalized } from './opsRouter';
+import { buildGraph, nearest, routeOnGraph, finalize, pointAlong, type Finalized } from './opsRouter';
 import { currentDecisions } from '../../lib/decisions';
 import { approachZoom, useReducedMotion } from './opsSceneUtil';
 
@@ -1136,21 +1136,19 @@ function UnitVehicle({
 
   const origin = entityPos(res.lat, res.lon, res.zone, res.resource_id);
   const incidentId = res.assigned_incident_id ?? null;
+  const decision = incidentId ? latestDecisionFor(incidentId) : null;
+  const blocked = decision === 'HOLD_FOR_HUMAN' || decision === 'REJECTED_INPUT' || decision === 'CONTENTION_ESCALATION';
 
   // street route is pure per (assignment, origin) — compute during render;
   // useFrame resets travel state purely from route identity (no render refs)
   const route = useMemo<Finalized | null>(() => {
-    if (!incidentId) return null;
+    if (!incidentId || blocked) return null;
     const [ix, iz] = lookupIncidentPos(incidentId);
     if (ix == null) return null;
-    // disconnected graph pair ⇒ beeline (spec D.4)
-    return finalize(
-      routeAlongRoads({ x: origin.x, z: origin.z }, { x: ix, z: iz }) ?? [
-        { x: origin.x, z: origin.z },
-        { x: ix, z: iz },
-      ],
-    );
-  }, [incidentId, origin.x, origin.z]);
+    const roads = buildGraph();
+    const path = routeOnGraph(roads, nearest(roads, { x: origin.x, z: origin.z }), nearest(roads, { x: ix, z: iz }));
+    return path ? finalize(path.length === 1 ? [...path, path[0]] : path) : null;
+  }, [incidentId, origin.x, origin.z, blocked]);
 
   useFrame((state, dt) => {
     if (!group.current) return;
@@ -1160,8 +1158,10 @@ function UnitVehicle({
       distRef.current = 0;
       arrivedRef.current = !route;
     }
-    if (route && !arrivedRef.current) {
-      distRef.current = Math.min(route.total, distRef.current + Math.min(0.05, dt) * 2.8);
+    if (route) {
+      if (!arrivedRef.current) {
+        distRef.current = reducedMotion ? route.total : Math.min(route.total, distRef.current + Math.min(0.05, dt) * 2.8);
+      }
       const p = pointAlong(route, distRef.current);
       group.current.position.set(p.x, 0.24, p.z);
       group.current.rotation.y = p.heading;

@@ -1,4 +1,10 @@
 # ADIP / JevCity — continuation and verification handoff
+**Active pilot:** The operator target is the React Civic Command Center. Worktree `/tmp/adip-civic-pilot`, branch `pilot/civic-main`, based on current remote `main` at `49740b6`. Integrates the published Civic preview `96c327a` and retains main's provider-backed Operations routing. The separate preview checkout and its unpublished edits are untouched.
+
+**Verification and next action:** Civic replay passed 65 Chromium checks on desktop and mobile, with no API or external network requests. Backend passed 671 tests, dashboard passed 52 tests, and the production build passed. Evidence: `/tmp/adip-civic-evidence`. Next, make an explicit API-backed pilot mode in the Civic shell and port the provenance contract from local commit `e05cd8f`. Keep fixture replay available as a separate mode. The live-feed PR and its failed gates are separate.
+
+**Remote cleanup:** Removed eight archive refs and two merged refs. Verified that `main`, `codex/jevcity-civic`, `frontend`, and `fix/live-feed-verification` remain. Deleted tip references are retained locally for recovery.
+
 **Snapshot:** 14 December 2026. This is an engineering handoff, not a certification. Recheck remote state before acting; do not trust historical test counts as current results.
 
 ## 1. Repository state and merge policy

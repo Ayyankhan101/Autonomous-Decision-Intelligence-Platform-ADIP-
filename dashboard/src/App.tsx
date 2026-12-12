@@ -51,6 +51,10 @@ const OpsView = lazy(() =>
   })),
 );
 
+const CivicWorkspace = lazy(() =>
+  import('./civic/CivicWorkspace').then((module) => ({ default: module.CivicWorkspace })),
+);
+
 const GUIDE_STEPS: { title: string; instruction: string; why: string; tab: DashboardTab; target: string }[] = [
   { title: 'Check the system', instruction: 'Open Operations. Check that Backend says Connected, and look at the feed and AI modes.', why: 'Mock feeds and mock LayA advice are demonstrations; the trained severity model and policy still execute.', tab: 'command', target: '.system-status-section' },
   { title: 'Get an incident', instruction: 'For a rehearsal, use Start Simulation (or Resume Simulation), then Report Test Incident, choose a type and zone, and submit. In live feed mode, inspect an existing report instead.', why: 'A test report is synthetic. A quiet live feed is valid; never invent a live event.', tab: 'command', target: '.controls-context' },
@@ -81,15 +85,18 @@ function DashboardApp() {
     refresh,
   } = useDashboardData(1500);
 
-  const [activeTab, setActiveTab] = useState<DashboardTab>(() =>
-    new URLSearchParams(window.location.search).get('mode') === 'operations' ? 'command' : 'flow',
-  );
+  const [activeTab, setActiveTab] = useState<DashboardTab>(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('mode') !== 'operations') return 'flow';
+    return params.get('tab') === 'audit' ? 'audit' : 'command';
+  });
   const mode: DashboardMode = activeTab === 'flow' ? 'presenter' : 'operations';
   const handleModeChange = (nextMode: DashboardMode) => {
     setActiveTab((currentTab) => nextMode === 'presenter' ? 'flow' : currentTab === 'flow' ? 'command' : currentTab);
     const url = new URL(window.location.href);
     if (nextMode === 'operations') url.searchParams.set('mode', 'operations');
-    else url.searchParams.delete('mode');
+    else url.searchParams.set('mode', 'presenter');
+    url.searchParams.delete('tab');
     window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
   };
   const [guideOpen, setGuideOpen] = useState(true);
@@ -494,10 +501,15 @@ function DashboardApp() {
   );
 }
 
-/** Keep the existing dashboard mounted for all established application paths. */
 export function App() {
   if (window.location.pathname === '/') return <LandingPage />;
-  if (window.location.pathname === '/dashboard' && new URLSearchParams(window.location.search).has('mockups')) return <FlowDesignMockups />;
+  if (window.location.pathname.replace(/\/$/, '') === '/dashboard') {
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('mockups')) return <FlowDesignMockups />;
+    if (params.get('mode') !== 'operations' && params.get('mode') !== 'presenter') {
+      return <Suspense fallback={<p className="civic-loading" role="status">Loading Command Center…</p>}><CivicWorkspace /></Suspense>;
+    }
+  }
   return <DashboardApp />;
 }
 
