@@ -1,0 +1,55 @@
+name: Dependency remediation candidate
+
+on:
+  push:
+    branches: [release/adip-v5-rc1-b5]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Resolve the reported Python advisories
+        run: |
+          uv lock --upgrade-package 'certifi==2026.10.18' --upgrade-package 'filelock==4.3.0' --upgrade-package 'pillow==13.0.0'
+          uv lock --check
+      - name: Resolve the reported dashboard advisories
+        working-directory: dashboard
+        run: |
+          npm install -g pnpm@10
+          node -e 'const fs=require("node:fs"); const p=JSON.parse(fs.readFileSync("package.json","utf8")); p.devDependencies.vite="^8.3.3"; p.pnpm ??= {}; p.pnpm.overrides ??= {}; p.pnpm.overrides["cross-env@7.0.3>cross-spawn"]="7.1.1"; fs.writeFileSync("package.json", JSON.stringify(p,null,2)+"\n");'
+          pnpm install --lockfile-only --ignore-scripts
+      - name: Show exact candidate diff
+        run: |
+          git diff --check
+          git diff --stat
+          git diff --no-color --no-ext-diff -- uv.lock dashboard/package.json dashboard/pnpm-lock.yaml
+      - name: Save candidate files
+        uses: actions/upload-artifact@v7
+        with:
+          name: dependency-candidate
+          path: |
+            uv.lock
+            dashboard/package.json
+            dashboard/pnpm-lock.yaml
+          if-no-files-found: error
+      - name: Re-audit Python (Linux)
+        run: uv audit --locked --python-platform x86_64-unknown-linux-gnu
+      - name: Re-audit Python (Apple Silicon)
+        if: always()
+        run: uv audit --locked --python-platform aarch64-apple-darwin
+      - name: Re-audit dashboard
+        if: always()
+        working-directory: dashboard
+        run: pnpm audit --audit-level high

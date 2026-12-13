@@ -12,7 +12,7 @@ from pathlib import Path
 
 from jevcity.schemas import AuditEntry
 
-from .log import GENESIS, payload_hash
+from .log import AUDIT_ROWS_SQL, GENESIS, payload_hash, verify_rows
 
 
 class AuditExportError(RuntimeError):
@@ -27,31 +27,31 @@ def export_entries(db_path: str | Path) -> list[AuditEntry]:
         )
     if not Path(path).exists():
         raise AuditExportError(f"audit database not found: {path}")
-    conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    # as_uri quotes filenames containing literal '?' or '#'.
+    conn = sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True)
     try:
-        rows = conn.execute("SELECT payload FROM audit_log ORDER BY rowid").fetchall()
+        rows = conn.execute(AUDIT_ROWS_SQL).fetchall()
     finally:
         conn.close()
-    payloads = [r[0] for r in rows]
-    _validate_chain(payloads)
-    return [AuditEntry.model_validate_json(p) for p in payloads]
-
-
-def _validate_chain(payloads: list[str]) -> None:
-    prev = GENESIS
-    for payload in payloads:
-        data = json.loads(payload)
-        entry_id = data.get("entry_id", "?")
-        entry_hash = data.pop("entry_hash", None)
-        if data.get("previous_hash") != prev:
-            raise AuditExportError(
-                f"hash chain broken at {entry_id}: previous_hash mismatch"
-            )
-        if payload_hash(payload) != entry_hash:
-            raise AuditExportError(
-                f"hash chain broken at {entry_id}: entry_hash mismatch"
-            )
-        prev = entry_hash
+    report = verify_rows(rows)
+    if not report["ok"]:
+        position = report["broken_at"]
+        row = rows[position - 1]
+        previous = GENESIS if position == 1 else rows[position - 2][11]
+        detail = "invalid payload or database projection"
+        try:
+            data = json.loads(row[9])
+            if row[10] != previous or data.get("previous_hash") != previous:
+                detail = "previous_hash mismatch"
+            elif payload_hash(row[9]) != data.get("entry_hash"):
+                detail = "entry_hash mismatch"
+        except (ValueError, TypeError, AttributeError, RecursionError):
+            pass
+        raise AuditExportError(f"hash chain broken at row {position}: {detail}")
+    try:
+        return [AuditEntry.model_validate_json(row[9]) for row in rows]
+    except ValueError as exc:
+        raise AuditExportError("Audit payload does not match the supported schema") from exc
 
 
 def export_jsonl(db_path: str | Path) -> str:
