@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from typing import Literal
 from .service import Workbench
 from evidence_workbench.geography import RECORDING, prepare_recording
-from evidence_workbench.config import ROOT, OUTPUT, HOST, PORT, ROAD_NAME, isolate_environment
+from evidence_workbench.config import ROOT, OUTPUT, HOST, PORT, road_path, isolate_environment
 from evidence_workbench.transport import engine_client
 
 HERE = Path(__file__).resolve().parent
@@ -61,7 +61,7 @@ def make_app(mode='mock', port=8212, output=OUTPUT, builder=None, route_aware=Fa
                     from evidence_workbench.routing import load_graph
                     if not hasattr(engine, 'override_route_selector'):
                         raise RuntimeError('Route-aware engine patch missing')
-                    graph = load_graph(ROOT / 'evidence_workbench/proof-output' / ROAD_NAME)
+                    graph = load_graph(road_path(ROOT))
                     if graph.source_kind != 'osm_shared_node_ids':
                         raise RuntimeError('Route-aware mode requires OSM topology')
                     engine.override_route_selector = RouteAllocator(graph)
@@ -122,7 +122,7 @@ def make_app(mode='mock', port=8212, output=OUTPUT, builder=None, route_aware=Fa
         from evidence_workbench.routing import load_graph, plan
         service = app.state.service
         try:
-            topology = ROOT / 'evidence_workbench/proof-output' / ROAD_NAME
+            topology = road_path(ROOT)
             graph = load_graph(topology if topology.is_file() else ROOT / 'dashboard/src/data/peshawarRoads.ts')
         except (OSError, ValueError, KeyError, IndexError) as exc:
             raise HTTPException(503, 'Simulation road geometry unavailable') from exc

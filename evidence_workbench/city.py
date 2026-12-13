@@ -1,10 +1,9 @@
 """Read-only 3D simulation view; the policy and fleet are never mutated here."""
 from functools import lru_cache
-from pathlib import Path
 from fastapi import HTTPException
 from fastapi.responses import FileResponse
 from .routing import load_graph, plan, point
-from .config import ROAD_NAME, BUILDING_NAME
+from .config import road_path, building_path
 
 SCOPE = 'Simulated route playback only; no GPS, live traffic, actual arrival or dispatch.'
 
@@ -69,7 +68,7 @@ def scene(snapshot, graph, incident_id=None, congestion=1.0, blocked=False):
 
 def mount_city(app, root, here):
     def graph():
-        p = Path(root) / 'evidence_workbench/proof-output' / ROAD_NAME
+        p = road_path(root)
         try:
             return load_graph(p)
         except (OSError, ValueError, KeyError, TypeError) as exc:
@@ -95,7 +94,7 @@ def mount_city(app, root, here):
     def city_buildings(x: float = 0, z: float = 0, radius: float = 2):
         from .buildings import window
         try:
-            return window(Path(root) / 'evidence_workbench/proof-output' / BUILDING_NAME, x, z, radius)
+            return window(building_path(root), x, z, radius)
         except (OSError, ValueError, KeyError, TypeError) as exc:
             raise HTTPException(422, 'Building extract or window unavailable') from exc
 

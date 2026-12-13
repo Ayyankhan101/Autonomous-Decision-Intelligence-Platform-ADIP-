@@ -7,8 +7,16 @@ ROOT = PACKAGE.parent
 OUTPUT = PACKAGE / 'proof-output'
 ROAD_NAME = 'peshawar-road-network.json'
 BUILDING_NAME = 'peshawar-buildings.json'
-ROAD_PATH = OUTPUT / ROAD_NAME
-BUILDING_PATH = OUTPUT / BUILDING_NAME
+def road_path(root=ROOT):
+    return Path(root) / "evidence_workbench" / "proof-output" / ROAD_NAME
+
+
+def building_path(root=ROOT):
+    return Path(root) / "evidence_workbench" / "proof-output" / BUILDING_NAME
+
+
+ROAD_PATH = road_path()
+BUILDING_PATH = building_path()
 HOST = '127.0.0.1'
 PORT = 8213
 
