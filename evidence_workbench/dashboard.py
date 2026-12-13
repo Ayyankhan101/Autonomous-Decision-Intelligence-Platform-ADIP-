@@ -51,4 +51,61 @@ def research_summary(output):
         except (OSError,ValueError,KeyError,TypeError,AttributeError,OverflowError):
             row['status']='unreadable';row['metrics']=[]
         reports.append(row)
-    return {'scope':'Local research reports, read-only; not production evidence.', 'reports':reports}
+    return {'scope':'Local research reports, read-only; not production evidence.', 'reports':reports, 'performance': performance_summary(root)}
+
+
+PERFORMANCE_REPORTS = (
+    ('perf-scale-mock.json', 'scale', 'mock'),
+    ('perf-scale-live.json', 'scale', 'live'),
+    ('perf-routing.json', 'routing', None),
+    ('perf-contention-live.json', 'contention', 'live'),
+)
+
+def nonnegative(value):
+    v = number(value)
+    return v if v is not None and v >= 0 else None
+
+def timings(data):
+    if not isinstance(data, dict): data = {}
+    return {k: nonnegative(data.get(k)) for k in ('n', 'median_ms', 'p95_ms', 'p99_ms', 'max_ms')}
+
+def outcome(value):
+    return value if value in ('passed', 'failed', 'incomplete') else 'unknown'
+
+def performance_summary(root):
+    """Only known report files and bounded numeric summaries; never runs experiments."""
+    reports = []
+    for name, suite, mode in PERFORMANCE_REPORTS:
+        row = {'file': name, 'suite': suite, 'mode': mode, 'status': 'missing', 'runs': []}
+        p = root / name
+        try:
+            if not p.is_file():
+                reports.append(row); continue
+            if not p.resolve().is_relative_to(root) or p.stat().st_size > LIMIT:
+                raise ValueError('Invalid report path or size')
+            data = json.loads(p.read_text())
+            if (data.get('schema') != 'adip.performance.v1' or data.get('suite') != suite
+                    or (mode and data.get('mode') != mode) or not isinstance(data.get('runs'), list)
+                    or len(data['runs']) > 20):
+                raise ValueError('Unexpected performance report')
+            for run in data['runs']:
+                result = {'status': outcome(run.get('status')), 'seed': nonnegative(run.get('seed'))}
+                if suite == 'scale':
+                    result.update(requested=nonnegative(run.get('requested')), processed=nonnegative(run.get('processed')),
+                                  latency=timings(run.get('latency')), inputs_per_second=nonnegative(run.get('inputs_per_second')),
+                                  peak_process_rss_mib=nonnegative(run.get('peak_process_rss_mib')))
+                elif suite == 'routing':
+                    lat = run.get('latency') or {}
+                    result.update(queries=nonnegative(run.get('queries')), closure_disconnections=nonnegative(run.get('closure_disconnections')),
+                                  conditions={k: timings(lat.get(k)) for k in ('normal','heavy','closure')})
+                else:
+                    result['workers'] = nonnegative(run.get('workers'))
+                    for key in ('duplicate_race','distinct_race'):
+                        race = run.get(key)
+                        result[key] = ({'latency': timings(race.get('latency')), **{k: nonnegative(race.get(k)) for k in ('requests','successes','conflicts')}} if isinstance(race, dict) else None)
+                row['runs'].append(result)
+            row.update(status='available', outcome=outcome(data.get('status')))
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError):
+            row.update(status='unreadable', runs=[])
+        reports.append(row)
+    return reports
