@@ -15,7 +15,9 @@ import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
 
-OUTPUT = Path(__file__).parent / 'proof-output/peshawar-buildings.json'
+from .config import BUILDING_PATH
+
+OUTPUT = BUILDING_PATH
 PBF = Path.home() / 'Downloads/adip-osm-cache/pakistan-latest.osm.pbf'
 BBOX = '71.44,33.94,71.70,34.08'
 LIMIT = 4000

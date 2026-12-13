@@ -12,7 +12,9 @@ from urllib.request import Request, urlopen
 
 from .routing import Graph, SPEEDS
 
-OUTPUT = Path(__file__).parent / 'proof-output' / 'peshawar-road-network.json'
+from .config import ROAD_PATH
+
+OUTPUT = ROAD_PATH
 ENDPOINT = 'https://overpass-api.de/api/interpreter'
 BOUNDS = '33.94,71.44,34.08,71.70'
 QUERY = ('[out:json][timeout:90];way["highway"~"^(' + '|'.join(SPEEDS) + ')$"]('

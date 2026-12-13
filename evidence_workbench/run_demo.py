@@ -111,7 +111,7 @@ def main():
     parser.add_argument('--review', action='store_true', help='Interactively review a held incident and assign resources in the isolated simulation')
     args = parser.parse_args()
     root = args.repo.resolve()
-    if not (root / 'jevcity/api/app.py').is_file() or not (root / 'datasets/jevcity' / recording).is_file():
+    if not (root / 'jevcity/api/app.py').is_file() or not (root / 'datasets/jevcity' / RECORDING).is_file():
         parser.error('Run from your ADIP project folder or specify --repo /path/to/ADIP')
     if args.mode == 'live' and (sys.platform != 'darwin' or os.uname().machine != 'arm64'):
         parser.error('The live MLX checkpoint requires an Apple Silicon Mac')

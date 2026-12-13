@@ -27,9 +27,14 @@ def candidate(snapshot, did):
             continue
         i = incident_by_id[d['incident_id']]
         if (d['state'] != 'HOLD_FOR_HUMAN' or i['validation_status'] != 'valid'
-                or i['lifecycle'] == 'resolved' or d.get('assigned_resource_ids')):
+                or i['lifecycle'] == 'resolved' or i.get('assigned_resource_ids')
+                or d.get('assigned_resource_ids')
+                or any(r.get('assigned_incident_id') == i['incident_id'] for r in snapshot['resources']['resources'])):
             break
-        if not any(r['status'] == 'available' and r['type'] in d.get('recommended_resources', [])
+        if any(r['status'] == 'available' and r.get('assigned_incident_id') is not None
+               and r['type'] in d.get('recommended_resources', []) for r in snapshot['resources']['resources']):
+            raise HTTPException(409, 'Inconsistent simulated resource availability')
+        if not any(r['status'] == 'available' and r.get('assigned_incident_id') is None and r['type'] in d.get('recommended_resources', [])
                    for r in snapshot['resources']['resources']):
             raise HTTPException(409, 'No recommended simulated resource available')
         return d, i
@@ -40,6 +45,7 @@ class Workbench:
     def __init__(self, client, engine, report, output):
         self.client, self.engine, self.report, self.output = client, engine, report, Path(output)
         self.lock = threading.RLock()
+        self.route_allocator = getattr(engine, 'override_route_selector', None)
         self.reviews = []
         self.experiments = []
         self.blocked = False
@@ -49,14 +55,20 @@ class Workbench:
         self.save()
 
     def save(self):
-        self.output.mkdir(parents=True, exist_ok=True)
         temp = self.path.with_suffix('.tmp')
-        temp.write_text(json.dumps(self.evidence(), indent=2, allow_nan=False))
-        temp.replace(self.path)
+        try:
+            self.output.mkdir(parents=True, exist_ok=True)
+            temp.write_text(json.dumps(self.evidence(), indent=2, allow_nan=False))
+            temp.replace(self.path)
+        except (OSError, ValueError, TypeError) as exc:
+            # The in-memory engine may already have accepted an action. Never
+            # claim rollback; block further actions and leave the last durable export intact.
+            self.blocked = True
+            raise HTTPException(503, 'Evidence export failed; session blocked. Inspect state before restarting.') from exc
 
     def evidence(self):
         return {'schema':'adip.workbench.v5','initial_proof':self.report,'snapshot':self.snapshot,
-                'reviews':self.reviews,'experiments':self.experiments,'blocked':self.blocked,'scope':'isolated simulated resources; no live dispatch or GPS'}
+                'reviews':self.reviews,'experiments':self.experiments,'blocked':self.blocked,'allocation_mode':'route_aware_manual_v1' if self.route_allocator else 'legacy','scope':'isolated simulated resources; no live dispatch or GPS'}
 
     def current(self):
         return read(self.client, '/api/dashboard?audit_limit=1000')
@@ -68,24 +80,46 @@ class Workbench:
             impact = read(self.client, '/api/overrides/impact', {'decision_id':did,'override_type':'ASSIGN_RESOURCES'})
             if impact.get('tier') != 'HIGH' or not impact.get('requires_ack') or not impact.get('requires_context_code'):
                 raise HTTPException(409, 'Assignment risk patch not active; review disabled')
-            return {'decision':d,'incident':i,'impact':impact,'raw_reports':[r for r in self.raw_events() if r.get('incident_id') == i['incident_id']]}
+            result = {'decision':d,'incident':i,'impact':impact,'raw_reports':[r for r in self.raw_events() if r.get('incident_id') == i['incident_id']]}
+            if self.route_allocator:
+                try:
+                    result['allocation'] = self.route_allocator.preview(before,did)
+                except ValueError as exc:
+                    raise HTTPException(409,str(exc)) from exc
+            return result
 
-    def assign(self, did, operator, reason, context, confirmed):
+    def assign(self, did, operator, reason, context, confirmed, selection_sha256=None):
         if not confirmed or not operator.strip() or not reason.strip():
             raise HTTPException(422, 'Explicit confirmation, operator and reason required')
-        if self.blocked or not all(c['passed'] for c in self.report['checks']):
-            raise HTTPException(409, 'Initial proof failed; assignment disabled')
         with self.lock:
+            # Recheck after acquiring the same lock used by inject/sandbox. A
+            # queued approval must not slip past a failed concurrent action.
+            self._ready()
             preview = self.preview(did)
             before = self.current()
             if before['state'].get('audit_write_failed') or not read(self.client, '/api/audit/verify').get('ok'):
                 raise HTTPException(409, 'Audit unhealthy; assignment disabled')
-            result = read(self.client, '/api/overrides', {'decision_id':did,'override_type':'ASSIGN_RESOURCES',
-                'operator_id':operator.strip(),'reason':reason.strip(),'reason_code':'EXTERNAL_CONTEXT',
-                'impact_ack':True,'context_code':context})
-            after = self.current()
-            self.snapshot = after
-            verification = read(self.client, '/api/audit/verify')
+            allocation = preview.get('allocation')
+            if allocation and selection_sha256 != allocation['selection_sha256']:
+                raise HTTPException(409,'Route selection changed or missing; reopen review')
+            if not allocation and selection_sha256 is not None:
+                raise HTTPException(409,'Route-aware mode not active')
+            if self.route_allocator:
+                self.route_allocator.expected = selection_sha256
+            try:
+                result = self._mutate('/api/overrides', {'decision_id':did,'override_type':'ASSIGN_RESOURCES',
+                    'operator_id':operator.strip(),'reason':reason.strip(),'reason_code':'EXTERNAL_CONTEXT',
+                    'impact_ack':True,'context_code':context})
+            finally:
+                if self.route_allocator:
+                    self.route_allocator.expected = None
+            self.blocked = True  # Latch until post-mutation verification completes.
+            after = self._after_mutation()
+            try:
+                verification = read(self.client, '/api/audit/verify')
+            except Exception:
+                self.blocked = True
+                raise
             d = preview['decision']; new = latest(after).get(d['incident_id'], {})
             assigned = set(new.get('assigned_resource_ids', []))
             resources = {r['resource_id']:r for r in after['resources']['resources']}
@@ -93,12 +127,15 @@ class Workbench:
             checks = {
                 'Original decision preserved':d in after['decisions']['decisions'],
                 'New immutable override':new.get('state')=='OVERRIDE_ACTIVE' and new.get('decision_id')==result['decision_id'] and result['decision_id']!=did,
-                'Resources linked':bool(assigned) and all(resources.get(r,{}).get('assigned_incident_id')==d['incident_id'] and resources[r]['status'] in ('assigned','busy') for r in assigned),
-                'Incident lifecycle and assignment agree':bool(assigned) and assigned==set(linked['assigned_resource_ids']) and linked['lifecycle'] in ('resource_assigned','active'),
-                'HIGH-risk operator action audited':any(e['action']=='OVERRIDE_APPLIED' and e.get('decision_id')==did and e.get('actor')==operator.strip() and e.get('reason')==reason.strip() and e.get('impact_tier')=='HIGH' for e in after['audit']['entries']),
+                'Resources linked':bool(assigned) and assigned=={r['resource_id'] for r in resources.values() if r.get('assigned_incident_id')==d['incident_id']} and all(resources.get(r,{}).get('assigned_incident_id')==d['incident_id'] and resources[r]['status'] in ('assigned','busy') for r in assigned),
+                'Incident lifecycle and assignment agree':bool(assigned) and assigned==set(linked['assigned_resource_ids']) and len(assigned)==len(linked['assigned_resource_ids'])==len(new['assigned_resource_ids']) and linked['lifecycle'] in ('resource_assigned','active'),
+                'HIGH-risk operator action audited':any(e['action']=='OVERRIDE_APPLIED' and e.get('decision_id')==did and e.get('actor')==operator.strip() and e.get('reason')==reason.strip()+(allocation['audit_suffix'] if allocation else '') and e.get('impact_tier')=='HIGH' for e in after['audit']['entries']),
                 'Audit chain intact':verification.get('ok') is True and not after['state'].get('audit_write_failed'),
                 'No duplicated unit assignments':len([r for x in after['incidents']['incidents'] for r in x['assigned_resource_ids']])==len({r for x in after['incidents']['incidents'] for r in x['assigned_resource_ids']})
             }
+            if allocation:
+                checks['Reviewed route selection assigned'] = assigned == {allocation['selected_resource_id']}
+                checks['Route rationale preserved in successor'] = allocation['audit_suffix'].strip() in new.get('reasons', [])
             record={'preview':preview,'result':result,'checks':checks,'before_decisions':before['state']['decision_count'],'after_decisions':after['state']['decision_count'],'audit_verification':verification}
             self.reviews.append(record)
             self.blocked = not all(checks.values())
@@ -106,13 +143,32 @@ class Workbench:
             return record
 
 
+    def _mutate(self, path, payload):
+        try:
+            return read(self.client, path, payload)
+        except HTTPException as exc:
+            if exc.status_code >= 500:
+                self.blocked = True
+            raise
+        except Exception:
+            self.blocked = True
+            raise
+
+    def _after_mutation(self):
+        try:
+            self.snapshot = self.current()
+            return self.snapshot
+        except Exception:
+            self.blocked = True
+            raise
+
     def raw_events(self):
         if self.engine is None:
             return self.report['raw_events']
         return json.loads(json.dumps(self.engine.simulation.raw_events, default=str))
 
     def _ready(self):
-        if self.blocked or not all(c['passed'] for c in self.report['checks']):
+        if self.blocked or not self.report['checks'] or not all(c['passed'] for c in self.report['checks']):
             raise HTTPException(409, 'Verification failed; restart and inspect evidence')
         if not read(self.client, '/api/audit/verify').get('ok') or self.current()['state'].get('audit_write_failed'):
             raise HTTPException(409, 'Audit unhealthy')
@@ -125,9 +181,9 @@ class Workbench:
             if before['state']['incident_count'] >= 200:
                 raise HTTPException(409, 'Session limit reached; export and restart')
             payload = dict(body, source_id=f'operator-sim-{before["state"]["incident_count"]+1}')
-            result = read(self.client, '/api/simulation/incident', payload)
-            after = self.current()
-            self.snapshot = after
+            result = self._mutate('/api/simulation/incident', payload)
+            self.blocked = True
+            after = self._after_mutation()
             ids = set(result.get('decision_ids', []))
             entries = {a.get('decision_id') for a in after['audit']['entries'] if a.get('action') == 'DECISION_EMITTED'}
             events = self.raw_events()
@@ -148,9 +204,9 @@ class Workbench:
             self._ready()
             before = self.current()
             raw_before = self.raw_events()
-            result = read(self.client, '/api/what-if/run', {'scenario':scenario})
-            after = self.current()
-            self.snapshot = after
+            result = self._mutate('/api/what-if/run', {'scenario':scenario})
+            self.blocked = True
+            after = self._after_mutation()
             checks = {'Dashboard unchanged':before == after,
                       'Raw inputs unchanged':raw_before == self.raw_events(),
                       'Dry run only':result.get('dry_run') is True and result.get('audit_written') is False and result.get('live_state_mutated') is False,
