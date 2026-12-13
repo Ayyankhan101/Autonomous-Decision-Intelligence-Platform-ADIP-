@@ -79,7 +79,7 @@ def test_engine_recomputes_not_client_supplied_id():
 
 def configured(tmp_path,monkeypatch):
     app,s,API=make_api(tmp_path,monkeypatch)
-    initial=snapshot();initial['state'].update(decision_count=1,incident_count=1);initial['audit']={'entries':[]}
+    initial=snapshot();initial['state'].update(decision_count=1,incident_count=1,audit_write_failed=False);initial['audit']={'entries':[]}
     s.client.s=copy.deepcopy(initial);s.snapshot=copy.deepcopy(initial);s.report['snapshot']=copy.deepcopy(initial)
     roads=tmp_path/'evidence_workbench/proof-output/peshawar-road-network.json'
     roads.write_text(json.dumps({'elements':[{'type':'node','id':1,'lat':34.008,'lon':71.578},{'type':'node','id':2,'lat':34.008,'lon':71.583},{'type':'node','id':3,'lat':34.008,'lon':71.588},{'type':'way','id':1,'tags':{'highway':'primary'},'nodes':[1,2,3]}]}))

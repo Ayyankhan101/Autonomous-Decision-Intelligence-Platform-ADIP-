@@ -108,10 +108,7 @@ class Workbench:
             self._ready()
             reviewed_snapshot = self.current()
             preview = self._preview_from_snapshot(did, reviewed_snapshot)
-            verification = read(self.client, '/api/audit/verify')
-            before = self.current()
-            if before['state'].get('audit_write_failed') or verification.get('ok') is not True:
-                raise HTTPException(409, 'Audit unhealthy; assignment disabled')
+            before = self._require_healthy_audit()
             # The impact request must not change the reviewed inventory. Compare
             # fresh engine data before any write, even in legacy allocation mode.
             if (any(before[k] != reviewed_snapshot[k] for k in ('incidents', 'decisions', 'resources'))
@@ -186,10 +183,26 @@ class Workbench:
         return json.loads(json.dumps(self.engine.simulation.raw_events, default=str))
 
     def _ready(self):
-        if self.blocked or not self.report['checks'] or not all(c['passed'] for c in self.report['checks']):
+        if self.blocked or not self.report['checks'] or not all(c['passed'] is True for c in self.report['checks']):
+            self.blocked = True
             raise HTTPException(409, 'Verification failed; restart and inspect evidence')
-        if read(self.client, '/api/audit/verify').get('ok') is not True or self.current()['state'].get('audit_write_failed'):
-            raise HTTPException(409, 'Audit unhealthy')
+        self._require_healthy_audit()
+
+    def _require_healthy_audit(self):
+        # Caller holds the session lock. A transient success after a failed
+        # audit must not silently reopen this session for writes.
+        try:
+            verification = read(self.client, '/api/audit/verify')
+            snapshot = self.current()
+            healthy = (verification.get('ok') is True
+                       and snapshot['state'].get('audit_write_failed') is False)
+        except Exception as exc:
+            self.blocked = True
+            raise HTTPException(503, 'Audit verification unavailable; session blocked. Inspect evidence before restarting.') from exc
+        if not healthy:
+            self.blocked = True
+            raise HTTPException(409, 'Audit unhealthy; session blocked. Inspect evidence before restarting.')
+        return snapshot
 
     def inject(self, body):
         """New browser inputs use the same validated engine API as replay."""

@@ -51,7 +51,7 @@ def make_api(tmp_path, monkeypatch):
     output=tmp_path/'evidence_workbench/proof-output'
     (output/'peshawar-buildings.json').write_text(json.dumps(make_data(tmp_path)))
     s=work(output)
-    initial=record(False);initial['decisions']['decisions'][0]['recommended_resources']=['ambulance'];initial['state'].update(decision_count=1,incident_count=1);initial['audit']={'entries':[]}
+    initial=record(False);initial['decisions']['decisions'][0]['recommended_resources']=['ambulance'];initial['state'].update(decision_count=1,incident_count=1,audit_write_failed=False);initial['audit']={'entries':[]}
     s.client.s=copy.deepcopy(initial);s.snapshot=copy.deepcopy(initial);s.report['snapshot']=copy.deepcopy(initial);s.report['mode']='mock';s.report['revision']='fixture'
     monkeypatch.setattr(module,'ROOT',tmp_path)
     def builder():yield s
