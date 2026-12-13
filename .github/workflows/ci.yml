@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "release/**", "refactor/adip-v5"]
   pull_request:
   workflow_dispatch:
 
@@ -24,7 +24,7 @@ jobs:
         with:
           enable-cache: true
       - name: Install (frozen lockfile)
-        run: uv sync --frozen
+        run: uv sync --locked
       - uses: actions/setup-node@v6
         with:
           node-version: 22
@@ -64,7 +64,7 @@ jobs:
         with:
           enable-cache: true
       - name: Install (frozen lockfile)
-        run: uv sync --frozen
+        run: uv sync --locked
       - name: Cache checkpoint
         uses: actions/cache@v6
         with:

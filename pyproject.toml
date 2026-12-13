@@ -16,9 +16,15 @@ dependencies = [
 
 [project.optional-dependencies]
 vision = ["mlx-vlm>=0.4"]
+research = [
+    "lightgbm>=4.7.0",
+    "xgboost>=3.2.0",
+]
 
 [dependency-groups]
 dev = [
+    "catboost>=1.2.10",
+    "pandas>=3.1.2",
     "pytest>=8",
     "ruff>=0.6",
 ]
