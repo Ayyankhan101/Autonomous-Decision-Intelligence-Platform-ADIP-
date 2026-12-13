@@ -3,7 +3,7 @@ import copy
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
-from .service import Workbench, candidate
+from .service import Workbench
 from .app import make_app
 
 class Response:

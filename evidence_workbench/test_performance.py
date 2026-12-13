@@ -1,9 +1,7 @@
 """Benchmark contract tests; fixture data, not performance claims."""
 import copy
 from contextlib import contextmanager
-from types import SimpleNamespace
 import pytest
-from fastapi import HTTPException
 from evidence_workbench import performance as p
 from evidence_workbench.routing import Graph, point
 from evidence_workbench.geography import CENTROIDS

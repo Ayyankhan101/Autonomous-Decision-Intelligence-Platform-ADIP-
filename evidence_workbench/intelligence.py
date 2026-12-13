@@ -157,7 +157,7 @@ def evaluate(folder):
     from jevcity.decision_engine.laya_adapter.questions import QUESTIONS
     from jevcity.decision_engine.laya_adapter.state_text import render_state
     from jevcity.decision_engine.laya_adapter.normalize import to_raw, CHECKPOINT
-    import copy,time,importlib.metadata
+    import copy,importlib.metadata
     data=read_cases(folder);frozen=load(folder/'labels.json');labels=frozen['payload']['labels']
     if digest(frozen['payload'])!=frozen['sha256'] or frozen['payload']['cases_sha256']!=data['cases_sha256']:raise ValueError('Frozen label integrity failure')
     if (folder/'evaluation.json').exists():raise FileExistsError('Evaluation already exists; do not retune on test. Create new experiment.')

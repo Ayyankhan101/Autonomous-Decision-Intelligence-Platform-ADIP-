@@ -6,9 +6,8 @@ import random
 import sys
 import time
 from collections import Counter
-from pathlib import Path
 from .app import ROOT, OUTPUT
-from .service import read, latest
+from .service import read
 
 
 def main():

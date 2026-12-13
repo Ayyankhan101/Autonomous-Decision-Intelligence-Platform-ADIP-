@@ -10,7 +10,7 @@ from evidence_workbench.city import scene
 from evidence_workbench.test_city import record, graph
 from evidence_workbench.test_release import make_api
 from evidence_workbench.release import verify
-from evidence_workbench.v4.test_workbench import work, Response
+from evidence_workbench.v4.test_workbench import work
 
 
 def test_same_vertex_not_motion():

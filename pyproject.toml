@@ -31,9 +31,10 @@ build-backend = "hatchling.build"
 packages = ["adip", "jevcity", "vision"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "evidence_workbench"]
 addopts = "-m 'not model'"
 markers = [
+    "integration: tests exercising integrated application components",
     "model: needs the laya-mlx checkpoint downloaded (excluded from the PR tier)",
     "laya_live: live in-process laya_mlx smoke (macOS + checkpoint; CI LayA live smoke step)",
 ]

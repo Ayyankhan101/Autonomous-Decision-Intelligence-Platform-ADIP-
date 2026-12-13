@@ -2,7 +2,6 @@
 import copy
 import json
 from contextlib import asynccontextmanager
-from pathlib import Path
 
 import pytest
 from fastapi import FastAPI, Request
