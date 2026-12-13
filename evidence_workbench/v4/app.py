@@ -97,6 +97,16 @@ def make_app(mode='mock', port=8212, output=OUTPUT, builder=None, route_aware=Fa
     def css(): return FileResponse(HERE/'style.css',media_type='text/css')
     @app.get('/dashboard.css')
     def dashboard_css(): return FileResponse(HERE/'dashboard.css', media_type='text/css')
+    @app.get('/ui-styles/{name}')
+    def ui_style(name: str):
+        # Fixed assets only: no user-controlled filesystem paths.
+        if name not in {
+            'dashboard-base.css', 'city-base.css', 'ui-theme.css',
+            'dashboard-layout.css', 'dashboard-features.css',
+            'city-layout.css', 'city-accessibility.css',
+        }:
+            raise HTTPException(404, 'Unknown UI stylesheet')
+        return FileResponse(HERE / name, media_type='text/css')
     @app.get('/research/summary')
     def research_summary():
         from evidence_workbench.dashboard import research_summary

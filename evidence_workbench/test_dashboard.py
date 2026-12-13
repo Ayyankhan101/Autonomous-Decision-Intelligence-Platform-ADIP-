@@ -52,3 +52,32 @@ def test_research_endpoint_and_frame_policy(tmp_path,monkeypatch):
         assert all(f'data-tab="{x}"' in root.text for x in ('operations','intelligence','governance'))
         assert 'data-tab="research"' not in root.text
         assert 'id="city-frame"' in root.text
+
+
+
+def test_ordered_css_modules(tmp_path, monkeypatch):
+    from evidence_workbench.v4 import app as module
+    fixture, _ = app_fixture(tmp_path)
+    monkeypatch.setattr(module, 'ROOT', tmp_path)
+    def builder():
+        yield fixture.state.service
+    with TestClient(module.make_app(port=8217, builder=builder, output=tmp_path),
+                    base_url='http://127.0.0.1:8217') as c:
+        for kind, last in (('dashboard', 'features'), ('city', 'accessibility')):
+            names = [kind+'-base.css', 'ui-theme.css', kind+'-layout.css', kind+'-'+last+'.css']
+            entry = c.get('/'+kind+'.css')
+            assert entry.status_code == 200
+            assert [line for line in entry.text.splitlines() if line.startswith('@import')] == [
+                f'@import url("/ui-styles/{name}");' for name in names
+            ]
+            for name in names:
+                asset = c.get('/ui-styles/'+name)
+                assert asset.status_code == 200 and asset.text.strip()
+                assert asset.headers['content-type'].startswith('text/css')
+                assert asset.headers['X-Content-Type-Options'] == 'nosniff'
+                assert "style-src 'self'" in asset.headers['Content-Security-Policy']
+                assert c.get('/ui-styles/'+name, headers={'Host':'evil.example'}).status_code == 403
+        theme = c.get('/ui-styles/ui-theme.css').text
+        assert ':root[data-theme=light]' in theme and '--identity:#69ece0' in theme
+        assert c.get('/ui-styles/app.py').status_code == 404
+        assert c.get('/ui-styles/unknown.css').status_code == 404
