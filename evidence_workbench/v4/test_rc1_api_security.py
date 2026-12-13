@@ -76,3 +76,51 @@ def test_bad_report_isolated_from_valid_reports(api, tmp_path, invalid):
     assert response.json()['benchmark-v3.json'] is None
     assert bad.read_bytes() == invalid
     assert service.client.calls == 0
+
+
+@pytest.mark.parametrize('origin', ['http://localhost:8212', 'http://127.0.0.1:8213'])
+def test_write_requires_exact_origin(api, origin):
+    client, service, headers = api
+    response = client.post('/approve', json=approval(True),
+                           headers={**headers, 'Origin': origin})
+    assert response.status_code == 403
+    assert response.headers['cache-control'] == 'no-store'
+    assert response.headers['x-content-type-options'] == 'nosniff'
+    assert 'frame-ancestors' in response.headers['content-security-policy']
+    assert service.client.calls == 0
+
+
+@pytest.mark.parametrize('name', ['Host', 'Origin', 'X-ADIP-Token'])
+def test_duplicate_security_headers_rejected(api, name):
+    client, service, headers = api
+    fields = {'Host': '127.0.0.1:8212', **headers}
+    repeated = list(fields.items()) + [(name, fields[name])]
+    response = client.post('/approve', json=approval(True), headers=repeated)
+    assert response.status_code == 403
+    assert service.client.calls == 0
+
+
+def test_matching_localhost_origin_is_supported(api):
+    client, service, headers = api
+    response = client.post('/approve', json=approval(True), headers={
+        **headers, 'Host': 'localhost:8212', 'Origin': 'http://localhost:8212'})
+    assert response.status_code == 200
+    assert service.client.calls == 1
+
+
+def test_session_restart_invalidates_old_token(tmp_path):
+    def builder():
+        yield work(tmp_path)
+
+    app = make_app(port=8212, output=tmp_path, builder=builder)
+    with TestClient(app, base_url='http://127.0.0.1:8212') as client:
+        old = client.get('/state').json()['token']
+    with TestClient(app, base_url='http://127.0.0.1:8212') as client:
+        new = client.get('/state').json()['token']
+        assert old != new
+        headers = {'Origin': 'http://127.0.0.1:8212', 'X-ADIP-Token': old}
+        assert client.post('/approve', json=approval(True), headers=headers).status_code == 403
+        assert app.state.service.client.calls == 0
+        headers['X-ADIP-Token'] = new
+        assert client.post('/approve', json=approval(True), headers=headers).status_code == 200
+        assert app.state.service.client.calls == 1
