@@ -99,6 +99,23 @@ def make_app(mode='mock', port=8212, output=OUTPUT, builder=None):
     @app.post('/sandbox')
     def sandbox(body: Sandbox):
         return app.state.service.sandbox(body.scenario)
+    @app.get('/route-plan')
+    def route_plan(incident_id: str, congestion: float = 1.0, closed_way: int | None = None):
+        from evidence_workbench.routing import load_graph, plan
+        service = app.state.service
+        try:
+            topology = ROOT / 'evidence_workbench/proof-output/peshawar-road-network.json'
+            graph = load_graph(topology if topology.is_file() else ROOT / 'dashboard/src/data/peshawarRoads.ts')
+        except (OSError, ValueError, KeyError, IndexError) as exc:
+            raise HTTPException(503, 'Simulation road geometry unavailable') from exc
+        with service.lock:
+            try:
+                return plan(service.current(), incident_id, graph, congestion,
+                            () if closed_way is None else (closed_way,))
+            except KeyError as exc:
+                raise HTTPException(404, 'Unknown incident') from exc
+            except ValueError as exc:
+                raise HTTPException(422, str(exc)) from exc
     @app.get('/research')
     def research():
         return {n:json.loads((output/n).read_text()) if (output/n).is_file() else None for n in ('benchmark-v3.json','benchmark-v4.json','stress-v4.json','stress-v5-mock.json','stress-v5-live.json','review-benchmark.json')}
