@@ -1,5 +1,5 @@
 'use strict';
-const { pathData, sample, themeKey, normalizeTheme, resolveTheme } = globalThis.AdipUI;
+const { pathData, sample, themeKey, normalizeTheme, resolveTheme, cube, createVehicleMeshCache, cameraTransition, cameraSample } = globalThis.AdipUI;
 const $=id=>document.getElementById(id), canvas=$('city');
 const labelCanvas=$('labels'), labelCtx=labelCanvas.getContext('2d');
 
@@ -40,8 +40,8 @@ const cameraState=()=>({cx,cz,zoom,yaw,pitch});
 const smoothCamera=()=> $('smooth-camera').checked && !matchMedia('(prefers-reduced-motion: reduce)').matches && renderer && !renderer.software;
 function cancelCamera(){cameraMove=null;}
 function applyCamera(s){({cx,cz,zoom,yaw,pitch}=s);}
-function flyTo(target){const from=cameraState(),to={...from,...target};cancelCamera();if(!smoothCamera()){applyCamera(to);scheduleBuildings();return;}to.yaw=from.yaw+Math.atan2(Math.sin(to.yaw-from.yaw),Math.cos(to.yaw-from.yaw));cameraMove={from,to,start:performance.now(),duration:650};}
-function advanceCamera(now){if(!cameraMove)return;const m=cameraMove,t=Math.max(0,Math.min(1,(now-m.start)/m.duration)),e=t*t*(3-2*t),next={};for(const k of ['cx','cz','yaw','pitch'])next[k]=m.from[k]+(m.to[k]-m.from[k])*e;next.zoom=Math.exp(Math.log(m.from.zoom)+(Math.log(m.to.zoom)-Math.log(m.from.zoom))*e);applyCamera(next);if(t===1){cancelCamera();scheduleBuildings();}}
+function flyTo(target){const from=cameraState(),to={...from,...target};cancelCamera();if(!smoothCamera()){applyCamera(to);scheduleBuildings();return;}cameraMove=cameraTransition(from,to,performance.now());}
+function advanceCamera(now){if(!cameraMove)return;const {next,done}=cameraSample(cameraMove,now);applyCamera(next);if(done){cancelCamera();scheduleBuildings();}}
 function fit(){follow=false;flyTo({yaw:.28,pitch:.95,zoom:8,cx:0,cz:0});controls();}
 function focusIncident(){const i=scene?.incidents.find(i=>i.incident_id===$('incident').value);if(!i?.point)return;follow=false;flyTo({cx:i.point[0],cz:i.point[1],zoom:1.35});controls();}
 function controls(){const enabled=paths.length>0; $('play').disabled=!enabled||running;$('pause').disabled=!running;$('restart').disabled=!enabled;$('follow').disabled=!enabled;$('follow').setAttribute('aria-pressed',String(follow));$('focus').disabled=!$('incident').value||parentLocked||!scene;$('fit-route').disabled=parentLocked||!scene||!(paths.length||scene.preview?.route?.path?.length);$('locate-unit').disabled=$('inspect-unit').disabled=parentLocked||!scene?.resources?.some(r=>r.resource_id===$('resource-detail').value&&r.point);}
@@ -58,35 +58,9 @@ function shader(type,source){const s=gl.createShader(type);gl.shaderSource(s,sou
 function init(){if(!gl){if(!ctx)throw Error('No available graphics context.');return {software:true};}const prog=gl.createProgram();gl.attachShader(prog,shader(gl.VERTEX_SHADER,`attribute vec3 a; attribute vec3 c; uniform vec4 cam; uniform vec3 scale; uniform vec2 center; varying vec3 v; void main(){float x=a.x-center.x;float z=a.z-center.y;float u=x*cam.x-z*cam.y;float w=x*cam.y+z*cam.x;float y=a.y*cam.z-w*cam.w;float dep=-(a.y*cam.w+w*cam.z);gl_Position=vec4(u*scale.x,y*scale.y,dep*scale.z,1.);v=c;}`));gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,`precision mediump float;varying vec3 v;void main(){gl_FragColor=vec4(v,1.);}`));gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));gl.useProgram(prog);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.clearColor(...palette().bg,1);return {prog,a:gl.getAttribLocation(prog,'a'),c:gl.getAttribLocation(prog,'c'),cam:gl.getUniformLocation(prog,'cam'),scale:gl.getUniformLocation(prog,'scale'),center:gl.getUniformLocation(prog,'center'),dynamic:gl.createBuffer()};}
 let renderer;function vert(buf,p,c){buf.push(...p,...c);}function seg(buf,a,b,c,y=.02){vert(buf,[a[0],y,a[1]],c);vert(buf,[b[0],y,b[1]],c);}
 function linePath(buf,pts,c,y=.04,dashed=false){for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];if(!dashed){seg(buf,a,b,c,y);continue;}const count=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.08));for(let j=0;j<count;j+=2){const at=t=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];seg(buf,at(j/count),at(Math.min(1,(j+1)/count)),c,y);}}}
-function cube(buf,x,z,angle,ox,oy,oz,w,h,l,col){const p=[];for(const yy of [0,1])for(const zz of [-1,1])for(const xx of [-1,1]){const a=ox+xx*w/2,b=oz+zz*l/2;p.push([x+a*Math.cos(angle)+b*Math.sin(angle),oy+yy*h,z-a*Math.sin(angle)+b*Math.cos(angle)]);}const faces=[[0,1,5,4],[2,6,7,3],[0,4,6,2],[1,3,7,5],[4,5,7,6],[0,2,3,1]];faces.forEach((f,i)=>{const shade=[.65,.78,.52,.88,1,.5][i],c=col.map(v=>v*shade);for(const j of [f[0],f[1],f[2],f[0],f[2],f[3]])vert(buf,p[j],c);});}
-// Original procedural display meshes. They are not scale models or live GPS.
-const vehicleMeshes=new Map();
 const effectsEnabled=()=> $('response-effects').checked && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-function wheel(buf,side,oz,radius,width,centerY){
- const black=[.045,.055,.075],hub=[.62,.70,.76];const n=10;
- const inner=side*(.49-width/2),outer=side*(.49+width/2);
- for(let j=0;j<n;j++){const a=j*2*Math.PI/n,b=(j+1)*2*Math.PI/n;const point=(x,t,r=radius)=>[x,centerY+Math.sin(t)*r,oz+Math.cos(t)*r];const p=point(inner,a),q=point(inner,b),r=point(outer,a),t=point(outer,b);for(const v of [p,q,r,q,t,r])vert(buf,v,black.map(c=>c*(.8+.2*Math.cos(a)**2)));for(const v of [[outer,centerY,oz],r,t])vert(buf,v,black);for(const v of [[outer+side*.006,centerY,oz],point(outer+side*.006,a,radius*.52),point(outer+side*.006,b,radius*.52)])vert(buf,v,hub);}
-}
-function vehicleMesh(type,detail){
- const key=type+':'+detail;if(vehicleMeshes.has(key))return vehicleMeshes.get(key);
- const v=[],col=colors[type]||gray,glass=[.12,.26,.39],black=[.055,.07,.085],silver=[.72,.79,.84],white=[.94,.96,1],red=[.93,.12,.16],yellow=[1,.79,.12];
- const box=(ox,oy,oz,w,h,l,c)=>cube(v,0,0,0,ox,oy,oz,w,h,l,c);
- const tall=['ambulance','fire_truck','flood_response_unit'].includes(type),truck=type==='fire_truck',police=type==='police_unit',traffic=type==='traffic_management_unit';
- box(0,.14,0,.88,.21,1.72,black);box(0,.35,0,.94,.34,1.68,col);
- // A separate bonnet, cab and rear body give each vehicle a distinctive silhouette.
- box(0,.69,.36,.83,tall?.36:.27,.62,police?white:col);box(0,.68,.73,.83,.12,.23,col);
- box(0,.80,.68,.73,.19,.035,glass);box(0,.37,.86,.78,.10,.055,silver);
- if(tall){box(0,.69,-.33,.95,.57,1.0,col);box(0,1.26,-.33,.91,.045,.95,truck?silver:col);}else{box(0,.68,-.42,.91,.14,.75,col);box(0,.77,-.10,.78,.20,.68,police?white:col);box(0,.76,-.46,.72,.14,.04,glass);}
- for(const side of [-1,1]){for(const z of [-.53,.54]){if(detail)wheel(v,side,z,.20,.16,.21);else box(side*.49,.035,z,.16,.35,.35,black);}box(side*.429,.80,.35,.025,.18,.28,glass);box(side*.481,.52,-.22,.025,.10,.88,type==='ambulance'?red:police?white:traffic?black:silver);
- if(detail){box(side*.50,.58,.55,.09,.09,.10,black);box(side*.50,.62,.55,.07,.018,.08,silver);box(side*.36,.57,.856,.15,.10,.03,white);box(side*.36,.52,-.858,.14,.085,.03,red);box(side*.47,.71,-.08,.026,.035,.10,silver);}
- }
- if(type==='ambulance'){box(0,1.31,-.33,.52,.025,.13,red);box(0,1.31,-.33,.13,.027,.52,red);if(detail){for(const side of [-1,1]){box(side*.482,.90,-.40,.019,.12,.38,red);box(side*.483,.80,-.40,.02,.32,.12,red);}box(0,.76,-.84,.025,.41,.025,silver);box(-.23,.94,-.842,.29,.20,.025,glass);box(.23,.94,-.842,.29,.20,.025,glass);}}
- if(truck){for(const side of [-1,1]){box(side*.20,1.31,-.32,.045,.08,.95,silver);if(detail){box(side*.479,.74,-.30,.022,.36,.73,silver);for(let j=0;j<4;j++)box(side*.493,.77+j*.07,-.30,.012,.012,.68,black);}}for(let j=0;j<6;j++)box(0,1.35,-.73+j*.16,.40,.035,.04,silver);}
- if(police){box(0,.99,-.08,.32,.03,.38,col);box(0,.99,-.08,.45,.03,.10,col);}
- if(type==='flood_response_unit'){box(0,1.31,-.34,.71,.10,.75,yellow);box(0,1.41,-.34,.48,.04,.52,black);box(0,1.45,-.34,.37,.06,.43,col);}
- if(traffic){box(0,.82,-.48,.64,.13,.42,black);box(0,.95,-.48,.44,.025,.08,yellow);box(.18,.95,-.48,.09,.03,.22,yellow);}
- vehicleMeshes.set(key,v);return v;
-}
+const cachedVehicleMesh=createVehicleMeshCache(colors);
+function vehicleMesh(type,detail){return cachedVehicleMesh(type,detail,gray);}
 function vehicleScale(){return Math.max(.042,Math.min(.26,zoom*.035));}
 function vehicle(buf,x,z,angle,type,active){
  const k=vehicleScale(),detail=zoom<=1.7&&$('vehicle-detail').value==='auto';const mesh=vehicleMesh(type,detail),co=Math.cos(angle),si=Math.sin(angle);

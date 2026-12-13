@@ -88,3 +88,27 @@ test('queue and history selection do not mutate the snapshot',()=>{
   incidentHistory(s,'i1','all');
   assert.equal(JSON.stringify(s),before);
 });
+
+const {cube,createVehicleMeshCache,cameraTransition,cameraSample}=require('../../v4/ui-core.js');
+const colors={ambulance:[.91,.95,1],fire_truck:[.9,.17,.2],police_unit:[.2,.46,.9],flood_response_unit:[.18,.65,.85],traffic_management_unit:[.98,.66,.14]};
+test('procedural cube has finite triangle vertices and correct bounds',()=>{
+ const v=[];cube(v,0,0,0,0,0,0,2,3,4,[1,1,1]);assert.equal(v.length,216);assert.ok(v.every(Number.isFinite));
+ const axis=k=>v.filter((_,i)=>i%6===k);assert.deepEqual([Math.min(...axis(0)),Math.max(...axis(0))],[-1,1]);assert.deepEqual([Math.min(...axis(1)),Math.max(...axis(1))],[0,3]);assert.deepEqual([Math.min(...axis(2)),Math.max(...axis(2))],[-2,2]);
+});
+test('five fleet meshes are distinct, finite and have detailed geometry',()=>{
+ const mesh=createVehicleMeshCache(colors), gray=[.43,.53,.62], distinct=new Set();
+ for(const type of Object.keys(colors)){const a=mesh(type,true,gray),b=mesh(type,false,gray);assert.ok(a.length>b.length);assert.equal(a.length%18,0);assert.ok(a.every(Number.isFinite));distinct.add(JSON.stringify(a));}
+ assert.equal(distinct.size,5);
+});
+test('mesh caching is isolated per renderer and preserves fallback color',()=>{
+ const a=createVehicleMeshCache(colors),b=createVehicleMeshCache(colors);const first=a('unknown',false,[.1,.2,.3]);assert.equal(first,a('unknown',false,[.7,.8,.9]));assert.notEqual(first,b('unknown',false,[.1,.2,.3]));assert.notDeepEqual(first,b('other',false,[.7,.8,.9]));
+});
+test('camera clamps time and interpolates zoom geometrically',()=>{
+ const from={cx:0,cz:0,yaw:0,pitch:1,zoom:8},to={cx:2,cz:4,yaw:1,pitch:.5,zoom:2};const m=cameraTransition(from,to,100);
+ assert.ok(Math.abs(cameraSample(m,0).next.zoom-8)<1e-10);assert.equal(cameraSample(m,0).done,false);
+ const mid=cameraSample(m,425);assert.equal(mid.next.cx,1);assert.equal(mid.next.cz,2);assert.ok(Math.abs(mid.next.zoom-4)<1e-10);
+ const end=cameraSample(m,900);assert.equal(end.done,true);assert.equal(end.next.cx,2);assert.ok(Math.abs(end.next.zoom-2)<1e-10);
+});
+test('camera crosses the shortest yaw arc without mutating inputs',()=>{
+ const from={cx:0,cz:0,yaw:3.1,pitch:1,zoom:2},to={...from,yaw:-3.1};const before=JSON.stringify([from,to]);const m=cameraTransition(from,to,0);assert.ok(m.to.yaw>3.1&&m.to.yaw<3.3);assert.ok(Math.abs(cameraSample(m,325).next.yaw-Math.PI)<1e-10);assert.equal(JSON.stringify([from,to]),before);
+});
