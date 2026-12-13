@@ -89,7 +89,7 @@ class Workbench:
             return result
 
     def assign(self, did, operator, reason, context, confirmed, selection_sha256=None):
-        if not confirmed or not operator.strip() or not reason.strip():
+        if confirmed is not True or not operator.strip() or not reason.strip():
             raise HTTPException(422, 'Explicit confirmation, operator and reason required')
         with self.lock:
             # Recheck after acquiring the same lock used by inject/sandbox. A

@@ -9,7 +9,7 @@ from pathlib import Path
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 from typing import Literal
 from .service import Workbench
 from evidence_workbench.geography import RECORDING, prepare_recording
@@ -24,7 +24,7 @@ class Approval(BaseModel):
     operator: str = Field(min_length=1,max_length=100)
     reason: str = Field(min_length=1,max_length=1000)
     context: Literal['SCENE_REPORT','COMMAND_ORDER','ROAD_CONDITION','SENSOR_FAILURE','EXTERNAL_AGENCY','OTHER']
-    confirmed: bool
+    confirmed: StrictBool
     selection_sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
 
 
@@ -78,7 +78,7 @@ def make_app(mode='mock', port=8212, output=OUTPUT, builder=None, route_aware=Fa
         # No CORS; restrict Host to avoid DNS rebinding and require per-session token for writes.
         if request.headers.get('host') not in {f'127.0.0.1:{port}',f'localhost:{port}'}:
             return JSONResponse({'detail':'Local host required'},status_code=403)
-        if request.method=='POST' and (request.headers.get('origin') not in {f'http://127.0.0.1:{port}',f'http://localhost:{port}'} or not secrets.compare_digest(request.headers.get('x-adip-token',''),token)):
+        if request.method=='POST' and (request.headers.get('origin') not in {f'http://127.0.0.1:{port}',f'http://localhost:{port}'} or not secrets.compare_digest(request.headers.get('x-adip-token','').encode('utf-8'),token.encode('ascii'))):
             return JSONResponse({'detail':'Invalid local session or origin'},status_code=403)
         response=await call_next(request)
         response.headers['Cache-Control']='no-store'
@@ -148,7 +148,20 @@ def make_app(mode='mock', port=8212, output=OUTPUT, builder=None, route_aware=Fa
                 raise HTTPException(422, str(exc)) from exc
     @app.get('/research')
     def research():
-        return {n:json.loads((output/n).read_text()) if (output/n).is_file() else None for n in ('benchmark-v5.json','benchmark-v3.json','benchmark-v4.json','stress-v4.json','stress-v5-mock.json','stress-v5-live.json','review-benchmark.json')}
+        reports = {}
+        for name in ('benchmark-v5.json','benchmark-v3.json','benchmark-v4.json',
+                     'stress-v4.json','stress-v5-mock.json','stress-v5-live.json','review-benchmark.json'):
+            # Keep the legacy report keys; unreadable reports remain unavailable.
+            # Reject non-object, non-finite or invalid-Unicode JSON before response encoding.
+            try:
+                report = json.loads((output / name).read_text(encoding='utf-8'))
+                if not isinstance(report, dict):
+                    raise ValueError('Expected report object')
+                json.dumps(report, allow_nan=False, ensure_ascii=False).encode('utf-8')
+            except (OSError, ValueError, RecursionError):
+                report = None
+            reports[name] = report
+        return reports
     from evidence_workbench.city import mount_city
     mount_city(app, ROOT, HERE)
     return app
