@@ -119,6 +119,8 @@ def make_app(mode='mock', port=8212, output=OUTPUT, builder=None):
     @app.get('/research')
     def research():
         return {n:json.loads((output/n).read_text()) if (output/n).is_file() else None for n in ('benchmark-v3.json','benchmark-v4.json','stress-v4.json','stress-v5-mock.json','stress-v5-live.json','review-benchmark.json')}
+    from evidence_workbench.city import mount_city
+    mount_city(app, ROOT, HERE)
     return app
 
 
