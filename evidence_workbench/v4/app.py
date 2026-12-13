@@ -41,7 +41,6 @@ class Sandbox(BaseModel):
 
 
 def make_app(mode='mock', port=8212, output=OUTPUT, builder=None, route_aware=False):
-    token = secrets.token_urlsafe(32)
     if builder is None:
         def builder():
             isolate_environment()
@@ -71,16 +70,28 @@ def make_app(mode='mock', port=8212, output=OUTPUT, builder=None, route_aware=Fa
         from contextlib import contextmanager
         with contextmanager(builder)() as service:
             app.state.service=service
-            yield
+            app.state.session_token = secrets.token_urlsafe(32)
+            try:
+                yield
+            finally:
+                app.state.session_token = None
     app=FastAPI(title='ADIP 5 Command',docs_url=None,redoc_url=None,openapi_url=None,lifespan=lifespan)
     @app.middleware('http')
     async def local(request:Request, call_next):
         # No CORS; restrict Host to avoid DNS rebinding and require per-session token for writes.
-        if request.headers.get('host') not in {f'127.0.0.1:{port}',f'localhost:{port}'}:
-            return JSONResponse({'detail':'Local host required'},status_code=403)
-        if request.method=='POST' and (request.headers.get('origin') not in {f'http://127.0.0.1:{port}',f'http://localhost:{port}'} or not secrets.compare_digest(request.headers.get('x-adip-token','').encode('utf-8'),token.encode('ascii'))):
-            return JSONResponse({'detail':'Invalid local session or origin'},status_code=403)
-        response=await call_next(request)
+        hosts = request.headers.getlist('host')
+        origins = request.headers.getlist('origin')
+        tokens = request.headers.getlist('x-adip-token')
+        token = getattr(request.app.state, 'session_token', None)
+        if len(hosts) != 1 or hosts[0] not in {f'127.0.0.1:{port}', f'localhost:{port}'}:
+            response = JSONResponse({'detail': 'Local host required'}, status_code=403)
+        elif request.method not in {'GET', 'HEAD', 'OPTIONS'} and (
+            origins != [f'http://{hosts[0]}'] or len(tokens) != 1 or token is None
+            or not secrets.compare_digest(tokens[0].encode('utf-8'), token.encode('ascii'))
+        ):
+            response = JSONResponse({'detail': 'Invalid local session or origin'}, status_code=403)
+        else:
+            response = await call_next(request)
         response.headers['Cache-Control']='no-store'
         response.headers['X-Content-Type-Options']='nosniff'
         ancestors = "'self'" if request.url.path == '/city' else "'none'"
@@ -114,7 +125,7 @@ def make_app(mode='mock', port=8212, output=OUTPUT, builder=None, route_aware=Fa
     @app.get('/state')
     def state():
         s=app.state.service
-        with s.lock:return {'token':token,**s.evidence()}
+        with s.lock:return {**s.evidence(), 'token':app.state.session_token}
     @app.get('/evidence.json')
     def evidence():
         s=app.state.service
