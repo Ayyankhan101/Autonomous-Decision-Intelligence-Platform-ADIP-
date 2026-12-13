@@ -72,26 +72,32 @@ class Workbench:
             raise HTTPException(503, 'Evidence export failed; session blocked. Inspect state before restarting.') from exc
 
     def evidence(self):
-        return {'schema':'adip.workbench.v5','initial_proof':self.report,'snapshot':self.snapshot,
-                'reviews':self.reviews,'experiments':self.experiments,'blocked':self.blocked,'allocation_mode':'route_aware_manual_v1' if self.route_allocator else 'legacy','scope':'isolated simulated resources; no live dispatch or GPS'}
+        # FastAPI serializes after the endpoint returns. Detach every mutable
+        # field while holding the session lock so a later action cannot change
+        # the evidence represented by this response.
+        with self.lock:
+            return copy.deepcopy({'schema':'adip.workbench.v5','initial_proof':self.report,'snapshot':self.snapshot,
+                'reviews':self.reviews,'experiments':self.experiments,'blocked':self.blocked,'allocation_mode':'route_aware_manual_v1' if self.route_allocator else 'legacy','scope':'isolated simulated resources; no live dispatch or GPS'})
 
     def current(self):
         return read(self.client, '/api/dashboard?audit_limit=1000')
 
     def preview(self, did):
         with self.lock:
-            before = self.current()
-            d, i = candidate(before, did)
-            impact = read(self.client, '/api/overrides/impact', {'decision_id':did,'override_type':'ASSIGN_RESOURCES'})
-            if impact.get('tier') != 'HIGH' or not impact.get('requires_ack') or not impact.get('requires_context_code'):
-                raise HTTPException(409, 'Assignment risk patch not active; review disabled')
-            result = {'decision':d,'incident':i,'impact':impact,'raw_reports':[r for r in self.raw_events() if r.get('incident_id') == i['incident_id']]}
-            if self.route_allocator:
-                try:
-                    result['allocation'] = self.route_allocator.preview(before,did)
-                except ValueError as exc:
-                    raise HTTPException(409,str(exc)) from exc
-            return result
+            return self._preview_from_snapshot(did, self.current())
+
+    def _preview_from_snapshot(self, did, before):
+        d, i = candidate(before, did)
+        impact = read(self.client, '/api/overrides/impact', {'decision_id':did,'override_type':'ASSIGN_RESOURCES'})
+        if impact.get('tier') != 'HIGH' or not impact.get('requires_ack') or not impact.get('requires_context_code'):
+            raise HTTPException(409, 'Assignment risk patch not active; review disabled')
+        result = {'decision':d,'incident':i,'impact':impact,'raw_reports':[r for r in self.raw_events() if r.get('incident_id') == i['incident_id']]}
+        if self.route_allocator:
+            try:
+                result['allocation'] = self.route_allocator.preview(before,did)
+            except ValueError as exc:
+                raise HTTPException(409,str(exc)) from exc
+        return result
 
     def assign(self, did, operator, reason, context, confirmed, selection_sha256=None):
         if confirmed is not True or not operator.strip() or not reason.strip():
@@ -100,10 +106,17 @@ class Workbench:
             # Recheck after acquiring the same lock used by inject/sandbox. A
             # queued approval must not slip past a failed concurrent action.
             self._ready()
-            preview = self.preview(did)
+            reviewed_snapshot = self.current()
+            preview = self._preview_from_snapshot(did, reviewed_snapshot)
+            verification = read(self.client, '/api/audit/verify')
             before = self.current()
-            if before['state'].get('audit_write_failed') or not read(self.client, '/api/audit/verify').get('ok'):
+            if before['state'].get('audit_write_failed') or verification.get('ok') is not True:
                 raise HTTPException(409, 'Audit unhealthy; assignment disabled')
+            # The impact request must not change the reviewed inventory. Compare
+            # fresh engine data before any write, even in legacy allocation mode.
+            if (any(before[k] != reviewed_snapshot[k] for k in ('incidents', 'decisions', 'resources'))
+                    or before['state'].get('policy_position') != reviewed_snapshot['state'].get('policy_position')):
+                raise HTTPException(409, 'Approval inventory changed; reopen review')
             allocation = preview.get('allocation')
             if allocation and selection_sha256 != allocation['selection_sha256']:
                 raise HTTPException(409,'Route selection changed or missing; reopen review')
@@ -145,7 +158,7 @@ class Workbench:
             self.reviews.append(record)
             self.blocked = not all(checks.values())
             self.save()
-            return record
+            return copy.deepcopy(record)
 
 
     def _mutate(self, path, payload):
@@ -169,13 +182,13 @@ class Workbench:
 
     def raw_events(self):
         if self.engine is None:
-            return self.report['raw_events']
+            return copy.deepcopy(self.report['raw_events'])
         return json.loads(json.dumps(self.engine.simulation.raw_events, default=str))
 
     def _ready(self):
         if self.blocked or not self.report['checks'] or not all(c['passed'] for c in self.report['checks']):
             raise HTTPException(409, 'Verification failed; restart and inspect evidence')
-        if not read(self.client, '/api/audit/verify').get('ok') or self.current()['state'].get('audit_write_failed'):
+        if read(self.client, '/api/audit/verify').get('ok') is not True or self.current()['state'].get('audit_write_failed'):
             raise HTTPException(409, 'Audit unhealthy')
 
     def inject(self, body):
@@ -202,7 +215,7 @@ class Workbench:
             self.experiments.append(record)
             self.blocked = not all(checks.values())
             self.save()
-            return record
+            return copy.deepcopy(record)
 
     def sandbox(self, scenario):
         with self.lock:
@@ -220,4 +233,4 @@ class Workbench:
             self.experiments.append(record)
             self.blocked = not all(checks.values())
             self.save()
-            return record
+            return copy.deepcopy(record)
