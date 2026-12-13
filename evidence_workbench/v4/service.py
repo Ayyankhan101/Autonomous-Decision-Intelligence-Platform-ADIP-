@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import HTTPException
+from evidence_workbench.invariants import validate_approval_inventory
 
 
 def read(client, path, body=None):
@@ -21,6 +22,10 @@ def latest(snapshot):
 
 
 def candidate(snapshot, did):
+    try:
+        validate_approval_inventory(snapshot)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
     incident_by_id = {i['incident_id']: i for i in snapshot['incidents']['incidents']}
     for d in latest(snapshot).values():
         if d['decision_id'] != did:

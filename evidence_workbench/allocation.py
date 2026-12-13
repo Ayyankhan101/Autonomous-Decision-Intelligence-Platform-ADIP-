@@ -6,6 +6,7 @@ import hashlib
 import json
 import math
 from .routing import PRIMARY, plan
+from .invariants import validate_approval_inventory
 
 MODE = 'route_aware_manual_v1'
 
@@ -15,6 +16,7 @@ def digest(value):
 
 
 def selection(snapshot, did, graph):
+    validate_approval_inventory(snapshot)
     if graph.source_kind != 'osm_shared_node_ids':
         raise ValueError('Route-aware approval requires OSM shared-node topology')
     decisions = {d['incident_id']: d for d in snapshot['decisions']['decisions']}
