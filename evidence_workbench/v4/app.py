@@ -91,6 +91,8 @@ def make_app(mode='mock', port=8212, output=OUTPUT, builder=None, route_aware=Fa
     def index(): return FileResponse(HERE/'index.html')
     @app.get('/app.js')
     def js(): return FileResponse(HERE/'app.js',media_type='application/javascript')
+    @app.get('/ui-core.js')
+    def ui_core(): return FileResponse(HERE/'ui-core.js',media_type='application/javascript')
     @app.get('/style.css')
     def css(): return FileResponse(HERE/'style.css',media_type='text/css')
     @app.get('/dashboard.css')

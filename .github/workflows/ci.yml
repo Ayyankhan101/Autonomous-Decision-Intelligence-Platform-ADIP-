@@ -38,6 +38,12 @@ jobs:
           pnpm run build
       - name: Lint
         run: uv run ruff check .
+      - name: Civic Nova JavaScript regression
+        run: |
+          node --check evidence_workbench/v4/app.js
+          node --check evidence_workbench/v4/city.js
+          node --check evidence_workbench/v4/ui-core.js
+          node --test evidence_workbench/tests/js/ui-core.test.cjs
       - name: Test (model tier deselected)
         run: uv run pytest -q --junitxml=junit.xml
       - name: Upload junit

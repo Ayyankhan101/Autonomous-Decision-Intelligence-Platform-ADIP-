@@ -1,11 +1,10 @@
 'use strict';
+const { stateLabel, pct, themeKey, normalizeTheme, resolveTheme } = globalThis.AdipUI;
 const $=id=>document.getElementById(id), el=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;if(cls)n.className=cls;return n;};
 let data, reviewed, pending=false, reviewEpoch=0;
 const status=t=>{$('status').textContent=t;};
 async function request(path,body){const r=await fetch(path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-ADIP-Token':data.token},body:JSON.stringify(body)});const j=await r.json();if(!r.ok)throw Error(typeof j.detail==='string'?j.detail:JSON.stringify(j.detail));return j;}
 function records(){const s=data.snapshot;return {inc:s.incidents.incidents,ds:s.decisions.decisions,rs:s.resources.resources,latest:new Map(s.decisions.decisions.map(d=>[d.incident_id,d]))};}
-const stateLabel=v=>({HOLD_FOR_HUMAN:'Human review required',AUTO_APPROVED:'Automatically approved',OVERRIDE_ACTIVE:'Operator authorized',REJECTED_INPUT:'Input rejected',CONTENTION_ESCALATION:'Resource contention',MODEL_DEGRADED:'Model degraded'})[v]||String(v??'Unavailable').replaceAll('_',' ');
-const pct=v=>v==null?'Unavailable':(100*v).toFixed(1)+'%';
 const emojis={ambulance:'🚑',fire_truck:'🚒',police_unit:'🚓',flood_response_unit:'🚤',traffic_management_unit:'🚧'};
 function line(parent,title,detail,button){const div=el('div',undefined,'entry'),l=el('div');l.append(el('strong',title),el('small',detail));div.append(l);if(button)div.append(button);parent.append(div);}
 function table(parent,headers,rows){const t=el('table'),head=el('tr');headers.forEach(h=>head.append(el('th',h)));t.append(head);rows.forEach(row=>{const tr=el('tr');row.forEach(v=>tr.append(el('td',String(v??'—'))));t.append(tr)});parent.append(t);}
@@ -100,9 +99,9 @@ $('guide-audit').onclick=()=>setTab('governance');document.addEventListener('vis
 
 
 // Display preferences only: no incident, authorization or playback mutations.
-const themeKey='adip-ui-theme-v1';let themePreference='system';
+let themePreference='system';
 function savedTheme(){try{return localStorage.getItem(themeKey)||themePreference;}catch{return themePreference;}}
-function applyTheme(mode){if(!['system','light','dark'].includes(mode))mode='system';themePreference=mode;const value=mode==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):mode;document.documentElement.dataset.theme=value;$('theme-mode').value=mode;$('identity-name').textContent=value==='light'?'Nova':'Civic';document.dispatchEvent(new Event('adip-theme-changed'));}
+function applyTheme(mode){mode=normalizeTheme(mode);themePreference=mode;const value=resolveTheme(mode,mode==='system'&&matchMedia('(prefers-color-scheme: light)').matches);document.documentElement.dataset.theme=value;$('theme-mode').value=mode;$('identity-name').textContent=value==='light'?'Nova':'Civic';document.dispatchEvent(new Event('adip-theme-changed'));}
 $('theme-mode').addEventListener('change',()=>{const mode=$('theme-mode').value;try{localStorage.setItem(themeKey,mode);}catch{}applyTheme(mode);});
 window.addEventListener('storage',e=>{if(e.key===themeKey||e.key===null)applyTheme(savedTheme());});
 matchMedia('(prefers-color-scheme: light)').addEventListener('change',()=>{if(savedTheme()==='system')applyTheme('system');});

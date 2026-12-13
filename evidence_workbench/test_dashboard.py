@@ -39,6 +39,13 @@ def test_research_endpoint_and_frame_policy(tmp_path,monkeypatch):
         assert "frame-ancestors 'self'" in city.headers['Content-Security-Policy']
         assert "frame-src 'self'" in root.headers['Content-Security-Policy']
         assert c.get('/dashboard.css').status_code==200
+        core=c.get('/ui-core.js')
+        assert core.status_code==200
+        assert core.headers['content-type'].startswith('application/javascript')
+        assert 'root.AdipUI=api' in core.text
+        for page, script in ((root,'app.js'),(city,'city.js')):
+            assert page.text.index('src="/ui-core.js"') < page.text.index(f'src="/{script}"')
+        assert c.get('/ui-core.js',headers={'Host':'evil.example'}).status_code==403
         assert c.get('/research/summary').json()['reports'][0]['status']=='missing'
         assert c.get('/research/summary',headers={'Host':'evil.example'}).status_code==403
         assert c.post('/approve',json={}).status_code==403
