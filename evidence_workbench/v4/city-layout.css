@@ -10,4 +10,3 @@ header{width:min(1420px,94%);margin:auto;padding:20px 0}header h1{font-size:clam
 .vehicle-detail{display:flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap;margin:0;color:var(--text)}.vehicle-detail select{width:auto;padding:5px 8px;font-size:12px}
 
 #inspect-unit{width:100%;margin:0 0 10px;border-color:var(--line)}#inspect-unit:not(:disabled){border-color:var(--accent)}
-
