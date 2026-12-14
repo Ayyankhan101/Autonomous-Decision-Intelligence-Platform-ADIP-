@@ -34,7 +34,7 @@ def test_corrupted_projection_rejected(tmp_path, column, value):
 
 
 def test_valid_chain_and_readonly_export(tmp_path):
-    path = tmp_path / "audit #1?.db"
+    path = tmp_path / "audit #1%.db"
     log = AuditLog(path)
     try:
         first = log.append(actor="system", action="START", timestamp=datetime.now(timezone.utc))

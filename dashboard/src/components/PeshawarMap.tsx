@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo } from 'react';
-import { MapContainer, TileLayer, Polygon, Polyline, Marker } from 'react-leaflet';
+import React, { useEffect, useMemo, useState } from 'react';
+import { MapContainer, TileLayer, Polygon, Polyline, Marker, Tooltip, useMap } from 'react-leaflet';
+import { api, type RoutePreview } from '../services/api';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type {
@@ -68,11 +69,6 @@ function unitIcon(res: Resource): L.DivIcon {
   });
 }
 
-interface FlightLine {
-  key: string;
-  positions: [number, number][];
-}
-
 function markerPos(
   zone: Zone,
   id: string,
@@ -84,6 +80,16 @@ function markerPos(
   return jitteredPosition(zone, id, spread);
 }
 
+// Fit only on an explicit user request, so polling never resets manual zoom.
+function FitRouteButton({ routes }: { routes: RoutePreview[] }) {
+  const map = useMap();
+  const fit = () => {
+    const points = routes.flatMap(route => (route.geometry?.coordinates ?? []).map(([lon, lat]): [number, number] => [lat, lon]));
+    if (points.length) map.fitBounds(L.latLngBounds(points), { padding: [35, 35], maxZoom: 15 });
+  };
+  return routes.length ? <button type="button" onClick={fit} style={{ position: 'absolute', top: 10, right: 10, zIndex: 500, background: '#0b0f19', color: '#e2e8f0', border: '1px solid #64748b', borderRadius: 6, padding: '6px 10px' }}>Fit routes on map</button> : null;
+}
+
 export const PeshawarMap: React.FC<PeshawarMapProps> = ({
   incidents,
   decisions,
@@ -92,54 +98,46 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
   onSelectIncident,
   newIncidentIds,
 }) => {
-  const prevAssignRef = React.useRef<Map<string, string>>(new Map());
-  const [flights, setFlights] = React.useState<FlightLine[]>([]);
-  const flightTimersRef = React.useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const selected = incidents.find(i => i.incident_id === selectedIncidentId && i.lifecycle !== 'resolved');
+  const assigned = selected ? resources.filter(r =>
+    selected.assigned_resource_ids.includes(r.resource_id) &&
+    r.assigned_incident_id === selected.incident_id &&
+    (r.status === 'assigned' || r.status === 'busy')
+  ).sort((a, b) => a.resource_id.localeCompare(b.resource_id)) : [];
+  const routeKey = JSON.stringify({
+    incident: selected ? [selected.incident_id, selected.lat, selected.lon, selected.zone] : null,
+    units: assigned.map(r => [r.resource_id, r.lat, r.lon, r.zone]),
+  });
+  const [routeState, setRouteState] = useState<{ key: string; routes: RoutePreview[]; errors: string[] } | null>(null);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
-    const timers = flightTimersRef.current;
-    const raf = requestAnimationFrame(() => {
-      const current = new Map<string, string>();
-      for (const d of decisions) {
-        for (const unitId of d.assigned_resource_ids) {
-          current.set(unitId, d.incident_id);
-        }
-      }
-      const prev = prevAssignRef.current;
-      if (prev.size > 0) {
-        const newFlights: FlightLine[] = [];
-        for (const [unitId, incId] of current) {
-          if (prev.get(unitId) === incId) continue;
-          const unit = resources.find((r) => r.resource_id === unitId);
-          const inc = incidents.find((i) => i.incident_id === incId);
-          if (!unit || !inc || unit.zone === inc.zone) continue;
-          newFlights.push({
-            key: `${unitId}-${incId}-${Date.now()}`,
-            positions: [
-              markerPos(unit.zone, unitId, unit.lat, unit.lon, 0.006),
-              markerPos(inc.zone, incId, inc.lat, inc.lon),
-            ],
-          });
-        }
-        if (newFlights.length > 0) {
-          setFlights((f) => [...f.slice(-3), ...newFlights]);
-          for (const nf of newFlights) {
-            const t = setTimeout(() => {
-              timers.delete(nf.key);
-              setFlights((cur) => cur.filter((x) => x.key !== nf.key));
-            }, 1600);
-            timers.set(nf.key, t);
+    const selection = JSON.parse(routeKey) as { incident: [string, ...unknown[]] | null; units: [string, ...unknown[]][] };
+    if (!selection.incident || !selection.units.length) return;
+    const incidentId = selection.incident[0];
+    const controller = new AbortController();
+    let disposed = false;
+    const timer = window.setTimeout(() => controller.abort(), 10_000);
+    void Promise.allSettled(selection.units.map(([id]) => api.getIncidentRoute(incidentId, id, controller.signal)))
+      .then(results => {
+        if (disposed) return;
+        const routes: RoutePreview[] = [];
+        const errors: string[] = [];
+        results.forEach((r, i) => {
+          const id = selection.units[i][0];
+          if (r.status === 'fulfilled' && r.value.incident_id === incidentId && r.value.resource_id === id) {
+            routes.push(r.value);
+          } else {
+            errors.push(`${id}: route request failed`);
           }
-        }
-      }
-      prevAssignRef.current = current;
-    });
-    return () => {
-      cancelAnimationFrame(raf);
-      for (const t of timers.values()) clearTimeout(t);
-      timers.clear();
-    };
-  }, [decisions, resources, incidents]);
+        });
+        setRouteState({ key: routeKey, routes, errors });
+      }).finally(() => window.clearTimeout(timer));
+    return () => { disposed = true; controller.abort(); window.clearTimeout(timer); };
+  }, [routeKey, retry]);
+
+  const current = routeState?.key === routeKey ? routeState : null;
+  const visibleRoutes = current?.routes.filter(r => r.status === 'ok' && r.geometry) ?? [];
 
   const incidentByZone = useMemo(() => {
     const m = new Map<Zone, number>();
@@ -156,6 +154,7 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
   };
 
   return (
+    <div style={{ position: 'relative', height: '100%', width: '100%' }}>
     <MapContainer
       center={PESHAWAR_CENTER}
       zoom={12}
@@ -187,12 +186,15 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
           })}
         />
       ))}
-      {flights.map((f) => (
+      <FitRouteButton routes={visibleRoutes} />
+      {visibleRoutes.map(route => (
         <Polyline
-          key={f.key}
-          positions={f.positions}
-          pathOptions={{ color: '#22d3ee', weight: 2, dashArray: '6 8', opacity: 0.9 }}
-        />
+          key={route.resource_id}
+          positions={route.geometry!.coordinates.map(([lon, lat]): [number, number] => [lat, lon])}
+          pathOptions={{ color: '#22d3ee', weight: 6, opacity: 0.95 }}
+        >
+          <Tooltip sticky>{route.resource_id} · {((route.distance_m ?? 0) / 1000).toFixed(2)} km · {((route.duration_s ?? 0) / 60).toFixed(1)} estimated min</Tooltip>
+        </Polyline>
       ))}
       {resources.map((r) => (
         <Marker
@@ -217,5 +219,19 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
         />
       ))}
     </MapContainer>
+    <div role="status" aria-live="polite" style={{ position: 'absolute', bottom: 30, right: 8, zIndex: 500, maxWidth: 'min(320px, 75%)', padding: 10, borderRadius: 8, background: '#0b0f19ee', color: '#e2e8f0', fontSize: 12 }}>
+      <strong>Fastest estimated road routes</strong>
+      {!selected ? <div>Select an active incident to see its assigned routes.</div> : !assigned.length ? <div>No assigned units yet. Check the decision or human-review status.</div> : !current ? <div>Loading road routes…</div> : <>
+        {current.routes.map(r => <div key={r.resource_id}>
+          {r.resource_id}: {r.status === 'ok'
+            ? `${((r.distance_m ?? 0) / 1000).toFixed(2)} km · ${((r.duration_s ?? 0) / 60).toFixed(1)} estimated min · ${r.position_source === 'simulation' ? 'simulated positions' : 'station / report positions'}`
+            : r.reason ?? 'Route unavailable'}
+        </div>)}
+        {current.errors.map(error => <div key={error}>{error}</div>)}
+        <div>Best estimated driving time per assigned unit among provider-returned routes. Not live traffic or vehicle GPS.</div>
+        <button type="button" onClick={() => { setRouteState(null); setRetry(n => n + 1); }}>Refresh routes</button>
+      </>}
+    </div>
+    </div>
   );
 };

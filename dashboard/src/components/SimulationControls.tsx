@@ -196,7 +196,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
           >
             {running ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
             <span>
-              {running ? 'Pause Sim' : hasSessionData ? 'Resume Sim' : 'Start Sim'}
+              {running ? 'Pause Simulation' : hasSessionData ? 'Resume Simulation' : 'Start Simulation'}
             </span>
           </button>
 
@@ -206,7 +206,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
             className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-1.5 transition-all"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            <span>Reset</span>
+            <span>Reset Simulation</span>
           </button>
           <button
             onClick={onRefresh}
@@ -214,7 +214,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
             className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-1.5 transition-all disabled:opacity-50 disabled:cursor-wait"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'spin' : ''}`} />
-            <span>Refresh</span>
+            <span>Refresh Data</span>
           </button>
         </div>
 
@@ -236,7 +236,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
       <div className="engine-config-card">
         <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300 mb-2 flex items-center gap-1.5">
           <Brain className="w-3.5 h-3.5 text-teal-400" />
-          <span>LAYA Decision Engine</span>
+          <span>LayA Advice Model</span>
         </h4>
         <div className="engine-status-line"><span>Current mode</span><strong>{layaMode}</strong><span className={`engine-status ${layaMode === 'mock' ? 'mock' : layaStatus === 'ok' ? 'good' : layaStatus === 'error' || layaStatus === 'unavailable' ? 'bad' : layaStatus ? 'warn' : ''}`}>{layaMode === 'mock' ? 'Mock' : layaStatus === 'ok' ? 'Active' : layaStatus ?? 'Status unavailable'}</span></div>
         <div className="flex gap-2">
@@ -245,16 +245,16 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
             onChange={(e) => setModeTarget(e.target.value as 'mock' | 'cache' | 'live')}
             className="flex-1 bg-slate-950 border border-slate-800 rounded px-2 py-1.5 text-xs text-slate-200 focus:border-teal-500 focus:outline-none"
           >
-            <option value="mock">Mock adapter</option>
-            <option value="cache">Cache adapter</option>
-            <option value="live">Live adapter</option>
+            <option value="mock">Demo (mock)</option>
+            <option value="cache">Cached responses</option>
+            <option value="live">Live model</option>
           </select>
           <button
             onClick={handleLayaMode}
             disabled={isSubmitting || modeTarget === layaMode}
             className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-teal-950 hover:bg-teal-900 text-teal-200 border border-teal-800/50 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
           >
-            Switch
+            Apply mode
           </button>
         </div>
       </div>
@@ -272,16 +272,16 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
             onChange={(e) => setVisionTarget(e.target.value as 'mock' | 'cache' | 'live')}
             className="flex-1 bg-slate-950 border border-slate-800 rounded px-2 py-1.5 text-xs text-slate-200 focus:border-teal-500 focus:outline-none"
           >
-            <option value="mock">Mock adapter</option>
-            <option value="cache">Cache adapter</option>
-            <option value="live">Live adapter</option>
+            <option value="mock">Demo (mock)</option>
+            <option value="cache">Cached responses</option>
+            <option value="live">Live model</option>
           </select>
           <button
             onClick={handleVisionMode}
             disabled={isSubmitting || visionTarget === visionMode}
             className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-teal-950 hover:bg-teal-900 text-teal-200 border border-teal-800/50 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
           >
-            Switch
+            Apply mode
           </button>
         </div>
       </div>
@@ -335,7 +335,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
 
         <div className="grid grid-cols-2 gap-2 text-xs mb-2">
           <div>
-            <label className="text-[10px] text-slate-400 block mb-1">Severity Hint</label>
+            <label className="text-[10px] text-slate-400 block mb-1">Reported Severity</label>
             <select
               value={incSeverity}
               onChange={(e) => setIncSeverity(e.target.value)}
@@ -356,7 +356,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
               className="rounded bg-slate-950 border-slate-800 text-blue-600 focus:ring-0"
             />
             <label htmlFor="multiReport" className="text-[11px] text-slate-300">
-              Multi-report (contradiction)
+              Include conflicting test report
             </label>
           </div>
         </div>
@@ -389,7 +389,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
         >
           <span className="flex items-center gap-1.5">
             <Sliders className="w-3.5 h-3.5 text-slate-500" />
-            Simulation Test Harness
+            Advanced simulation tests
           </span>
           {harnessOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
         </button>
@@ -426,7 +426,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
             <div>
               <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2 flex items-center gap-1.5">
                 <ShieldAlert className="w-3.5 h-3.5 text-rose-400" />
-                <span>Adversarial & Fault Injection</span>
+                <span>Test the safety checks</span>
               </h4>
 
               <div className="flex gap-2 mb-2">
@@ -446,7 +446,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
                   disabled={isSubmitting}
                   className="px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-rose-950 hover:bg-rose-900 text-rose-300 border border-rose-800/50 shadow-sm transition-all"
                 >
-                  Inject Fault
+                  Test Invalid Data
                 </button>
               </div>
 
@@ -457,7 +457,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
                 title="Fires a major second emergency in North Sector to trigger resource contention"
               >
                 <Flame className="w-3.5 h-3.5 text-amber-400" />
-                <span>Trigger Second Emergency (Contention Test)</span>
+                <span>Test a Second Emergency</span>
               </button>
 
               <button
@@ -467,7 +467,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
                 title="Floods one incident with 5 fabricated reports from fake identities; trust scoring flags them and down-weights the decision"
               >
                 <Users className="w-3.5 h-3.5 text-fuchsia-400" />
-                <span>Sybil Flood (5 fake sources)</span>
+                <span>Test 5 Fake Reports</span>
               </button>
 
               {/* Honest labeling — persistent dim note (workstream B3) */}

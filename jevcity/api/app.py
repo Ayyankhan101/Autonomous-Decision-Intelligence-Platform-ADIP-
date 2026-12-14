@@ -20,6 +20,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from adip.auth import bearer_ok
+from jevcity.api.unit_routes import RoutePreview, preview_route
 from jevcity.audit.log import AuditLog
 from jevcity.decision_engine.engine import AuditWriteError, JevCityEngine, SupersededDecisionError
 from jevcity.decision_engine.laya_adapter.adapter import LayaAdapter
@@ -294,6 +295,10 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
             validation=validation,
             latest_decision=history[-1] if history else None,
         )
+
+    @app.get("/api/incidents/{incident_id}/routes/{resource_id}", response_model=RoutePreview)
+    def get_incident_route(incident_id: str, resource_id: str) -> RoutePreview:
+        return preview_route(engine, incident_id, resource_id, mock=feed_mode is FeedMode.MOCK)
 
     @app.get("/api/decisions", response_model=DecisionListResponse)
     def list_decisions() -> DecisionListResponse:

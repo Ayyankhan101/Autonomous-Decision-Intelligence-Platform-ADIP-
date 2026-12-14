@@ -24,6 +24,19 @@ import type {
   FeedsResponse,
 } from '../types/api';
 
+export interface RoutePreview {
+  incident_id: string;
+  resource_id: string;
+  status: 'ok' | 'unavailable';
+  reason: string | null;
+  geometry: { type: 'LineString'; coordinates: [number, number][] } | null;
+  distance_m: number | null;
+  duration_s: number | null;
+  alternatives_considered: number;
+  position_source: 'simulation' | 'station_and_report';
+  provider: 'OSRM';
+}
+
 const API_BASE = '/api';
 
 /** HTTP 429 from the API guard: the server is up, we are just polling too fast. */
@@ -73,6 +86,9 @@ export const api = {
   // server-side (frozen API surface) but have no client wrapper ---
   getDashboard: (auditLimit = 100): Promise<DashboardResponse> =>
     fetchJson<DashboardResponse>(`${API_BASE}/dashboard?audit_limit=${auditLimit}`),
+
+  getIncidentRoute: (incidentId: string, resourceId: string, signal: AbortSignal) =>
+    fetchJson<RoutePreview>(`${API_BASE}/incidents/${encodeURIComponent(incidentId)}/routes/${encodeURIComponent(resourceId)}`, { signal }),
 
   // --- Live feeds (workstream B3) ---
   getFeeds: () => fetchJson<FeedsResponse>(`${API_BASE}/feeds`),

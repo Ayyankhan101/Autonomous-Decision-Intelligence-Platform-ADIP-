@@ -3,8 +3,8 @@
 Base: `http://localhost:8200` · run: `uvicorn jevcity.api.app:app --port 8200`
 JSON Schema exports (dashboard contract): `schemas/*.json` via `python -m jevcity.schemas.export`.
 
-The 16 plan-frozen endpoints below are unchanged; **additive** endpoints (14 in
-total, counting the feed and vision routes listed further down) were added.
+The 16 plan-frozen endpoints below are unchanged; **additive** endpoints (15 in
+total, counting the feed, vision and assigned road-route preview routes) were added.
 The dashboard/demo ones: `POST /api/simulation/resume` (because `start()` resets state —
 without it, pause → resume silently wiped the session),
 `POST /api/overrides/impact` (enhancement 4: read-only override risk preview),
@@ -19,7 +19,7 @@ live loads lazily on the first decision), and
 2–10 fabricated reports from fake identities, feeding per-stream trust scoring), and
 `GET /api/dashboard` (optimization: one round trip per poll returning
 `{state, incidents, decisions, resources, audit}`).
-30 routes total (16 frozen + 14 additive), ledger asserted in
+31 routes total (16 frozen + 15 additive), ledger asserted in
 `tests/jevcity/test_audit_phase4.py::FROZEN_ROUTES`. Live feeds (workstream B1,
 additive): `GET /api/feeds` — feed health + weather snapshot + advisories;
 `POST /api/feeds/refresh` — force one poll cycle. Env `JEVCITY_FEED_MODE=mock|live`
@@ -44,6 +44,7 @@ store), `POST /api/incidents/{incident_id}/images`
 | GET | `/api/state` | `StatePayload` — dashboard polls every 1–2 s |
 | GET | `/api/incidents` | `IncidentListResponse` |
 | GET | `/api/incidents/{incident_id}` | `IncidentResponse` (incident + validation + latest decision) |
+| GET | `/api/incidents/{incident_id}/routes/{resource_id}` | `RoutePreview` — read-only assigned road-route preview (optional provider) |
 | GET | `/api/decisions` | `DecisionListResponse` |
 | GET | `/api/decisions/{decision_id}` | `DecisionRecord` (includes optional `lineage` block — evidence terms, decisive clause, expression; enhancement 3) |
 | GET | `/api/resources` | `ResourceListResponse` |
@@ -138,3 +139,23 @@ endpoints (asserted in `test_dashboard_bundle_matches_single_endpoints`).
 `laya_unavailable · laya_timeout · laya_invalid_output · laya_blocked_by_policy ·
 laya_fallback_used` — derived from `decision.laya.status` + `matched_rules`
 (`R-LAYA-*` prefixes) + `final_decision_source`.
+
+## Assigned road route preview (legacy React map)
+
+`GET /api/incidents/{incident_id}/routes/{resource_id}` is an additive, read-only
+endpoint for a currently assigned or busy resource on an active incident.
+The server sends coordinates to an operator-configured OSRM driving endpoint
+(`JEVCITY_OSRM_URL`, e.g. an approved self-hosted service). There is no default
+external provider. Do not configure a third-party provider for sensitive
+incident locations without authorization.
+
+The result selects the lowest estimated duration among returned alternatives
+for that unit; it does not claim a globally fastest route or reassign resources.
+It returns GeoJSON longitude/latitude geometry, metres, seconds, position source,
+number of alternatives, or an explicit unavailable reason. Mock coordinates
+are illustrative and match map markers; live mode uses recorded station and
+incident coordinates, not vehicle GPS. Missing live coordinates, stale
+assignments and provider failures never produce a fabricated straight line.
+The original React dashboard draws persistent routes for the selected incident.
+This endpoint is separate from the v5 workbench's simulated topology planner.
+No dispatch, allocation, audit or guardrail behavior is changed.
