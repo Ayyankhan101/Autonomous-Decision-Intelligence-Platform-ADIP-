@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { MapContainer, TileLayer, Polygon, Polyline, Marker, Tooltip } from 'react-leaflet';
+import { MapContainer, TileLayer, Polygon, Polyline, Marker, Tooltip, useMap } from 'react-leaflet';
 import { api, type RoutePreview } from '../services/api';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -78,6 +78,16 @@ function markerPos(
 ): [number, number] {
   if (lat != null && lon != null) return [lat, lon];
   return jitteredPosition(zone, id, spread);
+}
+
+// Fit only on an explicit user request, so polling never resets manual zoom.
+function FitRouteButton({ routes }: { routes: RoutePreview[] }) {
+  const map = useMap();
+  const fit = () => {
+    const points = routes.flatMap(route => (route.geometry?.coordinates ?? []).map(([lon, lat]): [number, number] => [lat, lon]));
+    if (points.length) map.fitBounds(L.latLngBounds(points), { padding: [35, 35], maxZoom: 15 });
+  };
+  return routes.length ? <button type="button" onClick={fit} style={{ position: 'absolute', top: 10, right: 10, zIndex: 500, background: '#0b0f19', color: '#e2e8f0', border: '1px solid #64748b', borderRadius: 6, padding: '6px 10px' }}>Fit routes on map</button> : null;
 }
 
 export const PeshawarMap: React.FC<PeshawarMapProps> = ({
@@ -176,6 +186,7 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
           })}
         />
       ))}
+      <FitRouteButton routes={visibleRoutes} />
       {visibleRoutes.map(route => (
         <Polyline
           key={route.resource_id}
@@ -209,15 +220,15 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
       ))}
     </MapContainer>
     <div role="status" aria-live="polite" style={{ position: 'absolute', bottom: 30, right: 8, zIndex: 500, maxWidth: 'min(320px, 75%)', padding: 10, borderRadius: 8, background: '#0b0f19ee', color: '#e2e8f0', fontSize: 12 }}>
-      <strong>Assigned road routes</strong>
-      {!selected ? <div>Select an active incident.</div> : !assigned.length ? <div>No active assigned units.</div> : !current ? <div>Loading road routes…</div> : <>
+      <strong>Fastest estimated road routes</strong>
+      {!selected ? <div>Select an active incident to see its assigned routes.</div> : !assigned.length ? <div>No assigned units yet. Check the decision or human-review status.</div> : !current ? <div>Loading road routes…</div> : <>
         {current.routes.map(r => <div key={r.resource_id}>
           {r.resource_id}: {r.status === 'ok'
             ? `${((r.distance_m ?? 0) / 1000).toFixed(2)} km · ${((r.duration_s ?? 0) / 60).toFixed(1)} estimated min · ${r.position_source === 'simulation' ? 'simulated positions' : 'station / report positions'}`
             : r.reason ?? 'Route unavailable'}
         </div>)}
         {current.errors.map(error => <div key={error}>{error}</div>)}
-        <div>Lowest estimated duration among returned provider alternatives; not live traffic or GPS.</div>
+        <div>Best estimated driving time per assigned unit among provider-returned routes. Not live traffic or vehicle GPS.</div>
         <button type="button" onClick={() => { setRouteState(null); setRetry(n => n + 1); }}>Refresh routes</button>
       </>}
     </div>
