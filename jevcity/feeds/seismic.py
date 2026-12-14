@@ -54,10 +54,15 @@ class SeismicFeed:
             payload = resp.json()
         except Exception as exc:
             raise FeedError(f"usgs: {exc}") from exc
-        features = payload.get("features") or []
+        if not isinstance(payload, dict) or not isinstance(payload.get("features"), list):
+            raise FeedError("usgs: invalid feature collection")
+        features = payload["features"]
         events: list[EventEnvelope] = []
         for feat in features:
-            props = feat.get("properties") or {}
+            props = dict(feat.get("properties") or {})
+            props["id"] = feat.get("id") or props.get("id")
+            if not props["id"]:
+                continue
             geom = feat.get("geometry") or {}
             mag = props.get("mag")
             coords = geom.get("coordinates") or []
