@@ -198,7 +198,8 @@ def test_gdacs_distance_filter_and_type_mapping():
 
 # --- reliefweb feed --------------------------------------------------------
 
-def test_reliefweb_returns_advisories_not_events():
+def test_reliefweb_returns_advisories_not_events(monkeypatch):
+    monkeypatch.setenv("RELIEFWEB_APPNAME", "fixture-only")
     feed = ReliefWebFeed(_client_for(lambda req: httpx.Response(200, json=RELIEFWEB_JSON)))
     out = feed.poll()
     assert len(out) == 1
@@ -398,7 +399,8 @@ def test_live_incident_route_accepts_lat_lon(monkeypatch):
     assert rec.lon == 71.578
 
 
-def test_feed_manager_advisories_never_enter_incident_queue():
+def test_feed_manager_advisories_never_enter_incident_queue(monkeypatch):
+    monkeypatch.setenv("RELIEFWEB_APPNAME", "fixture-only")
     sim = SimulationState()
     with _client_for(lambda req: httpx.Response(200, json=RELIEFWEB_JSON)) as client:
         feed = ReliefWebFeed(client)
@@ -437,7 +439,32 @@ def test_seismic_uses_real_geojson_feature_id():
 
 
 @pytest.mark.parametrize("feed_class", [SeismicFeed, GdacsFeed, ReliefWebFeed])
-def test_invalid_collection_is_error_not_empty_success(feed_class):
+def test_invalid_collection_is_error_not_empty_success(feed_class, monkeypatch):
+    monkeypatch.setenv("RELIEFWEB_APPNAME", "fixture-only")
     with _client_for(lambda req: httpx.Response(200, json={"error": "bad response"})) as client:
         with pytest.raises(FeedError):
             feed_class(client).poll()
+
+
+def test_weather_interval_and_source_time_are_used():
+    current = dict(OPEN_METEO_CALM_JSON["current"])
+    current.update(precipitation=2.0, interval=900, time="2026-12-14T12:00")
+    with _client_for(lambda req: httpx.Response(200, json={"current": current})) as client:
+        feed = WeatherFeed(client)
+        first = feed.poll()[0]
+        second = feed.poll()[0]
+        assert first.event_id == second.event_id
+        assert first.simulated_time == datetime(2026, 12, 14, 12, tzinfo=UTC)
+        assert "8.0mm/h" in first.reported_attributes.notes
+
+
+def test_gdacs_accepts_lowercase_provider_fields():
+    data = {"features": [{
+        "properties": {"eventid": 123, "eventtype": "FL", "alertlevel": "red",
+                       "country": "PK", "fromdate": "2026-12-14T12:00:00Z"},
+        "geometry": {"coordinates": [71.50, 33.90]},
+    }]}
+    with _client_for(lambda req: httpx.Response(200, json=data)) as client:
+        event = GdacsFeed(client).poll()[0]
+        assert event.event_id == "evt-feed-gdacs-FL-123"
+        assert event.simulated_time == datetime(2026, 12, 14, 12, tzinfo=UTC)
