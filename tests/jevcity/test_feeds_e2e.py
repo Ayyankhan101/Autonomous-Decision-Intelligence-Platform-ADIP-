@@ -84,7 +84,9 @@ def test_feed_manager_lifecycle_full_cycle():
     # poll_once on started manager: one clean cycle
     ingested, errors = mgr.poll_once()
     assert errors == 0
-    assert ingested >= 1  # weather fixture has precipitation 12.5 → flood event
+    # Background cycle may already have appended the observation; repeating it is safe.
+    assert ingested in (0, 1)
+    assert len(sim.raw_events) == 1
     mgr.stop()
     assert mgr._thread is None
 
