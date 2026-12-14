@@ -138,3 +138,23 @@ endpoints (asserted in `test_dashboard_bundle_matches_single_endpoints`).
 `laya_unavailable · laya_timeout · laya_invalid_output · laya_blocked_by_policy ·
 laya_fallback_used` — derived from `decision.laya.status` + `matched_rules`
 (`R-LAYA-*` prefixes) + `final_decision_source`.
+
+## Assigned road route preview (legacy React map)
+
+`GET /api/incidents/{incident_id}/routes/{resource_id}` is an additive, read-only
+endpoint for a currently assigned or busy resource on an active incident.
+The server sends coordinates to an operator-configured OSRM driving endpoint
+(`JEVCITY_OSRM_URL`, e.g. an approved self-hosted service). There is no default
+external provider. Do not configure a third-party provider for sensitive
+incident locations without authorization.
+
+The result selects the lowest estimated duration among returned alternatives
+for that unit; it does not claim a globally fastest route or reassign resources.
+It returns GeoJSON longitude/latitude geometry, metres, seconds, position source,
+number of alternatives, or an explicit unavailable reason. Mock coordinates
+are illustrative and match map markers; live mode uses recorded station and
+incident coordinates, not vehicle GPS. Missing live coordinates, stale
+assignments and provider failures never produce a fabricated straight line.
+The original React dashboard draws persistent routes for the selected incident.
+This endpoint is separate from the v5 workbench's simulated topology planner.
+No dispatch, allocation, audit or guardrail behavior is changed.
