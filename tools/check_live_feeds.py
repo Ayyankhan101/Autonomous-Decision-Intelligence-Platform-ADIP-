@@ -9,13 +9,14 @@ from pathlib import Path
 import httpx
 
 from jevcity.feeds import GdacsFeed, ReliefWebFeed, SeismicFeed, WeatherFeed
+from jevcity.feeds.public_context import EonetFeed, FloodForecastFeed, GdeltNewsFeed
 
 
 def main() -> int:
     report = {"checked_at": datetime.now(UTC).isoformat(), "sources": []}
     failed = False
     with httpx.Client(timeout=15.0) as client:
-        for feed_class in (WeatherFeed, SeismicFeed, GdacsFeed, ReliefWebFeed):
+        for feed_class in (WeatherFeed, SeismicFeed, GdacsFeed, EonetFeed, GdeltNewsFeed, FloodForecastFeed, ReliefWebFeed):
             feed = feed_class(client)
             row = {"source": feed.name}
             report["sources"].append(row)
@@ -35,6 +36,12 @@ def main() -> int:
                             row["upstream_records"] = len(payload["features"])
                         elif isinstance(payload.get("data"), list):
                             row["upstream_records"] = len(payload["data"])
+                        elif isinstance(payload.get("events"), list):
+                            row["upstream_records"] = len(payload["events"])
+                        elif isinstance(payload.get("articles"), list):
+                            row["upstream_records"] = len(payload["articles"])
+                        elif isinstance(payload.get("daily"), dict):
+                            row["upstream_records"] = len(payload["daily"].get("time", []))
                         elif isinstance(payload.get("current"), dict):
                             row["upstream_records"] = 1
 
