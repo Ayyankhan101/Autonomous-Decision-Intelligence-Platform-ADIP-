@@ -289,6 +289,7 @@ def test_feeds_routes_mock_mode():
 
 
 def test_feeds_refresh_live_mode_with_mock_transport(monkeypatch):
+    monkeypatch.delenv("RELIEFWEB_APPNAME", raising=False)
     import jevcity.feeds.base as base_mod
 
     monkeypatch.setenv("JEVCITY_FEED_MODE", "live")
@@ -305,7 +306,7 @@ def test_feeds_refresh_live_mode_with_mock_transport(monkeypatch):
         assert body["mode"] == "live"
         assert body["running"] is True
         assert {f["name"] for f in body["feeds"]} == {
-            "weather", "seismic", "gdacs", "reliefweb",
+            "weather", "seismic", "gdacs", "eonet", "gdelt", "flood_forecast",
         }
 
         r2 = client.post("/api/feeds/refresh")
