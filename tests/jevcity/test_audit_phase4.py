@@ -62,6 +62,8 @@ FROZEN_ROUTES = {
     # Additive extension (live feeds B1): feed health + force-refresh.
     ("GET", "/api/feeds"),
     ("POST", "/api/feeds/refresh"),
+    # Additive extension: read-only, assignment-bound road route preview.
+    ("GET", "/api/incidents/{incident_id}/routes/{resource_id}"),
 }
 
 
