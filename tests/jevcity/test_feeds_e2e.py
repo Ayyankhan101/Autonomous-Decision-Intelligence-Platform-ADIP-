@@ -123,6 +123,7 @@ def test_feed_manager_circuit_break_open_close():
 # --- /api/feeds shape ------------------------------------------------------
 
 def test_feeds_endpoint_shape_live_mode(monkeypatch):
+    monkeypatch.delenv("RELIEFWEB_APPNAME", raising=False)
     monkeypatch.setenv("JEVCITY_FEED_MODE", "live")
     calm = _load_fixture("open-meteo")
     handler = lambda req: httpx.Response(200, json=calm)  # noqa: E731
@@ -138,7 +139,7 @@ def test_feeds_endpoint_shape_live_mode(monkeypatch):
     assert body["mode"] == "live"
     assert body["running"] is True
     assert isinstance(body["feeds"], list)
-    assert len(body["feeds"]) == 4  # weather, seismic, gdacs, reliefweb
+    assert {f["name"] for f in body["feeds"]} == {"weather", "seismic", "gdacs", "eonet", "gdelt", "flood_forecast"}
     for f in body["feeds"]:
         assert set(f.keys()) >= {"name", "ok", "consecutive_failures", "events_last_poll", "total_events"}
     assert body["weather"] is None or isinstance(body["weather"], dict)
