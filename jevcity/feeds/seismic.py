@@ -86,8 +86,8 @@ class SeismicFeed:
         )
         zone = _zone_for(lat, lon)
         return EventEnvelope(
-            event_id=f"evt-feed-usgs-{props.get('id', now.strftime('%s'))}",
-            incident_id=f"inc-feed-usgs-{props.get('id', now.strftime('%s'))}",
+            event_id=f"evt-feed-usgs-{props.get('id', int(now.timestamp()))}",
+            incident_id=f"inc-feed-usgs-{props.get('id', int(now.timestamp()))}",
             source_id="feed-usgs",
             incident_type=IncidentType.TRAFFIC_SPIKE,
             simulated_time=when,
