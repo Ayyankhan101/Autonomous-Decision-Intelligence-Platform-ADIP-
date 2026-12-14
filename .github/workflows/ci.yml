@@ -55,13 +55,48 @@ jobs:
           if-no-files-found: ignore
           overwrite: true
 
+  portable:
+    # The trained sklearn models, decision pipeline, guardrails and evaluation
+    # contracts do not require MLX. This is a real backend evaluation, not
+    # a claim that a mock LayA response is live checkpoint inference.
+    name: Portable backend evaluation (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-14]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - name: Install (frozen lockfile, Python 3.13)
+        run: uv sync --locked --python 3.13
+      - name: Backend and held-out model gates (no MLX checkpoint)
+        run: uv run --locked pytest -q tests/jevcity tests/test_gates.py --junitxml=portable-junit.xml
+      - name: Generate fresh trained-model metrics
+        if: always()
+        run: uv run --locked python evals/eval_ml.py
+      - name: Upload portable evaluation evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: portable-backend-${{ matrix.os }}
+          path: |
+            portable-junit.xml
+            evals/results/ml-phase2-v1.json
+          if-no-files-found: warn
+
   model:
     # laya-mlx = MLX = macOS arm64 only. Runs on main / manual dispatch so a
     # checkpoint pull never blocks a PR; the gate truth itself (exit 1 when
     # gates fail) is still covered model-free by tests/test_gates.py.
-    name: strict eval (macos)
+    name: Native MLX checkpoint evaluation (Apple Silicon)
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-    needs: unit
+    needs: [unit, portable]
     runs-on: macos-14
     timeout-minutes: 25
     steps:
