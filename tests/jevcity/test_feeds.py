@@ -396,3 +396,48 @@ def test_live_incident_route_accepts_lat_lon(monkeypatch):
     rec = engine.simulation.incidents[inc_id]
     assert rec.lat == 34.008
     assert rec.lon == 71.578
+
+
+def test_feed_manager_advisories_never_enter_incident_queue():
+    sim = SimulationState()
+    with _client_for(lambda req: httpx.Response(200, json=RELIEFWEB_JSON)) as client:
+        feed = ReliefWebFeed(client)
+        manager = FeedManager([feed], target=sim, client=client)
+        assert manager.poll_once() == (0, 0)
+        assert manager.health("reliefweb").ok
+        assert len(feed.advisories) == 1
+        assert not sim.raw_events
+
+
+def test_feed_manager_processes_new_events_only_once():
+    engine = build_engine(audit_path=":memory:")
+    event = _make_event(1)
+    with _client_for(lambda req: httpx.Response(200)) as client:
+        manager = FeedManager(
+            [_StubPoller(events=[event])], target=engine.simulation,
+            client=client, lock=engine.lock, process_pending=engine.process_pending,
+        )
+        assert manager.poll_once() == (1, 0)
+        assert len(engine.decision_history) == 1
+        assert manager.poll_once() == (0, 0)
+        assert len(engine.simulation.raw_events) == 1
+        assert len(engine.decision_history) == 1
+
+
+def test_seismic_uses_real_geojson_feature_id():
+    data = {"features": [{
+        "id": "us-real-feature",
+        "properties": {"mag": 4.8, "place": "Regional", "time": 1758960000000},
+        "geometry": {"coordinates": [71.65, 34.05, 10.0]},
+    }]}
+    with _client_for(lambda req: httpx.Response(200, json=data)) as client:
+        feed = SeismicFeed(client)
+        assert feed.poll()[0].event_id == "evt-feed-usgs-us-real-feature"
+        assert feed.poll()[0].event_id == "evt-feed-usgs-us-real-feature"
+
+
+@pytest.mark.parametrize("feed_class", [SeismicFeed, GdacsFeed, ReliefWebFeed])
+def test_invalid_collection_is_error_not_empty_success(feed_class):
+    with _client_for(lambda req: httpx.Response(200, json={"error": "bad response"})) as client:
+        with pytest.raises(FeedError):
+            feed_class(client).poll()
