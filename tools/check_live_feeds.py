@@ -14,7 +14,7 @@ from jevcity.feeds import GdacsFeed, ReliefWebFeed, SeismicFeed, WeatherFeed
 def main() -> int:
     report = {"checked_at": datetime.now(UTC).isoformat(), "sources": []}
     failed = False
-    with httpx.Client(timeout=15.0, follow_redirects=True) as client:
+    with httpx.Client(timeout=15.0) as client:
         for feed_class in (WeatherFeed, SeismicFeed, GdacsFeed, ReliefWebFeed):
             feed = feed_class(client)
             row = {"source": feed.name}
@@ -27,6 +27,16 @@ def main() -> int:
 
             def observe(response: httpx.Response) -> None:
                 responses.append(response.status_code)
+                if 200 <= response.status_code < 300:
+                    response.read()
+                    payload = response.json()
+                    if isinstance(payload, dict):
+                        if isinstance(payload.get("features"), list):
+                            row["upstream_records"] = len(payload["features"])
+                        elif isinstance(payload.get("data"), list):
+                            row["upstream_records"] = len(payload["data"])
+                        elif isinstance(payload.get("current"), dict):
+                            row["upstream_records"] = 1
 
             client.event_hooks["response"] = [observe]
             try:
