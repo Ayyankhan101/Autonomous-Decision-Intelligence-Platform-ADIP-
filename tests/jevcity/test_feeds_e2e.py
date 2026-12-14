@@ -58,7 +58,8 @@ def test_gdacs_poller_replays_fixture():
     assert len(events) == 2
 
 
-def test_reliefweb_poller_replays_fixture():
+def test_reliefweb_poller_replays_fixture(monkeypatch):
+    monkeypatch.setenv("RELIEFWEB_APPNAME", "fixture-only")
     data = _load_fixture("reliefweb")
     client = _client_for(lambda req: httpx.Response(200, json=data))
     feed = ReliefWebFeed(client)
