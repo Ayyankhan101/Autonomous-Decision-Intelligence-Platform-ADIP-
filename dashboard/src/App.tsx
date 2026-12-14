@@ -54,6 +54,9 @@ const OpsView = lazy(() =>
 const CivicWorkspace = lazy(() =>
   import('./civic/CivicWorkspace').then((module) => ({ default: module.CivicWorkspace })),
 );
+const CivicPilot = lazy(() =>
+  import('./civic/CivicPilot').then((module) => ({ default: module.CivicPilot })),
+);
 
 const GUIDE_STEPS: { title: string; instruction: string; why: string; tab: DashboardTab; target: string }[] = [
   { title: 'Check the system', instruction: 'Open Operations. Check that Backend says Connected, and look at the feed and AI modes.', why: 'Mock feeds and mock LayA advice are demonstrations; the trained severity model and policy still execute.', tab: 'command', target: '.system-status-section' },
@@ -506,6 +509,9 @@ export function App() {
   if (window.location.pathname.replace(/\/$/, '') === '/dashboard') {
     const params = new URLSearchParams(window.location.search);
     if (params.has('mockups')) return <FlowDesignMockups />;
+    if (params.get('mode') === 'pilot') {
+      return <Suspense fallback={<p role="status">Loading incident review…</p>}><CivicPilot /></Suspense>;
+    }
     if (params.get('mode') !== 'operations' && params.get('mode') !== 'presenter') {
       return <Suspense fallback={<p className="civic-loading" role="status">Loading Command Center…</p>}><CivicWorkspace /></Suspense>;
     }

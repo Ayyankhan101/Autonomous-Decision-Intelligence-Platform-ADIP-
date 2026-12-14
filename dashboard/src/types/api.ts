@@ -187,12 +187,21 @@ export interface IncidentRecord {
   latest_simulated: string;
   source_ids: string[];
   report_count: number;
+  provenance?: IncidentProvenance | null;
   assigned_resource_ids: string[];
   notes?: string | null;
   severity_hint?: 'minor' | 'moderate' | 'severe' | null;
   vision?: VisionAttachment | null;
   lat?: number | null;
   lon?: number | null;
+}
+
+export interface IncidentProvenance {
+  kind: 'external_inference' | 'recorded' | 'simulation';
+  source_id: string;
+  report_id: string;
+  observed_at?: string | null;
+  retrieved_at?: string | null;
 }
 
 export type VisionStatus = 'ok' | 'unavailable' | 'invalid_response';

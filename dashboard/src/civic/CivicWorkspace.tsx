@@ -205,7 +205,10 @@ export function CivicWorkspace() {
     <main className="civic-main" id="civic-main">
       <div className="civic-masthead">
         <div><p className="civic-label"><Radio size={14} /> Offline simulation <span>·</span> Seed 42 / 7</p><h1>Incident command</h1><p className="civic-subtitle">Follow a Peshawar incident from first report to verified response.</p></div>
-        <div className="civic-masthead-actions"><button className="civic-button" onClick={openAudit}><FileCheck size={17} /> Audit &amp; checks</button></div>
+        <div className="civic-masthead-actions">
+          <a className="civic-button" href="/dashboard?mode=pilot">Open incident review <ArrowUpRight size={15} /></a>
+          <button className="civic-button" onClick={openAudit}><FileCheck size={17} /> Audit &amp; checks</button>
+        </div>
       </div>
       <div className="civic-tabs" role="tablist" aria-label="Incident workspace">
         {tabs.map((item, index) => {

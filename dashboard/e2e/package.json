@@ -6,6 +6,7 @@
   "scripts": {
     "test": "node functional.mjs",
     "civic": "node civic.mjs",
+    "pilot": "node pilot.mjs",
     "soak": "node soak.mjs",
     "report-pdf": "node build_report_pdf.mjs"
   },

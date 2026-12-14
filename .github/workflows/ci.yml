@@ -46,6 +46,23 @@ jobs:
           node --test evidence_workbench/tests/js/ui-core.test.cjs
       - name: Test (model tier deselected)
         run: uv run pytest -q --junitxml=junit.xml
+      - name: Install pilot browser
+        working-directory: dashboard/e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Verify Civic pilot and offline replay
+        run: |
+          uv run --locked python -m dashboard.e2e.pilot_server > pilot-server.log 2>&1 &
+          pilot_pid=$!
+          trap 'kill "$pilot_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:18352/api/state >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:18352/api/state >/dev/null
+          npm --prefix dashboard/e2e run pilot
+          BASE=http://127.0.0.1:18352 npm --prefix dashboard/e2e run civic
       - name: Upload junit
         if: failure()
         uses: actions/upload-artifact@v7
