@@ -127,6 +127,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
         multi_report: multiReport,
       });
       setIncNotes('');
+      setReportOpen(false);
       onRefresh();
       return `Incident injected: ${res.incident_id || 'OK'}`;
     });
