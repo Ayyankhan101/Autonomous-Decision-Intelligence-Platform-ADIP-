@@ -40,10 +40,16 @@ class GdacsFeed:
             payload = resp.json()
         except Exception as exc:
             raise FeedError(f"gdacs: {exc}") from exc
-        features = (payload.get("features") or []) if isinstance(payload, dict) else []
+        if not isinstance(payload, dict) or not isinstance(payload.get("features"), list):
+            raise FeedError("gdacs: invalid feature collection")
+        features = payload["features"]
         events: list[EventEnvelope] = []
         for feat in features:
             props = feat.get("properties") or {}
+            if props.get("eventType") not in ("FL", "EQ") or str(props.get("alertLevel", "")).lower() not in ("orange", "red"):
+                continue
+            if not (props.get("alertId") or props.get("eventid") or props.get("eventId")):
+                continue
             geom = feat.get("geometry") or {}
             coords = geom.get("coordinates") or []
             if len(coords) < 2:
@@ -68,7 +74,7 @@ class GdacsFeed:
         severity = (
             SeverityHint.SEVERE if alert_level == "red" else SeverityHint.MODERATE
         )
-        alert_id = props.get("alertId") or now.strftime("%s")
+        alert_id = props.get("alertId") or f"{event_type}-{props.get('eventid') or props.get('eventId')}"
         return EventEnvelope(
             event_id=f"evt-feed-gdacs-{alert_id}",
             incident_id=f"inc-feed-gdacs-{alert_id}",
