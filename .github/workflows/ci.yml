@@ -104,8 +104,8 @@ jobs:
       - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
-      - name: Install (frozen lockfile)
-        run: uv sync --locked
+      - name: Install (frozen lockfile, Python 3.13)
+        run: uv sync --locked --python 3.13
       - name: Cache checkpoint
         uses: actions/cache@v6
         with:
