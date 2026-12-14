@@ -41,10 +41,20 @@ class GdacsFeed:
             payload = resp.json()
         except Exception as exc:
             raise FeedError(f"gdacs: {exc}") from exc
-        features = (payload.get("features") or []) if isinstance(payload, dict) else []
+        if not isinstance(payload, dict) or not isinstance(payload.get("features"), list):
+            raise FeedError("gdacs: invalid feature collection")
+        features = payload["features"]
         events: list[EventEnvelope] = []
         for feat in features:
             props = feat.get("properties") or {}
+            event_type = str(props.get("eventType") or props.get("eventtype") or "").upper()
+            alert_level = str(props.get("alertLevel") or props.get("alertlevel") or "").lower()
+            provider_id = props.get("alertId") or props.get("alertid")
+            event_id = props.get("eventId") or props.get("eventid")
+            if event_type not in {"FL", "EQ"} or alert_level not in {"orange", "red"}:
+                continue
+            if not provider_id and not event_id:
+                continue
             geom = feat.get("geometry") or {}
             coords = geom.get("coordinates") or []
             if len(coords) < 2:
@@ -53,11 +63,13 @@ class GdacsFeed:
             dist = haversine_km(CENTER[0], CENTER[1], lat, lon)
             if dist > MAX_DISTANCE_KM:
                 continue
-            events.append(self._to_event(props, lat, lon, dist))
+            alert_id = str(provider_id or f"{event_type}-{event_id}")
+            events.append(self._to_event(props, lat, lon, dist, event_type, alert_level, alert_id))
         return events
 
     def _to_event(
-        self, props: dict, lat: float, lon: float, dist_km: float
+        self, props: dict, lat: float, lon: float, dist_km: float,
+        event_type: str, alert_level: str, alert_id: str,
     ) -> EventEnvelope:
         now = datetime.now(timezone.utc)
         observed = None
@@ -69,8 +81,6 @@ class GdacsFeed:
                     observed = observed.replace(tzinfo=timezone.utc)
             except ValueError:
                 pass
-        event_type = str(props.get("eventType") or "FL")
-        alert_level = str(props.get("alertLevel") or "orange").lower()
         country = props.get("country") or "PK"
         incident_type = (
             IncidentType.FLOOD if event_type == "FL" else IncidentType.TRAFFIC_SPIKE
@@ -78,7 +88,6 @@ class GdacsFeed:
         severity = (
             SeverityHint.SEVERE if alert_level == "red" else SeverityHint.MODERATE
         )
-        alert_id = props.get("alertId") or now.strftime("%s")
         return EventEnvelope(
             event_id=f"evt-feed-gdacs-{alert_id}",
             incident_id=f"inc-feed-gdacs-{alert_id}",

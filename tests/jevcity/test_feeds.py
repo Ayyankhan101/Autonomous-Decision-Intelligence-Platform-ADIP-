@@ -199,7 +199,7 @@ def test_gdacs_distance_filter_and_type_mapping():
 # --- reliefweb feed --------------------------------------------------------
 
 def test_reliefweb_returns_advisories_not_events():
-    feed = ReliefWebFeed(_client_for(lambda req: httpx.Response(200, json=RELIEFWEB_JSON)))
+    feed = ReliefWebFeed(_client_for(lambda req: httpx.Response(200, json=RELIEFWEB_JSON)), appname="fixture")
     out = feed.poll()
     assert len(out) == 1
     assert out[0].title == "Pakistan: Floods - Aug 2026"

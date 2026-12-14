@@ -54,14 +54,17 @@ class SeismicFeed:
             payload = resp.json()
         except Exception as exc:
             raise FeedError(f"usgs: {exc}") from exc
-        features = payload.get("features") or []
+        if not isinstance(payload, dict) or not isinstance(payload.get("features"), list):
+            raise FeedError("usgs: invalid feature collection")
+        features = payload["features"]
         events: list[EventEnvelope] = []
         for feat in features:
             props = feat.get("properties") or {}
             geom = feat.get("geometry") or {}
             mag = props.get("mag")
+            event_id = feat.get("id") or props.get("id")
             coords = geom.get("coordinates") or []
-            if mag is None or len(coords) < 2:
+            if not event_id or mag is None or len(coords) < 2:
                 continue
             lat, lon = float(coords[1]), float(coords[0])
             if not (BBOX["lat_min"] <= lat <= BBOX["lat_max"]
@@ -69,11 +72,11 @@ class SeismicFeed:
                 continue
             if float(mag) < MIN_MAGNITUDE:
                 continue
-            events.append(self._to_event(props, lat, lon, float(mag)))
+            events.append(self._to_event(props, lat, lon, float(mag), str(event_id)))
         return events
 
     def _to_event(
-        self, props: dict, lat: float, lon: float, mag: float
+        self, props: dict, lat: float, lon: float, mag: float, event_id: str,
     ) -> EventEnvelope:
         now = datetime.now(timezone.utc)
         dist_km = haversine_km(CENTER[0], CENTER[1], lat, lon)
@@ -86,8 +89,8 @@ class SeismicFeed:
         )
         zone = _zone_for(lat, lon)
         return EventEnvelope(
-            event_id=f"evt-feed-usgs-{props.get('id', int(now.timestamp()))}",
-            incident_id=f"inc-feed-usgs-{props.get('id', int(now.timestamp()))}",
+            event_id=f"evt-feed-usgs-{event_id}",
+            incident_id=f"inc-feed-usgs-{event_id}",
             source_id="feed-usgs",
             incident_type=IncidentType.TRAFFIC_SPIKE,
             simulated_time=when or now,

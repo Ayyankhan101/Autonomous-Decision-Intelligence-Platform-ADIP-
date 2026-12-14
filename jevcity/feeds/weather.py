@@ -8,6 +8,7 @@ same deterministic validation/policy path applies.
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from math import isfinite
 
 from jevcity.schemas import (
     EventContext,
@@ -36,7 +37,7 @@ _CODE_LABELS = {
     80: "rain_showers", 81: "heavy_rain_showers", 82: "violent_showers",
     95: "thunderstorm", 96: "thunderstorm_hail", 99: "thunderstorm_heavy_hail",
 }
-FLOOD_RAIN_MM_H = 7.5  # Open-Meteo precipitation is mm over the last hour
+FLOOD_RAIN_MM_H = 7.5
 
 
 class WeatherFeed:
@@ -60,6 +61,10 @@ class WeatherFeed:
             precip = float(current["precipitation"])
             wind = float(current["wind_speed_10m"])
             code = int(current["weather_code"])
+            interval = int(current.get("interval", 3600))
+            if interval <= 0 or not all(isfinite(value) for value in (temp, precip, wind)) or precip < 0 or wind < 0:
+                raise ValueError("invalid weather measurement")
+            rate = precip * 3600 / interval
             source_time = current.get("time")
             observed = datetime.fromisoformat(source_time) if source_time else None
             if observed is not None and observed.tzinfo is None:
@@ -68,7 +73,7 @@ class WeatherFeed:
             raise FeedError(f"open-meteo bad payload: {exc}") from exc
 
         summary = _CODE_LABELS.get(code, "unknown")
-        flood_risk = precip >= FLOOD_RAIN_MM_H
+        flood_risk = rate >= FLOOD_RAIN_MM_H
         self.last_snapshot = {
             "temperature_c": temp,
             "precipitation_mm": precip,
@@ -79,7 +84,7 @@ class WeatherFeed:
         }
         if not flood_risk:
             return []
-        return [self._flood_suggestion(temp, precip, wind, summary, observed)]
+        return [self._flood_suggestion(temp, rate, wind, summary, observed)]
 
     def _flood_suggestion(
         self, temp: float, precip: float, wind: float, summary: str, observed: datetime | None

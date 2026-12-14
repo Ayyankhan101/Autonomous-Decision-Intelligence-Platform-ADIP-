@@ -35,6 +35,7 @@ from jevcity.schemas import (
     FeedMode,
     FeedRefreshResponse,
     FeedsResponse,
+    FeedStatus,
     IncidentListResponse,
     IncidentResponse,
     ImpactPreviewRequest,
@@ -187,6 +188,7 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
     # bypass this gate — documented residual risk; the /api/images payload
     # itself is still capped inside decode_b64 (vision/store.py).
     body_cap = int(os.environ.get("JEVCITY_MAX_BODY_BYTES", str(10 * 1024 * 1024)))
+    read_only = os.environ.get("JEVCITY_READ_ONLY") == "1"
 
     @app.middleware("http")
     async def api_guard_middleware(request: Request, call_next):
@@ -207,6 +209,8 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
                     headers={"Retry-After": str(max(1, math.ceil(wait)))},
                 )
         if _authorized(request):
+            if read_only and request.method not in {"GET", "HEAD", "OPTIONS"}:
+                return JSONResponse({"detail": "pilot server is read only"}, status_code=403)
             return await call_next(request)
         return JSONResponse(
             {"detail": "missing or invalid bearer token"},
@@ -221,6 +225,7 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
 
     feed_mode = FeedMode(os.environ.get("JEVCITY_FEED_MODE", "mock"))
     feed_manager: FeedManager | None = None
+    reliefweb_appname = os.environ.get("RELIEFWEB_APPNAME", "").strip()
     if feed_mode is FeedMode.LIVE:
         import httpx as _httpx
 
@@ -230,7 +235,7 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
                 WeatherFeed(_client),
                 SeismicFeed(_client),
                 GdacsFeed(_client),
-                ReliefWebFeed(_client),
+                *([ReliefWebFeed(_client, appname=reliefweb_appname)] if reliefweb_appname else []),
             ],
             target=engine.simulation,
             cycle_seconds=300.0,
@@ -543,6 +548,8 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
         statuses = []
         if feed_manager is not None:
             statuses = feed_manager.snapshots()
+            if not reliefweb_appname:
+                statuses.append(FeedStatus(name="reliefweb", ok=False, detail="not_configured"))
             weather_feed = next(
                 (p for p in feed_manager.pollers if p.name == "weather"), None
             )
