@@ -26,6 +26,7 @@ from jevcity.decision_engine.engine import AuditWriteError, JevCityEngine, Super
 from jevcity.decision_engine.laya_adapter.adapter import LayaAdapter
 from jevcity.decision_engine.policy_position import weights_for
 from jevcity.feeds import FeedManager, GdacsFeed, ReliefWebFeed, SeismicFeed, WeatherFeed
+from jevcity.feeds.public_context import EonetFeed, FloodForecastFeed, GdeltNewsFeed
 from jevcity.schemas import (
     AuditListResponse,
     AuditVerifyResponse,
@@ -230,7 +231,10 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
                 WeatherFeed(_client),
                 SeismicFeed(_client),
                 GdacsFeed(_client),
-                ReliefWebFeed(_client),
+                EonetFeed(_client),
+                GdeltNewsFeed(_client),
+                FloodForecastFeed(_client),
+                *([ReliefWebFeed(_client)] if os.environ.get('RELIEFWEB_APPNAME', '').strip() else []),
             ],
             target=engine.simulation,
             cycle_seconds=300.0,
@@ -548,11 +552,10 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
             )
             if weather_feed is not None and getattr(weather_feed, "last_snapshot", None):
                 weather = WeatherSnapshot(**weather_feed.last_snapshot)
-            relief = next(
-                (p for p in feed_manager.pollers if p.name == "reliefweb"), None
-            )
-            if relief is not None:
-                advisories = list(getattr(relief, "advisories", []))
+            for poller in feed_manager.pollers:
+                health = feed_manager.health(poller.name)
+                if health is not None and health.ok:
+                    advisories.extend(getattr(poller, "advisories", []))
         return FeedsResponse(
             mode=feed_mode,
             running=feed_manager is not None and feed_manager.running,
