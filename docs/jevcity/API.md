@@ -3,8 +3,8 @@
 Base: `http://localhost:8200` · run: `uvicorn jevcity.api.app:app --port 8200`
 JSON Schema exports (dashboard contract): `schemas/*.json` via `python -m jevcity.schemas.export`.
 
-The 16 plan-frozen endpoints below are unchanged; **additive** endpoints (14 in
-total, counting the feed and vision routes listed further down) were added.
+The 16 plan-frozen endpoints below are unchanged; **additive** endpoints (15 in
+total, counting the feed, vision and assigned road-route preview routes) were added.
 The dashboard/demo ones: `POST /api/simulation/resume` (because `start()` resets state —
 without it, pause → resume silently wiped the session),
 `POST /api/overrides/impact` (enhancement 4: read-only override risk preview),
@@ -19,7 +19,7 @@ live loads lazily on the first decision), and
 2–10 fabricated reports from fake identities, feeding per-stream trust scoring), and
 `GET /api/dashboard` (optimization: one round trip per poll returning
 `{state, incidents, decisions, resources, audit}`).
-30 routes total (16 frozen + 14 additive), ledger asserted in
+31 routes total (16 frozen + 15 additive), ledger asserted in
 `tests/jevcity/test_audit_phase4.py::FROZEN_ROUTES`. Live feeds (workstream B1,
 additive): `GET /api/feeds` — feed health + weather snapshot + advisories;
 `POST /api/feeds/refresh` — force one poll cycle. Env `JEVCITY_FEED_MODE=mock|live`
@@ -44,6 +44,7 @@ store), `POST /api/incidents/{incident_id}/images`
 | GET | `/api/state` | `StatePayload` — dashboard polls every 1–2 s |
 | GET | `/api/incidents` | `IncidentListResponse` |
 | GET | `/api/incidents/{incident_id}` | `IncidentResponse` (incident + validation + latest decision) |
+| GET | `/api/incidents/{incident_id}/routes/{resource_id}` | `RoutePreview` — read-only assigned road-route preview (optional provider) |
 | GET | `/api/decisions` | `DecisionListResponse` |
 | GET | `/api/decisions/{decision_id}` | `DecisionRecord` (includes optional `lineage` block — evidence terms, decisive clause, expression; enhancement 3) |
 | GET | `/api/resources` | `ResourceListResponse` |
