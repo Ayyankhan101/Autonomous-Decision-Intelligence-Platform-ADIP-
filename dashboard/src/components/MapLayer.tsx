@@ -22,7 +22,7 @@ export const MapLayer: React.FC<MapLayerProps> = ({ incidents, decisions, resour
     <div className={`monitoring-grid ${showIncidentQueue ? '' : 'map-only'}`}>
       <section className="surface-panel map-panel">
         <div className="panel-heading">
-          <div className="panel-title"><span className="panel-icon cyan"><MapPin size={17} /></span><div><h3>Live City Monitoring</h3><p>Peshawar incident and response map</p></div></div>
+          <div className="panel-title"><span className="panel-icon cyan"><MapPin size={17} /></span><div><h3>Incident and Response Map</h3><p>Peshawar incident and response map</p></div></div>
           <div className="panel-count"><span className="status-dot" />{incidents.length} {incidents.length === 1 ? 'incident' : 'incidents'}</div>
         </div>
         <div className="map-canvas"><PeshawarMap incidents={incidents} decisions={decisions} resources={resources} selectedIncidentId={selectedIncidentId} onSelectIncident={onSelectIncident} newIncidentIds={newIncidentIds} /></div>
