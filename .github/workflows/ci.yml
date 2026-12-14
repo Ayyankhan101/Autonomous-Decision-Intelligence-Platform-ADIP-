@@ -90,6 +90,28 @@ jobs:
             evals/results/ml-phase2-v1.json
           if-no-files-found: warn
 
+
+  live-feeds:
+    name: Live external feed probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RELIEFWEB_APPNAME: ${{ vars.RELIEFWEB_APPNAME }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - name: Install locked dependencies
+        run: uv sync --locked --python 3.13
+      - name: Call actual upstream APIs
+        run: uv run --locked --python 3.13 python -m tools.check_live_feeds
+      - name: Upload live feed evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: live-feed-report
+          path: live-feed-report.json
+          if-no-files-found: warn
+
   model:
     # laya-mlx = MLX = macOS arm64 only. Runs on main / manual dispatch so a
     # checkpoint pull never blocks a PR; the gate truth itself (exit 1 when
@@ -113,10 +135,10 @@ jobs:
           key: hf-aac6fef-laya-mlx-${{ runner.os }}
       - name: Model tier tests
         timeout-minutes: 15
-        run: uv run pytest -q -m "model and not laya_live"
+        run: uv run --locked --python 3.13 pytest -q -m "model and not laya_live"
       - name: LayA live smoke
         timeout-minutes: 5
-        run: uv run pytest -q -m laya_live
+        run: uv run --locked --python 3.13 pytest -q -m laya_live
       # C4 report is generated fresh by the model tier tests (run_jevcity_eval
       # writes evals/results/eval-jevcity-<ts>.json). Gates frozen per ERRATA
       # C4 (0.70 / 0.15) — warn + summary while measured values fail; flip this
