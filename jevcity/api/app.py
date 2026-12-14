@@ -36,6 +36,7 @@ from jevcity.schemas import (
     FeedMode,
     FeedRefreshResponse,
     FeedsResponse,
+    FeedStatus,
     IncidentListResponse,
     IncidentResponse,
     ImpactPreviewRequest,
@@ -222,6 +223,7 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
 
     feed_mode = FeedMode(os.environ.get("JEVCITY_FEED_MODE", "mock"))
     feed_manager: FeedManager | None = None
+    reliefweb_configured = bool(os.environ.get("RELIEFWEB_APPNAME", "").strip())
     if feed_mode is FeedMode.LIVE:
         import httpx as _httpx
 
@@ -234,7 +236,7 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
                 EonetFeed(_client),
                 GdeltNewsFeed(_client),
                 FloodForecastFeed(_client),
-                *([ReliefWebFeed(_client)] if os.environ.get('RELIEFWEB_APPNAME', '').strip() else []),
+                *([ReliefWebFeed(_client)] if reliefweb_configured else []),
             ],
             target=engine.simulation,
             cycle_seconds=300.0,
@@ -546,16 +548,14 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
         advisories: list = []
         statuses = []
         if feed_manager is not None:
-            statuses = feed_manager.snapshots()
+            statuses, advisories = feed_manager.context_snapshot()
+            if not reliefweb_configured:
+                statuses.append(FeedStatus(name="reliefweb", ok=False, detail="not_configured"))
             weather_feed = next(
                 (p for p in feed_manager.pollers if p.name == "weather"), None
             )
             if weather_feed is not None and getattr(weather_feed, "last_snapshot", None):
                 weather = WeatherSnapshot(**weather_feed.last_snapshot)
-            for poller in feed_manager.pollers:
-                health = feed_manager.health(poller.name)
-                if health is not None and health.ok:
-                    advisories.extend(getattr(poller, "advisories", []))
         return FeedsResponse(
             mode=feed_mode,
             running=feed_manager is not None and feed_manager.running,

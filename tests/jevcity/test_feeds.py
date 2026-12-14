@@ -306,7 +306,7 @@ def test_feeds_refresh_live_mode_with_mock_transport(monkeypatch):
         assert body["mode"] == "live"
         assert body["running"] is True
         assert {f["name"] for f in body["feeds"]} == {
-            "weather", "seismic", "gdacs", "eonet", "gdelt", "flood_forecast",
+            "weather", "seismic", "gdacs", "eonet", "gdelt", "flood_forecast", "reliefweb",
         }
 
         r2 = client.post("/api/feeds/refresh")

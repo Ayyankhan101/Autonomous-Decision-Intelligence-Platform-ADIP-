@@ -28,11 +28,32 @@ Then, in another terminal:
 ```bash
 cd dashboard/e2e
 npm test            # functional.mjs: 21 checks, exit code 1 on any failure
+npm run test:report # report failure/success and pause, resume, refresh, reset
 npm run soak        # soak.mjs: 5.5 min at the default 60 req/min limit; fails on any 429
 ```
 
 Useful variables: `BASE` (default `http://127.0.0.1:8200`), `OUT` (screenshots and JSON,
 default `<os tmp>/jevcity-e2e`), `SOAK_MS` (soak duration).
+
+The separate Civic Nova smoke test needs its own disposable workbench session.
+It injects a simulated incident and writes session evidence in that checkout:
+
+```bash
+uv run python -m evidence_workbench.v4.app --mode mock --port 18213
+# In another terminal, from dashboard/e2e:
+npm run test:civic
+```
+
+`CIVIC_BASE` overrides the default `http://127.0.0.1:18213`. This smoke test
+covers navigation, guide, filtering, theme, presentation mode and incident
+submission; it does not cover every workbench control or real road routing.
+
+`npm run test:route` checks the map polyline, fit and refresh controls against a
+disposable JevCity instance at `BASE` (default port 18201) configured with an
+approved OSRM service. It resets the simulation and reports a severe north-zone
+fire to exercise the route for `fire-01`. The screenshot is saved in `OUT`
+(default `/tmp/adip-osrm`). The CI browser job runs this check when the
+`JEVCITY_OSRM_URL` Actions secret is configured.
 
 ## What `npm test` covers
 

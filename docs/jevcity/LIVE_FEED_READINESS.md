@@ -13,6 +13,13 @@ The command makes real HTTP requests through the actual feed adapters and writes
 filtered counts, and the weather snapshot. It fails if any configured provider fails.
 CI archives the same report. Zero locally matching records is not an API failure.
 
+The `/api/feeds` advisory contract includes `source`, `retrieved_at`, `stale_at`,
+and `stale`. Retrieval time is the last successful provider poll, not the article's
+publication time. Advisories expire after two configured polling cycles; a failed
+GDELT poll marks its retained cached advisories stale immediately while feed health
+remains failed. Empty successful responses clear the cached advisories. Context is
+never automatically promoted into an incident.
+
 - Open-Meteo: current modeled weather at Peshawar, including rainfall rate derived
   from the reported interval. A flood-risk suggestion is not a confirmed flood.
 - USGS: real earthquake catalog; geographic and magnitude filters apply. Mapping

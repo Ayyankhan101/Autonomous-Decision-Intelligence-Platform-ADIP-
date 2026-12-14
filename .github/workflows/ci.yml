@@ -141,6 +141,8 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
       - name: Run isolated application and browser regression
+        env:
+          JEVCITY_OSRM_URL: ${{ secrets.JEVCITY_OSRM_URL }}
         run: |
           uv run --locked --python 3.13 uvicorn jevcity.api.app:app --host 127.0.0.1 --port 8200 > browser-server.log 2>&1 &
           pid=$!
@@ -151,6 +153,23 @@ jobs:
           done
           curl -fsS http://127.0.0.1:8200/api/state >/dev/null
           npm --prefix dashboard/e2e test
+          BASE=http://127.0.0.1:8200 npm --prefix dashboard/e2e run test:report
+          if [ -n "$JEVCITY_OSRM_URL" ]; then
+            BASE=http://127.0.0.1:8200 npm --prefix dashboard/e2e run test:route
+          else
+            echo "::notice::Actual OSRM browser verification requires JEVCITY_OSRM_URL"
+          fi
+      - name: Run isolated Civic Nova browser regression
+        run: |
+          uv run --locked --python 3.13 python -m evidence_workbench.v4.app --mode mock --port 18213 > civic-server.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:18213/state >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:18213/state >/dev/null
+          npm --prefix dashboard/e2e run test:civic
       - name: Archive browser evidence
         if: always()
         uses: actions/upload-artifact@v7
@@ -159,6 +178,7 @@ jobs:
           path: |
             browser-evidence/
             browser-server.log
+            civic-server.log
           if-no-files-found: warn
 
   model:

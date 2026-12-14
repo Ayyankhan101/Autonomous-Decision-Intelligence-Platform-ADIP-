@@ -3,20 +3,24 @@ from __future__ import annotations
 
 import json
 import os
+from time import sleep
 from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
 
-from jevcity.feeds import GdacsFeed, ReliefWebFeed, SeismicFeed, WeatherFeed
+from jevcity.feeds import FeedError, GdacsFeed, ReliefWebFeed, SeismicFeed, WeatherFeed
 from jevcity.feeds.public_context import EonetFeed, FloodForecastFeed, GdeltNewsFeed
+
+
+FEED_CLASSES = (WeatherFeed, SeismicFeed, GdacsFeed, EonetFeed, GdeltNewsFeed, FloodForecastFeed, ReliefWebFeed)
 
 
 def main() -> int:
     report = {"checked_at": datetime.now(UTC).isoformat(), "sources": []}
     failed = False
     with httpx.Client(timeout=15.0) as client:
-        for feed_class in (WeatherFeed, SeismicFeed, GdacsFeed, EonetFeed, GdeltNewsFeed, FloodForecastFeed, ReliefWebFeed):
+        for feed_class in FEED_CLASSES:
             feed = feed_class(client)
             row = {"source": feed.name}
             report["sources"].append(row)
@@ -47,7 +51,16 @@ def main() -> int:
 
             client.event_hooks["response"] = [observe]
             try:
-                records = feed.poll()
+                try:
+                    records = feed.poll()
+                except FeedError:
+                    if not isinstance(feed, GdeltNewsFeed) or responses != [429]:
+                        raise
+                    delay = feed.retry_after
+                    if delay > 30:
+                        raise
+                    sleep(delay)
+                    records = feed.poll()
                 row["status"] = "ok"
                 row["records_after_filter"] = len(records)
                 if isinstance(feed, WeatherFeed):

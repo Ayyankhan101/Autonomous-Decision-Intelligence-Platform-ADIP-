@@ -2,8 +2,12 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from math import isfinite
+from time import monotonic, time
 from urllib.parse import urlparse
+
+import httpx
 
 from jevcity.schemas import FeedAdvisory
 from .base import FeedError
@@ -73,8 +77,42 @@ class EonetFeed(_ContextFeed):
         return out
 
 
+def _retry_delay(value: str) -> float:
+    try:
+        if value.isascii() and value.isdecimal():
+            delay = float(value)
+        else:
+            delay = parsedate_to_datetime(value).timestamp() - time()
+    except (ValueError, TypeError, OverflowError, OSError):
+        delay = 0
+    return max(5.0, delay)
+
+
 class GdeltNewsFeed(_ContextFeed):
     name = "gdelt"
+    _retry_at = 0.0
+    _backoff = 5.0
+
+    @property
+    def retry_after(self) -> float:
+        return max(0.0, self._retry_at - monotonic())
+
+    def _get(self, url, params):
+        if self.retry_after:
+            raise FeedError("gdelt: request cooldown")
+        delay = 5.0
+        try:
+            return super()._get(url, params)
+        except FeedError as exc:
+            cause = exc.__cause__
+            if isinstance(cause, httpx.HTTPStatusError) and cause.response.status_code == 429:
+                value = cause.response.headers.get("Retry-After", "").strip()
+                delay = max(self._backoff, _retry_delay(value))
+                self._backoff = min(60.0, self._backoff * 2)
+                raise FeedError("gdelt: HTTP 429 rate limited") from exc
+            raise
+        finally:
+            self._retry_at = monotonic() + delay
 
     def poll(self) -> list[FeedAdvisory]:
         data = self._get(GDELT_URL, {
@@ -91,6 +129,7 @@ class GdeltNewsFeed(_ContextFeed):
             seen.add(url)
             out.append(FeedAdvisory(title=f"Unverified news lead: {title}", url=url,
                                     published=_timestamp(article.get("seendate"))))
+        self._backoff = 5.0
         self.advisories = out
         return out
 

@@ -43,3 +43,97 @@ def test_context_adapters_reject_error_payload(cls):
 def test_quiet_context_feed_is_healthy(cls, payload):
     with httpx.Client(transport=httpx.MockTransport(lambda req: httpx.Response(200, json=payload))) as client:
         assert cls(client).poll() == []
+
+
+@pytest.mark.parametrize(("value", "delay"), [
+    ("2", 5), ("bad", 5), ("12", 12), ("Thu, 01 Jan 1970 00:00:20 GMT", 20),
+])
+def test_gdelt_cooldown_preserves_last_success(monkeypatch, value, delay):
+    now = 100
+    monkeypatch.setattr("jevcity.feeds.public_context.monotonic", lambda: now)
+    monkeypatch.setattr("jevcity.feeds.public_context.time", lambda: 0)
+    replies = iter([
+        httpx.Response(200, json={"articles": [{"title": "News", "url": "https://example.org"}]}),
+        httpx.Response(429, headers={"Retry-After": value}),
+        httpx.Response(200, json={"articles": []}),
+    ])
+    with httpx.Client(transport=httpx.MockTransport(lambda req: next(replies))) as client:
+        feed = GdeltNewsFeed(client)
+        manager = FeedManager([feed], SimulationState(), client=client)
+        assert manager.poll_once() == (0, 0)
+        last = manager.health(feed.name).last_poll
+        assert last and len(feed.advisories) == 1
+        now += 4
+        assert manager.poll_once() == (0, 0)
+        assert manager.health(feed.name).ok
+        assert manager.health(feed.name).last_poll == last
+        with pytest.raises(FeedError, match="cooldown"):
+            feed.poll()
+        now += 1
+        assert manager.poll_once() == (0, 1)
+        assert feed.retry_after == delay
+        now += delay - 1
+        for _ in range(5):
+            assert manager.poll_once() == (0, 0)
+        assert manager.health(feed.name).consecutive_failures == 1
+        assert not manager.health(feed.name).ok
+        assert manager.health(feed.name).last_poll == last
+        assert len(feed.advisories) == 1
+        now += 1
+        assert manager.poll_once() == (0, 0)
+        assert manager.health(feed.name).ok and not feed.advisories
+
+
+@pytest.mark.parametrize(("delay", "statuses", "payload", "exit_code"), [
+    ("5", [429, 200], {"articles": []}, 0),
+    ("5", [429, 200], {"error": "invalid"}, 1),
+    ("5", [429, 429], {}, 1),
+    ("31", [429], {}, 1),
+    ("5", [503], {}, 1),
+])
+def test_gdelt_live_probe(monkeypatch, tmp_path, delay, statuses, payload, exit_code):
+    import json
+    from tools import check_live_feeds as probe
+
+    now = 100
+    requests = []
+
+    def respond(request):
+        requests.append(now)
+        return httpx.Response(statuses[len(requests) - 1], headers={"Retry-After": delay}, json=payload)
+
+    def advance(seconds):
+        nonlocal now
+        now += seconds
+
+    client = httpx.Client(transport=httpx.MockTransport(respond))
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(probe, "FEED_CLASSES", (GdeltNewsFeed,))
+    monkeypatch.setattr(probe.httpx, "Client", lambda **kwargs: client)
+    monkeypatch.setattr(probe, "sleep", advance)
+    monkeypatch.setattr("jevcity.feeds.public_context.monotonic", lambda: now)
+    assert probe.main() == exit_code
+    row = json.loads((tmp_path / "live-feed-report.json").read_text())["sources"][0]
+    assert row["http_statuses"] == statuses
+    assert row["status"] == ("failed" if exit_code else "ok")
+    assert requests == [100, 105][:len(statuses)]
+
+
+def test_gdelt_repeated_limits_back_off_and_reset(monkeypatch):
+    now = 100
+    monkeypatch.setattr("jevcity.feeds.public_context.monotonic", lambda: now)
+    statuses = iter([429] * 6 + [200, 429])
+    with httpx.Client(transport=httpx.MockTransport(
+        lambda req: httpx.Response(next(statuses), json={"articles": []})
+    )) as client:
+        feed = GdeltNewsFeed(client)
+        for delay in (5, 10, 20, 40, 60, 60):
+            with pytest.raises(FeedError, match="429"):
+                feed.poll()
+            assert feed.retry_after == delay
+            now += delay
+        assert feed.poll() == []
+        now += 5
+        with pytest.raises(FeedError, match="429"):
+            feed.poll()
+        assert feed.retry_after == 5

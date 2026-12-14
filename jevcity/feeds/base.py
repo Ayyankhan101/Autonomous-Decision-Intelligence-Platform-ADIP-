@@ -14,7 +14,7 @@ import threading
 import time
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from collections.abc import Callable
 from typing import Protocol
 
@@ -114,6 +114,8 @@ class FeedManager:
         self._health: dict[str, FeedHealth] = {
             p.name: FeedHealth(name=p.name) for p in pollers
         }
+        self._advisories: dict[str, list[FeedAdvisory]] = {}
+        self._snapshot_lock = threading.Lock()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._lock = threading.Lock()
@@ -156,12 +158,18 @@ class FeedManager:
             if health.held_open():
                 continue
             try:
+                # A skipped refresh changes neither last success nor the failure count.
+                if getattr(poller, "retry_after", 0) > 0:
+                    continue
                 events = poller.poll()
             except Exception as exc:  # noqa: BLE001 — one dead feed must not kill the cycle
-                health.record_failure(str(exc))
+                with self._snapshot_lock:
+                    health.record_failure(str(exc))
                 errors += 1
                 continue
-            health.record_success(len(events), datetime.now(timezone.utc))
+            with self._snapshot_lock:
+                health.record_success(len(events), datetime.now(timezone.utc))
+                self._advisories[poller.name] = list(getattr(poller, "advisories", []))
             for event in events:
                 if isinstance(event, FeedAdvisory):
                     continue  # Advisory context is not an incident.
@@ -176,12 +184,35 @@ class FeedManager:
                         if self._process_pending is not None:
                             self._process_pending()
                 except Exception:  # noqa: BLE001 — isolate ingestion or decision errors
-                    health.record_failure(f"ingestion failed: {getattr(event, 'event_id', 'unknown')}")
+                    with self._snapshot_lock:
+                        health.record_failure(f"ingestion failed: {getattr(event, 'event_id', 'unknown')}")
                     errors += 1
         return ingested, errors
 
     def snapshots(self) -> list[FeedStatus]:
         return [self._health[p.name].snapshot() for p in self.pollers]
+
+    def context_snapshot(self) -> tuple[list[FeedStatus], list[FeedAdvisory]]:
+        """Pair cached context with the matching poll status without waiting for HTTP."""
+        with self._snapshot_lock:
+            statuses = self.snapshots()
+            now = datetime.now(timezone.utc)
+            advisories = []
+            for status in statuses:
+                if status.last_poll is None or (not status.ok and status.name != "gdelt"):
+                    continue
+                # Allow one missed cycle or jitter before expiring a successful poll.
+                stale_at = status.last_poll + timedelta(seconds=2 * self.cycle_seconds)
+                advisories.extend(
+                    item.model_copy(update={
+                        "source": status.name,
+                        "retrieved_at": status.last_poll,
+                        "stale_at": stale_at,
+                        "stale": not status.ok or now >= stale_at,
+                    })
+                    for item in self._advisories.get(status.name, [])
+                )
+        return statuses, advisories
 
     def health(self, name: str) -> FeedHealth | None:
         return self._health.get(name)

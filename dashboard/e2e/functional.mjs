@@ -114,6 +114,14 @@ await page.waitForFunction(() => {
   return panel && getComputedStyle(panel).opacity === '1';
 });
 await page.screenshot({ path: `${OUT}/01-decision-flow.png` });
+await page.emulateMedia({ reducedMotion: 'reduce' });
+const reducedMotion = await page.getByTestId('flow-stage-panel').evaluate(element => {
+  const style = getComputedStyle(element);
+  return matchMedia('(prefers-reduced-motion: reduce)').matches
+    && parseFloat(style.animationDuration) < 0.001 && parseFloat(style.transitionDuration) < 0.001;
+});
+check('Decision Flow suppresses transition and animation under reduced motion', reducedMotion);
+await page.emulateMedia({ reducedMotion: 'no-preference' });
 check('no UNREACHABLE banner on load', (await page.getByText(/UNREACHABLE/i).count()) === 0);
 const deepLinkResponse = await page.goto(`${BASE}/dashboard`, { waitUntil: 'networkidle' });
 await page.getByRole('button', { name: 'Decision Flow' }).waitFor({ timeout: 15000 });
