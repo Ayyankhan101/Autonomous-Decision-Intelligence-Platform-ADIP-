@@ -685,6 +685,61 @@
       "title": "IncidentListResponse",
       "type": "object"
     },
+    "IncidentProvenance": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "external_inference",
+            "recorded",
+            "simulation"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "observed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Observed At"
+        },
+        "report_id": {
+          "title": "Report Id",
+          "type": "string"
+        },
+        "retrieved_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Retrieved At"
+        },
+        "source_id": {
+          "title": "Source Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "source_id",
+        "report_id"
+      ],
+      "title": "IncidentProvenance",
+      "type": "object"
+    },
     "IncidentRecord": {
       "additionalProperties": false,
       "properties": {
@@ -759,6 +814,18 @@
           "default": null,
           "description": "Free-text notes carried from the originating report (display-only; never enters the Laya state, Invariant 16).",
           "title": "Notes"
+        },
+        "provenance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/IncidentProvenance"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Origin of the first registered report."
         },
         "report_count": {
           "default": 0,

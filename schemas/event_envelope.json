@@ -3,6 +3,19 @@
     "EventContext": {
       "additionalProperties": false,
       "properties": {
+        "provider_observed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Provider Observed At"
+        },
         "time_of_day_bucket": {
           "anyOf": [
             {

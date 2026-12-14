@@ -15,11 +15,11 @@ import time
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Protocol
+from typing import Callable, Protocol
 
 import httpx
 
-from jevcity.schemas import EventEnvelope, FeedStatus
+from jevcity.schemas import EventEnvelope, FeedAdvisory, FeedStatus
 
 CIRCUIT_BREAKER_THRESHOLD = 3
 PROBE_INTERVAL_S = 300.0
@@ -100,12 +100,14 @@ class FeedManager:
         cycle_seconds: float = 30.0,
         client: httpx.Client | None = None,
         lock: AbstractContextManager | None = None,
+        process_pending: Callable[[], object] | None = None,
     ) -> None:
         self.pollers = pollers
         self.target = target
         # held only while appending to `target`: the daemon thread must not mutate the
         # simulation while an API handler is mid-decision (network I/O stays outside it)
         self._target_lock = lock or nullcontext()
+        self._process_pending = process_pending
         self.cycle_seconds = cycle_seconds
         self._client = client or httpx.Client(timeout=10.0)
         self._health: dict[str, FeedHealth] = {
@@ -156,12 +158,20 @@ class FeedManager:
                 continue
             health.record_success(len(events), datetime.now(timezone.utc))
             for event in events:
+                if isinstance(event, FeedAdvisory):
+                    continue
                 try:
                     with self._target_lock:
-                        self.target.append_replay(event)
-                    ingested += 1
+                        if not isinstance(event, EventEnvelope):
+                            raise TypeError("unexpected feed record")
+                        if any(row.get("event_id") == event.event_id for row in self.target.raw_events):
+                            continue
+                        self.target.append_replay(event, from_feed=True)
+                        ingested += 1
+                        if self._process_pending is not None:
+                            self._process_pending()
                 except Exception:  # noqa: BLE001 — a malformed event is one failure, not a crash
-                    health.record_failure(f"append_replay rejected: {event.event_id}")
+                    health.record_failure(f"incident processing failed: {getattr(event, 'event_id', 'unknown')}")
                     errors += 1
         return ingested, errors
 

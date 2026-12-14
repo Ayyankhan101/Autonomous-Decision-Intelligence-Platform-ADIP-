@@ -3,6 +3,7 @@ Owns the session seed story (plan Phase 1) and powers every simulation control e
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 
 from jevcity.schemas import (
     EventEnvelope,
@@ -14,7 +15,7 @@ from jevcity.schemas import (
     ValidationStatus,
     Zone,
 )
-from jevcity.schemas.resources import IncidentLifecycle
+from jevcity.schemas.resources import IncidentLifecycle, IncidentProvenance
 
 from .bad_data import apply_bad_data
 from .clock import SimClock
@@ -189,11 +190,10 @@ class SimulationState:
             self._register_incident(fake)
         return seed.incident_id, fake_sources
 
-    def append_replay(self, event: EventEnvelope) -> None:
-        """Register one pre-recorded event (plan Phase 1 replay path)."""
+    def append_replay(self, event: EventEnvelope, *, from_feed: bool = False) -> None:
         self.raw_events.append(event.model_dump(mode="json"))
         self.events.append(event)
-        self._register_incident(event)
+        self._register_incident(event, origin="external_inference" if from_feed else "recorded")
 
     # --- internals ----------------------------------------------------
 
@@ -206,7 +206,10 @@ class SimulationState:
             if candidate not in self.incidents:
                 return candidate
 
-    def _register_incident(self, event: EventEnvelope) -> None:
+    def _register_incident(
+        self, event: EventEnvelope,
+        *, origin: Literal["external_inference", "recorded", "simulation"] = "simulation",
+    ) -> None:
         existing = self.incidents.get(event.incident_id)
         if existing is None:
             self.incidents[event.incident_id] = IncidentRecord(
@@ -219,6 +222,13 @@ class SimulationState:
                 latest_simulated=event.simulated_time,
                 source_ids=[event.source_id],
                 report_count=1,
+                provenance=IncidentProvenance(
+                    kind=origin,
+                    source_id=event.source_id,
+                    report_id=event.event_id,
+                    observed_at=event.context.provider_observed_at if origin == "external_inference" else None,
+                    retrieved_at=event.ingest_time if origin == "external_inference" else None,
+                ),
                 notes=event.reported_attributes.notes,
                 severity_hint=event.reported_attributes.severity,
                 lat=event.location.lat,

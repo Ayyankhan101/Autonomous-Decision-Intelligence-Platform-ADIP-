@@ -11,6 +11,8 @@ import threading
 import time
 
 from jevcity.feeds import FeedManager
+from jevcity.schemas import IncidentType, SeverityHint, Zone
+from jevcity.simulation.state import SimulationState
 
 
 def _start(client) -> None:
@@ -63,23 +65,24 @@ def test_mutating_requests_never_overlap(client, engine, monkeypatch):
     assert len(ids) == len(set(ids)) == 6
 
 
-class _Evt:
-    event_id = "evt-1"
-
-
 class _FakePoller:
     name = "fake"
 
     def poll(self):
-        return [_Evt()]
+        sim = SimulationState()
+        sim.inject_incident(IncidentType.FIRE, Zone.NORTH, SeverityHint.SEVERE, multi_report=False)
+        return sim.events
 
 
 class _Target:
     def __init__(self, lock) -> None:
         self.lock = lock
+        self.raw_events: list[dict] = []
         self.held_during_append: list[bool] = []
 
-    def append_replay(self, _event) -> None:
+    def append_replay(self, event, *, from_feed: bool = False) -> None:
+        assert from_feed
+        self.raw_events.append(event.model_dump(mode="json"))
         self.held_during_append.append(self.lock._is_owned())  # RLock: owned by this thread
 
 

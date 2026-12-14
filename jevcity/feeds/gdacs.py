@@ -8,6 +8,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from jevcity.schemas import (
+    EventContext,
     EventEnvelope,
     IncidentType,
     Location,
@@ -59,6 +60,15 @@ class GdacsFeed:
         self, props: dict, lat: float, lon: float, dist_km: float
     ) -> EventEnvelope:
         now = datetime.now(timezone.utc)
+        observed = None
+        source_time = props.get("fromdate") or props.get("fromDate")
+        if source_time:
+            try:
+                observed = datetime.fromisoformat(str(source_time).replace("Z", "+00:00"))
+                if observed.tzinfo is None:
+                    observed = observed.replace(tzinfo=timezone.utc)
+            except ValueError:
+                pass
         event_type = str(props.get("eventType") or "FL")
         alert_level = str(props.get("alertLevel") or "orange").lower()
         country = props.get("country") or "PK"
@@ -74,7 +84,7 @@ class GdacsFeed:
             incident_id=f"inc-feed-gdacs-{alert_id}",
             source_id="feed-gdacs",
             incident_type=incident_type,
-            simulated_time=now,
+            simulated_time=observed or now,
             ingest_time=now,
             location=Location(
                 zone=Zone.CENTRAL,
@@ -89,5 +99,6 @@ class GdacsFeed:
                     f"{dist_km:.0f}km from Peshawar"
                 ),
             ),
+            context=EventContext(provider_observed_at=observed),
             quality_hints=QualityHints(is_synthetic=True),
         )

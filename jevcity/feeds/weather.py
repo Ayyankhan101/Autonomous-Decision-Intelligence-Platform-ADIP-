@@ -60,6 +60,10 @@ class WeatherFeed:
             precip = float(current["precipitation"])
             wind = float(current["wind_speed_10m"])
             code = int(current["weather_code"])
+            source_time = current.get("time")
+            observed = datetime.fromisoformat(source_time) if source_time else None
+            if observed is not None and observed.tzinfo is None:
+                observed = observed.replace(tzinfo=timezone.utc)
         except (KeyError, TypeError, ValueError) as exc:
             raise FeedError(f"open-meteo bad payload: {exc}") from exc
 
@@ -75,19 +79,20 @@ class WeatherFeed:
         }
         if not flood_risk:
             return []
-        return [self._flood_suggestion(temp, precip, wind, summary)]
+        return [self._flood_suggestion(temp, precip, wind, summary, observed)]
 
     def _flood_suggestion(
-        self, temp: float, precip: float, wind: float, summary: str
+        self, temp: float, precip: float, wind: float, summary: str, observed: datetime | None
     ) -> EventEnvelope:
         now = datetime.now(timezone.utc)
+        interval_time = (observed or now.replace(minute=0, second=0, microsecond=0)).astimezone(timezone.utc)
         zone = self._lowest_zone
         return EventEnvelope(
-            event_id=f"evt-feed-weather-{now.strftime('%Y%m%dT%H%M%S')}",
-            incident_id=f"inc-feed-weather-{now.strftime('%Y%m%dT%H%M%S')}",
+            event_id=f"evt-feed-weather-{interval_time.strftime('%Y%m%dT%H%M%S')}",
+            incident_id=f"inc-feed-weather-{interval_time.strftime('%Y%m%dT%H%M%S')}",
             source_id="feed-open-meteo",
             incident_type=IncidentType.FLOOD,
-            simulated_time=now,
+            simulated_time=interval_time,
             ingest_time=now,
             location=Location(
                 zone=zone,
@@ -102,6 +107,6 @@ class WeatherFeed:
                     f"{temp}C, wind {wind}km/h"
                 ),
             ),
-            context=EventContext(weather=summary),
+            context=EventContext(weather=summary, provider_observed_at=observed),
             quality_hints=QualityHints(is_synthetic=True),
         )

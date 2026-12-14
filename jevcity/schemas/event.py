@@ -35,6 +35,7 @@ class EventContext(BaseModel):
     weather: str | None = None
     traffic_level: str | None = None
     time_of_day_bucket: str | None = None
+    provider_observed_at: datetime | None = None
 
 
 class QualityHints(BaseModel):

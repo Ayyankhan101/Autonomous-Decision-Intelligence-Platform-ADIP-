@@ -82,7 +82,7 @@ class SeismicFeed:
         when = (
             datetime.fromtimestamp(when_ms / 1000, tz=timezone.utc)
             if isinstance(when_ms, (int, float))
-            else now
+            else None
         )
         zone = _zone_for(lat, lon)
         return EventEnvelope(
@@ -90,7 +90,7 @@ class SeismicFeed:
             incident_id=f"inc-feed-usgs-{props.get('id', int(now.timestamp()))}",
             source_id="feed-usgs",
             incident_type=IncidentType.TRAFFIC_SPIKE,
-            simulated_time=when,
+            simulated_time=when or now,
             ingest_time=now,
             location=Location(
                 zone=zone,
@@ -105,6 +105,6 @@ class SeismicFeed:
                     f"{dist_km:.0f}km from Peshawar center"
                 ),
             ),
-            context=EventContext(),
+            context=EventContext(provider_observed_at=when),
             quality_hints=QualityHints(is_synthetic=True),
         )

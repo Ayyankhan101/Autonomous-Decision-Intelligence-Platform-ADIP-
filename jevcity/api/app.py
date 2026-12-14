@@ -236,6 +236,7 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
             cycle_seconds=300.0,
             client=_client,
             lock=engine.lock,
+            process_pending=engine.process_pending,
         )
 
     def _decisions_for(incident_id: str) -> list[DecisionRecord]:
