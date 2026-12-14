@@ -51,6 +51,15 @@ const OpsView = lazy(() =>
   })),
 );
 
+const GUIDE_STEPS: { title: string; instruction: string; why: string; tab: DashboardTab; target: string }[] = [
+  { title: 'Check the system', instruction: 'Open Operations. Check that Backend says Connected, and look at the feed and AI modes.', why: 'Mock feeds and mock LayA advice are demonstrations; the trained severity model and policy still execute.', tab: 'command', target: '.system-status-section' },
+  { title: 'Get an incident', instruction: 'For a rehearsal, use Start Simulation (or Resume Simulation), then Report Test Incident, choose a type and zone, and submit. In live feed mode, inspect an existing report instead.', why: 'A test report is synthetic. A quiet live feed is valid; never invent a live event.', tab: 'command', target: '.controls-context' },
+  { title: 'Choose an incident', instruction: 'Select an incident in Open incidents or click its map marker. Check the reported time, source and validation.', why: 'The selected incident determines which backend decision and resource records are displayed.', tab: 'command', target: '.alerts-section' },
+  { title: 'Follow the decision', instruction: 'Open the decision walkthrough. Select your incident and click Next stage through detection, validation, AI advice, policy, response and audit.', why: 'LayA suggests; deterministic safety policy decides. A human-review outcome is valid and must not be bypassed.', tab: 'flow', target: '.flow-current-incident' },
+  { title: 'See the resource and route', instruction: 'Return to Operations. Select the same active incident. Look at the assigned units and the road-route panel on the map; use Refresh routes if needed.', why: 'A road preview requires an assigned unit and an approved routing provider. The shortest estimated time among returned alternatives is not live traffic or GPS.', tab: 'command', target: '.map-canvas' },
+  { title: 'Verify the decision record', instruction: 'Open Audit & Verification and click Verify chain. Inspect the recorded decision and its reasons.', why: 'The audit verifies recorded integrity, not real-world accuracy or a successful dispatch.', tab: 'audit', target: '' },
+];
+
 function DashboardApp() {
   const {
     state,
@@ -82,6 +91,23 @@ function DashboardApp() {
     if (nextMode === 'operations') url.searchParams.set('mode', 'operations');
     else url.searchParams.delete('mode');
     window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+  };
+  const [guideOpen, setGuideOpen] = useState(true);
+  const [guideStep, setGuideStep] = useState(0);
+  const [guideTarget, setGuideTarget] = useState<string | null>(null);
+  const guide = GUIDE_STEPS[guideStep];
+  useEffect(() => {
+    if (!guideTarget) return;
+    const frame = window.requestAnimationFrame(() => {
+      document.querySelector(guideTarget)?.scrollIntoView({ block: 'nearest' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [guideTarget, activeTab]);
+  const showGuideLocation = () => {
+    handleModeChange(guide.tab === 'flow' ? 'presenter' : 'operations');
+    setActiveTab(guide.tab);
+    if (guide.tab === 'command') setContextSidebarCollapsed(false);
+    setGuideTarget(guide.target || null);
   };
   const [sidebarPinned, setSidebarPinned] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -219,6 +245,25 @@ function DashboardApp() {
           </span>
         </div>
       )}
+
+      <section aria-label="Dashboard walkthrough" data-testid="dashboard-guide" className="mx-4 my-2 rounded-lg border border-slate-700 bg-slate-900 p-3 text-sm">
+        {guideOpen ? <>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <strong>Start here · Step {guideStep + 1} of {GUIDE_STEPS.length}</strong>
+            <button type="button" className="rounded border border-slate-600 px-2 py-1" onClick={() => setGuideOpen(false)}>Hide guide</button>
+          </div>
+          <h2 className="mt-1 font-semibold text-cyan-200">{guide.title}</h2>
+          <p className="mt-1">{guide.instruction}</p>
+          <p className="mt-1 text-xs text-slate-400">Why: {guide.why}</p>
+          <p className="mt-1 text-xs text-slate-400">Backend: {isConnected ? 'Connected' : 'Not connected'} · Feeds: {state?.feed_mode ?? 'unknown'} · LayA: {state?.laya_mode ?? 'unknown'}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" className="rounded border border-slate-600 px-3 py-1 disabled:opacity-40" disabled={guideStep === 0} onClick={() => setGuideStep(n => n - 1)}>Guide back</button>
+            <button type="button" className="rounded border border-cyan-600 px-3 py-1" onClick={showGuideLocation}>Show me where</button>
+            <button type="button" className="rounded bg-cyan-800 px-3 py-1 text-white" onClick={() => guideStep === GUIDE_STEPS.length - 1 ? setGuideOpen(false) : setGuideStep(n => n + 1)}>{guideStep === GUIDE_STEPS.length - 1 ? 'Finish guide' : 'Next guide step'}</button>
+          </div>
+          <p className="mt-1 text-xs text-slate-400">Guide navigation never starts, approves or resets a response.</p>
+        </> : <button type="button" className="rounded border border-slate-600 px-3 py-1" onClick={() => { setGuideStep(0); setGuideOpen(true); }}>Open dashboard guide</button>}
+      </section>
 
       {/* Main Content Area */}
       <main className={`app-main flex-1 w-full space-y-4 ${activeTab === 'flow' ? 'decision-flow-main' : 'p-4 md:p-6 2xl:px-10'}`}>
