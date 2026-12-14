@@ -112,6 +112,55 @@ jobs:
           path: live-feed-report.json
           if-no-files-found: warn
 
+
+  browser:
+    name: Dashboard browser end-to-end
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      JEVCITY_FEED_MODE: mock
+      JEVCITY_AUDIT_PATH: ":memory:"
+      JEVCITY_RATE_LIMIT: "0"
+      OUT: ${{ github.workspace }}/browser-evidence
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --locked --python 3.13
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Build dashboard
+        working-directory: dashboard
+        run: |
+          npm install -g pnpm@10
+          pnpm install --frozen-lockfile
+          pnpm run build
+      - name: Install browser
+        working-directory: dashboard/e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Run isolated application and browser regression
+        run: |
+          uv run --locked --python 3.13 uvicorn jevcity.api.app:app --host 127.0.0.1 --port 8200 > browser-server.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8200/api/state >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8200/api/state >/dev/null
+          npm --prefix dashboard/e2e test
+      - name: Archive browser evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: dashboard-browser-evidence
+          path: |
+            browser-evidence/
+            browser-server.log
+          if-no-files-found: warn
+
   model:
     # Native MLX needs Apple Silicon. Run before merging same-repository PRs,
     # on main, and on manual dispatch; fork PRs retain the portable gate.
