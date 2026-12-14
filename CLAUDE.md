@@ -1,5 +1,7 @@
 # ADIP / JevCity
 
+**Active verification handoff:** Read [docs/jevcity/AGENT_HANDOFF.md](docs/jevcity/AGENT_HANDOFF.md) before resuming. Inspect current remote PR/CI evidence, preserve worktrees, and follow its acceptance checklist. Do not treat a dated test result as current proof or bypass failed checks.
+
 Autonomous Decision Intelligence Platform (ADIP) + JevCity: incident triage where "Laya proposes; deterministic policy guardrail decides." Python >=3.11, packages `adip`, `jevcity`, `vision`. pytest (`tests`, `-m 'not model'`), ruff (line-length 100, select `E9,F`). Blueprint in `BLUEPRINT.md`; QA log in `docs/jevcity/QA.md`.
 
 ## Skill routing
