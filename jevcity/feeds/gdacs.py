@@ -45,7 +45,11 @@ class GdacsFeed:
         features = payload["features"]
         events: list[EventEnvelope] = []
         for feat in features:
-            props = feat.get("properties") or {}
+            raw = feat.get("properties") or {}
+            props = dict(raw)
+            props["eventType"] = raw.get("eventType") or raw.get("eventtype")
+            props["alertLevel"] = raw.get("alertLevel") or raw.get("alertlevel")
+            props["alertId"] = raw.get("alertId") or raw.get("alertid")
             if props.get("eventType") not in ("FL", "EQ") or str(props.get("alertLevel", "")).lower() not in ("orange", "red"):
                 continue
             if not (props.get("alertId") or props.get("eventid") or props.get("eventId")):
@@ -65,6 +69,15 @@ class GdacsFeed:
         self, props: dict, lat: float, lon: float, dist_km: float
     ) -> EventEnvelope:
         now = datetime.now(timezone.utc)
+        observed = now
+        source_time = props.get("fromdate") or props.get("fromDate")
+        if source_time:
+            try:
+                observed = datetime.fromisoformat(str(source_time).replace("Z", "+00:00"))
+                if observed.tzinfo is None:
+                    observed = observed.replace(tzinfo=timezone.utc)
+            except ValueError:
+                pass
         event_type = str(props.get("eventType") or "FL")
         alert_level = str(props.get("alertLevel") or "orange").lower()
         country = props.get("country") or "PK"
@@ -80,7 +93,7 @@ class GdacsFeed:
             incident_id=f"inc-feed-gdacs-{alert_id}",
             source_id="feed-gdacs",
             incident_type=incident_type,
-            simulated_time=now,
+            simulated_time=observed,
             ingest_time=now,
             location=Location(
                 zone=Zone.CENTRAL,
