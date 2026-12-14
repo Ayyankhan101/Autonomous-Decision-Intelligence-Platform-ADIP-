@@ -32,14 +32,14 @@ class ReliefWebFeed:
 
     def poll(self) -> list[FeedAdvisory]:
         try:
-            appname = os.environ.get("RELIEFWEB_APPNAME", "jevcity-peshawar").strip()
+            appname = os.environ.get("RELIEFWEB_APPNAME", "").strip()
             if not appname:
                 raise FeedError("ReliefWeb requires an approved appname")
             resp = self._client.get(URL.format(appname=quote(appname, safe="")))
             resp.raise_for_status()
             payload = resp.json()
         except Exception as exc:
-            raise FeedError(f"reliefweb: {exc}") from exc
+            raise FeedError(f"reliefweb: {type(exc).__name__}") from exc
         if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
             raise FeedError("reliefweb: invalid data collection")
         rows = payload["data"]
