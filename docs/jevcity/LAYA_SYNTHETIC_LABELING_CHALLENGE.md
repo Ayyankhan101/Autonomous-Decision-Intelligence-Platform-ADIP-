@@ -32,3 +32,29 @@ check before attempting a larger blind batch.
 3. S13 keeps current occupancy unresolved.
 4. S14 keeps injury severity unresolved.
 5. S15 abstains from primary resource selection.
+
+## Results
+
+The incident-triage and municipal duty-supervisor personas each passed all
+five evidence checks. The second reviewer began after the first finished.
+Fresh contexts kept peer labels and the preregistered checks out of both
+prompts. Both personas used the same agent role and may share model biases.
+
+| Case | Priority, triage / supervisor | Human review, both | Resource, both | Disposition |
+| --- | --- | --- | --- | --- |
+| S11 | Abstain / Abstain | Yes | Abstain | Quarantine |
+| S12 | HIGH / HIGH | Yes | flood_response_unit | Development example |
+| S13 | Abstain / Abstain | Yes | Abstain | Quarantine |
+| S14 | HIGH / MEDIUM | Yes | ambulance | Quarantine |
+| S15 | LOW / LOW | No | Abstain | Quarantine |
+| S16 | LOW / LOW | No | Abstain | Quarantine |
+
+Agreement was 17 of 18 fields, including six shared abstentions. The only
+label disagreement was whether the collision with uncertain injury severity
+warranted high or medium priority. Both reviewers preserved the uncertainty.
+One case had a complete agreed label set. Keep the five quarantined cases
+for rubric review and the entire packet outside training and C4. The next
+slice can test a larger balanced packet with the same isolation and checks.
+
+The Gstack QA runner was unavailable at its configured checkout. The slice
+used the local reviewers and preregistered checks tracked in Git.
