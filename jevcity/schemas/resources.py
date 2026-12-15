@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -42,6 +43,16 @@ class Resource(BaseModel):
     )
 
 
+class IncidentProvenance(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["external_inference", "recorded", "simulation"]
+    source_id: str
+    report_id: str
+    observed_at: datetime | None = None
+    retrieved_at: datetime | None = None
+
+
 class IncidentRecord(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -54,6 +65,9 @@ class IncidentRecord(BaseModel):
     latest_simulated: datetime
     source_ids: list[str] = Field(default_factory=list)
     report_count: int = Field(default=0, ge=0)
+    provenance: IncidentProvenance | None = Field(
+        default=None, description="Origin of the first registered report."
+    )
     assigned_resource_ids: list[str] = Field(default_factory=list)
     severity_hint: SeverityHint | None = Field(
         default=None,

@@ -59,6 +59,27 @@ def test_batch_size_must_be_positive():
     assert "must be >= 1" in p.stderr
 
 
+def test_c4_candidate_requires_a_pinned_checkpoint():
+    args = ("evals/run_jevcity_eval.py", "--strict", "--checkpoint", "aac6fef/laya-mlx")
+    unpinned = run(*args)
+    assert unpinned.returncode == 2
+    assert "requires --checkpoint-revision" in unpinned.stderr
+    short_revision = run(*args, "--checkpoint-revision", "20aed81")
+    assert short_revision.returncode == 2
+    assert "full checkpoint commit SHA" in short_revision.stderr
+
+
+def test_c4_local_checkpoint_rejects_weights_that_do_not_match_manifest(tmp_path):
+    (tmp_path / "model.safetensors").write_bytes(b"fixture weights")
+    (tmp_path / "training_manifest.json").write_text(json.dumps({
+        "schema": "jevcity.laya.scorer-finetune.v1",
+        "weights_sha256": "0" * 64,
+    }))
+    result = run("evals/run_jevcity_eval.py", "--strict", "--local-checkpoint", str(tmp_path))
+    assert result.returncode == 2
+    assert "weights do not match the training manifest" in result.stderr
+
+
 def test_calibration_artifact_parses():
     from adip.config import CALIBRATION_ARTIFACT, DEPT_CALIBRATION_ARTIFACT
     art = json.loads((REPO_ROOT / CALIBRATION_ARTIFACT).read_text())

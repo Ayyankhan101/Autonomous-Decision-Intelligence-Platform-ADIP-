@@ -46,6 +46,13 @@ jobs:
           node --test evidence_workbench/tests/js/ui-core.test.cjs
       - name: Test (model tier deselected)
         run: uv run pytest -q --junitxml=junit.xml
+      - name: Install pilot browser
+        working-directory: dashboard/e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Verify Civic pilot and offline replay
+        run: uv run --locked python -m dashboard.e2e.pilot_restart
       - name: Upload junit
         if: failure()
         uses: actions/upload-artifact@v7

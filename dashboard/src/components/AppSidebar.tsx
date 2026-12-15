@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type React from 'react';
-import { Activity, Boxes, GitBranch, LayoutDashboard, ListChecks, Pin, PinOff, ShieldCheck, X } from 'lucide-react';
+import { Activity, Boxes, GitBranch, LayoutDashboard, ListChecks, Pin, PinOff, Radio, ShieldCheck, X } from 'lucide-react';
 import type { DashboardMode } from '../types/dashboard';
 
 export type DashboardTab = 'flow' | 'command' | 'whatif' | 'audit' | 'cityops' | 'governance';
@@ -50,7 +50,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ activeTab, mode, setActi
       >
         <div className="sidebar-top">
           <div className="sidebar-brand">
-            <div className="brand-mark"><Activity size={20} /></div>
+            <a className="brand-mark" href="/" aria-label="JevCity home"><Activity size={20} /></a>
             {expanded && <div className="brand-copy"><strong>JevCity</strong><span>Autonomous Decision Intelligence Platform</span></div>}
             <button className="sidebar-mobile-close" type="button" onClick={onCloseMobile} aria-label="Close navigation"><X size={18} /></button>
           </div>
@@ -72,6 +72,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ activeTab, mode, setActi
           </nav>
         </div>
         <div className="sidebar-bottom">
+          <a href="/dashboard" className="nav-item" aria-label="Offline Command Center" title="Offline Command Center"><Radio size={18} />{expanded && <span className="nav-copy"><strong>Offline Command Center</strong></span>}</a>
           <div className="platform-badge" role="status" aria-label="ADIP operations workspace active">
             <span className="platform-dot" />
             {expanded && <div><strong>ADIP platform</strong><small>Operations workspace</small></div>}

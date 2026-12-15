@@ -89,7 +89,7 @@ export function FlowDesignMockups() {
   return <main className="flow-mockups-page" data-theme={theme}>
     <header className="flow-mockups-header">
       <div><span className="flow-mockups-kicker">J E V C I T Y · DESIGN STUDIES</span><h1>Choose the visual language</h1><p>Compare nine treatments of the same live decision flow. Each keeps the incident evidence and controls identical.</p></div>
-      <a href="/dashboard">Return to Decision Flow</a>
+      <a href="/dashboard?mode=presenter">Return to Decision Flow</a>
     </header>
     <nav className="flow-mockup-choices" aria-label="Choose a dashboard style">
       {DIRECTIONS.map((item, index) => <button key={item.id} type="button" className={theme === item.id ? 'selected' : ''} aria-pressed={theme === item.id} onClick={() => setTheme(item.id)}>
@@ -108,8 +108,8 @@ export function FlowDesignMockups() {
       setSelectedIncidentId={setSelectedIncidentId}
       isConnected={isConnected}
       lastUpdatedAt={lastUpdatedAt}
-      onModeChange={(mode) => { window.location.href = mode === 'operations' ? '/dashboard?mode=operations' : '/dashboard'; }}
-      onOpenNavigation={() => { window.location.href = '/dashboard'; }}
+      onModeChange={(mode) => { window.location.href = `/dashboard?mode=${mode}`; }}
+      onOpenNavigation={() => { window.location.href = '/dashboard?mode=presenter'; }}
       theme={theme}
     />
   </main>;

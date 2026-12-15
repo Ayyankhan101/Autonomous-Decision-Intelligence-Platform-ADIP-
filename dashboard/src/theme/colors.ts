@@ -5,21 +5,21 @@ import type { Priority } from '../types/api';
 // classes the Command tab's badges use (IncidentInspector), so the Command map,
 // the City Ops scene and the badges all show the same priority/state in the same colour.
 export const PRIORITY_COLOR: Record<Priority, string> = {
-  LOW: '#60a5fa',
-  MEDIUM: '#facc15',
-  HIGH: '#fbbf24',
-  CRITICAL: '#f87171',
+  LOW: '#78b9ff',
+  MEDIUM: '#f6c781',
+  HIGH: '#f6a384',
+  CRITICAL: '#ff725e',
 };
 
 export type LogLevel = 'info' | 'ok' | 'warn' | 'error';
 
 export const DECISION_STATE_THEME: Record<DecisionState, { color: string; level: LogLevel; label: string }> = {
-  AUTO_APPROVED: { color: '#34d399', level: 'ok', label: 'AUTO_APPROVED' },
-  HOLD_FOR_HUMAN: { color: '#c084fc', level: 'warn', label: 'HOLD_FOR_HUMAN' },
-  REJECTED_INPUT: { color: '#94a3b8', level: 'error', label: 'REJECTED_INPUT' },
-  CONTENTION_ESCALATION: { color: '#fb7185', level: 'error', label: 'CONTENTION_ESCALATION' },
-  OVERRIDE_ACTIVE: { color: '#22d3ee', level: 'warn', label: 'OVERRIDE_ACTIVE' },
-  MODEL_DEGRADED: { color: '#fb923c', level: 'warn', label: 'MODEL_DEGRADED' },
+  AUTO_APPROVED: { color: '#69ece0', level: 'ok', label: 'AUTO_APPROVED' },
+  HOLD_FOR_HUMAN: { color: '#ff725e', level: 'warn', label: 'HOLD_FOR_HUMAN' },
+  REJECTED_INPUT: { color: '#ff725e', level: 'error', label: 'REJECTED_INPUT' },
+  CONTENTION_ESCALATION: { color: '#ff725e', level: 'error', label: 'CONTENTION_ESCALATION' },
+  OVERRIDE_ACTIVE: { color: '#78b9ff', level: 'warn', label: 'OVERRIDE_ACTIVE' },
+  MODEL_DEGRADED: { color: '#f6c781', level: 'warn', label: 'MODEL_DEGRADED' },
 };
 
 /** Marker colour for an incident: exceptional states win, otherwise its priority. */

@@ -103,6 +103,38 @@ Key ideas:
 
 ## Quick start
 
+### Civic fixture demo
+
+```bash
+cd dashboard
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+Open `http://localhost:5173` and launch the Command Center. Select **Road
+accident** and press **Play**, or **Step** to inspect one stage at a time.
+Priority shows the mock Laya proposal and the guardrail decision. Resources
+shows why A-01 was selected. In its what-if drawer, disable A-01 to compare
+with A-02, then disable both ambulances to see a held preview. Try
+**Conflicting reports** for a committed location-review hold, or
+**Ambulances unavailable** for a committed shortage hold.
+
+Open **Audit & checks** to inspect reached stages, verify the local SHA-256
+chain, export JSON and run the expected-versus-actual fixture checks. Each
+entry hashes the UTF-8 JSON array listed in the export's `hashFields`. The
+export includes the entry count and chain head for comparison against a saved
+copy. This local journal is scoped to the current browser run. Server audit
+records and verification are available from **Advanced tools**.
+
+The six fixtures capture the repository's seeded decision engine with mock
+Laya and predictors trained on synthetic data. Route distances and travel
+times use the bundled OpenStreetMap graph and are illustrative. Wall-clock
+latency is omitted to make fixture generation reproducible. There are no
+external feeds or real dispatches in the Civic replay. To regenerate fixtures,
+run `uv run python -m tools.generate_civic_fixtures` from the repository root.
+
+### Server operations
+
 Prereqs: Python 3.13, [`uv`](https://docs.astral.sh/uv/), and for the dashboard
 build path Node 20+ with `pnpm` (optional — prebuilt assets are served by the API).
 
@@ -111,7 +143,10 @@ build path Node 20+ with `pnpm` (optional — prebuilt assets are served by the 
 uv run uvicorn jevcity.api.app:app --port 8200
 ```
 
-Open **http://localhost:8200**.
+Open **http://localhost:8200/dashboard?mode=operations**. You can also launch
+the Command Center and choose **Advanced tools → Server operations**. Build
+the dashboard first with `pnpm install --frozen-lockfile && pnpm build` from
+`dashboard/` if `dashboard/dist` is absent.
 
 ```bash
 # 2. In the dashboard: press "Start Sim" (seeds 42 / 7 are pre-filled)

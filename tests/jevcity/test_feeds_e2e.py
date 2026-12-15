@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 
 import httpx
+import pytest
 from fastapi.testclient import TestClient
 
 from jevcity.api.app import build_engine, create_app
@@ -61,7 +62,7 @@ def test_gdacs_poller_replays_fixture():
 def test_reliefweb_poller_replays_fixture():
     data = _load_fixture("reliefweb")
     client = _client_for(lambda req: httpx.Response(200, json=data))
-    feed = ReliefWebFeed(client)
+    feed = ReliefWebFeed(client, appname="fixture")
     advisories = feed.poll()
     assert len(advisories) == 1
     assert "Pakistan" in advisories[0].title
@@ -83,7 +84,8 @@ def test_feed_manager_lifecycle_full_cycle():
     # poll_once on started manager: one clean cycle
     ingested, errors = mgr.poll_once()
     assert errors == 0
-    assert ingested >= 1  # weather fixture has precipitation 12.5 → flood event
+    assert ingested in (0, 1)
+    assert len(sim.raw_events) == 1
     mgr.stop()
     assert mgr._thread is None
 
@@ -120,6 +122,7 @@ def test_feed_manager_circuit_break_open_close():
 # --- /api/feeds shape ------------------------------------------------------
 
 def test_feeds_endpoint_shape_live_mode(monkeypatch):
+    monkeypatch.delenv("RELIEFWEB_APPNAME", raising=False)
     monkeypatch.setenv("JEVCITY_FEED_MODE", "live")
     calm = _load_fixture("open-meteo")
     handler = lambda req: httpx.Response(200, json=calm)  # noqa: E731
@@ -136,7 +139,67 @@ def test_feeds_endpoint_shape_live_mode(monkeypatch):
     assert body["running"] is True
     assert isinstance(body["feeds"], list)
     assert len(body["feeds"]) == 4  # weather, seismic, gdacs, reliefweb
+    reliefweb = next(feed for feed in body["feeds"] if feed["name"] == "reliefweb")
+    assert reliefweb["detail"] == "not_configured"
+    assert reliefweb["consecutive_failures"] == 0
     for f in body["feeds"]:
         assert set(f.keys()) >= {"name", "ok", "consecutive_failures", "events_last_poll", "total_events"}
     assert body["weather"] is None or isinstance(body["weather"], dict)
     assert isinstance(body["advisories"], list)
+
+
+@pytest.mark.parametrize("provider_time", ["2026-01-01T12:00", None])
+def test_feed_provenance_and_decision_reach_dashboard(monkeypatch, provider_time):
+    monkeypatch.setenv("JEVCITY_FEED_MODE", "mock")
+    monkeypatch.setenv("JEVCITY_AUDIT_PATH", ":memory:")
+    engine = build_engine(feed_mode=FeedMode.LIVE)
+    data = _load_fixture("open-meteo")
+    data["current"]["time"] = provider_time
+    with _client_for(lambda req: httpx.Response(200, json=data)) as upstream:
+        manager = FeedManager(
+            [WeatherFeed(upstream)], engine.simulation, client=upstream,
+            lock=engine.lock, process_pending=engine.process_pending,
+        )
+        assert manager.poll_once() == (1, 0)
+        assert manager.poll_once() == (0, 0)
+    event, = engine.simulation.events
+    with TestClient(create_app(engine)) as client:
+        bundle = client.get("/api/dashboard").json()
+    incident, = bundle["incidents"]["incidents"]
+    decision, = bundle["decisions"]["decisions"]
+    assert decision["incident_id"] == incident["incident_id"]
+    assert incident["provenance"] == {
+        "kind": "external_inference",
+        "source_id": "feed-open-meteo",
+        "report_id": event.event_id,
+        "observed_at": "2026-01-01T12:00:00Z" if provider_time else None,
+        "retrieved_at": event.model_dump(mode="json")["ingest_time"],
+    }
+    replay = SimulationState()
+    replay.append_replay(event)
+    assert replay.incidents[event.incident_id].provenance.kind == "recorded"
+
+
+def test_live_pollers_keep_stable_provider_record_ids():
+    seismic = _load_fixture("usgs-seismic")
+    feature = seismic["features"][0]
+    feature["id"] = feature["properties"].pop("id")
+    gdacs = _load_fixture("gdacs")
+    props = gdacs["features"][0]["properties"]
+    props["eventid"] = props.pop("alertId")
+    props["eventtype"] = props.pop("eventType")
+    props["alertlevel"] = props.pop("alertLevel")
+    with _client_for(lambda req: httpx.Response(200, json=seismic)) as upstream:
+        event, = SeismicFeed(upstream).poll()
+        assert event.event_id == f"evt-feed-usgs-{feature['id']}"
+    with _client_for(lambda req: httpx.Response(200, json=gdacs)) as upstream:
+        events = GdacsFeed(upstream).poll()
+        assert events[0].event_id == f"evt-feed-gdacs-FL-{props['eventid']}"
+
+
+def test_weather_uses_provider_measurement_interval_for_flood_threshold():
+    weather = _load_fixture("open-meteo")
+    weather["current"].update({"interval": 900, "precipitation": 4})
+    with _client_for(lambda req: httpx.Response(200, json=weather)) as upstream:
+        event, = WeatherFeed(upstream).poll()
+    assert "16.0mm/h" in event.reported_attributes.notes

@@ -7,9 +7,10 @@ from __future__ import annotations
 import functools
 import math
 import os
+import sqlite3
 import threading
 import time
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
@@ -21,9 +22,10 @@ from fastapi.staticfiles import StaticFiles
 
 from adip.auth import bearer_ok
 from jevcity.api.unit_routes import RoutePreview, preview_route
-from jevcity.audit.log import AuditLog
+from jevcity.audit.log import AuditCheckpointError, AuditLog
 from jevcity.decision_engine.engine import AuditWriteError, JevCityEngine, SupersededDecisionError
 from jevcity.decision_engine.laya_adapter.adapter import LayaAdapter
+from jevcity.decision_engine.recovery import SessionRecovery
 from jevcity.decision_engine.policy_position import weights_for
 from jevcity.feeds import FeedManager, GdacsFeed, ReliefWebFeed, SeismicFeed, WeatherFeed
 from jevcity.schemas import (
@@ -35,6 +37,7 @@ from jevcity.schemas import (
     FeedMode,
     FeedRefreshResponse,
     FeedsResponse,
+    FeedStatus,
     IncidentListResponse,
     IncidentResponse,
     ImpactPreviewRequest,
@@ -143,6 +146,9 @@ class _RateLimiter:
 
 def create_app(engine: JevCityEngine | None = None) -> FastAPI:
     engine = engine or build_engine()
+    feed_mode = FeedMode(os.environ.get("JEVCITY_FEED_MODE", "mock"))
+    recovery = SessionRecovery(engine, feed_mode) if os.environ.get("JEVCITY_RECOVER_SESSION") == "1" else None
+    checkpoint = recovery.transaction if recovery is not None else nullcontext
 
     def serialized(fn):
         """One state-changing operator action at a time. The engine, resource pool and id
@@ -152,8 +158,22 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
 
         @functools.wraps(fn)
         def wrapper(*args, **kwargs):
+            try:
+                with engine.lock, checkpoint():
+                    return fn(*args, **kwargs)
+            except (sqlite3.Error, AuditCheckpointError) as exc:
+                raise HTTPException(503, "Could not save the incident session") from exc
+
+        return wrapper
+
+    def consistent_read(fn):
+        if recovery is None:
+            return fn
+
+        @functools.wraps(fn)
+        def wrapper(*args, **kwargs):
             with engine.lock:
-                return fn(*args, **kwargs)
+                return fn(*args, **kwargs).model_copy(deep=True)
 
         return wrapper
 
@@ -187,6 +207,7 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
     # bypass this gate — documented residual risk; the /api/images payload
     # itself is still capped inside decode_b64 (vision/store.py).
     body_cap = int(os.environ.get("JEVCITY_MAX_BODY_BYTES", str(10 * 1024 * 1024)))
+    read_only = os.environ.get("JEVCITY_READ_ONLY") == "1"
 
     @app.middleware("http")
     async def api_guard_middleware(request: Request, call_next):
@@ -207,6 +228,8 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
                     headers={"Retry-After": str(max(1, math.ceil(wait)))},
                 )
         if _authorized(request):
+            if read_only and request.method not in {"GET", "HEAD", "OPTIONS"}:
+                return JSONResponse({"detail": "pilot server is read only"}, status_code=403)
             return await call_next(request)
         return JSONResponse(
             {"detail": "missing or invalid bearer token"},
@@ -219,8 +242,8 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
     vision_analyzer = VisionAnalyzer(mode=VisionMode.MOCK)
     image_store = ImageStore(VISION_IMAGES)
 
-    feed_mode = FeedMode(os.environ.get("JEVCITY_FEED_MODE", "mock"))
     feed_manager: FeedManager | None = None
+    reliefweb_appname = os.environ.get("RELIEFWEB_APPNAME", "").strip()
     if feed_mode is FeedMode.LIVE:
         import httpx as _httpx
 
@@ -230,12 +253,14 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
                 WeatherFeed(_client),
                 SeismicFeed(_client),
                 GdacsFeed(_client),
-                ReliefWebFeed(_client),
+                *([ReliefWebFeed(_client, appname=reliefweb_appname)] if reliefweb_appname else []),
             ],
             target=engine.simulation,
             cycle_seconds=300.0,
             client=_client,
             lock=engine.lock,
+            process_pending=engine.process_pending,
+            transaction=checkpoint,
         )
 
     def _decisions_for(incident_id: str) -> list[DecisionRecord]:
@@ -244,6 +269,7 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
     # --- read endpoints -------------------------------------------------
 
     @app.get("/api/state", response_model=StatePayload)
+    @consistent_read
     def get_state() -> StatePayload:
         sim = engine.simulation
         return StatePayload(
@@ -273,10 +299,12 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
         )
 
     @app.get("/api/incidents", response_model=IncidentListResponse)
+    @consistent_read
     def list_incidents() -> IncidentListResponse:
         return IncidentListResponse(incidents=list(engine.simulation.incidents.values()))
 
     @app.get("/api/incidents/{incident_id}", response_model=IncidentResponse)
+    @consistent_read
     def get_incident(incident_id: str) -> IncidentResponse:
         incident = engine.simulation.incidents.get(incident_id)
         if incident is None:
@@ -301,10 +329,12 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
         return preview_route(engine, incident_id, resource_id, mock=feed_mode is FeedMode.MOCK)
 
     @app.get("/api/decisions", response_model=DecisionListResponse)
+    @consistent_read
     def list_decisions() -> DecisionListResponse:
         return DecisionListResponse(decisions=list(engine.decision_history))
 
     @app.get("/api/decisions/{decision_id}", response_model=DecisionRecord)
+    @consistent_read
     def get_decision(decision_id: str) -> DecisionRecord:
         record = engine.decisions.get(decision_id)
         if record is None:
@@ -312,6 +342,7 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
         return record
 
     @app.get("/api/resources", response_model=ResourceListResponse)
+    @consistent_read
     def list_resources() -> ResourceListResponse:
         return ResourceListResponse(resources=engine.simulation.pool.all())
 
@@ -322,6 +353,7 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
         return AuditListResponse(entries=engine.audit.entries(limit=limit))
 
     @app.get("/api/dashboard", response_model=DashboardPayload)
+    @consistent_read
     def get_dashboard(
         audit_limit: Annotated[int, Query(ge=1, le=1000)] = 100,
     ) -> DashboardPayload:
@@ -542,6 +574,8 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
         statuses = []
         if feed_manager is not None:
             statuses = feed_manager.snapshots()
+            if not reliefweb_appname:
+                statuses.append(FeedStatus(name="reliefweb", ok=False, detail="not_configured"))
             weather_feed = next(
                 (p for p in feed_manager.pollers if p.name == "weather"), None
             )
@@ -642,6 +676,7 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
         app.mount("/", StaticFiles(directory=str(dist_dir), html=True), name="dashboard")
 
     app.state.engine = engine
+    app.state.session_recovery = recovery
     return app
 
 

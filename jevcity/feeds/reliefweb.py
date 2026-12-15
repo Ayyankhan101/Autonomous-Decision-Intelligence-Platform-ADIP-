@@ -7,6 +7,7 @@ and inventing one would misrepresent the data. Surfaced via FeedsResponse.adviso
 from __future__ import annotations
 
 from datetime import datetime
+from urllib.parse import quote
 
 from jevcity.schemas import FeedAdvisory
 
@@ -14,7 +15,7 @@ from .base import FeedError
 
 URL = (
     "https://api.reliefweb.int/v2/disasters"
-    "?appname=jevcity-peshawar"
+    "?appname={appname}"
     "&filter[field][0]=country&filter[value][0]=Pakistan"
     "&limit=5&fields[include][]=name&fields[include][]=url"
     "&fields[include][]=date&sort[]=date:desc"
@@ -24,18 +25,21 @@ URL = (
 class ReliefWebFeed:
     name = "reliefweb"
 
-    def __init__(self, client) -> None:
+    def __init__(self, client, *, appname: str) -> None:
         self._client = client
+        self._appname = appname
         self.advisories: list[FeedAdvisory] = []
 
     def poll(self) -> list[object]:
         try:
-            resp = self._client.get(URL)
+            resp = self._client.get(URL.format(appname=quote(self._appname, safe="")))
             resp.raise_for_status()
             payload = resp.json()
         except Exception as exc:
-            raise FeedError(f"reliefweb: {exc}") from exc
-        rows = payload.get("data") or []
+            raise FeedError(f"reliefweb: {type(exc).__name__}") from exc
+        if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+            raise FeedError("reliefweb: invalid data collection")
+        rows = payload["data"]
         out: list[FeedAdvisory] = []
         for row in rows:
             fields = row.get("fields") or {}
