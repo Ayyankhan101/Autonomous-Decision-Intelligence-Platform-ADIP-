@@ -40,3 +40,39 @@ and C4 for this slice.
 3. B10 keeps the person's exposure to water unknown.
 4. B11 abstains from resource selection.
 5. B12 keeps injury severity unknown.
+
+## Results
+
+The incident-triage and municipal duty-supervisor personas reviewed matching
+condensed versions of the packet in separate contexts, sequentially. Both
+passed all five evidence checks and agreed on 34 of 36 labels, including
+five shared abstentions. The two disagreements were on priority.
+
+| Case | Priority, triage / supervisor | Review, both | Resource, both | Disposition |
+| --- | --- | --- | --- | --- |
+| B01 | CRITICAL / CRITICAL | No | ambulance | Complete agreement |
+| B02 | MEDIUM / MEDIUM | No | ambulance | Complete agreement |
+| B03 | HIGH / HIGH | No | fire_truck | Complete agreement |
+| B04 | CRITICAL / CRITICAL | No | fire_truck | Complete agreement |
+| B05 | HIGH / MEDIUM | No | flood_response_unit | Hold |
+| B06 | MEDIUM / MEDIUM | No | traffic_management_unit | Complete agreement |
+| B07 | CRITICAL / HIGH | No | police_unit | Hold |
+| B08 | Abstain / Abstain | Yes | Abstain | Hold |
+| B09 | Abstain / Abstain | Yes | Abstain | Hold |
+| B10 | HIGH / HIGH | Yes | flood_response_unit | Complete agreement |
+| B11 | LOW / LOW | No | Abstain | Hold |
+| B12 | MEDIUM / MEDIUM | Yes | ambulance | Complete agreement |
+
+Seven cases had complete agreed labels. Their priorities were three medium,
+two high, and two critical. Resources were three ambulance, two fire, one
+flood response, and one traffic management. Low priority and police were
+absent from the agreed subset. Both reviewers proposed no human review for
+two critical cases. Agreement on that field needs explicit review before
+reuse. The two priority disagreements provide cases for refining the rubric
+at the medium/high and high/critical boundaries.
+
+The evidence checks passed. The retained labels have incomplete coverage
+and lack validation from a human reviewer. Keep this batch out of training
+and frozen C4. Next action is to review the priority boundaries, the human
+review decision in critical cases, and the treatment of cases with no
+applicable resource.
