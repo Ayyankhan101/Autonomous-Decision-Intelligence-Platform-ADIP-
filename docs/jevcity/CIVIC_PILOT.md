@@ -28,6 +28,36 @@ To verify real road geometry using a local Peshawar OSRM instance, start the
 fixture server with `JEVCITY_TEST_OSRM_PORT` set to its loopback port and run
 the browser test with `PILOT_EXPECT_ROAD_ROUTE=1`.
 
+## Backend evidence walkthrough
+
+Run from the repository root after building the dashboard. Open the Civic URL
+printed by the runner beside the terminal. The runner starts a fresh
+loopback fixture server and saves the API responses in a private temporary
+directory. It owns the process and database it restarts.
+
+```sh
+uv run --locked --python 3.13 python -m dashboard.e2e.backend_demo --walkthrough
+```
+
+Add `--osrm-port PORT` for an approved local OSRM instance with Peshawar map
+data. This makes a successful road route required. Without this argument the
+runner checks that unavailable routing returns no geometry. Omit
+`--walkthrough` for an unattended verification run.
+
+1. Select the flood case to show provenance from a recorded Open-Meteo
+   observation. The observation and the derived incident are separate.
+2. Select the fire case. Match its simulated report and incident IDs with
+   the terminal, then compare severity, mock LayA advice, deterministic rule
+   and decision, and simulated unit assignment. Open `incident.json` and
+   `decision.json` from the printed evidence directory to inspect both
+   API responses.
+3. If OSRM is configured, match the on-screen road route to `route.json`.
+   OSRM estimates travel time from its road data. Unit positions are simulated.
+4. Verify the audit chain, press Enter in the terminal to restart the owned
+   backend, and reload the same Civic tab. The runner compares the incident
+   and decision, exact audit entries, and chain verification before and after
+   restart. Press Enter again to stop the demo.
+
 ## Private staging
 
 Use `JEVCITY_READ_ONLY=1` on the dedicated review instance. It rejects API
