@@ -48,15 +48,24 @@ require agency integrations.
 
 ## Audit recovery drill
 
-Use a durable `JEVCITY_AUDIT_PATH`. Take an SQLite online backup and keep it on
-approved protected storage. Restore into a new file and start an isolated
-read-only instance with that file. Check SQLite integrity and compare the
-restored entry count and last entry hash against the backup manifest. Confirm
-that `GET /api/audit/verify` reports an intact chain before switching over.
-Keep the original database available for rollback.
+Set `JEVCITY_RECOVER_SESSION=1` with a durable `JEVCITY_AUDIT_PATH` on a
+single-process server. A checkpoint holds reports, incident and decision
+records, fleet assignments, and the state needed to continue processing.
+Successful actions commit their audit entries and the checkpoint together.
+Restart with the same file and feed mode to recover the last committed state.
+An older audit-only database can start a new session. Its historical audit
+entries cannot reconstruct the old queue. Uploaded image bytes and transient
+What-If results are outside session recovery.
 
-The local recovery test verifies the snapshot boundary, audit reads through
-the pilot API, rejection of operator writes, and a subsequent internal append
-linked to the restored chain. A restored audit file preserves audit history.
-The incident queue and current decisions are held in memory and need a
-separate recovery path before relying on the pilot for operational continuity.
+Take an SQLite online backup and keep it on protected storage. The file now
+contains incident reports as well as audit records. Restore into a new file and
+start an isolated read-only instance with recovery enabled. Check SQLite
+integrity, confirm the audit chain, and compare the latest decisions and unit
+assignments against the backup manifest. Keep the original database for
+rollback. When switching to a build without session recovery, use a separate
+database copy to preserve a matching checkpoint and audit history for roll-forward.
+
+Run `uv run --locked python -m dashboard.e2e.pilot_restart` after building the
+dashboard and installing browser dependencies. The test kills the server,
+starts a fresh process against the same temporary database, compares the API
+records and audit chain, and opens the restored queue in Chromium.

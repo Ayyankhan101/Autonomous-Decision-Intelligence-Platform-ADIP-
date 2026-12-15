@@ -11,6 +11,8 @@ import hashlib
 import json
 import sqlite3
 import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -19,6 +21,10 @@ from jevcity.paths import AUDIT_DB
 from jevcity.schemas import AuditEntry, AuditLayaMetadata
 
 GENESIS = "sha256:genesis"
+
+
+class AuditCheckpointError(RuntimeError):
+    pass
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS audit_log (
@@ -101,7 +107,64 @@ class AuditLog:
         self._conn.executescript(_SCHEMA)
         self._conn.commit()
         self._counter = self._load_counter()
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
+        self._checkpoint_active = False
+        self._checkpoint_failed = False
+
+    def open_checkpoint(self) -> tuple[int, str | None]:
+        if self.path == ":memory:":
+            raise AuditCheckpointError("Session recovery requires a durable audit file")
+        with self._lock, self._conn:
+            self._conn.execute(
+                "CREATE TABLE IF NOT EXISTS session_checkpoint ("
+                "id INTEGER PRIMARY KEY CHECK (id = 1), revision INTEGER NOT NULL, "
+                "audit_hash TEXT NOT NULL, payload TEXT NOT NULL)"
+            )
+            row = self._conn.execute(
+                "SELECT revision, audit_hash, payload FROM session_checkpoint WHERE id = 1"
+            ).fetchone()
+            if row is None:
+                return 0, None
+            revision, audit_hash, payload = row
+            if audit_hash != self.last_hash:
+                raise AuditCheckpointError("Session checkpoint and audit history do not match")
+            return revision, payload
+
+    @contextmanager
+    def checkpoint_transaction(self, revision: int) -> Iterator[None]:
+        with self._lock:
+            old_counter = self._counter
+            self._conn.execute("BEGIN IMMEDIATE")
+            self._checkpoint_active = True
+            self._checkpoint_failed = False
+            try:
+                row = self._conn.execute(
+                    "SELECT revision, audit_hash FROM session_checkpoint WHERE id = 1"
+                ).fetchone()
+                if (row is None and revision != 0) or (
+                    row is not None and row != (revision, self.last_hash)
+                ):
+                    raise AuditCheckpointError("Session checkpoint changed in another process")
+                yield
+                if self._checkpoint_failed:
+                    raise AuditCheckpointError("Audit append failed during session checkpoint")
+                self._conn.commit()
+            except BaseException:
+                self._conn.rollback()
+                self._counter = old_counter
+                raise
+            finally:
+                self._checkpoint_active = False
+
+    def save_checkpoint(self, revision: int, payload: str) -> None:
+        if not self._checkpoint_active:
+            raise AuditCheckpointError("Session checkpoint requires an open transaction")
+        self._conn.execute(
+            "INSERT INTO session_checkpoint (id, revision, audit_hash, payload) VALUES (1, ?, ?, ?) "
+            "ON CONFLICT(id) DO UPDATE SET revision = excluded.revision, "
+            "audit_hash = excluded.audit_hash, payload = excluded.payload",
+            (revision, self.last_hash, payload),
+        )
 
     def _load_counter(self) -> int:
         # Highest issued sequence, not the row count: a log written before failed appends
@@ -234,9 +297,13 @@ class AuditLog:
                     entry.entry_hash,
                 ),
             )
-            self._conn.commit()
+            if not self._checkpoint_active:
+                self._conn.commit()
         except Exception:
-            self._conn.rollback()
+            if self._checkpoint_active:
+                self._checkpoint_failed = True
+            else:
+                self._conn.rollback()
             raise
         self._counter = seq
         return entry

@@ -101,6 +101,7 @@ class FeedManager:
         client: httpx.Client | None = None,
         lock: AbstractContextManager | None = None,
         process_pending: Callable[[], object] | None = None,
+        transaction: Callable[[], AbstractContextManager] = nullcontext,
     ) -> None:
         self.pollers = pollers
         self.target = target
@@ -108,6 +109,7 @@ class FeedManager:
         # simulation while an API handler is mid-decision (network I/O stays outside it)
         self._target_lock = lock or nullcontext()
         self._process_pending = process_pending
+        self._transaction = transaction
         self.cycle_seconds = cycle_seconds
         self._client = client or httpx.Client(timeout=10.0)
         self._health: dict[str, FeedHealth] = {
@@ -166,10 +168,11 @@ class FeedManager:
                             raise TypeError("unexpected feed record")
                         if any(row.get("event_id") == event.event_id for row in self.target.raw_events):
                             continue
-                        self.target.append_replay(event, from_feed=True)
+                        with self._transaction():
+                            self.target.append_replay(event, from_feed=True)
+                            if self._process_pending is not None:
+                                self._process_pending()
                         ingested += 1
-                        if self._process_pending is not None:
-                            self._process_pending()
                 except Exception:  # noqa: BLE001 — a malformed event is one failure, not a crash
                     health.record_failure(f"incident processing failed: {getattr(event, 'event_id', 'unknown')}")
                     errors += 1

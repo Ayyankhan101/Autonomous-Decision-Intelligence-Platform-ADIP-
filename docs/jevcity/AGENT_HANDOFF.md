@@ -5,8 +5,7 @@
 
 **Remote cleanup:** Removed eight archive refs and two merged refs. Verified that `main`, `codex/jevcity-civic`, `frontend`, and `fix/live-feed-verification` remain. Deleted tip references are retained locally for recovery.
 
-**Recovery follow-up:** Local SQLite backup and restore passed through the pilot API. The chain resumed from the restored snapshot and operator writes stayed blocked. Restoring the audit file leaves the in-memory incident queue empty. Next code slice: persist active incident and decision state or recover it deterministically before staging. The staging recovery drill is still pending.
-
+**Recovery follow-up:** Enable `JEVCITY_RECOVER_SESSION=1` with a durable audit path. Audit writes and the versioned active-session checkpoint commit together. Passed 682 backend tests. The restart test force-stopped the API, restored two incidents, decisions, assignments and audit entries in a new process, and verified the restored Civic interface at three widths. Tests also cover backup recovery, rollback on checkpoint failure, stale writers, and intentional reset. Evidence: `/tmp/adip-civic-evidence/restart-final`. Next: repeat the drill in authenticated private staging with approved storage and retention. Live provider and C4 gates remain open.
 **Snapshot:** 14 December 2026. This is an engineering handoff, not a certification. Recheck remote state before acting; do not trust historical test counts as current results.
 
 ## 1. Repository state and merge policy
