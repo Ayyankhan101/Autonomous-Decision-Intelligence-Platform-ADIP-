@@ -59,6 +59,16 @@ def test_batch_size_must_be_positive():
     assert "must be >= 1" in p.stderr
 
 
+def test_c4_candidate_requires_a_pinned_checkpoint():
+    args = ("evals/run_jevcity_eval.py", "--strict", "--checkpoint", "aac6fef/laya-mlx")
+    unpinned = run(*args)
+    assert unpinned.returncode == 2
+    assert "requires --checkpoint-revision" in unpinned.stderr
+    short_revision = run(*args, "--checkpoint-revision", "20aed81")
+    assert short_revision.returncode == 2
+    assert "full checkpoint commit SHA" in short_revision.stderr
+
+
 def test_calibration_artifact_parses():
     from adip.config import CALIBRATION_ARTIFACT, DEPT_CALIBRATION_ARTIFACT
     art = json.loads((REPO_ROOT / CALIBRATION_ARTIFACT).read_text())

@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import statistics
 import sys
 import time
@@ -113,6 +114,8 @@ def run_eval(
     rows: list[dict] | None = None,
     provenance: dict | None = None,
     variant: str = "baseline",
+    checkpoint: str = CHECKPOINT,
+    checkpoint_revision: str | None = None,
 ) -> int:
     if rows is None:
         rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
@@ -131,8 +134,8 @@ def run_eval(
 
     import laya_mlx as laya
 
-    print(f"loading checkpoint (batch_size={batch_size}) ...", file=sys.stderr)
-    agent = laya.load(CHECKPOINT, dtype=DTYPE, batch_size=batch_size)
+    print(f"loading {checkpoint} (batch_size={batch_size}) ...", file=sys.stderr)
+    agent = laya.load(checkpoint, revision=checkpoint_revision, dtype=DTYPE, batch_size=batch_size)
     question_defs = questions_for_variant(variant)
     questions = {k: v.model_dump(mode="json") for k, v in question_defs.items()}
 
@@ -196,7 +199,8 @@ def run_eval(
     report = {
         "schema": "jevcity.eval.v1",
         "file": str(path.resolve()),
-        "checkpoint": CHECKPOINT,
+        "checkpoint": checkpoint,
+        "checkpoint_revision": checkpoint_revision,
         "question_variant": variant,
         "dtype": DTYPE,
         "batch_size": batch_size,
@@ -283,12 +287,22 @@ def main() -> int:
     ap.add_argument("--repeats", type=int, default=2)
     ap.add_argument("--batch-size", type=int, default=8)
     ap.add_argument("--variant", choices=QUESTION_VARIANTS, default="baseline")
+    ap.add_argument("--checkpoint", default=CHECKPOINT)
+    ap.add_argument("--checkpoint-revision", help="Full Hugging Face commit SHA for candidate evaluation")
     ap.add_argument("--selftest", action="store_true")
     args = ap.parse_args()
     if args.selftest:
         return run_selftest()
     if args.strict and args.repeats < 2:
         ap.error("--strict requires --repeats >= 2")
+    if args.checkpoint != CHECKPOINT and not args.checkpoint_revision:
+        ap.error("A candidate checkpoint requires --checkpoint-revision")
+    if args.checkpoint_revision and (
+        not re.fullmatch(r"[0-9a-f]{40}", args.checkpoint_revision)
+        or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", args.checkpoint)
+        or Path(args.checkpoint).exists()
+    ):
+        ap.error("Use a Hub repository ID and a full checkpoint commit SHA")
     if bool(args.manifest) != bool(args.role):
         ap.error("--manifest and --role must be supplied together")
     if args.manifest:
@@ -312,11 +326,15 @@ def main() -> int:
         return run_eval(
             dataset["path"], args.repeats, args.batch_size, args.strict,
             rows=dataset["rows"], provenance=provenance, variant=args.variant,
+            checkpoint=args.checkpoint, checkpoint_revision=args.checkpoint_revision,
         )
     target = Path(args.file)
     if not target.is_absolute():
         target = REPO_ROOT / target
-    return run_eval(target, args.repeats, args.batch_size, args.strict, variant=args.variant)
+    return run_eval(
+        target, args.repeats, args.batch_size, args.strict, variant=args.variant,
+        checkpoint=args.checkpoint, checkpoint_revision=args.checkpoint_revision,
+    )
 
 
 if __name__ == "__main__":
