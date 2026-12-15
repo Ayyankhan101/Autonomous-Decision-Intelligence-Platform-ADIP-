@@ -7,7 +7,8 @@
 
 **Recovery and private staging:** Enable `JEVCITY_RECOVER_SESSION=1` with a durable audit path. Audit writes and the checkpoint commit together. Mac-local fixture staging runs at `127.0.0.1:18358` with state under `~/.local/state/adip-civic-staging`. Authenticated restart and backup restore preserved both fixture incidents and the chain. Evidence: `recovery-s_ce9be0/result.json`. Proxy shutdown stops the backend and retains the database and backup.
 **Live staging and C4:** Authenticated local staging at `127.0.0.1:18359` serves live feeds and mock LayA advice. Open-Meteo, USGS, and GDACS passed with zero matching records. ReliefWeb is unconfigured. Native fine-tuning of the English candidate produced 0.5952 accuracy and 0.1100 ECE on the same 84 frozen fixtures across two deterministic runs. Strict C4 failed the 0.70 accuracy gate. Backend regression passed 691 tests. See [the checkpoint and C4 evidence](LAYA_FINETUNE.md). Next action: retain mock staging advice and evaluate any future authorized candidate against frozen C4. Shared staging access remains unverified.
-**Snapshot:** 14 December 2026. This is an engineering handoff, not a certification. Recheck remote state before acting; do not trust historical test counts as current results.
+**Synthetic labeling:** Two sequential AI personas agreed on 18 fields across six fictional cases, including one shared abstention. The [labeling pilot](LAYA_SYNTHETIC_LABELING_PILOT.md) records evidence limits and the next action. Use mock advice in staging.
+**Snapshot:** 15 December 2026. Recheck remote state and verify any historical test result against the commit being reviewed.
 
 ## 1. Repository state and merge policy
 
