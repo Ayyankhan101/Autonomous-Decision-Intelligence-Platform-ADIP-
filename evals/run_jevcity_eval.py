@@ -116,6 +116,7 @@ def run_eval(
     variant: str = "baseline",
     checkpoint: str = CHECKPOINT,
     checkpoint_revision: str | None = None,
+    training_artifact: dict | None = None,
 ) -> int:
     if rows is None:
         rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
@@ -201,6 +202,7 @@ def run_eval(
         "file": str(path.resolve()),
         "checkpoint": checkpoint,
         "checkpoint_revision": checkpoint_revision,
+        **({"training_artifact": training_artifact} if training_artifact else {}),
         "question_variant": variant,
         "dtype": DTYPE,
         "batch_size": batch_size,
@@ -287,7 +289,9 @@ def main() -> int:
     ap.add_argument("--repeats", type=int, default=2)
     ap.add_argument("--batch-size", type=int, default=8)
     ap.add_argument("--variant", choices=QUESTION_VARIANTS, default="baseline")
-    ap.add_argument("--checkpoint", default=CHECKPOINT)
+    checkpoint_source = ap.add_mutually_exclusive_group()
+    checkpoint_source.add_argument("--checkpoint", default=CHECKPOINT)
+    checkpoint_source.add_argument("--local-checkpoint", type=Path)
     ap.add_argument("--checkpoint-revision", help="Full Hugging Face commit SHA for candidate evaluation")
     ap.add_argument("--selftest", action="store_true")
     args = ap.parse_args()
@@ -295,7 +299,34 @@ def main() -> int:
         return run_selftest()
     if args.strict and args.repeats < 2:
         ap.error("--strict requires --repeats >= 2")
-    if args.checkpoint != CHECKPOINT and not args.checkpoint_revision:
+    training_artifact = None
+    if args.local_checkpoint:
+        if args.checkpoint_revision:
+            ap.error("--checkpoint-revision applies to Hub checkpoints")
+        local = args.local_checkpoint.resolve()
+        try:
+            manifest_json = (local / "training_manifest.json").read_bytes()
+            training = json.loads(manifest_json)
+            if training["schema"] != "jevcity.laya.scorer-finetune.v1":
+                raise ValueError("Unsupported fine-tuning manifest")
+            with (local / "model.safetensors").open("rb") as weights:
+                weights_sha256 = hashlib.file_digest(weights, "sha256").hexdigest()
+            if training["weights_sha256"] != weights_sha256:
+                raise ValueError("Checkpoint weights do not match the training manifest")
+            if training["frozen_fixture_sha256"] != hashlib.sha256(
+                (REPO_ROOT / "fixtures/jevcity_decisions.jsonl").read_bytes()
+            ).hexdigest():
+                raise ValueError("Frozen C4 fixtures changed since training")
+            training_artifact = {
+                "base": training["base"],
+                "base_revision": training["base_revision"],
+                "manifest_sha256": hashlib.sha256(manifest_json).hexdigest(),
+                "weights_sha256": weights_sha256,
+                "runtime_config_sha256": hashlib.sha256((local / "rl_agent_config.json").read_bytes()).hexdigest(),
+            }
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            ap.error(f"Invalid local checkpoint: {exc}")
+    if not args.local_checkpoint and args.checkpoint != CHECKPOINT and not args.checkpoint_revision:
         ap.error("A candidate checkpoint requires --checkpoint-revision")
     if args.checkpoint_revision and (
         not re.fullmatch(r"[0-9a-f]{40}", args.checkpoint_revision)
@@ -305,6 +336,7 @@ def main() -> int:
         ap.error("Use a Hub repository ID and a full checkpoint commit SHA")
     if bool(args.manifest) != bool(args.role):
         ap.error("--manifest and --role must be supplied together")
+    checkpoint = str(args.local_checkpoint.resolve()) if args.local_checkpoint else args.checkpoint
     if args.manifest:
         from jevcity_dataset import load_manifest
 
@@ -326,14 +358,14 @@ def main() -> int:
         return run_eval(
             dataset["path"], args.repeats, args.batch_size, args.strict,
             rows=dataset["rows"], provenance=provenance, variant=args.variant,
-            checkpoint=args.checkpoint, checkpoint_revision=args.checkpoint_revision,
+            checkpoint=checkpoint, checkpoint_revision=args.checkpoint_revision, training_artifact=training_artifact,
         )
     target = Path(args.file)
     if not target.is_absolute():
         target = REPO_ROOT / target
     return run_eval(
         target, args.repeats, args.batch_size, args.strict, variant=args.variant,
-        checkpoint=args.checkpoint, checkpoint_revision=args.checkpoint_revision,
+        checkpoint=checkpoint, checkpoint_revision=args.checkpoint_revision, training_artifact=training_artifact,
     )
 
 
