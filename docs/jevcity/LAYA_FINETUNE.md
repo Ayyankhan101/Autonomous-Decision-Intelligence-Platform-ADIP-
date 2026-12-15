@@ -17,7 +17,23 @@ renderer hashes, batch size, repeat count, and gate thresholds. The fixture
 SHA-256 is `9897496d246cc00aab2aafdb2a5b6fd7332107b8ed259d6cfaa2f92a88db43fe`.
 These synthetic fixtures measure agreement with deterministic policy labels.
 
-## Exact checkpoint
+## Follow-up diagnosis
+
+| Frozen C4 question | English base accuracy | Tuned accuracy |
+| --- | ---: | ---: |
+| Priority | 51.19% | 53.57% |
+| Human review | 67.86% | 70.24% |
+| Resource type | 54.76% | 54.76% |
+
+Priority and resource type have the lowest accuracy. Of the 261 retained
+training records, 112 were low priority and 26 were critical. The four
+resource labels had 64 to 67 records each, so their overall training counts
+are already close. The available JevCity development and calibration manifests use simulator
+policy labels. For a follow-up experiment, obtain separately reviewed cases
+with varied priority and resource decisions, split them by incident before
+training, and review errors on that development split before running C4 again.
+
+## Checkpoint identity
 
 The local checkpoint is
 `~/.local/state/adip-civic-live/laya-finetune.x5hHpM/checkpoint`.
