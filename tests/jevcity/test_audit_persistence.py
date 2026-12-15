@@ -4,9 +4,13 @@ Builds on tests/test_audit.py (raw AuditLog basics) — this file covers the
 build_engine resolution seam + restart-survival invariant."""
 from __future__ import annotations
 
+import sqlite3
+from contextlib import closing
 from pathlib import Path
 
-from jevcity.api.app import build_engine
+from fastapi.testclient import TestClient
+
+from jevcity.api.app import build_engine, create_app
 from jevcity.audit.log import AuditLog
 from jevcity.schemas import IncidentType, SeverityHint, Zone
 
@@ -63,6 +67,40 @@ def test_decision_ids_do_not_repeat_after_restart(tmp_path):
     reopened = AuditLog(db)
     assert reopened.chain_report()["ok"] is True
     reopened.close()
+
+
+def test_pilot_reads_restored_audit_and_continues_the_chain(monkeypatch, tmp_path):
+    monkeypatch.setenv("JEVCITY_FEED_MODE", "mock")
+    monkeypatch.setenv("JEVCITY_READ_ONLY", "1")
+    monkeypatch.delenv("ADIP_API_TOKEN", raising=False)
+    original, backup, restored = (tmp_path / f"{name}.db" for name in ("original", "backup", "restored"))
+
+    with closing(build_engine(audit_path=str(original)).audit) as audit:
+        entry = audit.append(actor="pilot-drill", action="DECISION_RECORDED", decision_id="dec-000001")
+        with closing(sqlite3.connect(f"{original.as_uri()}?mode=ro", uri=True)) as source:
+            with closing(sqlite3.connect(backup)) as destination:
+                source.backup(destination)
+        later = audit.append(actor="pilot-drill", action="POST_BACKUP")
+
+    with closing(sqlite3.connect(f"{backup.as_uri()}?mode=ro", uri=True)) as source:
+        with closing(sqlite3.connect(restored)) as destination:
+            source.backup(destination)
+            assert destination.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
+
+    engine = build_engine(audit_path=str(restored))
+    with closing(engine.audit), TestClient(create_app(engine)) as client:
+        assert client.get("/api/audit/verify").json() == {
+            "ok": True, "entry_count": 1, "broken_at": None,
+        }
+        assert [row["entry_hash"] for row in client.get("/api/audit").json()["entries"]] == [entry.entry_hash]
+        assert client.get("/api/dashboard").json()["incidents"]["incidents"] == []
+        assert client.post("/api/simulation/start").status_code == 403
+        resumed = engine.audit.append(actor="pilot-drill", action="RECOVERY_CHECK")
+        assert resumed.previous_hash == entry.entry_hash
+        assert resumed.entry_hash != later.entry_hash
+        assert client.get("/api/audit/verify").json() == {
+            "ok": True, "entry_count": 2, "broken_at": None,
+        }
 
 
 def test_failed_append_does_not_burn_an_entry_id(tmp_path):

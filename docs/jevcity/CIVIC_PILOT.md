@@ -45,3 +45,18 @@ deployment environment before using real incident data.
 The separate live-feed and native LayA acceptance gates still apply. The
 workspace supports supervised review in staging. Dispatch and real unit tracking
 require agency integrations.
+
+## Audit recovery drill
+
+Use a durable `JEVCITY_AUDIT_PATH`. Take an SQLite online backup and keep it on
+approved protected storage. Restore into a new file and start an isolated
+read-only instance with that file. Check SQLite integrity and compare the
+restored entry count and last entry hash against the backup manifest. Confirm
+that `GET /api/audit/verify` reports an intact chain before switching over.
+Keep the original database available for rollback.
+
+The local recovery test verifies the snapshot boundary, audit reads through
+the pilot API, rejection of operator writes, and a subsequent internal append
+linked to the restored chain. A restored audit file preserves audit history.
+The incident queue and current decisions are held in memory and need a
+separate recovery path before relying on the pilot for operational continuity.
