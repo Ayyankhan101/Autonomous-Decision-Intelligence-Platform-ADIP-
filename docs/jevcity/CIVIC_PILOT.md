@@ -42,6 +42,43 @@ configured `ADIP_API_TOKEN` into backend API requests. The token belongs on
 the server side. Verify denied access and audit backup recovery in the
 deployment environment before using real incident data.
 
+### Authenticated staging on this machine
+
+With Nginx, `htpasswd`, a built dashboard, and Playwright installed, run:
+
+```sh
+uv run --locked python -m dashboard.e2e.private_staging \
+  --state-dir "$HOME/.local/state/adip-civic-staging" --port 18358
+```
+
+The runner binds the proxy to loopback. It creates a private state directory
+with generated browser credentials in `browser-auth.json`, a separate backend
+token, and a durable SQLite database. The proxy authenticates the page and API
+requests before forwarding them through a Unix socket. Use recorded and
+simulated reports in this profile. A shared server needs an approved host,
+HTTPS, and organization-managed access.
+
+The drill captures the authenticated dashboard snapshot and verifies the audit
+chain, backs up SQLite while the server is running, force-stops the backend,
+and compares the recovered snapshot through the same proxy. It then restores
+the backup into a separate database, verifies the same
+records again, and runs the browser suite against that restored instance.
+The report and browser evidence are saved in a new `recovery-*` subdirectory.
+
+To leave the original staging instance available for review, run the same
+command with `--serve` and sign in at
+`http://127.0.0.1:18358/dashboard?mode=pilot` using the generated browser
+credentials. Stop it with Ctrl-C. This stops the owned proxy and backend and
+leaves the database, backups, and logs available for another run.
+From another terminal, the running proxy also accepts this shutdown command:
+
+```sh
+nginx -p "$HOME/.local/state/adip-civic-staging" \
+  -c "$HOME/.local/state/adip-civic-staging/nginx.conf" -s quit
+```
+
+The staging runner stops the backend when the proxy exits.
+
 The separate live-feed and native LayA acceptance gates still apply. The
 workspace supports supervised review in staging. Dispatch and real unit tracking
 require agency integrations.

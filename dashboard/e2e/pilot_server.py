@@ -20,6 +20,12 @@ def run() -> None:
     os.environ["JEVCITY_READ_ONLY"] = "1"
     os.environ["JEVCITY_RATE_LIMIT"] = "0"
     os.environ.pop("ADIP_API_TOKEN", None)
+    socket_path = os.environ.get("JEVCITY_TEST_PILOT_SOCKET")
+    if socket_path:
+        token = Path(os.environ["JEVCITY_TEST_PILOT_TOKEN_FILE"]).read_text().strip()
+        if not token:
+            raise ValueError("Private staging requires a backend token")
+        os.environ["ADIP_API_TOKEN"] = token
     test_osrm_port = os.environ.get("JEVCITY_TEST_OSRM_PORT")
     if test_osrm_port:
         os.environ["JEVCITY_OSRM_URL"] = f"http://127.0.0.1:{int(test_osrm_port)}"
@@ -52,7 +58,10 @@ def run() -> None:
                     IncidentType.FIRE, Zone.NORTH, SeverityHint.SEVERE, multi_report=False,
                 )
                 engine.process_pending()
-    uvicorn.run(app, host="127.0.0.1", port=int(os.environ.get("JEVCITY_TEST_PILOT_PORT", "18352")))
+    if socket_path:
+        uvicorn.run(app, uds=socket_path, proxy_headers=False)
+    else:
+        uvicorn.run(app, host="127.0.0.1", port=int(os.environ.get("JEVCITY_TEST_PILOT_PORT", "18352")))
 
 
 if __name__ == "__main__":

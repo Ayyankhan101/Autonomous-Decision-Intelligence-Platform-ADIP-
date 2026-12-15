@@ -1,17 +1,21 @@
 import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 
 const base = process.env.BASE ?? 'http://127.0.0.1:18352';
 const output = process.env.OUT ?? '/tmp/adip-civic-pilot-browser';
 const expectRoadRoute = process.env.PILOT_EXPECT_ROAD_ROUTE === '1';
+const credentialsPath = process.env.PILOT_HTTP_CREDENTIALS_FILE;
+const httpCredentials = credentialsPath ? {
+  ...JSON.parse(await readFile(credentialsPath, 'utf8')), origin: new URL(base).origin,
+} : undefined;
 const tile = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aj0AAAAASUVORK5CYII=', 'base64');
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch();
 try {
   for (const width of [390, 768, 1440]) {
-    const context = await browser.newContext({ viewport: { width, height: 920 }, reducedMotion: 'reduce' });
+    const context = await browser.newContext({ viewport: { width, height: 920 }, reducedMotion: 'reduce', httpCredentials });
     try {
       await context.route('https://tile.openstreetmap.org/**', route => route.fulfill({ contentType: 'image/png', body: tile }));
       const page = await context.newPage();
