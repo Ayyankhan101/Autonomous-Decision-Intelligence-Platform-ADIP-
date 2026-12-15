@@ -100,6 +100,7 @@ export function CivicPilot() {
       <div className="civic-inset civic-pilot-connection" role="status">
         <strong>{ready ? state.feed_mode === 'live' ? 'Server connected · Live feeds' : 'Server connected · Mock feeds' : state ? 'Server disconnected · Showing last received data' : isConnected ? 'Connecting to the server…' : 'Server data unavailable. Check the connection and access.'}</strong>
         {lastUpdatedAt !== null && <p>Last refreshed {timestamp(lastUpdatedAt)}</p>}
+        {state && <p>LayA runtime: {state.laya_mode === 'mock' ? 'Mock advice' : state.laya_mode === 'cache' ? 'Cached advice' : 'Native inference'}</p>}
       </div>
       <div className="civic-workspace civic-pilot-workspace">
           <section className="civic-panel civic-pilot-queue">

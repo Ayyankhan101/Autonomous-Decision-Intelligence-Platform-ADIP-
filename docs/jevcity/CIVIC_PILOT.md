@@ -79,6 +79,41 @@ nginx -p "$HOME/.local/state/adip-civic-staging" \
 
 The staging runner stops the backend when the proxy exits.
 
+### Live-provider staging
+
+Use a different directory and port for the live profile. It starts the actual
+feed daemon and never seeds fixture reports. The live and fixture profiles
+have separate credentials and databases.
+
+```sh
+uv run --locked --python 3.13 python -m dashboard.e2e.private_staging \
+  --state-dir "$HOME/.local/state/adip-civic-live" --port 18359 --live-feeds --serve
+```
+
+The enabled public sources are Open-Meteo, USGS and GDACS. ReliefWeb is
+optional and receives traffic only when an approved `RELIEFWEB_APPNAME` is
+configured in the server environment. The staging API stays read-only and
+uses clearly labeled mock LayA advice while the native checkpoint gate fails.
+
+From another terminal, run:
+
+```sh
+uv run --locked --python 3.13 python -m tools.check_live_feeds \
+  --output "$HOME/.local/state/adip-civic-live/live-feed-result.json"
+uv run --locked --python 3.13 python evals/run_jevcity_eval.py \
+  --file fixtures/jevcity_decisions.jsonl --strict --repeats 2
+```
+
+The feed probe reads the authenticated daemon's status. It makes no additional
+provider requests and fails for an unhealthy enabled source. Zero regional
+matches is a passing poll when the provider returned usable data. To repeat
+the check, choose a new output filename. The strict native run preserves C4's
+accuracy minimum of 0.70 and ECE maximum of 0.15.
+
+Stop the live runner with Ctrl-C or send `nginx -s quit` using the live
+directory's configuration as shown above. This leaves the fixture instance
+and both databases available. Restart the same live profile to resume.
+
 The separate live-feed and native LayA acceptance gates still apply. The
 workspace supports supervised review in staging. Dispatch and real unit tracking
 require agency integrations.

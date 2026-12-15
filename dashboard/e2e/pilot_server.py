@@ -19,8 +19,11 @@ def run() -> None:
     os.environ["JEVCITY_RECOVER_SESSION"] = "0"
     os.environ["JEVCITY_READ_ONLY"] = "1"
     os.environ["JEVCITY_RATE_LIMIT"] = "0"
+    live_feeds = os.environ.get("JEVCITY_STAGING_LIVE_FEEDS") == "1"
     os.environ.pop("ADIP_API_TOKEN", None)
     socket_path = os.environ.get("JEVCITY_TEST_PILOT_SOCKET")
+    if live_feeds and (not socket_path or audit_path == ":memory:"):
+        raise ValueError("Live staging requires a private backend socket and durable storage")
     if socket_path:
         token = Path(os.environ["JEVCITY_TEST_PILOT_TOKEN_FILE"]).read_text().strip()
         if not token:
@@ -35,6 +38,10 @@ def run() -> None:
 
     os.environ["JEVCITY_AUDIT_PATH"] = audit_path
     os.environ["JEVCITY_RECOVER_SESSION"] = "1" if audit_path != ":memory:" else "0"
+    if live_feeds:
+        os.environ["JEVCITY_FEED_MODE"] = "live"
+        uvicorn.run(create_app(), uds=socket_path, proxy_headers=False)
+        return
     fixture_path = Path(__file__).resolve().parents[2] / "datasets/jevcity/feeds/open-meteo.json"
     observation = json.loads(fixture_path.read_text())
     observation["current"]["time"] = "2026-01-01T12:00"

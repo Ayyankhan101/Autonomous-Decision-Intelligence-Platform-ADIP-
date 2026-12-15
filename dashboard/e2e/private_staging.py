@@ -88,7 +88,7 @@ def wait_for(port: int, path: str, expected: int, process, auth: str | None = No
 
 
 @contextmanager
-def backend(root: Path, database: Path, log: Path, port: int, auth: str):
+def backend(root: Path, database: Path, log: Path, port: int, auth: str, *, live_feeds: bool = False):
     sock = root / "api.sock"
     sock.unlink(missing_ok=True)
     env = os.environ | {
@@ -96,6 +96,7 @@ def backend(root: Path, database: Path, log: Path, port: int, auth: str):
         "JEVCITY_TEST_PILOT_SOCKET": str(sock),
         "JEVCITY_TEST_PILOT_TOKEN_FILE": str(root / "backend-token"),
         "JEVCITY_TEST_OSRM_PORT": "",
+        "JEVCITY_STAGING_LIVE_FEEDS": "1" if live_feeds else "0",
     }
     try:
         with managed([sys.executable, "-m", "dashboard.e2e.pilot_server"], log, env=env) as process:
@@ -193,6 +194,7 @@ def main() -> None:
     parser.add_argument("--state-dir", required=True, type=Path)
     parser.add_argument("--port", type=int, default=18358)
     parser.add_argument("--serve", action="store_true")
+    parser.add_argument("--live-feeds", action="store_true")
     args = parser.parse_args()
     os.umask(0o077)
     root = args.state_dir.resolve()
@@ -200,12 +202,21 @@ def main() -> None:
         parser.error("Use a short absolute directory with no spaces")
     if not 1024 <= args.port <= 65535:
         parser.error("Use an unprivileged port")
+    if args.live_feeds and not args.serve:
+        parser.error("Live feeds require --serve; run the probe against that instance")
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     metadata = root.stat()
     if metadata.st_uid != os.getuid() or metadata.st_mode & 0o077:
         parser.error("Staging directory must be private to its owner")
     with (root / "staging.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        profile = "live" if args.live_feeds else "fixture"
+        profile_path = root / "profile"
+        if profile_path.exists() and profile_path.read_text().strip() != profile:
+            parser.error("Use separate state directories for live and fixture staging")
+        if args.live_feeds and not profile_path.exists() and (root / "audit.db").exists():
+            parser.error("Use a new state directory for live staging")
+        profile_path.write_text(profile + "\n")
         credentials = prepare(root)
         encoded = base64.b64encode(f"{credentials['username']}:{credentials['password']}".encode()).decode()
         auth = f"Basic {encoded}"
@@ -214,7 +225,7 @@ def main() -> None:
         with managed(["nginx", "-p", str(root), "-c", str(config), "-g", "daemon off;"], root / "nginx.log") as proxy:
             wait_for(args.port, "/dashboard", 401, proxy)
             if args.serve:
-                with backend(root, database, root / "serve.log", args.port, auth) as process:
+                with backend(root, database, root / "serve.log", args.port, auth, live_feeds=args.live_feeds) as process:
                     print(f"Private Civic staging: http://127.0.0.1:{args.port}/dashboard?mode=pilot", flush=True)
                     while proxy.poll() is None and process.poll() is None:
                         time.sleep(0.5)
