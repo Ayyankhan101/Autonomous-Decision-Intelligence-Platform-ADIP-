@@ -33,8 +33,9 @@ Guardrail order: hard reject → model failure → signal combination (2-signal 
 
 ```
 Open-Meteo ──┐ weather → flood (≥7.5mm/h) ──► SimulationState.append_replay
-USGS ────────┤ seismic → traffic_spike (M≥4.0, Peshawar bbox) ──►
-GDACS ───────┤ orange/red FL+EQ within 300 km ──►
+GDACS ───────┤ orange/red FL within 300 km → flood ──►
+USGS ────────┤ earthquakes (M≥4.0, Peshawar bbox): advisories
+GDACS EQ ────┤ earthquakes within 300 km: advisories
 ReliefWeb ───┘ advisories (context only, never incidents)
 ```
 

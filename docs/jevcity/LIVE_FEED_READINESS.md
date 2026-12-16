@@ -22,9 +22,11 @@ never automatically promoted into an incident.
 
 - Open-Meteo: current modeled weather at Peshawar, including rainfall rate derived
   from the reported interval. A flood-risk suggestion is not a confirmed flood.
-- USGS: real earthquake catalog; geographic and magnitude filters apply. Mapping
-  earthquakes to traffic disruption is a research inference, not a traffic observation.
+- USGS: real earthquake catalog; geographic and magnitude filters apply. Earthquakes
+  are context only: no incident type describes them, so they create no incident,
+  decision or unit assignment.
 - GDACS: regional flood/seismic alerts; source dates are used when parseable.
+  Flood alerts enter the incident queue; earthquake alerts are context only.
   These alerts are not verified city-level dispatch calls.
 - ReliefWeb: context only; requires an approved `RELIEFWEB_APPNAME` shell variable
   (or repository Actions variable for CI). Without it, the live probe explicitly

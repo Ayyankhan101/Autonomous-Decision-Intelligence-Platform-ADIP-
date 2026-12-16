@@ -43,10 +43,10 @@ def test_seismic_poller_replays_fixture():
     data = _load_fixture("usgs-seismic")
     client = _client_for(lambda req: httpx.Response(200, json=data))
     feed = SeismicFeed(client)
-    events = feed.poll()
+    advisories = feed.poll()
     # bbox + mag filter: us1000abcd passes, far000 + small0 filtered
-    assert len(events) == 1
-    assert events[0].incident_id  # has real coords from fixture
+    assert len(advisories) == 1
+    assert "not an incident" in advisories[0].title
 
 
 def test_gdacs_poller_replays_fixture():

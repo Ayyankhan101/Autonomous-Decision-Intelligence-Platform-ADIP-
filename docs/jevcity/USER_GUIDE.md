@@ -39,7 +39,7 @@ What changes in live mode:
 
 - **Header**: wall-clock PKT (UTC+5) replaces simulated clock; cyan LIVE badge; seeds hidden.
 - **ContextStrip** (under KPIs): weather chip (temp/precip/flood risk), GDACS chip (alerts), last ReliefWeb advisory.
-- **Incident stream**: Open-Meteo (weather → flood), USGS (seismic → traffic_spike), GDACS (orange/red FL/EQ within 300 km); ReliefWeb advisories for context only.
+- **Incident stream**: Open-Meteo (weather → flood), GDACS (orange/red floods within 300 km). Earthquakes (USGS, GDACS) and ReliefWeb items are context-only advisories and never become incidents.
 - **Station coords**: 17 Peshawar units at real Rescue 1122 / fire-station / police-post coords (static until real GPS telemetry available).
 - **Inject form**: labelled "Manual Report" — same validation + trust path.
 - **Circuit breaker**: 3 consecutive feed failures → held open, probe after cooldown; dashboard shows feed status honestly, never fakes green.

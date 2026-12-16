@@ -1,25 +1,16 @@
 """USGS seismic feed (free, no API key). Peshawar bbox + M>=4.0 filter.
 
-IncidentType enum is frozen — honest mapping: a seismic event is surfaced as a
-`traffic_spike` incident (the type that best matches "roads disrupted") with the
-magnitude and distance in notes. No invented earthquake type.
+Context only. IncidentType has no earthquake value, and filing a quake under another
+type gets response units assigned to it, so quakes are advisories and never incidents.
 """
 from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from jevcity.schemas import (
-    EventContext,
-    EventEnvelope,
-    IncidentType,
-    Location,
-    QualityHints,
-    ReportedAttributes,
-    SeverityHint,
-    Zone,
-)
+from jevcity.schemas import FeedAdvisory
 
 from .base import FeedError, haversine_km
+from .public_context import _url
 
 URL = "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson"
 
@@ -28,26 +19,14 @@ MIN_MAGNITUDE = 4.0
 CENTER = (34.008, 71.578)
 
 
-def _zone_for(lat: float, lon: float) -> Zone:
-    """Nearest of the five zone centroids — a quake has no single zone; this
-    just gives the map a stable anchor."""
-    pts = {
-        Zone.NORTH: (34.036, 71.565),
-        Zone.SOUTH: (33.979, 71.565),
-        Zone.EAST: (34.01, 71.64),
-        Zone.WEST: (34.015, 71.495),
-        Zone.CENTRAL: (34.007, 71.575),
-    }
-    return min(pts, key=lambda z: haversine_km(lat, lon, *pts[z]))
-
-
 class SeismicFeed:
     name = "seismic"
 
     def __init__(self, client) -> None:
         self._client = client
+        self.advisories: list[FeedAdvisory] = []
 
-    def poll(self) -> list[EventEnvelope]:
+    def poll(self) -> list[FeedAdvisory]:
         try:
             resp = self._client.get(URL)
             resp.raise_for_status()
@@ -56,13 +35,9 @@ class SeismicFeed:
             raise FeedError(f"usgs: {exc}") from exc
         if not isinstance(payload, dict) or not isinstance(payload.get("features"), list):
             raise FeedError("usgs: invalid feature collection")
-        features = payload["features"]
-        events: list[EventEnvelope] = []
-        for feat in features:
-            props = dict(feat.get("properties") or {})
-            props["id"] = feat.get("id") or props.get("id")
-            if not props["id"]:
-                continue
+        out: list[FeedAdvisory] = []
+        for feat in payload["features"]:
+            props = feat.get("properties") or {}
             geom = feat.get("geometry") or {}
             mag = props.get("mag")
             coords = geom.get("coordinates") or []
@@ -74,42 +49,25 @@ class SeismicFeed:
                 continue
             if float(mag) < MIN_MAGNITUDE:
                 continue
-            events.append(self._to_event(props, lat, lon, float(mag)))
-        return events
+            out.append(self._to_advisory(props, lat, lon, float(mag)))
+        self.advisories = out
+        return out
 
-    def _to_event(
+    def _to_advisory(
         self, props: dict, lat: float, lon: float, mag: float
-    ) -> EventEnvelope:
-        now = datetime.now(timezone.utc)
+    ) -> FeedAdvisory:
         dist_km = haversine_km(CENTER[0], CENTER[1], lat, lon)
         place = props.get("place") or "unknown"
         when_ms = props.get("time")
-        when = (
-            datetime.fromtimestamp(when_ms / 1000, tz=timezone.utc)
-            if isinstance(when_ms, (int, float))
-            else now
-        )
-        zone = _zone_for(lat, lon)
-        return EventEnvelope(
-            event_id=f"evt-feed-usgs-{props.get('id', int(now.timestamp()))}",
-            incident_id=f"inc-feed-usgs-{props.get('id', int(now.timestamp()))}",
-            source_id="feed-usgs",
-            incident_type=IncidentType.TRAFFIC_SPIKE,
-            simulated_time=when,
-            ingest_time=now,
-            location=Location(
-                zone=zone,
-                lat=lat,
-                lon=lon,
-                road_segment_id="feed-seismic",
+        return FeedAdvisory(
+            title=(
+                f"M{mag:.1f} earthquake {dist_km:.0f}km from Peshawar "
+                f"(context only, not an incident): {place}"
             ),
-            reported_attributes=ReportedAttributes(
-                severity=SeverityHint.SEVERE if mag >= 5.5 else SeverityHint.MODERATE,
-                notes=(
-                    f"seismic event M{mag:.1f} {place}, "
-                    f"{dist_km:.0f}km from Peshawar center"
-                ),
+            url=_url(props.get("url")),
+            published=(
+                datetime.fromtimestamp(when_ms / 1000, tz=timezone.utc)
+                if isinstance(when_ms, (int, float))
+                else None
             ),
-            context=EventContext(),
-            quality_hints=QualityHints(is_synthetic=True),
         )

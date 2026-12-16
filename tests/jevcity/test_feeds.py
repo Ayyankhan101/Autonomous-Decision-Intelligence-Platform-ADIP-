@@ -172,28 +172,26 @@ def test_weather_upstream_error_raises_feed_error():
 
 def test_seismic_filters_bbox_and_magnitude():
     feed = SeismicFeed(_client_for(lambda req: httpx.Response(200, json=USGS_QUIKE_JSON)))
-    events = feed.poll()
-    assert len(events) == 1
-    ev = events[0]
-    assert "M4.8" in (ev.reported_attributes.notes or "")
-    assert ev.incident_type == IncidentType.TRAFFIC_SPIKE
-    assert ev.location.lat == pytest.approx(34.05)
-    assert ev.quality_hints.is_synthetic is True
+    advisories = feed.poll()
+    assert len(advisories) == 1
+    assert "M4.8" in advisories[0].title
+    assert "not an incident" in advisories[0].title
+    assert advisories[0].published == datetime.fromtimestamp(1758960000, tz=UTC)
+    assert feed.advisories == advisories
 
 
 # --- gdacs feed ------------------------------------------------------------
 
 def test_gdacs_distance_filter_and_type_mapping():
     feed = GdacsFeed(_client_for(lambda req: httpx.Response(200, json=GDACS_JSON)))
-    events = feed.poll()
-    assert len(events) == 2
-    by_id = {e.event_id: e for e in events}
-    fl = by_id["evt-feed-gdacs-FL123"]
-    eq = by_id["evt-feed-gdacs-EQ999"]
+    records = feed.poll()
+    assert len(records) == 2
+    (fl,) = [r for r in records if isinstance(r, EventEnvelope)]
+    assert fl.event_id == "evt-feed-gdacs-FL123"
     assert fl.incident_type == IncidentType.FLOOD
     assert fl.reported_attributes.severity == SeverityHint.SEVERE
-    assert eq.incident_type == IncidentType.TRAFFIC_SPIKE
-    assert eq.reported_attributes.severity == SeverityHint.MODERATE
+    (eq,) = feed.advisories
+    assert "earthquake" in eq.title and "not an incident" in eq.title
 
 
 # --- reliefweb feed --------------------------------------------------------
@@ -427,16 +425,27 @@ def test_feed_manager_processes_new_events_only_once():
         assert len(engine.decision_history) == 1
 
 
-def test_seismic_uses_real_geojson_feature_id():
-    data = {"features": [{
-        "id": "us-real-feature",
-        "properties": {"mag": 4.8, "place": "Regional", "time": 1758960000000},
-        "geometry": {"coordinates": [71.65, 34.05, 10.0]},
-    }]}
-    with _client_for(lambda req: httpx.Response(200, json=data)) as client:
-        feed = SeismicFeed(client)
-        assert feed.poll()[0].event_id == "evt-feed-usgs-us-real-feature"
-        assert feed.poll()[0].event_id == "evt-feed-usgs-us-real-feature"
+@pytest.mark.parametrize(
+    "feed_class, payload",
+    [(SeismicFeed, USGS_QUIKE_JSON), (GdacsFeed, {"features": GDACS_JSON["features"][1:2]})],
+)
+def test_feed_earthquake_never_creates_an_incident_or_dispatch(feed_class, payload):
+    engine = build_engine(audit_path=":memory:")
+    body = {"features": payload["features"]}
+    with _client_for(lambda req: httpx.Response(200, json=body)) as client:
+        manager = FeedManager(
+            [feed_class(client)], target=engine.simulation,
+            client=client, lock=engine.lock, process_pending=engine.process_pending,
+        )
+        assert manager.poll_once() == (0, 0)
+        assert not engine.simulation.raw_events
+        assert not engine.simulation.incidents
+        assert not engine.decision_history
+        (advisory,) = manager.context_snapshot()[1]
+        assert advisory.source == feed_class.name
+        body["features"] = []  # the quake drops off the provider's list
+        manager.poll_once()
+        assert manager.context_snapshot()[1] == []
 
 
 @pytest.mark.parametrize("feed_class", [SeismicFeed, GdacsFeed, ReliefWebFeed])
@@ -469,3 +478,14 @@ def test_gdacs_accepts_lowercase_provider_fields():
         event = GdacsFeed(client).poll()[0]
         assert event.event_id == "evt-feed-gdacs-FL-123"
         assert event.simulated_time == datetime(2026, 12, 14, 12, tzinfo=UTC)
+
+
+def test_gdacs_earthquake_advisory_keeps_source_date():
+    data = {"features": [{
+        "properties": {"eventid": 456, "eventtype": "EQ", "alertlevel": "red",
+                       "country": "PK", "fromdate": "2026-12-14T12:00:00"},
+        "geometry": {"coordinates": [71.50, 33.90]},
+    }]}
+    with _client_for(lambda req: httpx.Response(200, json=data)) as client:
+        (advisory,) = GdacsFeed(client).poll()
+        assert advisory.published == datetime(2026, 12, 14, 12, tzinfo=UTC)
