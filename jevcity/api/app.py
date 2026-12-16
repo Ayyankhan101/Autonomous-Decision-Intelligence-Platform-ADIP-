@@ -26,6 +26,7 @@ from jevcity.decision_engine.engine import AuditWriteError, JevCityEngine, Super
 from jevcity.decision_engine.laya_adapter.adapter import LayaAdapter
 from jevcity.decision_engine.policy_position import weights_for
 from jevcity.feeds import FeedManager, GdacsFeed, ReliefWebFeed, SeismicFeed, WeatherFeed
+from jevcity.feeds.public_context import EonetFeed, FloodForecastFeed, GdeltNewsFeed
 from jevcity.schemas import (
     AuditListResponse,
     AuditVerifyResponse,
@@ -35,6 +36,7 @@ from jevcity.schemas import (
     FeedMode,
     FeedRefreshResponse,
     FeedsResponse,
+    FeedStatus,
     IncidentListResponse,
     IncidentResponse,
     ImpactPreviewRequest,
@@ -221,6 +223,7 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
 
     feed_mode = FeedMode(os.environ.get("JEVCITY_FEED_MODE", "mock"))
     feed_manager: FeedManager | None = None
+    reliefweb_configured = bool(os.environ.get("RELIEFWEB_APPNAME", "").strip())
     if feed_mode is FeedMode.LIVE:
         import httpx as _httpx
 
@@ -230,12 +233,16 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
                 WeatherFeed(_client),
                 SeismicFeed(_client),
                 GdacsFeed(_client),
-                ReliefWebFeed(_client),
+                EonetFeed(_client),
+                GdeltNewsFeed(_client),
+                FloodForecastFeed(_client),
+                *([ReliefWebFeed(_client)] if reliefweb_configured else []),
             ],
             target=engine.simulation,
             cycle_seconds=300.0,
             client=_client,
             lock=engine.lock,
+            process_pending=engine.process_pending,
         )
 
     def _decisions_for(incident_id: str) -> list[DecisionRecord]:
@@ -541,17 +548,14 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
         advisories: list = []
         statuses = []
         if feed_manager is not None:
-            statuses = feed_manager.snapshots()
+            statuses, advisories = feed_manager.context_snapshot()
+            if not reliefweb_configured:
+                statuses.append(FeedStatus(name="reliefweb", ok=False, detail="not_configured"))
             weather_feed = next(
                 (p for p in feed_manager.pollers if p.name == "weather"), None
             )
             if weather_feed is not None and getattr(weather_feed, "last_snapshot", None):
                 weather = WeatherSnapshot(**weather_feed.last_snapshot)
-            relief = next(
-                (p for p in feed_manager.pollers if p.name == "reliefweb"), None
-            )
-            if relief is not None:
-                advisories = list(getattr(relief, "advisories", []))
         return FeedsResponse(
             mode=feed_mode,
             running=feed_manager is not None and feed_manager.running,

@@ -90,12 +90,102 @@ jobs:
             evals/results/ml-phase2-v1.json
           if-no-files-found: warn
 
+
+  live-feeds:
+    name: Live external feed probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RELIEFWEB_APPNAME: ${{ vars.RELIEFWEB_APPNAME }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - name: Install locked dependencies
+        run: uv sync --locked --python 3.13
+      - name: Call actual upstream APIs
+        run: uv run --locked --python 3.13 python -m tools.check_live_feeds
+      - name: Upload live feed evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: live-feed-report
+          path: live-feed-report.json
+          if-no-files-found: warn
+
+
+  browser:
+    name: Dashboard browser end-to-end
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      JEVCITY_FEED_MODE: mock
+      JEVCITY_AUDIT_PATH: ":memory:"
+      JEVCITY_RATE_LIMIT: "0"
+      OUT: ${{ github.workspace }}/browser-evidence
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --locked --python 3.13
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Build dashboard
+        working-directory: dashboard
+        run: |
+          npm install -g pnpm@10
+          pnpm install --frozen-lockfile
+          pnpm run build
+      - name: Install browser
+        working-directory: dashboard/e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Run isolated application and browser regression
+        env:
+          JEVCITY_OSRM_URL: ${{ secrets.JEVCITY_OSRM_URL }}
+        run: |
+          uv run --locked --python 3.13 uvicorn jevcity.api.app:app --host 127.0.0.1 --port 8200 > browser-server.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8200/api/state >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8200/api/state >/dev/null
+          npm --prefix dashboard/e2e test
+          BASE=http://127.0.0.1:8200 npm --prefix dashboard/e2e run test:report
+          if [ -n "$JEVCITY_OSRM_URL" ]; then
+            BASE=http://127.0.0.1:8200 npm --prefix dashboard/e2e run test:route
+          else
+            echo "::notice::Actual OSRM browser verification requires JEVCITY_OSRM_URL"
+          fi
+      - name: Run isolated Civic Nova browser regression
+        run: |
+          uv run --locked --python 3.13 python -m evidence_workbench.v4.app --mode mock --port 18213 > civic-server.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:18213/state >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:18213/state >/dev/null
+          npm --prefix dashboard/e2e run test:civic
+      - name: Archive browser evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: dashboard-browser-evidence
+          path: |
+            browser-evidence/
+            browser-server.log
+            civic-server.log
+          if-no-files-found: warn
+
   model:
-    # laya-mlx = MLX = macOS arm64 only. Runs on main / manual dispatch so a
-    # checkpoint pull never blocks a PR; the gate truth itself (exit 1 when
-    # gates fail) is still covered model-free by tests/test_gates.py.
+    # Native MLX needs Apple Silicon. Run before merging same-repository PRs,
+    # on main, and on manual dispatch; fork PRs retain the portable gate.
     name: Native MLX checkpoint evaluation (Apple Silicon)
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
     needs: [unit, portable]
     runs-on: macos-15
     timeout-minutes: 25
@@ -104,8 +194,8 @@ jobs:
       - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
-      - name: Install (frozen lockfile)
-        run: uv sync --locked
+      - name: Install (frozen lockfile, Python 3.13)
+        run: uv sync --locked --python 3.13
       - name: Cache checkpoint
         uses: actions/cache@v6
         with:
@@ -113,10 +203,10 @@ jobs:
           key: hf-aac6fef-laya-mlx-${{ runner.os }}
       - name: Model tier tests
         timeout-minutes: 15
-        run: uv run pytest -q -m "model and not laya_live"
+        run: uv run --locked --python 3.13 pytest -q -m "model and not laya_live"
       - name: LayA live smoke
         timeout-minutes: 5
-        run: uv run pytest -q -m laya_live
+        run: uv run --locked --python 3.13 pytest -q -m laya_live
       # C4 report is generated fresh by the model tier tests (run_jevcity_eval
       # writes evals/results/eval-jevcity-<ts>.json). Gates frozen per ERRATA
       # C4 (0.70 / 0.15) — warn + summary while measured values fail; flip this

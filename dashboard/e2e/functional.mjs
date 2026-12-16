@@ -55,7 +55,7 @@ for (let i = 0; i < 40 && holds.length === 0; i++) {
 check('backend produced a HOLD/ESCALATION decision', holds.length > 0, holds.map((h) => `${h.incident_id}:${h.state}`).join(','));
 const target = holds[0];
 
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({ headless: true, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
 const consoleErrors = [];
 const statuses = new Map();
@@ -73,6 +73,22 @@ check('landing page loads with Command Center launch link', true);
 await page.getByRole('link', { name: /Launch Command Center/i }).first().click();
 await page.getByRole('button', { name: 'Decision Flow' }).waitFor({ timeout: 15000 });
 check('Decision Flow loads from the landing page', true);
+const guide = page.getByTestId('dashboard-guide');
+await guide.waitFor();
+check('dashboard guide opens at step one', (await guide.innerText()).includes('Step 1 of 6'));
+await guide.getByRole('button', {name: 'Next guide step'}).click();
+check('guide advances', (await guide.innerText()).includes('Step 2 of 6'));
+await guide.getByRole('button', {name: 'Guide back'}).click();
+check('guide back works', (await guide.innerText()).includes('Step 1 of 6'));
+await guide.getByRole('button', {name: 'Show me where'}).click();
+await page.locator('[data-active-tab="command"]').waitFor();
+check('guide opens the real Operations tab', true);
+await guide.getByRole('button', {name: 'Hide guide'}).click();
+await guide.getByRole('button', {name: 'Open dashboard guide'}).click();
+check('guide reopens at first step', (await guide.innerText()).includes('Step 1 of 6'));
+await guide.getByRole('button', {name: 'Hide guide'}).click();
+await page.getByTestId('mode-presenter').click();
+await page.locator('[data-active-tab="flow"]').waitFor();
 check('Presenter mode is selected by default', (await page.getByTestId('mode-presenter').getAttribute('aria-pressed')) === 'true');
 check('Presenter is explicitly read-only', (await page.locator('.flow-brand').innerText()).toLowerCase().includes('read only'));
 check('incident provenance separates simulation from external feed mode', (await page.getByTestId('flow-data-mode').innerText()).includes('SIMULATION'));
@@ -98,6 +114,14 @@ await page.waitForFunction(() => {
   return panel && getComputedStyle(panel).opacity === '1';
 });
 await page.screenshot({ path: `${OUT}/01-decision-flow.png` });
+await page.emulateMedia({ reducedMotion: 'reduce' });
+const reducedMotion = await page.getByTestId('flow-stage-panel').evaluate(element => {
+  const style = getComputedStyle(element);
+  return matchMedia('(prefers-reduced-motion: reduce)').matches
+    && parseFloat(style.animationDuration) < 0.001 && parseFloat(style.transitionDuration) < 0.001;
+});
+check('Decision Flow suppresses transition and animation under reduced motion', reducedMotion);
+await page.emulateMedia({ reducedMotion: 'no-preference' });
 check('no UNREACHABLE banner on load', (await page.getByText(/UNREACHABLE/i).count()) === 0);
 const deepLinkResponse = await page.goto(`${BASE}/dashboard`, { waitUntil: 'networkidle' });
 await page.getByRole('button', { name: 'Decision Flow' }).waitFor({ timeout: 15000 });

@@ -153,6 +153,10 @@ export interface WeatherSnapshot {
 }
 
 export interface FeedAdvisory {
+  source?: string | null;
+  retrieved_at?: string | null;
+  stale_at?: string | null;
+  stale?: boolean;
   title: string;
   url?: string | null;
   published?: string | null;

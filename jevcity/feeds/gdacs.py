@@ -1,21 +1,14 @@
 """GDACS alert feed (free, no API key). Flood + earthquake, orange/red only.
 
-Maps to the frozen IncidentType enum: FL → flood, EQ → traffic_spike (same honest
-mapping as the USGS feed). Distance filter keeps only alerts near Peshawar.
+Every alert is context only (advisories, never incidents): a regional alert up to
+MAX_DISTANCE_KM away is not a city incident report. Distance filter keeps only
+alerts near Peshawar.
 """
 from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from jevcity.schemas import (
-    EventEnvelope,
-    IncidentType,
-    Location,
-    QualityHints,
-    ReportedAttributes,
-    SeverityHint,
-    Zone,
-)
+from jevcity.schemas import FeedAdvisory
 
 from .base import FeedError, haversine_km
 
@@ -27,23 +20,44 @@ CENTER = (34.008, 71.578)
 MAX_DISTANCE_KM = 300.0
 
 
+def _source_time(props: dict) -> datetime | None:
+    value = props.get("fromdate") or props.get("fromDate")
+    if not value:
+        return None
+    try:
+        observed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return observed if observed.tzinfo else observed.replace(tzinfo=timezone.utc)
+
+
 class GdacsFeed:
     name = "gdacs"
 
     def __init__(self, client) -> None:
         self._client = client
+        self.advisories: list[FeedAdvisory] = []
 
-    def poll(self) -> list[EventEnvelope]:
+    def poll(self) -> list[FeedAdvisory]:
         try:
             resp = self._client.get(URL)
             resp.raise_for_status()
             payload = resp.json()
         except Exception as exc:
             raise FeedError(f"gdacs: {exc}") from exc
-        features = (payload.get("features") or []) if isinstance(payload, dict) else []
-        events: list[EventEnvelope] = []
-        for feat in features:
-            props = feat.get("properties") or {}
+        if not isinstance(payload, dict) or not isinstance(payload.get("features"), list):
+            raise FeedError("gdacs: invalid feature collection")
+        advisories: list[FeedAdvisory] = []
+        for feat in payload["features"]:
+            raw = feat.get("properties") or {}
+            props = dict(raw)
+            props["eventType"] = raw.get("eventType") or raw.get("eventtype")
+            props["alertLevel"] = raw.get("alertLevel") or raw.get("alertlevel")
+            props["alertId"] = raw.get("alertId") or raw.get("alertid")
+            if props.get("eventType") not in ("FL", "EQ") or str(props.get("alertLevel", "")).lower() not in ("orange", "red"):
+                continue
+            if not (props.get("alertId") or props.get("eventid") or props.get("eventId")):
+                continue
             geom = feat.get("geometry") or {}
             coords = geom.get("coordinates") or []
             if len(coords) < 2:
@@ -52,42 +66,17 @@ class GdacsFeed:
             dist = haversine_km(CENTER[0], CENTER[1], lat, lon)
             if dist > MAX_DISTANCE_KM:
                 continue
-            events.append(self._to_event(props, lat, lon, dist))
-        return events
+            advisories.append(self._to_advisory(props, dist))
+        self.advisories = advisories
+        return advisories
 
-    def _to_event(
-        self, props: dict, lat: float, lon: float, dist_km: float
-    ) -> EventEnvelope:
-        now = datetime.now(timezone.utc)
-        event_type = str(props.get("eventType") or "FL")
-        alert_level = str(props.get("alertLevel") or "orange").lower()
-        country = props.get("country") or "PK"
-        incident_type = (
-            IncidentType.FLOOD if event_type == "FL" else IncidentType.TRAFFIC_SPIKE
-        )
-        severity = (
-            SeverityHint.SEVERE if alert_level == "red" else SeverityHint.MODERATE
-        )
-        alert_id = props.get("alertId") or now.strftime("%s")
-        return EventEnvelope(
-            event_id=f"evt-feed-gdacs-{alert_id}",
-            incident_id=f"inc-feed-gdacs-{alert_id}",
-            source_id="feed-gdacs",
-            incident_type=incident_type,
-            simulated_time=now,
-            ingest_time=now,
-            location=Location(
-                zone=Zone.CENTRAL,
-                lat=lat,
-                lon=lon,
-                road_segment_id="feed-gdacs",
+    def _to_advisory(self, props: dict, dist_km: float) -> FeedAdvisory:
+        kind = "flood" if props["eventType"] == "FL" else "earthquake"
+        return FeedAdvisory(
+            title=(
+                f"{str(props['alertLevel']).capitalize()} {kind} alert, "
+                f"{dist_km:.0f}km from Peshawar (context only, not an incident) "
+                f"({props.get('country') or 'PK'})"
             ),
-            reported_attributes=ReportedAttributes(
-                severity=severity,
-                notes=(
-                    f"GDACS {event_type} {alert_level} alert ({country}), "
-                    f"{dist_km:.0f}km from Peshawar"
-                ),
-            ),
-            quality_hints=QualityHints(is_synthetic=True),
+            published=_source_time(props),
         )

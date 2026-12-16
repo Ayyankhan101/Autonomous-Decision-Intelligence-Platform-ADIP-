@@ -149,13 +149,19 @@ class WeatherSnapshot(BaseModel):
 
 
 class FeedAdvisory(BaseModel):
-    """ReliefWeb situational advisory — context only, never an incident."""
+    """Public feed advisory — context only, never an incident."""
 
     model_config = ConfigDict(extra="forbid")
 
     title: str
     url: str | None = None
     published: datetime | None = None
+    source: str | None = None
+    retrieved_at: datetime | None = None
+    stale_at: datetime | None = Field(
+        default=None, description="Age limit two polling cycles after retrieval. A failed poll marks data stale sooner."
+    )
+    stale: bool = False
 
 
 class FeedsResponse(BaseModel):

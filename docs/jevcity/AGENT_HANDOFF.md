@@ -1,5 +1,9 @@
 # ADIP / JevCity — continuation and verification handoff
-**Snapshot:** 14 December 2026. This is an engineering handoff, not a certification. Recheck remote state before acting; do not trust historical test counts as current results.
+**Snapshot:** 15 December 2026. Recheck the PR head and acceptance results before merging.
+
+**Active worktree:** `/tmp/adip-pr71-codex`, branch `resume/pr71-verification`. Integration commit `9c5f1b4` includes `origin/main` at `49740b6`. The verified candidate SHA is recorded in the PR checks.
+**New evidence:** `/tmp/adip-pr71-resume`. Local results: 697 backend tests, 47 dashboard tests, 17 Civic Nova JS tests, 64/64 Chromium functional checks with no console errors, 429 or 5xx, and passing report, feed-status and Civic Nova scenarios. The application drew a 4,260.5 m OSRM route with a 561.5 s estimate. The backend geometry and metrics matched the self-hosted provider. Python and dashboard dependency audits passed. The live probe got HTTP 200 from weather, seismic, GDACS, EONET and flood forecast. GDELT returned 429 twice; ReliefWeb was unconfigured.
+**Merge blockers:** C4 remains failed (0.5674 accuracy, 0.3196 ECE, 84 samples, deterministic, median 293 ms locally). GDELT is still rate limited. **Next:** finish the candidate regression, push the existing PR branch and verify its exact SHA. Keep the PR open while either mandatory gate fails.
 
 ## 1. Repository state and merge policy
 

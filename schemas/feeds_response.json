@@ -2,7 +2,7 @@
   "$defs": {
     "FeedAdvisory": {
       "additionalProperties": false,
-      "description": "ReliefWeb situational advisory \u2014 context only, never an incident.",
+      "description": "Public feed advisory \u2014 context only, never an incident.",
       "properties": {
         "published": {
           "anyOf": [
@@ -16,6 +16,50 @@
           ],
           "default": null,
           "title": "Published"
+        },
+        "retrieved_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Retrieved At"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source"
+        },
+        "stale": {
+          "default": false,
+          "title": "Stale",
+          "type": "boolean"
+        },
+        "stale_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Age limit two polling cycles after retrieval. A failed poll marks data stale sooner.",
+          "title": "Stale At"
         },
         "title": {
           "title": "Title",

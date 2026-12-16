@@ -255,7 +255,7 @@ function DashboardApp() {
           <h2 className="mt-1 font-semibold text-cyan-200">{guide.title}</h2>
           <p className="mt-1">{guide.instruction}</p>
           <p className="mt-1 text-xs text-slate-400">Why: {guide.why}</p>
-          <p className="mt-1 text-xs text-slate-400">Backend: {isConnected ? 'Connected' : 'Not connected'} · Feeds: {state?.feed_mode ?? 'unknown'} · LayA: {state?.laya_mode ?? 'unknown'}</p>
+          <p className="mt-1 text-xs text-slate-400">Backend: {!state && isConnected ? 'Checking connection' : isConnected ? 'Connected' : 'Not connected'} · Feeds: {state?.feed_mode ?? 'unknown'} · LayA: {state?.laya_mode ?? 'unknown'}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             <button type="button" className="rounded border border-slate-600 px-3 py-1 disabled:opacity-40" disabled={guideStep === 0} onClick={() => setGuideStep(n => n - 1)}>Guide back</button>
             <button type="button" className="rounded border border-cyan-600 px-3 py-1" onClick={showGuideLocation}>Show me where</button>
