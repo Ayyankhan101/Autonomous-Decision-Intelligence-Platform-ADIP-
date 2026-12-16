@@ -31,7 +31,10 @@ from jevcity.schemas import (
     OverrideType,
     PolicyPosition,
     Priority,
+    ResourceStatus,
     ResourceType,
+    UnitAssessment,
+    UnitReview,
     ValidationResult,
     ValidationStatus,
     VisionAttachment,
@@ -462,6 +465,12 @@ class JevCityEngine:
                 ),
             }
         )
+        if override_record.assigned_resource_ids != original.assigned_resource_ids:
+            override_record = override_record.model_copy(update={
+                "unit_review": self._operator_review(
+                    original, override_record.assigned_resource_ids, route_allocation
+                )
+            })
         incident = self.simulation.incidents[original.incident_id]
         # Invariant 7: audit first. An override that cannot be audited must not take
         # effect, so release any units the copy above just assigned and fail closed.
@@ -501,6 +510,33 @@ class JevCityEngine:
                     and incident.validation_status != ValidationStatus.HARD_REJECTED):
                 self._advance_lifecycle(incident, override_record)
         return override_record
+
+    def _operator_review(
+        self, original: DecisionRecord, assigned: list[str], route_allocation
+    ) -> UnitReview:
+        """An override does not follow the allocator's rule, so it cannot reuse its reasons."""
+        if route_allocation is not None:
+            code, reason = "route_review", "Assigned by operator override after route review."
+        else:
+            code, reason = (
+                "operator_override",
+                "Assigned by operator override: lowest free unit ID, zone not considered.",
+            )
+        kept = [
+            u for u in (original.unit_review.units if original.unit_review else [])
+            if u.selected and u.resource_id in original.assigned_resource_ids
+        ]
+        added = []
+        for rid in assigned:
+            if rid in original.assigned_resource_ids:
+                continue
+            unit = self.simulation.pool.get(rid)
+            added.append(UnitAssessment(
+                resource_id=rid, type=unit.type, zone=unit.zone,
+                status=ResourceStatus.AVAILABLE, selected=True,
+                reason_code=code, reason=reason,
+            ))
+        return UnitReview(units=kept + added)
 
     def _assign_recommended(self, record: DecisionRecord, route_allocation=None) -> list[str]:
         if route_allocation is not None:

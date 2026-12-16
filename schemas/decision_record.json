@@ -435,6 +435,16 @@
       "title": "Priority",
       "type": "string"
     },
+    "ResourceStatus": {
+      "enum": [
+        "available",
+        "assigned",
+        "busy",
+        "offline"
+      ],
+      "title": "ResourceStatus",
+      "type": "string"
+    },
     "ResourceType": {
       "enum": [
         "ambulance",
@@ -592,6 +602,97 @@
       },
       "title": "TrustBlock",
       "type": "object"
+    },
+    "UnitAssessment": {
+      "additionalProperties": false,
+      "properties": {
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "reason_code": {
+          "enum": [
+            "selected_same_zone",
+            "selected_no_same_zone",
+            "selected_eco",
+            "operator_override",
+            "route_review",
+            "assigned",
+            "busy",
+            "offline",
+            "other_zone",
+            "higher_id",
+            "lower_eco",
+            "type_not_needed",
+            "low_priority"
+          ],
+          "title": "Reason Code",
+          "type": "string"
+        },
+        "resource_id": {
+          "title": "Resource Id",
+          "type": "string"
+        },
+        "selected": {
+          "title": "Selected",
+          "type": "boolean"
+        },
+        "status": {
+          "$ref": "#/$defs/ResourceStatus",
+          "description": "Status when the choice was made."
+        },
+        "type": {
+          "$ref": "#/$defs/ResourceType"
+        },
+        "zone": {
+          "$ref": "#/$defs/Zone"
+        }
+      },
+      "required": [
+        "resource_id",
+        "type",
+        "zone",
+        "status",
+        "selected",
+        "reason_code",
+        "reason"
+      ],
+      "title": "UnitAssessment",
+      "type": "object"
+    },
+    "UnitReview": {
+      "additionalProperties": false,
+      "description": "Units of the requested types, and why each was or was not dispatched.",
+      "properties": {
+        "unavailable_types": {
+          "description": "Requested types with no available unit.",
+          "items": {
+            "$ref": "#/$defs/ResourceType"
+          },
+          "title": "Unavailable Types",
+          "type": "array"
+        },
+        "units": {
+          "items": {
+            "$ref": "#/$defs/UnitAssessment"
+          },
+          "title": "Units",
+          "type": "array"
+        }
+      },
+      "title": "UnitReview",
+      "type": "object"
+    },
+    "Zone": {
+      "enum": [
+        "north",
+        "south",
+        "east",
+        "west",
+        "central"
+      ],
+      "title": "Zone",
+      "type": "string"
     }
   },
   "additionalProperties": false,
@@ -752,6 +853,18 @@
       ],
       "default": null,
       "description": "Per-stream veracity snapshot; enhancement 1 adversarial robustness."
+    },
+    "unit_review": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/UnitReview"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "None when allocation was not evaluated (held or rejected cases)."
     }
   },
   "required": [
