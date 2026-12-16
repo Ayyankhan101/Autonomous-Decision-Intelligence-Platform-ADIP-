@@ -19,6 +19,18 @@ test('cached GDELT news stays visibly stale alongside other sources', () => {
   expect(html).toContain('Unverified news lead');
 });
 
+test('a GDACS flood alert is not hidden behind a GDACS quake alert', () => {
+  const html = renderToStaticMarkup(createElement(ContextStrip, { feeds: {
+    mode: 'live', running: true, feeds: [],
+    advisories: [
+      { source: 'gdacs', title: 'Orange earthquake alert' },
+      { source: 'gdacs', title: 'Red flood alert' },
+    ],
+  } }));
+  expect(html).toContain('Orange earthquake alert');
+  expect(html).toContain('Red flood alert');
+});
+
 test('expired or invalid timestamps cannot present cached news as current', () => {
   for (const stale_at of ['2000-01-01T00:00:00Z', 'invalid', undefined]) {
     const html = renderToStaticMarkup(createElement(ContextStrip, { feeds: {

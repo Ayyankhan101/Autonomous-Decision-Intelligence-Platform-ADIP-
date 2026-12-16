@@ -73,18 +73,16 @@ All control responses: `SimulationActionResponse {ok, incident_id, decision_ids}
 |--------|------|--------------|
 | POST | `/api/feeds/refresh` | — force one synchronous poll cycle across all feeds; response `FeedRefreshResponse {events_ingested, feed_errors}`. **409** when `JEVCITY_FEED_MODE=mock`. |
 
-Feeds (all free, no API key): Open-Meteo weather (flood-risk flag at ≥7.5 mm/h →
-synthetic flood suggestion in the lowest zone), USGS seismic (bbox-filtered
-M≥4.0 → honest `traffic_spike` mapping with magnitude/distance notes — the
-IncidentType enum is frozen), GDACS orange/red FL+EQ within 300 km, ReliefWeb
-Pakistan disaster list (advisories for the dashboard context strip, never
-incidents). The `FeedManager` daemon polls on a jittered ~5-min cycle with a
-circuit breaker (3 consecutive failures → hold open, probe every 5th cycle).
+Feeds (all free, no API key): Open-Meteo weather (flood-risk flag and advisory at
+≥7.5 mm/h), USGS seismic (bbox-filtered M≥4.0), GDACS orange/red floods and
+earthquakes within 300 km, ReliefWeb Pakistan disaster list. Every live source is
+context only: its advisories feed the dashboard context strip and never create an
+incident. The `FeedManager` daemon polls on a jittered ~5-min cycle with a circuit
+breaker (3 consecutive failures → hold open, probe after cooldown).
 
-**Honest labeling (live mode):** Incident stream = live environmental feeds +
-manual reports; traffic synthetic (weather-modulated); Rescue 1122 CPS
-integration pending — no public API. Station coords static until real GPS
-telemetry is available.
+**Honest labeling (live mode):** Incident stream = manual reports only; traffic
+synthetic (weather-modulated); Rescue 1122 CPS integration pending — no public
+API. Station coords static until real GPS telemetry is available.
 
 ## Governance
 

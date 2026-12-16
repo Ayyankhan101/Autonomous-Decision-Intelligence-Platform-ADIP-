@@ -51,8 +51,9 @@ export const ContextStrip: React.FC<ContextStripProps> = ({ feeds }) => {
   const gdeltFailed = gdelt != null && !gdelt.ok && gdelt.consecutive_failures > 0;
   const gdeltEmpty = gdelt?.ok && gdelt.events_last_poll === 0;
   const reliefwebUnconfigured = feeds.feeds.some((f) => f.name === 'reliefweb' && f.detail === 'not_configured');
+  // One headline per news source, but every GDACS alert: a flood must not hide behind a quake.
   const advisories = feeds.advisories.filter((item, index, all) =>
-    all.findIndex((other) => other.source === item.source) === index
+    item.source === 'gdacs' || all.findIndex((other) => other.source === item.source) === index
   );
 
   const hasAny = weather || gdacs?.ok || gdeltFailed || gdeltEmpty || reliefwebUnconfigured || advisories.length;
@@ -114,12 +115,12 @@ export const ContextStrip: React.FC<ContextStripProps> = ({ feeds }) => {
       {gdeltEmpty && <span>GDELT · no regional matches</span>}
       {reliefwebUnconfigured && <span>ReliefWeb · not configured</span>}
 
-      {advisories.map((item) => {
+      {advisories.map((item, index) => {
         const href = advisoryUrl(item.url);
         const stale = item.stale || now == null || !item.stale_at || !(Date.parse(item.stale_at) > now);
         return (
           <a
-            key={item.source || 'context'}
+            key={`${item.source || 'context'}-${index}`}
             href={href}
             target="_blank"
             rel="noopener noreferrer"

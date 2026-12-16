@@ -21,12 +21,13 @@ remains failed. Empty successful responses clear the cached advisories. Context 
 never automatically promoted into an incident.
 
 - Open-Meteo: current modeled weather at Peshawar, including rainfall rate derived
-  from the reported interval. A flood-risk suggestion is not a confirmed flood.
+  from the reported interval. Heavy rain raises a flood-risk flag and advisory only:
+  it is modeled weather, not a flood report, so it creates no incident.
 - USGS: real earthquake catalog; geographic and magnitude filters apply. Earthquakes
   are context only: no incident type describes them, so they create no incident,
   decision or unit assignment.
 - GDACS: regional flood/seismic alerts; source dates are used when parseable.
-  Flood alerts enter the incident queue; earthquake alerts are context only.
+  Flood and earthquake alerts are both context only; neither creates an incident.
   These alerts are not verified city-level dispatch calls.
 - ReliefWeb: context only; requires an approved `RELIEFWEB_APPNAME` shell variable
   (or repository Actions variable for CI). Without it, the live probe explicitly

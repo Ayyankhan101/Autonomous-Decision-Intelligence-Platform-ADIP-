@@ -146,19 +146,19 @@ def test_circuit_breaker_closes_on_success():
 
 # --- weather feed ----------------------------------------------------------
 
-def test_weather_flood_risk_emits_flood_event():
+def test_weather_flood_risk_is_an_advisory():
     feed = WeatherFeed(_client_for(lambda req: httpx.Response(200, json=OPEN_METEO_FLOOD_JSON)))
-    events = feed.poll()
-    assert len(events) == 1
-    ev = events[0]
-    assert ev.incident_type == IncidentType.FLOOD
-    assert "12.5mm/h" in (ev.reported_attributes.notes or "")
+    (advisory,) = feed.poll()
+    assert "12.5 mm/h" in advisory.title
+    assert "not a flood report" in advisory.title
+    assert feed.advisories == [advisory]
     assert feed.last_snapshot["flood_risk"] is True
 
 
 def test_weather_calm_no_events():
     feed = WeatherFeed(_client_for(lambda req: httpx.Response(200, json=OPEN_METEO_CALM_JSON)))
     assert feed.poll() == []
+    assert feed.advisories == []
     assert feed.last_snapshot["flood_risk"] is False
 
 
@@ -185,12 +185,9 @@ def test_seismic_filters_bbox_and_magnitude():
 def test_gdacs_distance_filter_and_type_mapping():
     feed = GdacsFeed(_client_for(lambda req: httpx.Response(200, json=GDACS_JSON)))
     records = feed.poll()
-    assert len(records) == 2
-    (fl,) = [r for r in records if isinstance(r, EventEnvelope)]
-    assert fl.event_id == "evt-feed-gdacs-FL123"
-    assert fl.incident_type == IncidentType.FLOOD
-    assert fl.reported_attributes.severity == SeverityHint.SEVERE
-    (eq,) = feed.advisories
+    assert records == feed.advisories
+    fl, eq = records
+    assert "Red flood alert" in fl.title and "not an incident" in fl.title
     assert "earthquake" in eq.title and "not an incident" in eq.title
 
 
@@ -448,6 +445,36 @@ def test_feed_earthquake_never_creates_an_incident_or_dispatch(feed_class, paylo
         assert manager.context_snapshot()[1] == []
 
 
+def _rain_body(poll: int) -> dict:
+    """One ongoing heavy rain: a new 15-minute observation on each poll."""
+    current = dict(OPEN_METEO_FLOOD_JSON["current"], time=f"2026-12-14T12:{poll * 15:02d}", interval=900)
+    return {"current": current}
+
+
+@pytest.mark.parametrize(
+    "feed_class, body_for_poll",
+    [(WeatherFeed, _rain_body), (GdacsFeed, lambda poll: {"features": GDACS_JSON["features"][:1]})],
+)
+def test_feed_flood_never_creates_an_incident_or_dispatch(feed_class, body_for_poll):
+    engine = build_engine(audit_path=":memory:")
+    polls = iter(range(3))
+    with _client_for(lambda req: httpx.Response(200, json=body_for_poll(next(polls)))) as client:
+        manager = FeedManager(
+            [feed_class(client)], target=engine.simulation,
+            client=client, lock=engine.lock, process_pending=engine.process_pending,
+        )
+        for _ in range(3):
+            assert manager.poll_once() == (0, 0)
+        assert not engine.simulation.raw_events
+        assert not engine.simulation.incidents
+        assert not engine.decision_history
+        assert engine.simulation.pool.available_count() == len(engine.simulation.pool.all())
+        (advisory,) = manager.context_snapshot()[1]
+        assert advisory.source == feed_class.name
+        assert "flood" in advisory.title
+        assert "not a" in advisory.title
+
+
 @pytest.mark.parametrize("feed_class", [SeismicFeed, GdacsFeed, ReliefWebFeed])
 def test_invalid_collection_is_error_not_empty_success(feed_class, monkeypatch):
     monkeypatch.setenv("RELIEFWEB_APPNAME", "fixture-only")
@@ -461,11 +488,9 @@ def test_weather_interval_and_source_time_are_used():
     current.update(precipitation=2.0, interval=900, time="2026-12-14T12:00")
     with _client_for(lambda req: httpx.Response(200, json={"current": current})) as client:
         feed = WeatherFeed(client)
-        first = feed.poll()[0]
-        second = feed.poll()[0]
-        assert first.event_id == second.event_id
-        assert first.simulated_time == datetime(2026, 12, 14, 12, tzinfo=UTC)
-        assert "8.0mm/h" in first.reported_attributes.notes
+        (advisory,) = feed.poll()
+        assert advisory.published == datetime(2026, 12, 14, 12, tzinfo=UTC)
+        assert "8.0 mm/h" in advisory.title
 
 
 def test_gdacs_accepts_lowercase_provider_fields():
@@ -475,9 +500,9 @@ def test_gdacs_accepts_lowercase_provider_fields():
         "geometry": {"coordinates": [71.50, 33.90]},
     }]}
     with _client_for(lambda req: httpx.Response(200, json=data)) as client:
-        event = GdacsFeed(client).poll()[0]
-        assert event.event_id == "evt-feed-gdacs-FL-123"
-        assert event.simulated_time == datetime(2026, 12, 14, 12, tzinfo=UTC)
+        (advisory,) = GdacsFeed(client).poll()
+        assert "flood" in advisory.title
+        assert advisory.published == datetime(2026, 12, 14, 12, tzinfo=UTC)
 
 
 def test_gdacs_earthquake_advisory_keeps_source_date():

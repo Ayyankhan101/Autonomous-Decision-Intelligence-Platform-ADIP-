@@ -32,12 +32,15 @@ Guardrail order: hard reject → model failure → signal combination (2-signal 
 ## Live-feed layer (workstream B)
 
 ```
-Open-Meteo ──┐ weather → flood (≥7.5mm/h) ──► SimulationState.append_replay
-GDACS ───────┤ orange/red FL within 300 km → flood ──►
+Open-Meteo ──┐ rain ≥7.5mm/h: flood-risk flag and advisory
+GDACS FL ────┤ orange/red floods within 300 km: advisories
 USGS ────────┤ earthquakes (M≥4.0, Peshawar bbox): advisories
 GDACS EQ ────┤ earthquakes within 300 km: advisories
-ReliefWeb ───┘ advisories (context only, never incidents)
+ReliefWeb ───┘ advisories
 ```
+
+Every live source is context only and never creates an incident. Incidents come from
+operator reports.
 
 - `FeedManager` daemon thread cycles every ~5 min (jittered); per-feed health + circuit breaker (3 failures → hold open, probe after cooldown).
 - `JEVCITY_FEED_MODE=live` wires `ResourcePool.peshawar()` (17 units at real station coords), resets `SimClock` to wall-clock UTC, starts the daemon. Env `mock` (default) keeps the deterministic seeded pipeline.

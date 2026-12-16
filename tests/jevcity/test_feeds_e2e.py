@@ -34,9 +34,8 @@ def test_weather_poller_replays_fixture():
     data = _load_fixture("open-meteo")
     client = _client_for(lambda req: httpx.Response(200, json=data))
     feed = WeatherFeed(client)
-    events = feed.poll()
-    assert len(events) >= 1
-    assert events[0].incident_type.value == "flood"
+    (advisory,) = feed.poll()
+    assert "not a flood report" in advisory.title
 
 
 def test_seismic_poller_replays_fixture():
@@ -84,9 +83,9 @@ def test_feed_manager_lifecycle_full_cycle():
     # poll_once on started manager: one clean cycle
     ingested, errors = mgr.poll_once()
     assert errors == 0
-    # Background cycle may already have appended the observation; repeating it is safe.
-    assert ingested in (0, 1)
-    assert len(sim.raw_events) == 1
+    # Weather is context only, so neither cycle appends an event.
+    assert ingested == 0
+    assert not sim.raw_events
     mgr.stop()
     assert mgr._thread is None
 
