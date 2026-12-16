@@ -67,6 +67,20 @@ store), `POST /api/incidents/{incident_id}/images`
 
 All control responses: `SimulationActionResponse {ok, incident_id, decision_ids}`.
 
+## Unit selection reasons (`DecisionRecord.unit_review`)
+
+`unit_review` is `null` when allocation was not evaluated, for example a case held for
+human review. Otherwise it is `{units, unavailable_types}`:
+
+- `units`: every unit of the requested types, each with `resource_id`, `type`, `zone`,
+  `status` (when the choice was made), `selected`, `reason_code` and `reason`.
+- `unavailable_types`: requested types that had no available unit.
+
+The allocator takes a free unit in the incident's zone, then the lowest unit ID; the ECO
+position takes the highest eco score. Distance and travel time are not measured. Unit
+availability is simulated. An operator override that assigns a unit records
+`operator_override` or `route_review` for it instead of an allocator reason.
+
 ## Live feeds (workstream B1)
 
 | Method | Path | Body / notes |

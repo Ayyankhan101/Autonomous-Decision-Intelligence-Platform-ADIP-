@@ -404,6 +404,7 @@ def _finalize(
     if allocation is not None:
         update["assigned_resource_ids"] = allocation.assigned_ids
         update["available_resource_ids"] = allocation.available_ids
+        update["unit_review"] = allocation.review
         if allocation.requested_types:
             update["recommended_resources"] = allocation.requested_types
     return base.model_copy(update=update)
