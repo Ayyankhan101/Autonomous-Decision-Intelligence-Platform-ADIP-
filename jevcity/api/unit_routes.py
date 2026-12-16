@@ -1,7 +1,6 @@
 """Read-only provider-backed route previews for current assigned units."""
 from __future__ import annotations
 
-import os
 from dataclasses import dataclass
 from typing import Literal
 
@@ -10,32 +9,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field, ValidationError
 
 from jevcity.decision_engine.engine import JevCityEngine
-
-# Match the legacy map's illustrative mock marker positions. Never use these
-# coordinates as live telemetry or invent positions for missing live data.
-_CENTROIDS = {
-    "central": (34.007, 71.575),
-    "north": (34.036, 71.565),
-    "south": (33.979, 71.565),
-    "east": (34.01, 71.64),
-    "west": (34.015, 71.495),
-}
-
-
-def _point(record, mock: bool, spread: float, identifier: str):
-    if record.lat is not None and record.lon is not None:
-        return (record.lon, record.lat)
-    if not mock:
-        return None
-    lat, lon = _CENTROIDS[record.zone.value]
-    h = 0
-    encoded = identifier.encode("utf-16-le", errors="surrogatepass")
-    for i in range(0, len(encoded), 2):
-        h = (h * 31 + int.from_bytes(encoded[i:i + 2], "little")) & 0xffffffff
-    dx = ((h & 0xffff) / 65535 - 0.5) * 2 * spread
-    dy = (((h >> 16) & 0xffff) / 65535 - 0.5) * 2 * spread
-    return (lon + dx, lat + dy)
-
+from jevcity.routing import INCIDENT_SPREAD, UNIT_SPREAD, osrm_url, point
 
 class RoadGeometry(BaseModel):
     type: Literal["LineString"]
@@ -85,8 +59,8 @@ def _snapshot(engine, incident_id, resource_id, mock):
             or unit.status.value not in ("assigned", "busy")
             or inc.lifecycle.value == "resolved"):
         return "Unit is not currently assigned to this active incident"
-    start = _point(unit, mock, 0.006, resource_id)
-    end = _point(inc, mock, 0.008, incident_id)
+    start = point(unit, mock, UNIT_SPREAD, resource_id)
+    end = point(inc, mock, INCIDENT_SPREAD, incident_id)
     if start is None or end is None:
         return "Missing unit station or incident coordinates"
     return Snapshot(sim.pool, inc, unit, start, end)
@@ -104,7 +78,7 @@ def preview_route(
     if isinstance(snap, str):
         result.reason = snap
         return result
-    base = os.environ.get("JEVCITY_OSRM_URL", "").strip().rstrip("/")
+    base = osrm_url()
     if not base:
         result.reason = "Road routing provider is not configured"
         return result

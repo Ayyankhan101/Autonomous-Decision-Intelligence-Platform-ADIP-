@@ -374,11 +374,15 @@ export interface UnitAssessment {
   selected: boolean;
   reason_code: string;
   reason: string;
+  estimated_travel_s?: number | null;
 }
 
 export interface UnitReview {
   units: UnitAssessment[];
   unavailable_types: ResourceType[];
+  ranking?: 'road_time' | 'zone_then_id' | 'eco_score' | null;
+  position_source?: 'simulation' | 'station_and_report' | null;
+  fallback_reason?: string | null;
 }
 
 export interface DecisionRecord {

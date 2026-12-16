@@ -1567,6 +1567,19 @@
     "UnitAssessment": {
       "additionalProperties": false,
       "properties": {
+        "estimated_travel_s": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Estimated road seconds to the incident, when units were ranked by it.",
+          "title": "Estimated Travel S"
+        },
         "reason": {
           "title": "Reason",
           "type": "string"
@@ -1576,6 +1589,7 @@
             "selected_same_zone",
             "selected_no_same_zone",
             "selected_eco",
+            "selected_fastest",
             "operator_override",
             "route_review",
             "assigned",
@@ -1584,6 +1598,8 @@
             "other_zone",
             "higher_id",
             "lower_eco",
+            "slower",
+            "no_route_estimate",
             "type_not_needed",
             "low_priority"
           ],
@@ -1625,6 +1641,54 @@
       "additionalProperties": false,
       "description": "Units of the requested types, and why each was or was not dispatched.",
       "properties": {
+        "fallback_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Why road time was not used, when zone and ID ruled.",
+          "title": "Fallback Reason"
+        },
+        "position_source": {
+          "anyOf": [
+            {
+              "enum": [
+                "simulation",
+                "station_and_report"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Where the positions behind road times came from.",
+          "title": "Position Source"
+        },
+        "ranking": {
+          "anyOf": [
+            {
+              "enum": [
+                "road_time",
+                "zone_then_id",
+                "eco_score"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Rule that ordered the free units; null if nothing was dispatched.",
+          "title": "Ranking"
+        },
         "unavailable_types": {
           "description": "Requested types with no available unit.",
           "items": {
