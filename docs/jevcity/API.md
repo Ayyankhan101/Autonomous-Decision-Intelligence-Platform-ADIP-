@@ -70,15 +70,27 @@ All control responses: `SimulationActionResponse {ok, incident_id, decision_ids}
 ## Unit selection reasons (`DecisionRecord.unit_review`)
 
 `unit_review` is `null` when allocation was not evaluated, for example a case held for
-human review. Otherwise it is `{units, unavailable_types}`:
+human review. Otherwise it is
+`{units, unavailable_types, ranking, position_source, fallback_reason}`:
 
 - `units`: every unit of the requested types, each with `resource_id`, `type`, `zone`,
-  `status` (when the choice was made), `selected`, `reason_code` and `reason`.
+  `status` (when the choice was made), `selected`, `reason_code`, `reason` and
+  `estimated_travel_s` (only when units were ranked by road time).
 - `unavailable_types`: requested types that had no available unit.
+- `ranking`: `road_time`, `zone_then_id` or `eco_score`; `null` when nothing was
+  dispatched or an operator override set the assignment.
+- `position_source`: for `road_time`, `simulation` (mock-mode marker positions) or
+  `station_and_report`.
+- `fallback_reason`: for `zone_then_id`, why road time was not used.
 
-The allocator takes a free unit in the incident's zone, then the lowest unit ID; the ECO
-position takes the highest eco score. Distance and travel time are not measured. Unit
-availability is simulated. An operator override that assigns a unit records
+With `JEVCITY_OSRM_URL` set, the allocator takes the free unit with the shortest
+estimated road time, then the lowest unit ID; units without an estimate rank last.
+Without a router, or when it gives no usable answer, it takes a free unit in the
+incident's zone, then the lowest unit ID. The ECO position always takes the highest eco
+score. Road times come from one OSRM `table` request per decision (1 s timeout, cached
+per trip, 30 s pause after a connection failure), are free-flow estimates without live
+traffic, and are computed from simulated or static station positions, not live GPS.
+Unit availability is simulated. An operator override that assigns a unit records
 `operator_override` or `route_review` for it instead of an allocator reason.
 
 ## Live feeds (workstream B1)

@@ -40,3 +40,26 @@ test('a decision without a review is not presented as an empty fleet', () => {
 
   expect(view.note).toBe('Unit selection was not evaluated for this decision.');
 });
+
+const basisOf = (review: Partial<NonNullable<DecisionRecord['unit_review']>>) =>
+  unitReviewView(decision({ unit_review: { units: [], unavailable_types: [], ...review } })).basis;
+
+test('a road-time ranking names its source, its limits and simulated positions', () => {
+  expect(basisOf({ ranking: 'road_time', position_source: 'simulation' })).toBe(
+    'Ranked by estimated road time · OSRM/OpenStreetMap · free-flow, no live traffic · simulated unit positions',
+  );
+  expect(basisOf({ ranking: 'road_time', position_source: 'station_and_report' })).toBe(
+    'Ranked by estimated road time · OSRM/OpenStreetMap · free-flow, no live traffic · station and report coordinates',
+  );
+});
+
+test('a zone ranking says why road time was not used', () => {
+  expect(basisOf({ ranking: 'zone_then_id', fallback_reason: 'Road routing is not configured.' })).toBe(
+    'Ranked by zone, then unit ID. Road routing is not configured.',
+  );
+  expect(basisOf({ ranking: 'eco_score' })).toBe('Ranked by eco score');
+});
+
+test('a review without a ranking claims none', () => {
+  expect(basisOf({})).toBeNull();
+});

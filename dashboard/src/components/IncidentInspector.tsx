@@ -864,6 +864,7 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
                 Units considered · at decision time · simulated availability
               </p>
               {unitReview.note && <p className="mt-1 text-xs text-slate-500">{unitReview.note}</p>}
+              {unitReview.basis && <p className="mt-1 text-[11px] text-slate-500">{unitReview.basis}</p>}
               {unitReview.shortages.map((shortage) => (
                 <p key={shortage} className="mt-1 text-xs font-semibold text-amber-400">{shortage}</p>
               ))}

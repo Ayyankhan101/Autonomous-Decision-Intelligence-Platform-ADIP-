@@ -16,6 +16,7 @@ from jevcity.models.anomaly import AnomalyDetector
 from jevcity.models.severity import SeverityModel
 from jevcity.models.traffic import TrafficModel
 from jevcity.models.wrapper import AnomalyWrapper, ModelWrapper
+from jevcity.routing import RoadTimeEstimator
 from jevcity.schemas import (
     AuditLayaMetadata,
     DecisionRecord,
@@ -81,6 +82,7 @@ class JevCityEngine:
         self.traffic = ModelWrapper(traffic or TrafficModel())
         self.anomaly = AnomalyWrapper(anomaly or AnomalyDetector())
         self.trust = TrustRegistry()
+        self.travel_times = RoadTimeEstimator(mock=not simulation.uses_station_fleet)
         self.decisions: dict[str, DecisionRecord] = {}
         self.decision_history: list[DecisionRecord] = []
         self._latest_by_incident: dict[str, DecisionRecord] = {}
@@ -292,6 +294,7 @@ class JevCityEngine:
                 contradictions=correlation.contradictions,
                 laya=laya_response,
                 pool=pool,
+                travel=self.travel_times(pool.available(), incident),
                 now=self.simulation.clock.now,
                 active_competing_incidents=competing,
                 laya_mode=adapter.mode,

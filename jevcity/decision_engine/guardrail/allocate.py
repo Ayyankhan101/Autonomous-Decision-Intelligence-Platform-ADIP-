@@ -2,11 +2,13 @@
 allocator picks best available — and admits contention instead of pretending it succeeded.
 
 Policy position (enhancement 2): RESPONSE_TIME (and EQUITY, whose lever is priority)
-keep the baseline local-first pick; ECO picks the candidate with the highest eco_score.
+pick the shortest estimated road time when the engine supplies one, else local-first;
+ECO picks the candidate with the highest eco_score. The router is never called here.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Literal
 
 from jevcity.schemas import (
     IncidentType,
@@ -31,6 +33,33 @@ FALLBACK_RESOURCE: dict[IncidentType, list[ResourceType]] = {
 }
 
 
+@dataclass(frozen=True)
+class TravelEstimate:
+    """Estimated road seconds per unit ID, or why none could be made."""
+
+    seconds: dict[str, float]
+    position_source: Literal["simulation", "station_and_report"]
+    fallback_reason: str | None = None
+
+
+def _minutes(seconds: float) -> str:
+    return f"{seconds / 60:.1f} min"
+
+
+def _rank(
+    candidates: list[Resource], zone: Zone, eco: bool, seconds: dict[str, float]
+) -> tuple[Literal["road_time", "zone_then_id", "eco_score"], Resource]:
+    """The ranking in force for these free units and the unit it puts first."""
+    if eco:
+        # Eco-optimisation: electric-first among all candidate units.
+        return "eco_score", min(candidates, key=lambda r: (-r.eco_score, r.resource_id))
+    if any(r.resource_id in seconds for r in candidates):
+        return "road_time", min(candidates, key=lambda r: (
+            r.resource_id not in seconds, seconds.get(r.resource_id, 0.0), r.resource_id
+        ))
+    return "zone_then_id", min(candidates, key=lambda r: (r.zone != zone, r.resource_id))
+
+
 @dataclass
 class AllocationResult:
     assigned_ids: list[str] = field(default_factory=list)
@@ -44,10 +73,11 @@ def _verdict(
     unit: Resource,
     pick: Resource | None,
     zone: Zone,
-    eco: bool,
+    ranking: str | None,
     low: bool,
+    seconds: dict[str, float],
 ) -> tuple[UnitReasonCode, str]:
-    """Why one unit was or was not dispatched; must mirror the selection below."""
+    """Why one unit was or was not dispatched, under the ranking `_rank` used."""
     if unit.status != ResourceStatus.AVAILABLE:
         incident = unit.assigned_incident_id
         if unit.status == ResourceStatus.ASSIGNED:
@@ -62,6 +92,25 @@ def _verdict(
     assert pick is not None
     if unit.type != pick.type:
         return "type_not_needed", f"Not needed: {pick.resource_id} already covers the request."
+    if ranking == "road_time":
+        mine, best = seconds.get(unit.resource_id), seconds[pick.resource_id]
+        if unit.resource_id == pick.resource_id:
+            return (
+                "selected_fastest",
+                f"Selected: shortest estimated road time, {_minutes(best)}.",
+            )
+        if mine is None:
+            return (
+                "no_route_estimate",
+                f"Not selected: no road-time estimate, so ranked after {pick.resource_id}.",
+            )
+        if mine > best:
+            return "slower", (
+                f"Not selected: estimated {_minutes(mine)}, longer than "
+                f"{pick.resource_id} at {_minutes(best)}."
+            )
+        return "higher_id", f"Not selected: tie broken by unit ID, {pick.resource_id} is lower."
+    eco = ranking == "eco_score"
     if unit.resource_id == pick.resource_id:
         if eco:
             return "selected_eco", "Selected: highest eco score among free units."
@@ -84,16 +133,24 @@ def _review(
     *,
     pick: Resource | None,
     zone: Zone,
-    eco: bool,
+    ranking: Literal["road_time", "zone_then_id", "eco_score"] | None = None,
+    travel: TravelEstimate | None = None,
     low: bool = False,
 ) -> UnitReview:
     """Snapshot the requested units. Call before assigning, so statuses are as seen."""
+    by_road = ranking == "road_time"
+    seconds = travel.seconds if travel and by_road else {}
+    fallback_reason = None
+    if ranking == "zone_then_id" and travel:
+        fallback_reason = (
+            travel.fallback_reason or "No free unit had a road-time estimate."
+        )
     units = []
     for unit in sorted(
         (u for u in pool.all() if u.type in types),
         key=lambda u: (types.index(u.type), u.resource_id),
     ):
-        code, reason = _verdict(unit, pick, zone, eco, low)
+        code, reason = _verdict(unit, pick, zone, ranking, low, seconds)
         units.append(UnitAssessment(
             resource_id=unit.resource_id,
             type=unit.type,
@@ -102,6 +159,10 @@ def _review(
             selected=code.startswith("selected"),
             reason_code=code,
             reason=reason,
+            estimated_travel_s=(
+                seconds.get(unit.resource_id)
+                if unit.status == ResourceStatus.AVAILABLE else None
+            ),
         ))
     # A shortage is a type that was needed and had no free unit: with a dispatch,
     # only the types tried before the picked one; under LOW priority, none.
@@ -114,6 +175,9 @@ def _review(
     return UnitReview(
         units=units,
         unavailable_types=[t for t in needed if not pool.available(t)],
+        ranking=ranking,
+        position_source=travel.position_source if by_road else None,
+        fallback_reason=fallback_reason,
     )
 
 
@@ -126,6 +190,7 @@ def allocate_for_incident(
     priority: Priority,
     recommended: list[ResourceType],
     policy_position: PolicyPosition = PolicyPosition.RESPONSE_TIME,
+    travel: TravelEstimate | None = None,
 ) -> AllocationResult:
     types = recommended or FALLBACK_RESOURCE.get(incident_type, [])
     result = AllocationResult(requested_types=list(types))
@@ -137,23 +202,17 @@ def allocate_for_incident(
     ]
     if priority == Priority.LOW:
         result.available_ids = [r.resource_id for r in pool.available()]
-        result.review = _review(pool, types, pick=None, zone=zone, eco=eco, low=True)
+        result.review = _review(pool, types, pick=None, zone=zone, low=True)
         return result
 
     for wanted in types:
-        candidates = [
-            r
-            for r in pool.available(wanted)
-        ]
+        candidates = pool.available(wanted)
         if not candidates:
             continue
-        if eco:
-            # Eco-optimisation: electric-first among all candidate units.
-            pick = sorted(candidates, key=lambda r: (-r.eco_score, r.resource_id))[0]
-        else:
-            same_zone = [r for r in candidates if r.zone == zone]
-            pick = sorted(same_zone or candidates, key=lambda r: r.resource_id)[0]
-        result.review = _review(pool, types, pick=pick, zone=zone, eco=eco)
+        ranking, pick = _rank(candidates, zone, eco, travel.seconds if travel else {})
+        result.review = _review(
+            pool, types, pick=pick, zone=zone, ranking=ranking, travel=travel
+        )
         pool.assign(pick.resource_id, incident_id)
         result.assigned_ids.append(pick.resource_id)
         result.available_ids = [
@@ -162,5 +221,5 @@ def allocate_for_incident(
         return result
 
     result.contention = not result.assigned_ids
-    result.review = _review(pool, types, pick=None, zone=zone, eco=eco)
+    result.review = _review(pool, types, pick=None, zone=zone)
     return result
