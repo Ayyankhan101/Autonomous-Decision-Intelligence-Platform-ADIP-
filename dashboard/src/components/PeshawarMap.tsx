@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { MapContainer, TileLayer, Polygon, Polyline, Marker, Tooltip, useMap } from 'react-leaflet';
+import { MapContainer, TileLayer, Polygon, Polyline, Marker, Tooltip, useMap, ZoomControl, ScaleControl } from 'react-leaflet';
 import { api, type RoutePreview } from '../services/api';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -7,12 +7,14 @@ import type {
   DecisionRecord,
   IncidentRecord,
   Resource,
-  ResourceType,
   Zone,
 } from '../types/api';
 import { ZONE_GEO, PESHAWAR_CENTER, jitteredPosition } from '../data/peshawarZones';
 import { latestDecisionByIncident } from '../lib/decisions';
 import { incidentColor } from '../theme/colors';
+import { Layers, LocateFixed } from 'lucide-react';
+import { projectLL, unprojectXZ } from './ops/opsData';
+import { routeAlongRoads } from './ops/opsRouter';
 
 interface PeshawarMapProps {
   incidents: IncidentRecord[];
@@ -21,52 +23,58 @@ interface PeshawarMapProps {
   selectedIncidentId: string | null;
   onSelectIncident: (id: string) => void;
   newIncidentIds?: string[];
+  simulation?: boolean;
 }
 
-const UNIT_COLORS: Record<string, string> = {
-  available: '#34d399',
-  assigned: '#22d3ee',
-  busy: '#fbbf24',
-  offline: '#64748b',
-};
-
-const UNIT_SHAPES: Record<ResourceType, string> = {
-  ambulance: '▲',
-  fire_truck: '■',
-  police_unit: '●',
-  flood_response_unit: '◆',
-  traffic_management_unit: '▬',
-};
-
-function escapeHtml(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+// Keep marker elements stable across polling so the selected halo doesn't restart.
+const incidentIcons = new Map<string, L.DivIcon>();
+function incidentIcon(decision: DecisionRecord | undefined, selected: boolean, isNew: boolean) {
+  const exceptional = decision && decision.state !== 'AUTO_APPROVED';
+  const color = exceptional || !decision?.priority
+    ? incidentColor(decision?.priority, decision?.state)
+    : { CRITICAL: '#dc3545', HIGH: '#ed8b16', MEDIUM: '#1763eb', LOW: '#4484ce' }[decision.priority];
+  const size = selected ? 36 : 27;
+  const key = `${color}-${size}-${isNew}-${!!exceptional}`;
+  const cached = incidentIcons.get(key);
+  if (cached) return cached;
+  const icon = L.divIcon({
+    className: 'dispatch-pin',
+    iconSize: [size, size], iconAnchor: [size / 2, size / 2],
+    html: `<div class="map-arrow ${selected ? 'is-selected' : isNew ? 'is-new' : ''}" style="background:${color}">
+      ${exceptional ? '<b class="map-warning">!</b>' : ''}
+      <svg viewBox="0 0 24 24" width="75%" height="75%" aria-hidden="true"><path d="M4 3 21 12 4 21 8 12Z" fill="white"/></svg>
+    </div>`,
+  });
+  incidentIcons.set(key, icon);
+  return icon;
 }
 
-function incidentIcon(inc: IncidentRecord, decision: DecisionRecord | undefined, isNew: boolean, selected: boolean): L.DivIcon {
-  const color = incidentColor(decision?.priority, decision?.state);
-  const ring = selected
-    ? 'box-shadow:0 0 0 3px rgba(99,102,241,.8), 0 0 12px rgba(99,102,241,.5);'
-    : isNew
-      ? 'box-shadow:0 0 0 2px rgba(34,211,238,.9), 0 0 14px rgba(34,211,238,.6);'
-      : 'box-shadow:0 0 8px ' + color + '66;';
-  const pulse = decision?.priority === 'CRITICAL' ? 'animation:jev-pulse 1.4s ease-in-out infinite;' : '';
+function unitIcon(res: Resource) {
+  const color = { available: '#64748b', assigned: '#1261dc', busy: '#e98b13', offline: '#939cad' }[res.status];
   return L.divIcon({
-    className: '',
-    iconSize: [18, 18],
-    iconAnchor: [9, 9],
-    html: `<div title="${escapeHtml(inc.incident_id)}" style="width:18px;height:18px;border-radius:9999px;background:${color};border:2px solid #0b0f19;${ring}${pulse}"></div>`,
+    className: 'dispatch-pin', iconSize: [25, 25], iconAnchor: [12, 12],
+    html: `<div class="map-arrow" style="background:${color}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="white" stroke-width="2" aria-hidden="true"><path d="M3 17V6h11v11M14 10h4l3 4v3H3"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg></div>`,
   });
 }
 
-function unitIcon(res: Resource): L.DivIcon {
-  const color = UNIT_COLORS[res.status] ?? '#94a3b8';
-  const shape = UNIT_SHAPES[res.type] ?? '■';
-  return L.divIcon({
-    className: '',
-    iconSize: [14, 14],
-    iconAnchor: [7, 7],
-    html: `<div title="${escapeHtml(res.resource_id)}" style="width:14px;height:14px;display:flex;align-items:center;justify-content:center;color:${color};font-size:11px;line-height:1;text-shadow:0 0 6px ${color};background:#0b0f19cc;border:1px solid ${color}55;border-radius:3px;">${shape}</div>`,
-  });
+// City Ops uses a local street graph for illustrations. Never supply its paths as provider data.
+function illustration(unit: Resource, incident: IncidentRecord): [number, number][] {
+  const start = markerPos(unit.zone, unit.resource_id, unit.lat, unit.lon, 0.006);
+  const end = markerPos(incident.zone, incident.incident_id, incident.lat, incident.lon);
+  const [x, z] = projectLL(...start);
+  const [tx, tz] = projectLL(...end);
+  const path = routeAlongRoads({ x, z }, { x: tx, z: tz });
+  if (!path || path.length < 3) return [];
+  return path.map((point, i) => i === 0 ? start : i === path.length - 1 ? end :
+    unprojectXZ(point.x, point.z));
+}
+
+function RecenterMap() {
+  const map = useMap();
+  return <button className="map-recenter" type="button" aria-label="Center on Peshawar"
+    onClick={() => map.setView(PESHAWAR_CENTER, 12, { animate: !matchMedia('(prefers-reduced-motion: reduce)').matches })}>
+    <LocateFixed size={17} />
+  </button>;
 }
 
 function markerPos(
@@ -100,7 +108,7 @@ function FitRouteButton({ routes }: { routes: RoutePreview[] }) {
     const points = routes.flatMap(route => (route.geometry?.coordinates ?? []).map(([lon, lat]): [number, number] => [lat, lon]));
     if (points.length) map.fitBounds(L.latLngBounds(points), { padding: [35, 35], maxZoom: 15 });
   };
-  return routes.length ? <button type="button" onClick={fit} style={{ position: 'absolute', top: 10, right: 10, zIndex: 500, background: '#0b0f19', color: '#e2e8f0', border: '1px solid #64748b', borderRadius: 6, padding: '6px 10px' }}>Fit routes on map</button> : null;
+  return routes.length ? <button type="button" onClick={fit} style={{ position: 'absolute', top: 62, right: 14, zIndex: 500, background: '#0b0f19', color: '#e2e8f0', border: '1px solid #64748b', borderRadius: 6, padding: '6px 10px' }}>Fit routes on map</button> : null;
 }
 
 export const PeshawarMap: React.FC<PeshawarMapProps> = ({
@@ -110,6 +118,7 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
   selectedIncidentId,
   onSelectIncident,
   newIncidentIds,
+  simulation = false,
 }) => {
   const selected = incidents.find(i => i.incident_id === selectedIncidentId && i.lifecycle !== 'resolved');
   const assigned = selected ? resources.filter(r =>
@@ -118,10 +127,12 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
     (r.status === 'assigned' || r.status === 'busy')
   ).sort((a, b) => a.resource_id.localeCompare(b.resource_id)) : [];
   const routeKey = JSON.stringify({
+    simulation,
     incident: selected ? [selected.incident_id, selected.lat, selected.lon, selected.zone] : null,
     units: assigned.map(r => [r.resource_id, r.lat, r.lon, r.zone]),
   });
   const [routeState, setRouteState] = useState<{ key: string; routes: RoutePreview[]; errors: string[] } | null>(null);
+  const [showZones, setShowZones] = useState(false);
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
@@ -152,6 +163,9 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
   const current = routeState?.key === routeKey ? routeState : null;
   const visibleRoutes = current?.routes.filter(r => r.status === 'ok' && r.geometry) ?? [];
 
+  const samplePaths = simulation && current && !visibleRoutes.length && selected
+    ? assigned.map(unit => ({ id: unit.resource_id, path: illustration(unit, selected) })).filter(item => item.path.length > 0) : [];
+
   const incidentByZone = useMemo(() => {
     const m = new Map<Zone, number>();
     for (const inc of incidents) m.set(inc.zone, (m.get(inc.zone) ?? 0) + 1);
@@ -176,18 +190,21 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
       className="h-full w-full rounded-lg z-0"
       style={{ background: '#0b0f19' }}
       attributionControl
-      zoomControl
+      zoomControl={false}
     >
       <MapSizeObserver />
+      <ZoomControl position="bottomright" />
+      <ScaleControl imperial={false} />
+      <RecenterMap />
       <TileLayer
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         maxZoom={19}
       />
-      {ZONE_GEO.map((z) => (
+      {showZones && ZONE_GEO.map((z) => (
         <Polygon key={z.id} positions={z.polygon} pathOptions={zoneFill(z.id)} />
       ))}
-      {ZONE_GEO.map((z) => (
+      {showZones && ZONE_GEO.map((z) => (
         <Marker
           key={`label-${z.id}`}
           position={z.centroid}
@@ -201,9 +218,16 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
         />
       ))}
       <FitRouteButton routes={visibleRoutes} />
+      {samplePaths.map(({ id, path }) => <React.Fragment key={id}>
+        <Polyline positions={path} className="simulated-route"
+          pathOptions={{ color: '#2061ed', weight: 5, opacity: .92 }}>
+          <Tooltip sticky>Simulated path · no road provider</Tooltip>
+        </Polyline>
+        <Polyline positions={path} className="route-flow" interactive={false} pathOptions={{ color: '#fff', opacity: .8, weight: 2, dashArray: '3 15' }} />
+      </React.Fragment>)}
       {visibleRoutes.map(route => (
         <Polyline
-          key={route.resource_id}
+          className="response-route" key={route.resource_id}
           positions={route.geometry!.coordinates.map(([lon, lat]): [number, number] => [lat, lon])}
           pathOptions={{ color: '#22d3ee', weight: 6, opacity: 0.95 }}
         >
@@ -215,25 +239,38 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
           key={r.resource_id}
           position={markerPos(r.zone, r.resource_id, r.lat, r.lon, 0.006)}
           icon={unitIcon(r)}
+          title={r.resource_id}
+          alt={r.resource_id}
+          eventHandlers={{ click: () => { if (r.assigned_incident_id) onSelectIncident(r.assigned_incident_id); } }}
           zIndexOffset={-100}
         />
       ))}
-      {incidents.map((inc) => (
-        <Marker
-          key={inc.incident_id}
+      {incidents.map(inc => {
+        const decision = decisionByIncident.get(inc.incident_id);
+        const selectedPin = inc.incident_id === selectedIncidentId;
+        const status = decision?.state.replaceAll('_', ' ') ?? 'No decision';
+        const label = `${inc.incident_id} · ${decision?.priority ?? 'Unrated'} · ${status}`;
+        return <Marker
+          key={label}
           position={markerPos(inc.zone, inc.incident_id, inc.lat, inc.lon)}
-          icon={incidentIcon(
-            inc,
-            decisionByIncident.get(inc.incident_id),
-            newIncidentIds?.includes(inc.incident_id) ?? false,
-            inc.incident_id === selectedIncidentId,
-          )}
+          title={label}
+          alt={label}
+          icon={incidentIcon(decision, selectedPin, newIncidentIds?.includes(inc.incident_id) ?? false)}
           eventHandlers={{ click: () => onSelectIncident(inc.incident_id) }}
-          zIndexOffset={100}
-        />
-      ))}
+          zIndexOffset={selectedPin ? 1000 : 100}
+        >
+          {selectedPin && <Tooltip permanent direction="top" offset={[0, -16]} className="incident-tooltip">
+            {inc.incident_id} · {decision && decision.state !== 'AUTO_APPROVED' ? status : inc.incident_type.replaceAll('_', ' ')}
+          </Tooltip>}
+        </Marker>;
+      })}
     </MapContainer>
-    <div role="status" aria-live="polite" style={{ position: 'absolute', bottom: 30, right: 8, zIndex: 500, maxWidth: 'min(320px, 75%)', padding: 10, borderRadius: 8, background: '#0b0f19ee', color: '#e2e8f0', fontSize: 12 }}>
+    <button type="button" className="zone-toggle" aria-pressed={showZones} onClick={() => setShowZones(!showZones)}>
+      <Layers size={15} />{showZones ? 'Hide zones' : 'Show zones'}
+    </button>
+    <details className="road-summary" key={routeKey} open={visibleRoutes.length > 0}>
+      <summary>{samplePaths.length ? 'Simulated path · no road provider' : visibleRoutes.length ? 'Road routes' : 'Route information'}</summary>
+    <div role="status" aria-live="polite">
       <strong>Fastest estimated road routes</strong>
       {!selected ? <div>Select an active incident to see its assigned routes.</div> : !assigned.length ? <div>No assigned units yet. Check the decision or human-review status.</div> : !current ? <div>Loading road routes…</div> : <>
         {current.routes.map(r => <div key={r.resource_id}>
@@ -246,6 +283,7 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
         <button type="button" onClick={() => { setRouteState(null); setRetry(n => n + 1); }}>Refresh routes</button>
       </>}
     </div>
+    </details>
     </div>
   );
 };

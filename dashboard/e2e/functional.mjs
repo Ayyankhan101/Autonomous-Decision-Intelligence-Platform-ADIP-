@@ -87,6 +87,7 @@ await guide.getByRole('button', {name: 'Hide guide'}).click();
 await guide.getByRole('button', {name: 'Open dashboard guide'}).click();
 check('guide reopens at first step', (await guide.innerText()).includes('Step 1 of 6'));
 await guide.getByRole('button', {name: 'Hide guide'}).click();
+await page.getByRole('button', { name: 'Dashboard settings' }).click();
 await page.getByTestId('mode-presenter').click();
 await page.locator('[data-active-tab="flow"]').waitFor();
 check('Presenter mode is selected by default', (await page.getByTestId('mode-presenter').getAttribute('aria-pressed')) === 'true');
@@ -101,6 +102,7 @@ await page.locator('[data-active-tab="command"]').waitFor();
 check('Operations mode survives a page reload', (await page.getByTestId('mode-operations').getAttribute('aria-pressed')) === 'true');
 check('Operations replaces the sidebar with one top navigation bar', await page.locator('.app-sidebar').count() === 0 && await page.locator('.operations-header .ops-nav').count() === 1);
 check('Operations navigation excludes the Presenter destination', await page.locator('#workspace-menu').getByText('Decision Flow').count() === 0);
+await page.getByRole('button', { name: 'Dashboard settings' }).click();
 await page.getByTestId('mode-presenter').click();
 await page.locator('[data-active-tab="flow"]').waitFor();
 check('Presenter mode returns to the evidence walkthrough and clears its URL marker', new URL(page.url()).searchParams.has('mode') === false);
@@ -271,6 +273,12 @@ check('incident search handles no matches', await queue.count() === 0 && await p
 await incidentSearch.clear();
 await queue.first().click();
 const selected = await page.locator('.selected-incident-title strong').innerText();
+await switchView('Incidents');
+await page.getByRole('button', {name: 'View incident ' + selected, exact: true}).click();
+const responseDialog = page.getByRole('dialog', {name: 'Incident details'});
+check('incident register shows the matching response', (await responseDialog.innerText()).includes(selected));
+await page.keyboard.press('Escape');
+check('incident details dismiss with Escape', !(await responseDialog.isVisible()));
 await switchView('Fleet');
 const fleetSearch = page.getByRole('searchbox', { name: 'Search fleet' });
 const units = page.locator('.ops-roster tbody tr');
@@ -288,10 +296,12 @@ check('assigned unit opens the matching Dispatch incident', await page.locator('
 await queue.first().click();
 await switchView('Performance');
 check('performance shows all five zones', await page.locator('.zone-chart li').count() === 5);
+await page.getByRole('button', {name: 'By type', exact: true}).click();
+check('performance regroups the same open incidents by type', await page.locator('.zone-chart li').count() === 4);
 await switchView('Dispatch');
 check('dispatch preserves selection across views', await page.locator('.selected-incident-title strong').innerText() === selected);
 await page.setViewportSize({ width: 390, height: 844 });
-for (const view of ['Fleet', 'Performance', 'Dispatch']) {
+for (const view of ['Incidents', 'Fleet', 'Performance', 'Dispatch']) {
   await switchView(view);
   check(view + ' fits the mobile viewport', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 }

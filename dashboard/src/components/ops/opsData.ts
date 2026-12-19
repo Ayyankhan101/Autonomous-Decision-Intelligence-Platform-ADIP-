@@ -172,6 +172,11 @@ export function projectLL(lat: number | null | undefined, lon: number | null | u
   return [(lon - CEN_LON) * SCALE, -(lat - CEN_LAT) * SCALE];
 }
 
+/** Invert the projection when showing simulated street paths on the dispatch map. */
+export function unprojectXZ(x: number, z: number): [number, number] {
+  return [CEN_LAT - z / SCALE, CEN_LON + x / SCALE];
+}
+
 /** Entity scene position: exact lat/lon when present, else zone centroid jittered by id hash. */
 export function entityPos(
   lat: number | null | undefined,

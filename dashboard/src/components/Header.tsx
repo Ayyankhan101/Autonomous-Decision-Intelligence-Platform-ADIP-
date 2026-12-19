@@ -52,6 +52,10 @@ export const Header: React.FC<HeaderProps> = ({ state, isConnected, isRefreshing
       </nav>
       <h1 className="sr-only">{NAV_ITEMS.find(item => item.id === activeTab)?.label}</h1>
       {children}
+      {activeTab === 'command' && <div className="session-indicator">
+        <span data-connected={isConnected}>{!isConnected ? 'Offline' : !state ? 'Connecting' : liveFeeds ? 'Live feeds' : 'Simulation'}</span>
+        <time title={simTime}>{state?.simulated_time ? simTime.slice(11) : ''}</time>
+      </div>}
       <button type="button" className="ops-tools-button" aria-label="Dashboard settings" aria-expanded={toolsOpen} aria-controls="ops-tools" onClick={() => setToolsOpen(!toolsOpen)}><Settings2 size={19} /></button>
       <div id="ops-tools" className={toolsOpen ? 'header-actions tools-open' : 'header-actions'}>
         <ExperienceModeSwitch mode={mode} onChange={onModeChange} />

@@ -1,7 +1,9 @@
 import { Fragment, Suspense, lazy, useState, useMemo, useEffect } from 'react';
 import { useDashboardData } from './hooks/useDashboardData';
-import { FleetRoster, IncidentSymbol, ResponseSteps, OperationsNav, ZoneChart, type OperationsView } from './components/OperationsViews';
+import { FleetRoster, IncidentRegister, ResponseSteps, OperationsNav, ZoneChart, type OperationsView } from './components/OperationsViews';
+import { IncidentSymbol } from './components/ResponseVehicle';
 import './operations.css';
+import './dispatch.css';
 import { Header } from './components/Header';
 import { AppSidebar } from './components/AppSidebar';
 import type { DashboardTab } from './components/navigation';
@@ -18,7 +20,7 @@ import { GovernanceCenter } from './components/GovernanceCenter';
 import { DecisionFlow } from './components/DecisionFlow';
 import { FlowDesignMockups } from './components/FlowDesignMockups';
 import { WhatIfSandbox } from './components/WhatIfSandbox';
-import { AlertTriangle, Brain, ChevronDown, CircleHelp, PanelLeftClose, PanelLeftOpen, ShieldAlert, WifiOff } from 'lucide-react';
+import { AlertTriangle, ArrowDownUp, Brain, ChevronDown, CircleHelp, MapPin, Search, SlidersHorizontal, SquarePen, PanelLeftClose, PanelLeftOpen, ShieldAlert, WifiOff } from 'lucide-react';
 import { api } from './services/api';
 import { latestDecisionByIncident } from './lib/decisions';
 import { filterOpenIncidents } from './lib/incidents';
@@ -99,6 +101,7 @@ function DashboardApp() {
   const [contextSidebarCollapsed, setContextSidebarCollapsed] = useState(false);
   const [view, setView] = useState<OperationsView>('Dispatch');
   const [query, setQuery] = useState('');
+  const [newestFirst, setNewestFirst] = useState(false);
   const [queueFilter, setQueueFilter] = useState('All');
   const [guideOpen, setGuideOpen] = useState(activeTab === 'flow');
   const [guideStep, setGuideStep] = useState(0);
@@ -159,6 +162,7 @@ function DashboardApp() {
     return [incident.incident_id, incident.zone, incident.incident_type.replaceAll('_', ' '), ...incident.assigned_resource_ids]
       .some(value => value.toLowerCase().includes(searchTerm));
   });
+  if (newestFirst) visibleIncidents.reverse();
   const contentionCount = current.filter((d) => d.state === 'CONTENTION_ESCALATION').length;
   const badDataCount = new Set(
     [
@@ -313,11 +317,15 @@ function DashboardApp() {
 
         {activeTab === 'command' && (
           <div className="command-dashboard">
+            {view === 'Incidents' && (state
+              ? <IncidentRegister incidents={incidents} decisions={byIncident} onInspect={inspectIncident} />
+              : <p role="status">Waiting for incident data</p>)}
             {view === 'Fleet' && (state ? <>
               <FleetRoster resources={resources} onInspect={inspectIncident} />
               <FleetPool resources={resources} />
             </> : <p role="status">Waiting for fleet data</p>)}
             {view === 'Performance' && (state ? <div className="ops-performance">
+              <div><small>Peshawar · Current session</small><h2>Response performance</h2></div>
               <KpiStrip state={state} incidents={incidents} decisions={decisions} resources={resources} latencySeries={latencySeries} />
               <div className="ops-charts">
                 <ZoneChart incidents={openIncidents} />
@@ -361,7 +369,10 @@ function DashboardApp() {
             <div hidden={view !== 'Dispatch'} className={`command-layout ${contextSidebarCollapsed ? 'context-collapsed' : ''}`}>
               <aside id="command-context-sidebar" className={`context-sidebar ${contextSidebarCollapsed ? 'is-collapsed' : ''}`} aria-label="Contextual operations panel" aria-hidden={contextSidebarCollapsed}>
                 <section className="context-section alerts-section">
-                  <div className="context-section-heading"><div><span className="section-kicker">SIMULATED DISPATCH</span><h2><span>Open incidents</span> <span className="queue-count">{openIncidents.length}</span></h2></div><span className={`connection-indicator ${isConnected ? 'online' : 'offline'}`}><i />{isConnected ? 'Connected' : 'Offline'}</span></div>
+                  <div className="context-section-heading">
+                    <h2><span>Open incidents</span> <span className="queue-count">{openIncidents.length}</span></h2>
+                    <button type="button" className="queue-sort" aria-label="Newest incidents first" aria-pressed={newestFirst} onClick={() => setNewestFirst(!newestFirst)}>Sort <ArrowDownUp size={14} /></button>
+                  </div>
                   {(!isConnected || (state?.audit_write_failed ?? false) || contentionCount > 0 || badDataCount > 0) && <div className="context-alert-list">
                     {!isConnected && <div className="context-alert critical"><WifiOff size={15} /><span><strong>Backend unreachable</strong><small>{lastError ?? 'API connection is unavailable'}</small></span></div>}
                     {state?.audit_write_failed && <div className="context-alert critical"><ShieldAlert size={15} /><span><strong>Audit write failed</strong><small>Current trail may be incomplete</small></span></div>}
@@ -369,9 +380,11 @@ function DashboardApp() {
                     {badDataCount > 0 && <div className="context-alert warning"><ShieldAlert size={15} /><span><strong>{badDataCount} data-quality hold{badDataCount === 1 ? '' : 's'}</strong><small>Held for human review</small></span></div>}
                   </div>}
                   <div className="context-incident-list">
-                    <input type="search" aria-label="Search incidents" placeholder="Search incident, zone or unit" value={query} onChange={event => setQuery(event.target.value)} />
+                    <div className="queue-search"><Search size={15} /><input type="search" aria-label="Search incidents" placeholder="Search incident, zone or unit" value={query} onChange={event => setQuery(event.target.value)} />
+                      <button type="button" title="Controls" aria-label="Controls" onClick={() => setGuideTarget('.controls-context')}><SlidersHorizontal size={17} /></button>
+                    </div>
                     <div className="ops-filters">{['All', 'Assigned', 'Review'].map(filter =>
-                      <button type="button" key={filter} aria-pressed={queueFilter === filter} onClick={() => setQueueFilter(filter)}>{filter}</button>
+                      <button type="button" key={filter} aria-pressed={queueFilter === filter} onClick={() => setQueueFilter(filter)}>{filter} <span>{filter === 'All' ? openIncidents.length : openIncidents.filter(item => filter === 'Assigned' ? item.assigned_resource_ids.length > 0 : byIncident.get(item.incident_id)?.state === 'HOLD_FOR_HUMAN').length}</span></button>
                     )}</div>
                     {selectedIncident && selectedIncident.lifecycle !== 'resolved' && !visibleIncidents.includes(selectedIncident) &&
                       <small className="text-slate-400" role="status">Selected incident {selectedIncident.incident_id} is outside these filters.</small>}
@@ -382,9 +395,14 @@ function DashboardApp() {
                       const priorityTone = priority === 'CRITICAL' || priority === 'severe' ? 'critical' : priority === 'HIGH' ? 'high' : priority === 'MEDIUM' || priority === 'moderate' ? 'moderate' : priority === 'LOW' || priority === 'minor' ? 'low' : 'unknown';
                       const reportedAt = new Date(incident.first_seen_simulated);
                       const reportedLabel = Number.isNaN(reportedAt.getTime()) ? 'Reported time unavailable' : `${reportedAt.toLocaleString('en-GB', { timeZone: 'UTC', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })} UTC`;
-                      return <button type="button" key={incident.incident_id} aria-pressed={selectedIncidentId === incident.incident_id} className={`context-incident ${selectedIncidentId === incident.incident_id ? 'selected' : ''}`} onClick={() => setSelectedIncidentId(incident.incident_id)}>
+                      return <button type="button" key={incident.incident_id} title={`${incident.validation_status.replaceAll('_', ' ')} · ${incident.report_count} reports / ${incident.source_ids.length} sources`} aria-pressed={selectedIncidentId === incident.incident_id} className={`context-incident ${selectedIncidentId === incident.incident_id ? 'selected' : ''}`} onClick={() => setSelectedIncidentId(incident.incident_id)}>
                       <IncidentSymbol type={incident.incident_type} />
-                      <span className="context-incident-copy"><strong>{incident.incident_id} <i className={`queue-priority priority-tone-${priorityTone}`}>{priority}</i></strong><small>{incident.incident_type.replaceAll('_', ' ')} · {incident.zone} · {decisionStatus}</small><small>{incident.validation_status.replaceAll('_', ' ')} · {reportedLabel} · {incident.report_count} report{incident.report_count === 1 ? '' : 's'} / {incident.source_ids.length} source{incident.source_ids.length === 1 ? '' : 's'}</small></span>
+                      <span className="context-incident-copy">
+                        <strong>{incident.incident_id}<i className={`queue-priority priority-tone-${priorityTone}`}>{priority}</i></strong>
+                        <small>{incident.incident_type.replaceAll('_', ' ')} · {decisionStatus.toLowerCase().replaceAll('_', ' ')}</small>
+                      </span>
+                      <span className="queue-location"><MapPin size={13} />{incident.zone}<time title={reportedLabel}>{reportedLabel}</time></span>
+                      <span className="queue-progress" aria-hidden="true"><i style={{ width: incident.assigned_resource_ids.length ? '100%' : incidentDecision ? '75%' : '50%' }} /></span>
                     </button>;
                     }) : <div className="context-empty">{openIncidents.length ? 'No matching open incidents.' : state ? 'No active incident notifications.' : 'Waiting for the incident feed.'}</div>}
                   </div>
@@ -421,10 +439,6 @@ function DashboardApp() {
               </aside>
               <section className="command-main-column" aria-label="City operations dashboard">
                 <div className="dispatch-actions">
-                  <button type="button" className="context-toggle-button" onClick={() => {
-                    setContextSidebarCollapsed(false);
-                    setGuideTarget('.controls-context');
-                  }}>Controls</button>
                   <button type="button" className="context-toggle-button" onClick={() => setContextSidebarCollapsed((collapsed) => !collapsed)} aria-expanded={!contextSidebarCollapsed} aria-controls="command-context-sidebar">
                     {contextSidebarCollapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
                     <span className="sr-only">{contextSidebarCollapsed ? 'Show incident queue' : 'Hide incident queue'}</span>
@@ -438,12 +452,13 @@ function DashboardApp() {
                   onSelectIncident={setSelectedIncidentId}
                   newIncidentIds={newIds.incidents}
                   hasSnapshot={state !== null}
+                  simulation={state?.feed_mode === 'mock'}
                   showIncidentQueue={false}
                   showFleet={false}
                 />
                 <section className="surface-panel context-section inspector-context">
                   <h2 className="sr-only">Selected Incident</h2>
-                  {selectedIncident ? <div className="selected-incident-summary">
+                  {selectedIncident ? <div className="selected-incident-summary" key={selectedIncident.incident_id}>
                     <div className="dispatch-identity">
                       <IncidentSymbol type={selectedIncident.incident_type} />
                       <div>
@@ -457,7 +472,7 @@ function DashboardApp() {
                           trace.querySelector('summary')?.focus();
                           trace.scrollIntoView({ block: 'start' });
                         }
-                      }}>Inspect response</button>
+                      }}><SquarePen size={16} />Inspect response</button>
                     </div>
                     <div className="selected-decision-grid">
                       <div><span>AI recommendation</span><strong>{selectedDecision?.recommended_resources.length ? selectedDecision.recommended_resources.map((item) => item.replaceAll('_', ' ')).join(', ') : 'N/A'}</strong></div>
