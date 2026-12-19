@@ -87,16 +87,17 @@ function DashboardApp() {
   } = useDashboardData(1500);
 
   const [activeTab, setActiveTab] = useState<DashboardTab>(() =>
-    new URLSearchParams(window.location.search).get('mode') === 'operations' ? 'command' : 'flow',
+    new URLSearchParams(window.location.search).get('mode') === 'presenter' ? 'flow' : 'command',
   );
   const mode: DashboardMode = activeTab === 'flow' ? 'presenter' : 'operations';
   const handleModeChange = (nextMode: DashboardMode) => {
     if (nextMode === 'operations') setGuideOpen(false);
     setActiveTab((currentTab) => nextMode === 'presenter' ? 'flow' : currentTab === 'flow' ? 'command' : currentTab);
     const url = new URL(window.location.href);
-    if (nextMode === 'operations') url.searchParams.set('mode', 'operations');
-    else url.searchParams.delete('mode');
-    window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+    if (nextMode === mode) return;
+    if (nextMode === 'operations') setView('Dispatch');
+    url.searchParams.set('mode', nextMode);
+    window.history.pushState({}, '', url);
   };
   const [contextSidebarCollapsed, setContextSidebarCollapsed] = useState(false);
   const [view, setView] = useState<OperationsView>('Dispatch');
@@ -106,6 +107,16 @@ function DashboardApp() {
   const [guideOpen, setGuideOpen] = useState(activeTab === 'flow');
   const [guideStep, setGuideStep] = useState(0);
   const [guideTarget, setGuideTarget] = useState<string | null>(null);
+  useEffect(() => {
+    const restoreMode = () => {
+      const presenter = new URLSearchParams(window.location.search).get('mode') === 'presenter';
+      setActiveTab(presenter ? 'flow' : 'command');
+      setView('Dispatch');
+      setGuideOpen(false);
+    };
+    window.addEventListener('popstate', restoreMode);
+    return () => window.removeEventListener('popstate', restoreMode);
+  }, []);
   const guide = GUIDE_STEPS[guideStep];
   useEffect(() => {
     if (!guideTarget) return;
@@ -192,7 +203,10 @@ function DashboardApp() {
       {activeTab === 'flow' && <AppSidebar
         activeTab={activeTab}
         mode={mode}
-        setActiveTab={setActiveTab}
+        setActiveTab={tab => {
+          if (tab !== 'flow') handleModeChange('operations');
+          setActiveTab(tab);
+        }}
         pinned={sidebarPinned}
         onTogglePinned={() => setSidebarPinned((value) => !value)}
         mobileOpen={mobileNavOpen}
@@ -445,6 +459,8 @@ function DashboardApp() {
                   </button>
                 </div>
                 <MapLayer
+                  snapshot={snapshot}
+                  active={view === 'Dispatch'}
                   incidents={incidents}
                   decisions={decisions}
                   resources={resources}

@@ -2,7 +2,7 @@
 
 ## Operator workflow
 
-Open `/dashboard?mode=operations` on the JevCity server. The first screen combines the incident queue, Peshawar map and the selected incident's response record. The JevCity menu opens the other workspaces. The settings button opens the mode, refresh and simulation controls. The question mark opens the guided walkthrough.
+Open `/dashboard` on the JevCity server. Dispatch is the default. Existing `/dashboard?mode=operations` links still work. Select **JevCity → Presenter** for the read-only Decision Flow walkthrough, or share `/dashboard?mode=presenter`. Choose **Operations** to return. Reload and browser history retain the mode. The first screen combines the incident queue, Peshawar map and the selected incident's response record. The JevCity menu opens the other workspaces. The settings button opens the mode, refresh and simulation controls. The question mark opens the guided walkthrough.
 
 - **Dispatch** shows open incidents. Search by incident, zone or unit, filter by assignment or human review, and sort by report order. Selecting a marker or queue item updates the same record. The bars show recorded response stages, never elapsed travel time.
 - **Incidents** includes resolved reports. Open a row's details to inspect validation, decision state, source counts and assignments. An open incident can be located on the map.
@@ -12,6 +12,12 @@ Open `/dashboard?mode=operations` on the JevCity server. The first screen combin
 Use **Inspect response** for the decision trace and evidence. The controls button beside search leads to the simulation panel, incident reporting and policy configuration. Reporting and overrides continue to use the server's validation and audit paths.
 
 ## Map and data boundaries
+
+Dispatch opens an interactive 3D map of Peshawar. Drag to orbit, right-drag to pan, and scroll or use the zoom buttons to zoom. Select an open incident in the queue or on the map to inspect it. Selecting an assigned unit opens its active incident. The 3D view has independent controls and filters from City Operations.
+
+Choose **2D map** for the street basemap, zone overlays and provider route geometry. Use `/dashboard?map=2d` on low-power devices. Switch back with **3D map**. If WebGL 2 is unavailable or the browser loses its graphics context, Dispatch switches to 2D and retains the incident selection.
+
+Buildings and vehicle graphics are illustrative. Only mock sessions animate local assignment travel. The 3D animation is independent of the provider route, and may use a direct segment where the street graph is disconnected. Reported positions can fall back to approximate zone locations. Neither view provides vehicle tracking. Provider estimates remain available under **Road routes** in either view.
 
 The browser reads one dashboard snapshot from `GET /api/dashboard` and checks global context through `GET /api/feeds`. Global feed health does not establish an incident's origin. A live feed does not establish live dispatch or vehicle GPS.
 
@@ -35,6 +41,7 @@ cd dashboard/e2e
 npm ci
 npx playwright install chromium
 export BASE=http://127.0.0.1:18531
+npm run test:dispatch
 npm run test:report
 npm test
 ```

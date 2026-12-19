@@ -3,6 +3,7 @@
  * Backend data comes from the polled App bundle, never from here.
  * Theme persists in localStorage['jevcity-ops-theme'].
  */
+import { createContext } from 'react';
 import { create } from 'zustand';
 import type { ResourceType, Zone } from '../../types/api';
 import { kpiDeltasOf, type KpiDelta, type OpsKpis } from './opsData';
@@ -98,7 +99,7 @@ interface OpsState {
   toggleResourceType: (type: ResourceType) => void;
 }
 
-export const useOpsStore = create<OpsState>((set, get) => ({
+export const createOpsStore = () => create<OpsState>((set, get) => ({
   themeName: loadTheme(),
   toggleTheme: () => {
     const next = get().themeName === 'light' ? 'dark' : 'light';
@@ -150,3 +151,6 @@ export const useOpsStore = create<OpsState>((set, get) => ({
 
   _lastPoll: null as { snap: unknown; kpis: OpsKpis } | null,
 }));
+
+export const useOpsStore = createOpsStore();
+export const SceneStore = createContext(useOpsStore);

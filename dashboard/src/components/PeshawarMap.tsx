@@ -13,10 +13,21 @@ import { ZONE_GEO, PESHAWAR_CENTER, jitteredPosition } from '../data/peshawarZon
 import { latestDecisionByIncident } from '../lib/decisions';
 import { incidentColor } from '../theme/colors';
 import { Layers, LocateFixed } from 'lucide-react';
-import { projectLL, unprojectXZ } from './ops/opsData';
+import { type OpsSnapshot, projectLL, unprojectXZ } from './ops/opsData';
 import { routeAlongRoads } from './ops/opsRouter';
 
+const DispatchScene = React.lazy(() => import('./ops/DispatchScene'));
+
+class MapBoundary extends React.Component<{ children: React.ReactNode; onFailure: () => void }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch() { this.props.onFailure(); }
+  render() { return this.state.failed ? null : this.props.children; }
+}
+
 interface PeshawarMapProps {
+  snapshot?: OpsSnapshot;
+  active?: boolean;
   incidents: IncidentRecord[];
   decisions: DecisionRecord[];
   resources: Resource[];
@@ -118,8 +129,11 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
   selectedIncidentId,
   onSelectIncident,
   newIncidentIds,
-  simulation = false,
+  snapshot, active, simulation = false,
 }) => {
+  const [three, setThree] = useState(() => !!snapshot && new URLSearchParams(location.search).get('map') !== '2d');
+  const [failed, setFailed] = useState(false);
+  const fallback = React.useCallback(() => { setFailed(true); setThree(false); }, []);
   const selected = incidents.find(i => i.incident_id === selectedIncidentId && i.lifecycle !== 'resolved');
   const assigned = selected ? resources.filter(r =>
     selected.assigned_resource_ids.includes(r.resource_id) &&
@@ -163,7 +177,7 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
   const current = routeState?.key === routeKey ? routeState : null;
   const visibleRoutes = current?.routes.filter(r => r.status === 'ok' && r.geometry) ?? [];
 
-  const samplePaths = simulation && current && !visibleRoutes.length && selected
+  const samplePaths = !three && simulation && current && !visibleRoutes.length && selected
     ? assigned.map(unit => ({ id: unit.resource_id, path: illustration(unit, selected) })).filter(item => item.path.length > 0) : [];
 
   const incidentByZone = useMemo(() => {
@@ -182,6 +196,19 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
 
   return (
     <div style={{ position: 'relative', height: '100%', width: '100%' }}>
+    {snapshot && <button type="button" className="zone-toggle map-mode" onClick={() => {
+      const url = new URL(location.href);
+      url.searchParams.set('map', three ? '2d' : '3d');
+      history.replaceState(history.state, '', url);
+      setFailed(false);
+      setThree(!three);
+    }}>{three ? '2D map' : '3D map'}</button>}
+    {failed && <span className="scene-note" role="status">3D unavailable · showing 2D</span>}
+    {three && snapshot ? active && <MapBoundary onFailure={fallback}>
+      <React.Suspense fallback={<span role="status">Loading 3D map…</span>}>
+        <DispatchScene snapshot={snapshot} selectedId={selected?.incident_id} onSelect={onSelectIncident} onFailure={fallback} />
+      </React.Suspense>
+    </MapBoundary> : <>
     <MapContainer
       center={PESHAWAR_CENTER}
       zoom={12}
@@ -268,6 +295,7 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
     <button type="button" className="zone-toggle" aria-pressed={showZones} onClick={() => setShowZones(!showZones)}>
       <Layers size={15} />{showZones ? 'Hide zones' : 'Show zones'}
     </button>
+    </>}
     <details className="road-summary" key={routeKey} open={visibleRoutes.length > 0}>
       <summary>{samplePaths.length ? 'Simulated path · no road provider' : visibleRoutes.length ? 'Road routes' : 'Route information'}</summary>
     <div role="status" aria-live="polite">

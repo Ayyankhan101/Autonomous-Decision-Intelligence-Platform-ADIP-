@@ -19,7 +19,7 @@ try {
   });
   assert.equal(report.status(), 200);
   assert.equal((await report.json()).incident_id, 'inc-00001');
-  await page.goto(`${base}/dashboard?mode=operations`, { waitUntil: 'networkidle' });
+  await page.goto(`${base}/dashboard?mode=operations&map=2d`, { waitUntil: 'networkidle' });
   await page.locator('[data-active-tab="command"]').waitFor();
   const guide = page.getByRole('button', { name: 'Hide guide' });
   if (await guide.isVisible()) await guide.click();

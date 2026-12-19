@@ -2,9 +2,11 @@
 
 React + TypeScript + Vite + Tailwind front end for the JevCity API (port 8200).
 
+Open **[Dispatch](DISPATCH.md)** at `/dashboard`. Choose **JevCity → Presenter** or open `/dashboard?mode=presenter` for the read-only walkthrough.
+
 ## Views
 
-- **Command Center** — Leaflet map of the 5 Peshawar zones with priority-colored incident
+- **Command Center** — Interactive 3D map with a Leaflet fallback and selectable 2D view of the 5 Peshawar zones with priority-colored incident
   pins, fleet availability bars, incident inspector (upstream ML triad signals, Laya
   advisory vs deterministic policy split with divergence alert, matched rules, resource
   assignments, vision evidence), simulation controls (start/pause/reset with seeds, inject

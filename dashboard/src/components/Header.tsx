@@ -40,13 +40,14 @@ export const Header: React.FC<HeaderProps> = ({ state, isConnected, isRefreshing
         <Activity size={26} /><strong>JevCity</strong><ChevronDown size={16} />
       </button>
       <nav popover="auto" id="workspace-menu" aria-label="Main navigation">
-        {NAV_ITEMS.filter(item => item.id !== 'flow').map(({ id, label, icon: Icon }) => (
+        {NAV_ITEMS.map(({ id, label, icon: Icon }) => (
           <button key={id} type="button" aria-current={activeTab === id ? 'page' : undefined}
             onClick={event => {
               event.currentTarget.closest('nav')?.hidePopover();
-              onNavigate(id);
+              if (id === 'flow') onModeChange('presenter');
+              else onNavigate(id);
             }}>
-            <Icon size={17} />{label}
+            <Icon size={17} />{id === 'flow' ? 'Presenter' : label}
           </button>
         ))}
       </nav>

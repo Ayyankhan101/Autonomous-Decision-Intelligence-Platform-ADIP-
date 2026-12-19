@@ -240,3 +240,15 @@
   .command-dashboard .command-layout:not([hidden]) .map-panel { animation: dispatch-in .26s ease-out; }
 }
 .map-warning { position: absolute; right: -5px; bottom: -3px; width: 15px; height: 15px; text-align: center; font: 800 11px/15px var(--font-sans); border-radius: 50%; background: #172238; color: white; }
+
+.zone-toggle:not(.map-mode) { right: 142px; }
+.scene-tools, .scene-note {
+  position: absolute; bottom: 16px; right: 18px; z-index: 4; background: #fffffff5;
+  box-shadow: 0 2px 8px #0e305223; color: var(--ink); border-radius: 9px;
+}
+.scene-tools button { display: grid; place-items: center; width: 36px; height: 36px; cursor: pointer; }
+.scene-tools button:hover { color: var(--accent); }
+.scene-note { right: auto; left: 16px; bottom: 6px; font-size: 11px; padding: 3px 9px; }
+@media (max-width: 600px) {
+  .zone-toggle:not(.map-mode) { top: 62px; right: 12px; }
+}

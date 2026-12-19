@@ -6,7 +6,7 @@
  * StateCapture keeps the R3F root state in a module ref for imperative
  * re-framing (export/deep-link needs).
  */
-import { useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type RefObject } from 'react';
+import { useContext, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type RefObject } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Html, Line, ContactShadows, RoundedBox, Sky } from '@react-three/drei';
@@ -14,7 +14,7 @@ import { PESHAWAR_ROADS, ROAD_WIDTH, type RoadCls } from '../../data/peshawarRoa
 import { ZONE_GEO } from '../../data/peshawarZones';
 import type { DecisionState, IncidentRecord, Resource } from '../../types/api';
 import { mixHex, THEMES } from './opsTheme';
-import { useOpsStore } from './opsStore';
+import { SceneStore, useOpsStore } from './opsStore';
 import {
   entityPos,
   LIFECYCLE_STAGES,
@@ -46,6 +46,11 @@ const ZONES = ['central', 'north', 'south', 'east', 'west'] as const;
 const _target = new THREE.Vector3();
 const _desired = new THREE.Vector3();
 
+function useSceneState<T>(selector: (state: ReturnType<typeof useOpsStore.getState>) => T) {
+  const useStore = useContext(SceneStore);
+  return useStore(selector);
+}
+
 function desiredTarget(st: ReturnType<typeof useOpsStore.getState>): THREE.Vector3 {
   if (st.focusPoint) return _desired.set(st.focusPoint.x, 0, st.focusPoint.z);
   if (st.zoneFocus) {
@@ -64,7 +69,7 @@ function focusKey(st: ReturnType<typeof useOpsStore.getState>): string {
 /** drei <Html> pinned to the owner-controlled overlay in OpsView, so label DOM is
  * attached once to a stable element and torn down cleanly when the view unmounts. */
 function OpsHtml(props: ComponentProps<typeof Html>) {
-  const host = useOpsStore((s) => s.htmlHost);
+  const host = useSceneState((s) => s.htmlHost);
   const portal = useMemo(() => ({ current: host }), [host]);
   if (!host) return null;
   // nowrap: the label wrapper is absolutely positioned (zero intrinsic width), so
@@ -79,6 +84,7 @@ function OpsHtml(props: ComponentProps<typeof Html>) {
 }
 
 function IsoRig() {
+  const store = useContext(SceneStore);
   const camera = useThree((s) => s.camera);
   const controls = useThree((s) => s.controls) as
     | { target: THREE.Vector3; update: () => void }
@@ -90,7 +96,7 @@ function IsoRig() {
   const tweenTarget = useRef(false);
 
   useFrame((_, dtRaw) => {
-    const st = useOpsStore.getState();
+    const st = store.getState();
     const dt = Math.min(0.05, dtRaw);
 
     // zoom: lerp only while the store zoom differs from the applied one, so a
@@ -108,7 +114,7 @@ function IsoRig() {
       const camZoom = (camera as THREE.OrthographicCamera).zoom;
       if (Math.abs(camZoom - lastCamZoom.current) < 0.01 && Math.abs(camZoom - st.zoom) > 0.5) {
         zoomGoal.current = camZoom;
-        useOpsStore.setState({ zoom: camZoom });
+        store.setState({ zoom: camZoom });
       }
       lastCamZoom.current = camZoom;
     }
@@ -185,7 +191,7 @@ function buildRibbonLayer(
         const L1 = base + i * 2;
         const R1 = L1 + 1;
         // up-facing winding: cross.y > 0 for both triangles
-        idx.push(L0, R1, L1, L0, R0, R1);
+        idx.push(L0, L1, R1, L0, R1, R0);
         quads++;
       }
     }
@@ -211,9 +217,9 @@ function Roads({ scene }: { scene: (typeof THEMES)['dark']['scene'] }) {
   const layers = useMemo(() => {
     const majors = new Set<RoadCls>(['motorway', 'trunk', 'primary']);
     return [
-      { key: 'urban', cls: 'urban' as const, geo: buildRibbonLayer(() => true, (c) => DAY_ROAD_WIDTH[c] + 0.52), y: -0.07 },
-      { key: 'casing', cls: 'casing' as const, geo: buildRibbonLayer(() => true, (c) => DAY_ROAD_WIDTH[c] + 0.12), y: -0.05 },
-      { key: 'surface', cls: 'surface' as const, geo: buildRibbonLayer(() => true, (c) => DAY_ROAD_WIDTH[c]), y: -0.03 },
+      { key: 'urban', cls: 'urban' as const, geo: buildRibbonLayer(() => true, (c) => ROAD_WIDTH[c] + 0.09), y: -0.07 },
+      { key: 'casing', cls: 'casing' as const, geo: buildRibbonLayer(() => true, (c) => ROAD_WIDTH[c] + 0.04), y: -0.05 },
+      { key: 'surface', cls: 'surface' as const, geo: buildRibbonLayer(() => true, (c) => ROAD_WIDTH[c]), y: -0.03 },
       { key: 'centre', cls: 'centre' as const, geo: buildRibbonLayer((c) => majors.has(c), () => 0.02), y: -0.012 },
     ];
   }, []);
@@ -869,8 +875,8 @@ function DistrictPad({
   scene: (typeof THEMES)['dark']['scene'];
   dimmed: boolean;
 }) {
-  const heatOn = useOpsStore((s) => s.heatOn);
-  const showLabels = useOpsStore((s) => s.layers.zones);
+  const heatOn = useSceneState((s) => s.heatOn);
+  const showLabels = useSceneState((s) => s.layers.zones);
   const c = zoneCentroidXZ(zone);
   const padColor = heatOn
     ? mixDistrictHeat(openCount, scene)
@@ -911,9 +917,9 @@ function mixDistrictHeat(openCount: number, scene: (typeof THEMES)['dark']['scen
 }
 
 function Terrain({ scene, openCounts, availableByZone }: { scene: (typeof THEMES)['dark']['scene']; openCounts: Record<string, number>; availableByZone: Record<string, number> }) {
-  const zoneFocus = useOpsStore((s) => s.zoneFocus);
-  const showZones = useOpsStore((s) => s.layers.zones);
-  const showBuildings = useOpsStore((s) => s.layers.buildings);
+  const zoneFocus = useSceneState((s) => s.zoneFocus);
+  const showZones = useSceneState((s) => s.layers.zones);
+  const showBuildings = useSceneState((s) => s.layers.buildings);
   const ground = useMemo(() => {
     const geometry = new THREE.PlaneGeometry(34, 34, 40, 40);
     geometry.rotateX(-Math.PI / 2);
@@ -1126,8 +1132,8 @@ function UnitVehicle({
   theme: 'light' | 'dark';
   reducedMotion: boolean;
 }) {
-  const select = useOpsStore((s) => s.select);
-  const selected = useOpsStore((s) => s.selection?.kind === 'resource' && s.selection.id === res.resource_id);
+  const select = useSceneState((s) => s.select);
+  const selected = useSceneState((s) => s.selection?.kind === 'resource' && s.selection.id === res.resource_id);
   const [hovered, setHovered] = useState(false);
   const routeRef = useRef<Finalized | null>(null);
   const distRef = useRef(0);
@@ -1188,7 +1194,7 @@ function UnitVehicle({
     <>
       <group
         ref={group}
-        scale={dim < 1 ? 1.35 : 1.6}
+        scale={theme === 'light' ? 0.62 : dim < 1 ? 1.35 : 1.6}
         visible={dim >= 0.25}
         onClick={(e) => {
           e.stopPropagation();
@@ -1272,8 +1278,8 @@ function IncidentPin({
   reducedMotion: boolean;
   dimmed: boolean;
 }) {
-  const select = useOpsStore((s) => s.select);
-  const selected = useOpsStore((s) => s.selection?.kind === 'incident' && s.selection.id === inc.incident_id);
+  const select = useSceneState((s) => s.select);
+  const selected = useSceneState((s) => s.selection?.kind === 'incident' && s.selection.id === inc.incident_id);
   const [hovered, setHovered] = useState(false);
   const pin = useRef<THREE.Group>(null);
   const strobe = useRef<THREE.Mesh>(null);
@@ -1309,7 +1315,7 @@ function IncidentPin({
     }
   });
 
-  const label = `${inc.incident_id} · ${INCIDENT_TYPE_LABEL[inc.incident_type]} · ${LIFECYCLE_STAGES[stage].toUpperCase()}`;
+  const label = `${inc.incident_id} · ${INCIDENT_TYPE_LABEL[inc.incident_type]}`;
   return (
     <>
       <group
@@ -1419,7 +1425,7 @@ function ClusterMarker({
   count: number;
   theme: 'light' | 'dark';
 }) {
-  const focusAt = useOpsStore((s) => s.focusAt);
+  const focusAt = useSceneState((s) => s.focusAt);
   return (
     <group position={[x, 0, z]}>
       <mesh position={[0, 1.0, 0]}>
@@ -1466,12 +1472,12 @@ function latestDecisionStateOf(incidentId: string): string | null {
 }
 
 export function OpsScene({ snapshot }: { snapshot: OpsSnapshot }) {
-  const themeName = useOpsStore((s) => s.themeName);
-  const zoom = useOpsStore((s) => s.zoom);
-  const search = useOpsStore((s) => s.search);
-  const zoneFocus = useOpsStore((s) => s.zoneFocus);
-  const layers = useOpsStore((s) => s.layers);
-  const resourceTypes = useOpsStore((s) => s.resourceTypes);
+  const themeName = useSceneState((s) => s.themeName);
+  const zoom = useSceneState((s) => s.zoom);
+  const search = useSceneState((s) => s.search);
+  const zoneFocus = useSceneState((s) => s.zoneFocus);
+  const layers = useSceneState((s) => s.layers);
+  const resourceTypes = useSceneState((s) => s.resourceTypes);
   const reducedMotion = useReducedMotion();
   const scene = THEMES[themeName].scene;
 
@@ -1552,7 +1558,7 @@ export function OpsScene({ snapshot }: { snapshot: OpsSnapshot }) {
       {layers.resources && snapshot.resources.filter((r) => resourceTypes[r.type]).map((r) => (
         <UnitVehicle
           key={r.resource_id}
-          res={r}
+          res={snapshot.state?.feed_mode === 'mock' ? r : { ...r, assigned_incident_id: null }}
           latestDecisionFor={latestDecisionFor}
           dimmed={
             (searchKey ? isSearchDim(r.zone, r.resource_id, RESOURCE_TYPE_LABEL[r.type]) : false) ||
@@ -1583,14 +1589,14 @@ export function OpsScene({ snapshot }: { snapshot: OpsSnapshot }) {
             )))}
       {layers.incidents && clusterOn && clusters?.map((c) => <ClusterMarker key={`cl${c.x}:${c.z}`} x={c.x} z={c.z} count={c.n} theme={themeName} />)}
 
-      <ContactShadows
+      {themeName === 'dark' && <ContactShadows
         position={[0, -0.15, 0]}
         scale={44}
         resolution={1024}
         blur={2.4}
-        opacity={themeName === 'dark' ? 0.35 : 0.5}
+        opacity={0.35}
         frames={1}
-      />
+      />}
     </>
   );
 }

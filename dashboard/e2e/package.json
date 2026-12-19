@@ -5,6 +5,7 @@
   "description": "Browser checks for the built dashboard. Kept separate so Playwright never enters the dashboard bundle.",
   "scripts": {
     "test": "node functional.mjs",
+    "test:dispatch": "node dispatch.mjs",
     "test:report": "node report.mjs",
     "test:civic": "node civic.mjs",
     "test:route": "node route.mjs",
