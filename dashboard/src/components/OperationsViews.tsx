@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { ChartColumn, MapPinned, Truck } from 'lucide-react';
-import type { IncidentRecord, Resource, ResourceStatus, Zone } from '../types/api';
+import { Car, ChartColumn, Flame, MapPinned, TrafficCone, Truck, Waves } from 'lucide-react';
+import type { DecisionRecord, IncidentRecord, Resource, ResourceStatus, Zone } from '../types/api';
 
 const views = [
   { name: 'Dispatch', icon: MapPinned },
@@ -10,7 +10,7 @@ const views = [
 
 export type OperationsView = typeof views[number]['name'];
 
-export function OperationsNav({ view, onChange }: { view: OperationsView; onChange: (view: OperationsView) => void }) {
+export function OperationsNav({ view, onChange }: { view: OperationsView | null; onChange: (view: OperationsView) => void }) {
   return <nav aria-label="Operations views" className="ops-nav">
     {views.map(({ name, icon: Icon }) => (
       <button type="button" key={name} aria-pressed={view === name} onClick={() => onChange(name)}>
@@ -69,4 +69,28 @@ export function ZoneChart({ incidents }: { incidents: IncidentRecord[] }) {
       </li>
     ))}</ul>
   </section>;
+}
+
+const symbols = { accident: Car, fire: Flame, flood: Waves, traffic_spike: TrafficCone };
+
+export function IncidentSymbol({ type }: { type: IncidentRecord['incident_type'] }) {
+  const Icon = symbols[type];
+  return <span className="incident-symbol" data-type={type}><Icon size={23} aria-hidden /></span>;
+}
+
+export function ResponseSteps({ incident, decision }: { incident: IncidentRecord; decision: DecisionRecord | null }) {
+  const time = new Date(incident.first_seen_simulated);
+  const stages = [
+    ['Reported', Number.isNaN(time.getTime()) ? 'Time unavailable' : time.toLocaleTimeString('en-GB', { timeZone: 'UTC' }) + ' UTC'],
+    ['Validation', incident.validation_status],
+    ['Decision', decision?.state ?? 'No record'],
+    ['Assigned units', incident.assigned_resource_ids.join(', ') || 'None'],
+  ];
+  return <ol className="response-steps" aria-label="Recorded response">
+    {stages.map(([label, value], index) => (
+      <li key={label} data-recorded={index < 2 || (index === 2 ? !!decision : incident.assigned_resource_ids.length > 0)}>
+        <span>{index + 1}</span><strong>{label}</strong><small>{value.replaceAll('_', ' ')}</small>
+      </li>
+    ))}
+  </ol>;
 }

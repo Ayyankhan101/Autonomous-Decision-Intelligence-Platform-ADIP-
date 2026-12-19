@@ -1,9 +1,9 @@
 import type React from 'react';
 import { useEffect, useState } from 'react';
-import { Clock3, Menu, Pause, RefreshCw, Wifi, WifiOff } from 'lucide-react';
+import { Activity, Clock3, ChevronDown, Settings2, Pause, RefreshCw, Wifi, WifiOff } from 'lucide-react';
 import type { StatePayload } from '../types/api';
 import type { DashboardMode } from '../types/dashboard';
-import type { DashboardTab } from './AppSidebar';
+import { NAV_ITEMS, type DashboardTab } from './navigation';
 import { ExperienceModeSwitch } from './ExperienceModeSwitch';
 
 interface HeaderProps {
@@ -14,21 +14,14 @@ interface HeaderProps {
   onRefresh: () => void;
   onTogglePlayPause: () => void;
   lastUpdatedAt?: number | null;
-  onMenuClick: () => void;
+  onNavigate: (tab: DashboardTab) => void;
+  children: React.ReactNode;
   mode: DashboardMode;
   onModeChange: (mode: DashboardMode) => void;
 }
 
-const PAGE: Record<DashboardTab, { title: string; description: string }> = {
-  flow: { title: 'Decision Flow', description: 'Follow the evidence behind one live incident.' },
-  command: { title: 'Operations', description: 'Manage incidents, response controls, and system configuration.' },
-  cityops: { title: 'City Operations', description: 'Explore the operational city view and manage active response activity.' },
-  whatif: { title: 'What-If Simulator', description: 'Test response scenarios against the current operational state.' },
-  audit: { title: 'Audit & Verification', description: 'Review decision history and verify the append-only audit record.' },
-  governance: { title: 'AI Governance & Assurance', description: 'Inspect decision evidence, oversight signals and audit integrity.' },
-};
-
-export const Header: React.FC<HeaderProps> = ({ state, isConnected, isRefreshing, activeTab, onRefresh, onTogglePlayPause, lastUpdatedAt, onMenuClick, mode, onModeChange }) => {
+export const Header: React.FC<HeaderProps> = ({ state, isConnected, isRefreshing, activeTab, onRefresh, onTogglePlayPause, lastUpdatedAt, onNavigate, children, mode, onModeChange }) => {
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -42,14 +35,25 @@ export const Header: React.FC<HeaderProps> = ({ state, isConnected, isRefreshing
   const age = lastUpdatedAt == null ? null : Math.max(0, Math.round((now - lastUpdatedAt) / 1000));
 
   return (
-    <header className="app-header">
-      <button className="header-menu" type="button" aria-label="Open navigation" onClick={onMenuClick}><Menu size={20} /></button>
-      <div className="header-page">
-          <div className="header-eyebrow">JevCity / Operations workspace</div>
-        <h1>{PAGE[activeTab].title}</h1>
-        <p>{PAGE[activeTab].description}</p>
-      </div>
-      <div className="header-actions">
+    <header className="operations-header">
+      <button type="button" className="workspace-brand" popoverTarget="workspace-menu" aria-label="Open navigation">
+        <Activity size={26} /><strong>JevCity</strong><ChevronDown size={16} />
+      </button>
+      <nav popover="auto" id="workspace-menu" aria-label="Main navigation">
+        {NAV_ITEMS.filter(item => item.id !== 'flow').map(({ id, label, icon: Icon }) => (
+          <button key={id} type="button" aria-current={activeTab === id ? 'page' : undefined}
+            onClick={event => {
+              event.currentTarget.closest('nav')?.hidePopover();
+              onNavigate(id);
+            }}>
+            <Icon size={17} />{label}
+          </button>
+        ))}
+      </nav>
+      <h1 className="sr-only">{NAV_ITEMS.find(item => item.id === activeTab)?.label}</h1>
+      {children}
+      <button type="button" className="ops-tools-button" aria-label="Dashboard settings" aria-expanded={toolsOpen} aria-controls="ops-tools" onClick={() => setToolsOpen(!toolsOpen)}><Settings2 size={19} /></button>
+      <div id="ops-tools" className={toolsOpen ? 'header-actions tools-open' : 'header-actions'}>
         <ExperienceModeSwitch mode={mode} onChange={onModeChange} />
         <div className={`header-pill ${isConnected ? 'is-good' : 'is-bad'}`} title={isConnected ? 'Backend connected' : 'Backend unreachable'}>
           {isConnected ? <Wifi size={15} /> : <WifiOff size={15} />}<span>{isConnected ? 'Connected' : 'Offline'}</span>

@@ -27,8 +27,8 @@ const api = async (route, init) => {
 const post = (route, body) =>
   api(route, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body ?? {}) });
 const navigate = async (label) => {
-  await page.locator('.app-sidebar').hover();
-  await page.locator('.app-sidebar').getByRole('button', { name: label, exact: true }).click();
+  await page.getByRole('button', {name: 'Open navigation'}).click();
+  await page.getByRole('navigation', {name: 'Main navigation'}).getByRole('button', { name: label, exact: true }).click();
 };
 
 // --- seed the backend: a running simulation, a HOLD, and enough same-zone incidents to cluster
@@ -99,7 +99,8 @@ check('Operations mode is preserved in the dashboard URL', new URL(page.url()).s
 await page.reload({ waitUntil: 'networkidle' });
 await page.locator('[data-active-tab="command"]').waitFor();
 check('Operations mode survives a page reload', (await page.getByTestId('mode-operations').getAttribute('aria-pressed')) === 'true');
-check('Operations sidebar hides Presenter destination while operating', (await page.locator('.app-sidebar [aria-label="Decision Flow"]').count()) === 0);
+check('Operations replaces the sidebar with one top navigation bar', await page.locator('.app-sidebar').count() === 0 && await page.locator('.operations-header .ops-nav').count() === 1);
+check('Operations navigation excludes the Presenter destination', await page.locator('#workspace-menu').getByText('Decision Flow').count() === 0);
 await page.getByTestId('mode-presenter').click();
 await page.locator('[data-active-tab="flow"]').waitFor();
 check('Presenter mode returns to the evidence walkthrough and clears its URL marker', new URL(page.url()).searchParams.has('mode') === false);
@@ -255,6 +256,15 @@ await page.screenshot({ path: `${OUT}/08-operations.png` });
 const opsNav = page.getByRole('navigation', { name: 'Operations views' });
 const switchView = name => opsNav.getByRole('button', { name, exact: true }).click();
 const queue = page.locator('.context-incident');
+const layout = await page.evaluate(() => {
+  const rect = selector => document.querySelector(selector).getBoundingClientRect();
+  const list = rect('.context-sidebar');
+  const map = rect('.map-panel');
+  const detail = rect('.inspector-context');
+  return Math.abs(list.right - map.left) < 2 && Math.abs(map.top - list.top) < 2 &&
+    Math.abs(map.bottom - detail.top) < 2 && Math.abs(map.left - detail.left) < 2;
+});
+check('desktop queue and map meet edge to edge with details below', layout);
 const incidentSearch = page.getByRole('searchbox', { name: 'Search incidents' });
 await incidentSearch.fill('no-such-incident');
 check('incident search handles no matches', await queue.count() === 0 && await page.getByText('No matching open incidents.').isVisible());
@@ -288,6 +298,7 @@ for (const view of ['Fleet', 'Performance', 'Dispatch']) {
 
 // --- mobile flow layout and sidebar navigation
 await page.setViewportSize({ width: 390, height: 844 });
+await page.getByRole('button', { name: 'Dashboard settings' }).click();
 await page.getByTestId('mode-presenter').click();
 await page.locator('[data-active-tab="flow"]').waitFor();
 await page.getByRole('button', { name: 'Open navigation' }).click();

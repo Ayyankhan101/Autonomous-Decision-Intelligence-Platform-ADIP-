@@ -1,9 +1,10 @@
 import { Fragment, Suspense, lazy, useState, useMemo, useEffect } from 'react';
 import { useDashboardData } from './hooks/useDashboardData';
-import { FleetRoster, OperationsNav, ZoneChart, type OperationsView } from './components/OperationsViews';
+import { FleetRoster, IncidentSymbol, ResponseSteps, OperationsNav, ZoneChart, type OperationsView } from './components/OperationsViews';
 import './operations.css';
 import { Header } from './components/Header';
-import { AppSidebar, type DashboardTab } from './components/AppSidebar';
+import { AppSidebar } from './components/AppSidebar';
+import type { DashboardTab } from './components/navigation';
 import { KpiStrip } from './components/KpiStrip';
 import { FleetPool } from './components/FleetPool';
 import { ContextStrip } from './components/ContextStrip';
@@ -17,7 +18,7 @@ import { GovernanceCenter } from './components/GovernanceCenter';
 import { DecisionFlow } from './components/DecisionFlow';
 import { FlowDesignMockups } from './components/FlowDesignMockups';
 import { WhatIfSandbox } from './components/WhatIfSandbox';
-import { AlertTriangle, Brain, ChevronDown, PanelLeftClose, PanelLeftOpen, ShieldAlert, WifiOff } from 'lucide-react';
+import { AlertTriangle, Brain, ChevronDown, CircleHelp, PanelLeftClose, PanelLeftOpen, ShieldAlert, WifiOff } from 'lucide-react';
 import { api } from './services/api';
 import { latestDecisionByIncident } from './lib/decisions';
 import { filterOpenIncidents } from './lib/incidents';
@@ -88,6 +89,7 @@ function DashboardApp() {
   );
   const mode: DashboardMode = activeTab === 'flow' ? 'presenter' : 'operations';
   const handleModeChange = (nextMode: DashboardMode) => {
+    if (nextMode === 'operations') setGuideOpen(false);
     setActiveTab((currentTab) => nextMode === 'presenter' ? 'flow' : currentTab === 'flow' ? 'command' : currentTab);
     const url = new URL(window.location.href);
     if (nextMode === 'operations') url.searchParams.set('mode', 'operations');
@@ -112,6 +114,7 @@ function DashboardApp() {
   }, [guideTarget, activeTab, view, contextSidebarCollapsed]);
   const showGuideLocation = () => {
     handleModeChange(guide.tab === 'flow' ? 'presenter' : 'operations');
+    setGuideOpen(true);
     setActiveTab(guide.tab);
     if (guide.tab === 'command') {
       setView('Dispatch');
@@ -182,7 +185,7 @@ function DashboardApp() {
 
   return (
     <div className="app-frame min-h-screen bg-slate-950 text-slate-100 font-sans selection:bg-blue-500 selection:text-white" data-active-tab={activeTab}>
-      <AppSidebar
+      {activeTab === 'flow' && <AppSidebar
         activeTab={activeTab}
         mode={mode}
         setActiveTab={setActiveTab}
@@ -190,7 +193,7 @@ function DashboardApp() {
         onTogglePinned={() => setSidebarPinned((value) => !value)}
         mobileOpen={mobileNavOpen}
         onCloseMobile={() => setMobileNavOpen(false)}
-      />
+      />}
       <div className="app-content">
       {/* Top Command Center Header */}
       {activeTab !== 'flow' && <Header
@@ -203,8 +206,14 @@ function DashboardApp() {
         onRefresh={refresh}
         onTogglePlayPause={handleTogglePlayPause}
         lastUpdatedAt={lastUpdatedAt}
-        onMenuClick={() => setMobileNavOpen(true)}
-      />}
+        onNavigate={tab => { setActiveTab(tab); if (tab === 'command') setView('Dispatch'); }}
+      >
+        <OperationsNav view={activeTab === 'command' ? view : null} onChange={next => {
+          setActiveTab('command');
+          setView(next);
+          setGuideOpen(false);
+        }} />
+      </Header>}
 
       {/* Connectivity Alert Banner */}
       {!isConnected && activeTab !== 'command' && activeTab !== 'flow' && (
@@ -266,7 +275,7 @@ function DashboardApp() {
         </div>
       )}
 
-      <section aria-label="Dashboard walkthrough" data-testid="dashboard-guide" className={guideOpen || activeTab !== 'command' ? 'mx-4 my-2 rounded-lg border border-slate-700 bg-slate-900 p-3 text-sm' : 'guide-shortcut'}>
+      <section aria-label="Dashboard walkthrough" data-testid="dashboard-guide" className={guideOpen || activeTab === 'flow' ? 'mx-4 my-2 rounded-lg border border-slate-700 bg-slate-900 p-3 text-sm' : 'guide-shortcut'}>
         {guideOpen ? <>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <strong>Start here · Step {guideStep + 1} of {GUIDE_STEPS.length}</strong>
@@ -282,7 +291,7 @@ function DashboardApp() {
             <button type="button" className="rounded bg-cyan-800 px-3 py-1 text-white" onClick={() => guideStep === GUIDE_STEPS.length - 1 ? setGuideOpen(false) : setGuideStep(n => n + 1)}>{guideStep === GUIDE_STEPS.length - 1 ? 'Finish guide' : 'Next guide step'}</button>
           </div>
           <p className="mt-1 text-xs text-slate-400">Guide navigation never starts, approves or resets a response.</p>
-        </> : <button type="button" className="rounded border border-slate-600 px-3 py-1" onClick={() => { setGuideStep(0); setGuideOpen(true); }}>Open dashboard guide</button>}
+        </> : <button type="button" aria-label="Open dashboard guide" title="Open dashboard guide" onClick={() => { setGuideStep(0); setGuideOpen(true); }}>{activeTab === 'flow' ? 'Open dashboard guide' : <CircleHelp size={19} />}</button>}
       </section>
 
       {/* Main Content Area */}
@@ -304,19 +313,6 @@ function DashboardApp() {
 
         {activeTab === 'command' && (
           <div className="command-dashboard">
-            <div className="context-toolbar">
-              <OperationsNav view={view} onChange={setView} />
-              {view === 'Dispatch' && <div className="dispatch-actions">
-                <button type="button" className="context-toggle-button" onClick={() => {
-                  setContextSidebarCollapsed(false);
-                  setGuideTarget('.controls-context');
-                }}>Controls</button>
-                <button type="button" className="context-toggle-button" onClick={() => setContextSidebarCollapsed((collapsed) => !collapsed)} aria-expanded={!contextSidebarCollapsed} aria-controls="command-context-sidebar">
-                  {contextSidebarCollapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
-                  {contextSidebarCollapsed ? 'Show incident queue' : 'Hide incident queue'}
-                </button>
-              </div>}
-            </div>
             {view === 'Fleet' && (state ? <>
               <FleetRoster resources={resources} onInspect={inspectIncident} />
               <FleetPool resources={resources} />
@@ -387,7 +383,7 @@ function DashboardApp() {
                       const reportedAt = new Date(incident.first_seen_simulated);
                       const reportedLabel = Number.isNaN(reportedAt.getTime()) ? 'Reported time unavailable' : `${reportedAt.toLocaleString('en-GB', { timeZone: 'UTC', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })} UTC`;
                       return <button type="button" key={incident.incident_id} aria-pressed={selectedIncidentId === incident.incident_id} className={`context-incident ${selectedIncidentId === incident.incident_id ? 'selected' : ''}`} onClick={() => setSelectedIncidentId(incident.incident_id)}>
-                      <span className={`incident-priority priority-${incident.severity_hint?.toLowerCase() ?? 'unknown'}`} />
+                      <IncidentSymbol type={incident.incident_type} />
                       <span className="context-incident-copy"><strong>{incident.incident_id} <i className={`queue-priority priority-tone-${priorityTone}`}>{priority}</i></strong><small>{incident.incident_type.replaceAll('_', ' ')} · {incident.zone} · {decisionStatus}</small><small>{incident.validation_status.replaceAll('_', ' ')} · {reportedLabel} · {incident.report_count} report{incident.report_count === 1 ? '' : 's'} / {incident.source_ids.length} source{incident.source_ids.length === 1 ? '' : 's'}</small></span>
                     </button>;
                     }) : <div className="context-empty">{openIncidents.length ? 'No matching open incidents.' : state ? 'No active incident notifications.' : 'Waiting for the incident feed.'}</div>}
@@ -424,6 +420,16 @@ function DashboardApp() {
                 </section>
               </aside>
               <section className="command-main-column" aria-label="City operations dashboard">
+                <div className="dispatch-actions">
+                  <button type="button" className="context-toggle-button" onClick={() => {
+                    setContextSidebarCollapsed(false);
+                    setGuideTarget('.controls-context');
+                  }}>Controls</button>
+                  <button type="button" className="context-toggle-button" onClick={() => setContextSidebarCollapsed((collapsed) => !collapsed)} aria-expanded={!contextSidebarCollapsed} aria-controls="command-context-sidebar">
+                    {contextSidebarCollapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+                    <span className="sr-only">{contextSidebarCollapsed ? 'Show incident queue' : 'Hide incident queue'}</span>
+                  </button>
+                </div>
                 <MapLayer
                   incidents={incidents}
                   decisions={decisions}
@@ -436,16 +442,30 @@ function DashboardApp() {
                   showFleet={false}
                 />
                 <section className="surface-panel context-section inspector-context">
-                  <div className="context-section-heading"><div><span className="section-kicker">DECISION TRACE</span><h2>Selected Incident</h2></div></div>
+                  <h2 className="sr-only">Selected Incident</h2>
                   {selectedIncident ? <div className="selected-incident-summary">
-                    <div className="selected-incident-title"><strong>{selectedIncident.incident_id}</strong><span>{(selectedIncident.severity_hint ?? selectedDecision?.priority ?? 'N/A').toString().replaceAll('_', ' ')}</span></div>
-                    <p>{selectedIncident.incident_type.replaceAll('_', ' ')} · {selectedIncident.zone} · {selectedIncident.lifecycle.replaceAll('_', ' ')}</p>
+                    <div className="dispatch-identity">
+                      <IncidentSymbol type={selectedIncident.incident_type} />
+                      <div>
+                        <div className="selected-incident-title"><strong>{selectedIncident.incident_id}</strong><span>{(selectedIncident.severity_hint ?? selectedDecision?.priority ?? 'N/A').toString().replaceAll('_', ' ')}</span></div>
+                        <p>{selectedIncident.incident_type.replaceAll('_', ' ')} · {selectedIncident.zone} · {selectedIncident.lifecycle.replaceAll('_', ' ')}</p>
+                      </div>
+                      <button type="button" className="trace-action" onClick={event => {
+                        const trace = event.currentTarget.closest('section')?.querySelector('details');
+                        if (trace) {
+                          trace.open = true;
+                          trace.querySelector('summary')?.focus();
+                          trace.scrollIntoView({ block: 'start' });
+                        }
+                      }}>Inspect response</button>
+                    </div>
                     <div className="selected-decision-grid">
                       <div><span>AI recommendation</span><strong>{selectedDecision?.recommended_resources.length ? selectedDecision.recommended_resources.map((item) => item.replaceAll('_', ' ')).join(', ') : 'N/A'}</strong></div>
                       <div><span>Confidence</span><strong>{selectedDecision?.overall_confidence != null ? `${(selectedDecision.overall_confidence * 100).toFixed(1)}%` : 'N/A'}</strong></div>
                       <div><span>Deterministic policy</span><strong>{selectedDecision ? `${selectedDecision.policy_id} · ${selectedDecision.priority} · ${selectedDecision.state.replaceAll('_', ' ')}` : 'N/A'}</strong></div>
                       <div><span>Human approval</span><strong>{selectedDecision ? selectedDecision.state === 'HOLD_FOR_HUMAN' ? 'Required' : 'Not required by current decision' : 'N/A'}</strong></div>
                     </div>
+                    <ResponseSteps incident={selectedIncident} decision={selectedDecision} />
                   </div> : <div className="context-empty selected-empty">Select an incident from the map or queue to view its response details.</div>}
                   <details className="full-decision-trace">
                     <summary><span>Full decision trace and evidence</span><ChevronDown size={14} /></summary>
