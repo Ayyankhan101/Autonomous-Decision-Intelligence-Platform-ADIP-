@@ -81,6 +81,19 @@ function markerPos(
 }
 
 // Fit only on an explicit user request, so polling never resets manual zoom.
+// The dispatch queue and view switch can resize the map without resizing the window.
+function MapSizeObserver() {
+  const map = useMap();
+  useEffect(() => {
+    const observer = new ResizeObserver(() => {
+      if (map.getContainer().clientWidth) map.invalidateSize({ animate: false });
+    });
+    observer.observe(map.getContainer());
+    return () => observer.disconnect();
+  }, [map]);
+  return null;
+}
+
 function FitRouteButton({ routes }: { routes: RoutePreview[] }) {
   const map = useMap();
   const fit = () => {
@@ -165,6 +178,7 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
       attributionControl
       zoomControl
     >
+      <MapSizeObserver />
       <TileLayer
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'

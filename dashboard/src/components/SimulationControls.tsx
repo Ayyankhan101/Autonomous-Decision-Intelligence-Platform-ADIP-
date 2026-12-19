@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Brain,
   Camera,
@@ -59,6 +59,11 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
   const [rSeed, setRSeed] = useState(scenarioSeed);
   const [harnessOpen, setHarnessOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const reportTrigger = useRef<HTMLButtonElement>(null);
+  const closeReport = () => {
+    setReportOpen(false);
+    reportTrigger.current?.focus();
+  };
 
   // Inject incident form state
   const [incType, setIncType] = useState<IncidentType>('accident');
@@ -127,7 +132,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
         multi_report: multiReport,
       });
       setIncNotes('');
-      setReportOpen(false);
+      closeReport();
       onRefresh();
       return `Incident injected: ${res.incident_id || 'OK'}`;
     });
@@ -290,17 +295,17 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
       </section>
       </div>
 
-      <button type="button" className="report-incident-trigger" onClick={() => setReportOpen(true)}>
+      <button type="button" ref={reportTrigger} className="report-incident-trigger" onClick={() => setReportOpen(true)}>
         <Zap className="w-4 h-4" />
         <span>{isLive ? 'Report Incident' : 'Report Test Incident'}</span>
       </button>
 
-      {reportOpen && <div className="report-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setReportOpen(false); }} onKeyDown={(event) => { if (event.key === 'Escape') setReportOpen(false); }}>
+      {reportOpen && <div className="report-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) closeReport(); }} onKeyDown={(event) => { if (event.key === 'Escape') closeReport(); }}>
         <section className="report-modal" role="dialog" aria-modal="true" aria-labelledby="report-incident-title">
       <form onSubmit={handleInjectIncident}>
         <div className="report-modal-heading">
           <div><span className="section-kicker">INCIDENT INTAKE</span><h2 id="report-incident-title">{isLive ? 'Manual Incident Report' : 'Report Test Incident'}</h2></div>
-          <button className="icon-button" type="button" onClick={() => setReportOpen(false)} aria-label="Close incident report"><X size={18} /></button>
+          <button className="icon-button" type="button" onClick={closeReport} autoFocus aria-label="Close incident report"><X size={18} /></button>
         </div>
 
         <div className="grid grid-cols-2 gap-2 text-xs mb-2">
@@ -373,7 +378,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
         </div>
 
         <div className="report-modal-actions">
-          <button type="button" className="secondary-action" onClick={() => setReportOpen(false)}>Cancel</button>
+          <button type="button" className="secondary-action" onClick={closeReport}>Cancel</button>
           <button type="submit" disabled={isSubmitting} className="primary-action">
             <Send className="w-3.5 h-3.5" /><span>{isSubmitting ? 'Submitting…' : 'Submit Report'}</span>
           </button>

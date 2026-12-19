@@ -251,6 +251,41 @@ check('global feeds are clearly marked as unlinked context', (await page.locator
 await page.locator('.context-feed-details summary').click();
 await page.screenshot({ path: `${OUT}/08-operations.png` });
 
+// Operations views share the polled snapshot and the incident selection.
+const opsNav = page.getByRole('navigation', { name: 'Operations views' });
+const switchView = name => opsNav.getByRole('button', { name, exact: true }).click();
+const queue = page.locator('.context-incident');
+const incidentSearch = page.getByRole('searchbox', { name: 'Search incidents' });
+await incidentSearch.fill('no-such-incident');
+check('incident search handles no matches', await queue.count() === 0 && await page.getByText('No matching open incidents.').isVisible());
+await incidentSearch.clear();
+await queue.first().click();
+const selected = await page.locator('.selected-incident-title strong').innerText();
+await switchView('Fleet');
+const fleetSearch = page.getByRole('searchbox', { name: 'Search fleet' });
+const units = page.locator('.ops-roster tbody tr');
+const unitId = await units.first().locator('td').first().innerText();
+await fleetSearch.fill(unitId);
+check('fleet search finds a reported unit', await units.count() > 0 && (await units.first().innerText()).includes(unitId));
+await fleetSearch.clear();
+await page.locator('.ops-roster').getByRole('button', { name: /available/i }).click();
+check('fleet filter excludes nonavailable units', await page.locator('.unit-status:not([data-status="available"])').count() === 0);
+await page.locator('.ops-roster').getByRole('button', { name: /^all /i }).click();
+const assignment = page.locator('.ops-roster .decision-select-button').first();
+const assignedId = await assignment.innerText();
+await assignment.click();
+check('assigned unit opens the matching Dispatch incident', await page.locator('.selected-incident-title strong').innerText() === assignedId);
+await queue.first().click();
+await switchView('Performance');
+check('performance shows all five zones', await page.locator('.zone-chart li').count() === 5);
+await switchView('Dispatch');
+check('dispatch preserves selection across views', await page.locator('.selected-incident-title strong').innerText() === selected);
+await page.setViewportSize({ width: 390, height: 844 });
+for (const view of ['Fleet', 'Performance', 'Dispatch']) {
+  await switchView(view);
+  check(view + ' fits the mobile viewport', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+}
+
 // --- mobile flow layout and sidebar navigation
 await page.setViewportSize({ width: 390, height: 844 });
 await page.getByTestId('mode-presenter').click();

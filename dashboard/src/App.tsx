@@ -1,5 +1,7 @@
-import { Fragment, Suspense, lazy, useState, useMemo, useEffect, useRef } from 'react';
+import { Fragment, Suspense, lazy, useState, useMemo, useEffect } from 'react';
 import { useDashboardData } from './hooks/useDashboardData';
+import { FleetRoster, OperationsNav, ZoneChart, type OperationsView } from './components/OperationsViews';
+import './operations.css';
 import { Header } from './components/Header';
 import { AppSidebar, type DashboardTab } from './components/AppSidebar';
 import { KpiStrip } from './components/KpiStrip';
@@ -15,9 +17,9 @@ import { GovernanceCenter } from './components/GovernanceCenter';
 import { DecisionFlow } from './components/DecisionFlow';
 import { FlowDesignMockups } from './components/FlowDesignMockups';
 import { WhatIfSandbox } from './components/WhatIfSandbox';
-import { AlertTriangle, Brain, ChevronDown, PanelRightClose, PanelRightOpen, ShieldAlert, WifiOff } from 'lucide-react';
+import { AlertTriangle, Brain, ChevronDown, PanelLeftClose, PanelLeftOpen, ShieldAlert, WifiOff } from 'lucide-react';
 import { api } from './services/api';
-import { currentDecisions } from './lib/decisions';
+import { latestDecisionByIncident } from './lib/decisions';
 import { filterOpenIncidents } from './lib/incidents';
 import { LandingPage } from './landing/LandingPage';
 import type { Resource, ResourceType } from './types/api';
@@ -92,7 +94,11 @@ function DashboardApp() {
     else url.searchParams.delete('mode');
     window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
   };
-  const [guideOpen, setGuideOpen] = useState(true);
+  const [contextSidebarCollapsed, setContextSidebarCollapsed] = useState(false);
+  const [view, setView] = useState<OperationsView>('Dispatch');
+  const [query, setQuery] = useState('');
+  const [queueFilter, setQueueFilter] = useState('All');
+  const [guideOpen, setGuideOpen] = useState(activeTab === 'flow');
   const [guideStep, setGuideStep] = useState(0);
   const [guideTarget, setGuideTarget] = useState<string | null>(null);
   const guide = GUIDE_STEPS[guideStep];
@@ -100,26 +106,31 @@ function DashboardApp() {
     if (!guideTarget) return;
     const frame = window.requestAnimationFrame(() => {
       document.querySelector(guideTarget)?.scrollIntoView({ block: 'nearest' });
+      setGuideTarget(null);
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [guideTarget, activeTab]);
+  }, [guideTarget, activeTab, view, contextSidebarCollapsed]);
   const showGuideLocation = () => {
     handleModeChange(guide.tab === 'flow' ? 'presenter' : 'operations');
     setActiveTab(guide.tab);
-    if (guide.tab === 'command') setContextSidebarCollapsed(false);
+    if (guide.tab === 'command') {
+      setView('Dispatch');
+      setContextSidebarCollapsed(false);
+    }
     setGuideTarget(guide.target || null);
+  };
+  const inspectIncident = (id: string) => {
+    setSelectedIncidentId(id);
+    setView('Dispatch');
+    setQuery('');
+    setQueueFilter('All');
+    setContextSidebarCollapsed(false);
   };
   const [sidebarPinned, setSidebarPinned] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [contextSidebarCollapsed, setContextSidebarCollapsed] = useState(false);
   const [expandedDecisionId, setExpandedDecisionId] = useState<string | null>(null);
   const [isOverrideModalOpen, setIsOverrideModalOpen] = useState(false);
   const [playPauseError, setPlayPauseError] = useState<string | null>(null);
-  const inspectorDetailsRef = useRef<HTMLDetailsElement>(null);
-
-  useEffect(() => {
-    if (selectedIncidentId && inspectorDetailsRef.current) inspectorDetailsRef.current.open = true;
-  }, [selectedIncidentId]);
 
   // Close override modal when selected decision disappears (e.g. after reset)
   // Derived during render instead of effect to avoid cascading renders
@@ -134,8 +145,17 @@ function DashboardApp() {
   );
 
   // banners reflect the CURRENT decision per incident (an override supersedes it)
-  const current = currentDecisions(decisions);
+  const byIncident = latestDecisionByIncident(decisions);
+  const current = [...byIncident.values()];
   const openIncidents = filterOpenIncidents(incidents);
+  const searchTerm = query.trim().toLowerCase();
+  const visibleIncidents = openIncidents.filter(incident => {
+    const decision = byIncident.get(incident.incident_id);
+    if (queueFilter === 'Review' && decision?.state !== 'HOLD_FOR_HUMAN') return false;
+    if (queueFilter === 'Assigned' && !incident.assigned_resource_ids.length) return false;
+    return [incident.incident_id, incident.zone, incident.incident_type.replaceAll('_', ' '), ...incident.assigned_resource_ids]
+      .some(value => value.toLowerCase().includes(searchTerm));
+  });
   const contentionCount = current.filter((d) => d.state === 'CONTENTION_ESCALATION').length;
   const badDataCount = new Set(
     [
@@ -246,7 +266,7 @@ function DashboardApp() {
         </div>
       )}
 
-      <section aria-label="Dashboard walkthrough" data-testid="dashboard-guide" className="mx-4 my-2 rounded-lg border border-slate-700 bg-slate-900 p-3 text-sm">
+      <section aria-label="Dashboard walkthrough" data-testid="dashboard-guide" className={guideOpen || activeTab !== 'command' ? 'mx-4 my-2 rounded-lg border border-slate-700 bg-slate-900 p-3 text-sm' : 'guide-shortcut'}>
         {guideOpen ? <>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <strong>Start here · Step {guideStep + 1} of {GUIDE_STEPS.length}</strong>
@@ -285,73 +305,67 @@ function DashboardApp() {
         {activeTab === 'command' && (
           <div className="command-dashboard">
             <div className="context-toolbar">
-              <span>Operational workspace</span>
-              <button type="button" className="context-toggle-button" onClick={() => setContextSidebarCollapsed((collapsed) => !collapsed)} aria-expanded={!contextSidebarCollapsed} aria-controls="command-context-sidebar">
-                {contextSidebarCollapsed ? <PanelRightOpen size={16} /> : <PanelRightClose size={16} />}
-                {contextSidebarCollapsed ? 'Open context panel' : 'Collapse context panel'}
-              </button>
+              <OperationsNav view={view} onChange={setView} />
+              {view === 'Dispatch' && <div className="dispatch-actions">
+                <button type="button" className="context-toggle-button" onClick={() => {
+                  setContextSidebarCollapsed(false);
+                  setGuideTarget('.controls-context');
+                }}>Controls</button>
+                <button type="button" className="context-toggle-button" onClick={() => setContextSidebarCollapsed((collapsed) => !collapsed)} aria-expanded={!contextSidebarCollapsed} aria-controls="command-context-sidebar">
+                  {contextSidebarCollapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+                  {contextSidebarCollapsed ? 'Show incident queue' : 'Hide incident queue'}
+                </button>
+              </div>}
             </div>
-            <KpiStrip state={state} incidents={incidents} decisions={decisions} resources={resources} latencySeries={latencySeries} />
-            <div className={`command-layout ${contextSidebarCollapsed ? 'context-collapsed' : ''}`}>
-              <section className="command-main-column" aria-label="City operations dashboard">
-                <MapLayer
-                  incidents={incidents}
-                  decisions={decisions}
-                  resources={resources}
-                  selectedIncidentId={selectedIncidentId}
-                  onSelectIncident={setSelectedIncidentId}
-                  newIncidentIds={newIds.incidents}
-                  hasSnapshot={state !== null}
-                  showIncidentQueue={false}
-                  showFleet={false}
-                />
-                <section className="surface-panel decision-activity">
-                  <div className="panel-heading">
-                    <div className="panel-title"><span className="panel-icon blue"><Brain size={17} /></span><div><h3>AI Decision Activity</h3><p>Recent decisions from the live decision record</p></div></div>
-                    <span className="panel-count">{decisions.length} records</span>
-                  </div>
-                  {decisions.length === 0 ? (
-                    <div className="decision-empty"><Brain size={22} /><strong>{state ? 'No decisions recorded yet' : 'Waiting for operational data'}</strong><span>{state ? 'AI-generated decisions will appear here as incidents are processed.' : 'Decision records will appear here when the backend snapshot arrives.'}</span></div>
-                  ) : (
-                    <div className="decision-table-scroll">
-                      <table className="decision-table">
-                        <thead><tr><th>Incident ID</th><th>Decision</th><th>Assigned Resource</th><th>Confidence</th><th>Decision Status</th><th>Timestamp</th></tr></thead>
-                        <tbody>{[...decisions].reverse().slice(0, 8).map((decision) => {
-                          const statusLabel = decision.state === 'HOLD_FOR_HUMAN' ? 'REVIEW' : decision.state === 'CONTENTION_ESCALATION' ? 'ESCALATE' : decision.state === 'AUTO_APPROVED' ? 'AUTO_DECIDE' : decision.state.replaceAll('_', ' ');
-                          const assigned = decision.assigned_resource_ids.map((id) => resources.find((resource) => resource.resource_id === id)?.resource_id ?? id);
-                          const expanded = expandedDecisionId === decision.decision_id;
-                          return <Fragment key={decision.decision_id}>
-                            <tr>
-                              <td><button type="button" className="decision-select-button" onClick={() => { setSelectedIncidentId(decision.incident_id); setExpandedDecisionId(expanded ? null : decision.decision_id); }} aria-expanded={expanded}>{decision.incident_id}<ChevronDown size={13} /></button></td>
-                              <td>{decision.priority} · {decision.recommended_resources.length ? decision.recommended_resources.map((resource) => resource.replaceAll('_', ' ')).join(', ') : 'No recommendation'}</td>
-                              <td>{assigned.length ? assigned.join(', ') : 'N/A'}</td>
-                              <td>{decision.overall_confidence != null ? `${Math.round(decision.overall_confidence * 100)}%` : 'N/A'}</td>
-                              <td><span className={`decision-state ${decision.state === 'AUTO_APPROVED' ? 'auto' : decision.state === 'HOLD_FOR_HUMAN' ? 'review' : decision.state === 'CONTENTION_ESCALATION' ? 'escalated' : ''}`}>{statusLabel}</span></td>
-                              <td><time>{new Date(decision.decision_time_simulated).toLocaleString('en-GB', { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'short' })} UTC</time></td>
-                            </tr>
-                            {expanded && <tr className="decision-detail-row"><td colSpan={6}><div><span>Decision ID: {decision.decision_id}</span><span>Final state: {statusLabel}</span><span>Recorded reasons: {decision.reasons.length ? decision.reasons.join(' · ') : 'N/A'}</span><button type="button" onClick={() => setSelectedIncidentId(decision.incident_id)}>Inspect incident</button></div></td></tr>}
-                          </Fragment>;
-                        })}</tbody>
-                      </table>
-                    </div>
-                  )}
+            {view === 'Fleet' && (state ? <>
+              <FleetRoster resources={resources} onInspect={inspectIncident} />
+              <FleetPool resources={resources} />
+            </> : <p role="status">Waiting for fleet data</p>)}
+            {view === 'Performance' && (state ? <div className="ops-performance">
+              <KpiStrip state={state} incidents={incidents} decisions={decisions} resources={resources} latencySeries={latencySeries} />
+              <div className="ops-charts">
+                <ZoneChart incidents={openIncidents} />
+                <section className="surface-panel context-section fleet-context-section">
+                  <div className="context-section-heading"><div><span className="section-kicker">RESOURCE READINESS</span><h2>Emergency Fleet</h2></div><span className="context-section-meta">{resources.length} units</span></div>
+                  <FleetReadiness resources={resources} />
                 </section>
-                <FleetPool resources={resources} />
+              </div>
+              <section className="surface-panel decision-activity">
+                <div className="panel-heading">
+                  <div className="panel-title"><span className="panel-icon blue"><Brain size={17} /></span><div><h3>AI Decision Activity</h3><p>Latest decisions from the current session</p></div></div>
+                  <span className="panel-count">{decisions.length} records</span>
+                </div>
+                {decisions.length === 0 ? (
+                  <div className="decision-empty"><Brain size={22} /><strong>{state ? 'No decisions recorded yet' : 'Waiting for operational data'}</strong><span>{state ? 'AI-generated decisions will appear here as incidents are processed.' : 'Decision records will appear here when the backend snapshot arrives.'}</span></div>
+                ) : (
+                  <div className="decision-table-scroll">
+                    <table className="decision-table">
+                      <thead><tr><th>Incident ID</th><th>Decision</th><th>Assigned Resource</th><th>Confidence</th><th>Decision Status</th><th>Timestamp</th></tr></thead>
+                      <tbody>{[...decisions].reverse().slice(0, 8).map((decision) => {
+                        const statusLabel = decision.state === 'HOLD_FOR_HUMAN' ? 'REVIEW' : decision.state === 'CONTENTION_ESCALATION' ? 'ESCALATE' : decision.state === 'AUTO_APPROVED' ? 'AUTO_DECIDE' : decision.state.replaceAll('_', ' ');
+                        const assigned = decision.assigned_resource_ids.map((id) => resources.find((resource) => resource.resource_id === id)?.resource_id ?? id);
+                        const expanded = expandedDecisionId === decision.decision_id;
+                        return <Fragment key={decision.decision_id}>
+                          <tr>
+                            <td><button type="button" className="decision-select-button" onClick={() => { setSelectedIncidentId(decision.incident_id); setExpandedDecisionId(expanded ? null : decision.decision_id); }} aria-expanded={expanded}>{decision.incident_id}<ChevronDown size={13} /></button></td>
+                            <td>{decision.priority} · {decision.recommended_resources.length ? decision.recommended_resources.map((resource) => resource.replaceAll('_', ' ')).join(', ') : 'No recommendation'}</td>
+                            <td>{assigned.length ? assigned.join(', ') : 'N/A'}</td>
+                            <td>{decision.overall_confidence != null ? `${Math.round(decision.overall_confidence * 100)}%` : 'N/A'}</td>
+                            <td><span className={`decision-state ${decision.state === 'AUTO_APPROVED' ? 'auto' : decision.state === 'HOLD_FOR_HUMAN' ? 'review' : decision.state === 'CONTENTION_ESCALATION' ? 'escalated' : ''}`}>{statusLabel}</span></td>
+                            <td><time>{new Date(decision.decision_time_simulated).toLocaleString('en-GB', { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'short' })} UTC</time></td>
+                          </tr>
+                          {expanded && <tr className="decision-detail-row"><td colSpan={6}><div><span>Decision ID: {decision.decision_id}</span><span>Final state: {statusLabel}</span><span>Recorded reasons: {decision.reasons.length ? decision.reasons.join(' · ') : 'N/A'}</span><button type="button" onClick={() => inspectIncident(decision.incident_id)}>Inspect incident</button></div></td></tr>}
+                        </Fragment>;
+                      })}</tbody>
+                    </table>
+                  </div>
+                )}
               </section>
-
+            </div> : <p role="status">Waiting for operational data</p>)}
+            <div hidden={view !== 'Dispatch'} className={`command-layout ${contextSidebarCollapsed ? 'context-collapsed' : ''}`}>
               <aside id="command-context-sidebar" className={`context-sidebar ${contextSidebarCollapsed ? 'is-collapsed' : ''}`} aria-label="Contextual operations panel" aria-hidden={contextSidebarCollapsed}>
-                <section className="context-section system-status-section">
-                  <div className="context-section-heading"><div><span className="section-kicker">OPERATIONS</span><h2>System Status</h2></div></div>
-                  <div className="system-status-grid">
-                    <div className={`system-status-item ${isConnected ? 'status-good' : 'status-critical'}`}><span>Backend</span><strong>{isConnected ? 'Connected' : 'Offline'}</strong></div>
-                    <div className={`system-status-item ${state?.last_laya_status === 'ok' ? 'status-good' : state?.last_laya_status === 'error' || state?.last_laya_status === 'unavailable' || state?.last_laya_status === 'invalid_response' ? 'status-critical' : state?.last_laya_status ? 'status-warning' : ''}`}><span>AI engine</span><strong>{state ? `${state.laya_mode} · ${state.last_laya_status ?? 'N/A'}` : 'N/A'}</strong></div>
-                    <div className={`system-status-item ${latestVisionStatus === 'ok' ? 'status-good' : latestVisionStatus === 'unavailable' || latestVisionStatus === 'invalid_response' ? 'status-critical' : latestVisionStatus ? 'status-warning' : ''}`}><span>Vision engine</span><strong>{state?.vision_mode ? `${state.vision_mode} · ${latestVisionStatus ?? 'N/A'}` : 'N/A'}</strong></div>
-                    <div className={`system-status-item ${state?.running ? 'status-good' : ''}`}><span>Simulation</span><strong>{state ? state.running ? 'Running' : 'Paused' : 'N/A'}</strong></div>
-                  </div>
-                </section>
-
                 <section className="context-section alerts-section">
-                  <div className="context-section-heading"><div><span className="section-kicker">LIVE OPERATIONS</span><h2>Active Incidents</h2></div><span className={`connection-indicator ${isConnected ? 'online' : 'offline'}`}><i />{isConnected ? 'Connected' : 'Offline'}</span></div>
+                  <div className="context-section-heading"><div><span className="section-kicker">SIMULATED DISPATCH</span><h2><span>Open incidents</span> <span className="queue-count">{openIncidents.length}</span></h2></div><span className={`connection-indicator ${isConnected ? 'online' : 'offline'}`}><i />{isConnected ? 'Connected' : 'Offline'}</span></div>
                   {(!isConnected || (state?.audit_write_failed ?? false) || contentionCount > 0 || badDataCount > 0) && <div className="context-alert-list">
                     {!isConnected && <div className="context-alert critical"><WifiOff size={15} /><span><strong>Backend unreachable</strong><small>{lastError ?? 'API connection is unavailable'}</small></span></div>}
                     {state?.audit_write_failed && <div className="context-alert critical"><ShieldAlert size={15} /><span><strong>Audit write failed</strong><small>Current trail may be incomplete</small></span></div>}
@@ -359,9 +373,14 @@ function DashboardApp() {
                     {badDataCount > 0 && <div className="context-alert warning"><ShieldAlert size={15} /><span><strong>{badDataCount} data-quality hold{badDataCount === 1 ? '' : 's'}</strong><small>Held for human review</small></span></div>}
                   </div>}
                   <div className="context-incident-list">
-                    <div className="context-subheading"><strong>Open incidents</strong><span>{openIncidents.length}</span></div>
-                    {openIncidents.length ? openIncidents.map((incident) => {
-                      const incidentDecision = current.find((decision) => decision.incident_id === incident.incident_id);
+                    <input type="search" aria-label="Search incidents" placeholder="Search incident, zone or unit" value={query} onChange={event => setQuery(event.target.value)} />
+                    <div className="ops-filters">{['All', 'Assigned', 'Review'].map(filter =>
+                      <button type="button" key={filter} aria-pressed={queueFilter === filter} onClick={() => setQueueFilter(filter)}>{filter}</button>
+                    )}</div>
+                    {selectedIncident && selectedIncident.lifecycle !== 'resolved' && !visibleIncidents.includes(selectedIncident) &&
+                      <small className="text-slate-400" role="status">Selected incident {selectedIncident.incident_id} is outside these filters.</small>}
+                    {visibleIncidents.length ? visibleIncidents.map((incident) => {
+                      const incidentDecision = byIncident.get(incident.incident_id);
                       const decisionStatus = incidentDecision?.state.replaceAll('_', ' ') ?? incident.lifecycle.replaceAll('_', ' ');
                       const priority = incidentDecision?.priority ?? incident.severity_hint ?? 'N/A';
                       const priorityTone = priority === 'CRITICAL' || priority === 'severe' ? 'critical' : priority === 'HIGH' ? 'high' : priority === 'MEDIUM' || priority === 'moderate' ? 'moderate' : priority === 'LOW' || priority === 'minor' ? 'low' : 'unknown';
@@ -371,32 +390,19 @@ function DashboardApp() {
                       <span className={`incident-priority priority-${incident.severity_hint?.toLowerCase() ?? 'unknown'}`} />
                       <span className="context-incident-copy"><strong>{incident.incident_id} <i className={`queue-priority priority-tone-${priorityTone}`}>{priority}</i></strong><small>{incident.incident_type.replaceAll('_', ' ')} · {incident.zone} · {decisionStatus}</small><small>{incident.validation_status.replaceAll('_', ' ')} · {reportedLabel} · {incident.report_count} report{incident.report_count === 1 ? '' : 's'} / {incident.source_ids.length} source{incident.source_ids.length === 1 ? '' : 's'}</small></span>
                     </button>;
-                    }) : <div className="context-empty">{state ? 'No active incident notifications.' : 'Waiting for the incident feed.'}</div>}
+                    }) : <div className="context-empty">{openIncidents.length ? 'No matching open incidents.' : state ? 'No active incident notifications.' : 'Waiting for the incident feed.'}</div>}
                   </div>
                   <details className="context-feed-details"><summary>Global feed status</summary><p className="context-feed-note">External feeds are global context; the current API does not link them to this incident.</p><ContextStrip feeds={feeds} /></details>
                 </section>
 
-                <section className="context-section fleet-context-section">
-                  <div className="context-section-heading"><div><span className="section-kicker">RESOURCE READINESS</span><h2>Emergency Fleet</h2></div><span className="context-section-meta">{resources.length} units</span></div>
-                  <FleetReadiness resources={resources} />
-                </section>
-
-                <section className="context-section inspector-context">
-                  <div className="context-section-heading"><div><span className="section-kicker">DECISION TRACE</span><h2>Selected Incident</h2></div></div>
-                  {selectedIncident ? <div className="selected-incident-summary">
-                    <div className="selected-incident-title"><strong>{selectedIncident.incident_id}</strong><span>{(selectedIncident.severity_hint ?? selectedDecision?.priority ?? 'N/A').toString().replaceAll('_', ' ')}</span></div>
-                    <p>{selectedIncident.incident_type.replaceAll('_', ' ')} · {selectedIncident.zone} · {selectedIncident.lifecycle.replaceAll('_', ' ')}</p>
-                    <div className="selected-decision-grid">
-                      <div><span>AI recommendation</span><strong>{selectedDecision?.recommended_resources.length ? selectedDecision.recommended_resources.map((item) => item.replaceAll('_', ' ')).join(', ') : 'N/A'}</strong></div>
-                      <div><span>Confidence</span><strong>{selectedDecision?.overall_confidence != null ? `${(selectedDecision.overall_confidence * 100).toFixed(1)}%` : 'N/A'}</strong></div>
-                      <div><span>Deterministic policy</span><strong>{selectedDecision ? `${selectedDecision.policy_id} · ${selectedDecision.priority} · ${selectedDecision.state.replaceAll('_', ' ')}` : 'N/A'}</strong></div>
-                      <div><span>Human approval</span><strong>{selectedDecision ? selectedDecision.state === 'HOLD_FOR_HUMAN' ? 'Required' : 'Not required by current decision' : 'N/A'}</strong></div>
-                    </div>
-                  </div> : <div className="context-empty selected-empty">Select an incident from the map or queue to view its response details.</div>}
-                  <details ref={inspectorDetailsRef} className="full-decision-trace">
-                    <summary><span>Full decision trace and evidence</span><ChevronDown size={14} /></summary>
-                    <IncidentInspector incident={selectedIncident} decision={selectedDecision} resources={resources} auditEntries={auditEntries} onOpenOverrideModal={() => setIsOverrideModalOpen(true)} />
-                  </details>
+                <section className="context-section system-status-section">
+                  <div className="context-section-heading"><div><span className="section-kicker">OPERATIONS</span><h2>System Status</h2></div></div>
+                  <div className="system-status-grid">
+                    <div className={`system-status-item ${isConnected ? 'status-good' : 'status-critical'}`}><span>Backend</span><strong>{isConnected ? 'Connected' : 'Offline'}</strong></div>
+                    <div className={`system-status-item ${state?.last_laya_status === 'ok' ? 'status-good' : state?.last_laya_status === 'error' || state?.last_laya_status === 'unavailable' || state?.last_laya_status === 'invalid_response' ? 'status-critical' : state?.last_laya_status ? 'status-warning' : ''}`}><span>AI engine</span><strong>{state ? `${state.laya_mode} · ${state.last_laya_status ?? 'N/A'}` : 'N/A'}</strong></div>
+                    <div className={`system-status-item ${latestVisionStatus === 'ok' ? 'status-good' : latestVisionStatus === 'unavailable' || latestVisionStatus === 'invalid_response' ? 'status-critical' : latestVisionStatus ? 'status-warning' : ''}`}><span>Vision engine</span><strong>{state?.vision_mode ? `${state.vision_mode} · ${latestVisionStatus ?? 'N/A'}` : 'N/A'}</strong></div>
+                    <div className={`system-status-item ${state?.running ? 'status-good' : ''}`}><span>Simulation</span><strong>{state ? state.running ? 'Running' : 'Paused' : 'N/A'}</strong></div>
+                  </div>
                 </section>
 
                 <section className="context-section controls-context">
@@ -417,6 +423,36 @@ function DashboardApp() {
                   <details className="policy-settings-details"><summary>Policy configuration</summary><PolicySandbox position={state?.policy_position ?? 'RESPONSE_TIME'} objectiveWeights={state?.objective_weights} onRefresh={refresh} /></details>
                 </section>
               </aside>
+              <section className="command-main-column" aria-label="City operations dashboard">
+                <MapLayer
+                  incidents={incidents}
+                  decisions={decisions}
+                  resources={resources}
+                  selectedIncidentId={selectedIncidentId}
+                  onSelectIncident={setSelectedIncidentId}
+                  newIncidentIds={newIds.incidents}
+                  hasSnapshot={state !== null}
+                  showIncidentQueue={false}
+                  showFleet={false}
+                />
+                <section className="surface-panel context-section inspector-context">
+                  <div className="context-section-heading"><div><span className="section-kicker">DECISION TRACE</span><h2>Selected Incident</h2></div></div>
+                  {selectedIncident ? <div className="selected-incident-summary">
+                    <div className="selected-incident-title"><strong>{selectedIncident.incident_id}</strong><span>{(selectedIncident.severity_hint ?? selectedDecision?.priority ?? 'N/A').toString().replaceAll('_', ' ')}</span></div>
+                    <p>{selectedIncident.incident_type.replaceAll('_', ' ')} · {selectedIncident.zone} · {selectedIncident.lifecycle.replaceAll('_', ' ')}</p>
+                    <div className="selected-decision-grid">
+                      <div><span>AI recommendation</span><strong>{selectedDecision?.recommended_resources.length ? selectedDecision.recommended_resources.map((item) => item.replaceAll('_', ' ')).join(', ') : 'N/A'}</strong></div>
+                      <div><span>Confidence</span><strong>{selectedDecision?.overall_confidence != null ? `${(selectedDecision.overall_confidence * 100).toFixed(1)}%` : 'N/A'}</strong></div>
+                      <div><span>Deterministic policy</span><strong>{selectedDecision ? `${selectedDecision.policy_id} · ${selectedDecision.priority} · ${selectedDecision.state.replaceAll('_', ' ')}` : 'N/A'}</strong></div>
+                      <div><span>Human approval</span><strong>{selectedDecision ? selectedDecision.state === 'HOLD_FOR_HUMAN' ? 'Required' : 'Not required by current decision' : 'N/A'}</strong></div>
+                    </div>
+                  </div> : <div className="context-empty selected-empty">Select an incident from the map or queue to view its response details.</div>}
+                  <details className="full-decision-trace">
+                    <summary><span>Full decision trace and evidence</span><ChevronDown size={14} /></summary>
+                    <IncidentInspector incident={selectedIncident} decision={selectedDecision} resources={resources} auditEntries={auditEntries} onOpenOverrideModal={() => setIsOverrideModalOpen(true)} />
+                  </details>
+                </section>
+              </section>
             </div>
           </div>
         )}
@@ -464,7 +500,8 @@ function DashboardApp() {
                   setIsOverrideModalOpen(true);
                 }}
                 onOpenInCommand={(kind, id) => {
-                  if (kind === 'incident') setSelectedIncidentId(id);
+                  setView('Dispatch');
+                  if (kind === 'incident') inspectIncident(id);
                   setActiveTab('command');
                 }}
               />

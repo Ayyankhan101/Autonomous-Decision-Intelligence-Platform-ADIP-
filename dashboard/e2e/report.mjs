@@ -13,6 +13,12 @@ try {
   await page.getByRole('button', { name: 'Report Test Incident' }).click();
   const dialog = page.getByRole('dialog', { name: 'Report Test Incident' });
   await dialog.waitFor();
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  const trigger = page.getByRole('button', { name: 'Report Test Incident' });
+  assert.equal(await trigger.evaluate(button => button === document.activeElement), true);
+  await trigger.click();
+  await dialog.waitFor();
   const reject = route => route.fulfill({ status: 503, contentType: 'application/json', body: '{"detail":"test outage"}' });
   await page.route('**/api/simulation/incident', reject);
   await dialog.getByRole('button', { name: 'Submit Report' }).click();
