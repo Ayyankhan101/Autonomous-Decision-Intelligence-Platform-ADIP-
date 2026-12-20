@@ -780,6 +780,17 @@ body {
   .sidebar-top, .collapse-button { transition: none; }
 }
 
+.experience-mode-switch { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 2px; padding: 3px; border: 1px solid rgba(148,163,184,.16); border-radius: 9px; background: rgba(9,13,26,.8); }
+.experience-mode-switch button { min-height: 32px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: #91a1b7; font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; transition: color .18s ease, background-color .18s ease; }
+.experience-mode-switch button[aria-pressed='true'] { background: rgba(8,145,178,.24); color: #e6faff; }
+.experience-mode-switch button:focus-visible { outline: 2px solid var(--app-cyan); outline-offset: 2px; }
+.context-feed-note { color: #8fa0b7; font-size: 11px; line-height: 1.45; }
+.decision-flow-main { min-width: 0; padding: clamp(18px, 3vw, 40px); }
+
+@container app-content (max-width: 920px) {
+  .experience-mode-switch { order: -1; }
+}
+
 @media (max-width: 960px) {
   .scenario-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .scenario-option.reserved { grid-column: 1 / -1; }

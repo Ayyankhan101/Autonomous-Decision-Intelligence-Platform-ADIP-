@@ -3,8 +3,8 @@
 Base: `http://localhost:8200` · run: `uvicorn jevcity.api.app:app --port 8200`
 JSON Schema exports (dashboard contract): `schemas/*.json` via `python -m jevcity.schemas.export`.
 
-The 16 plan-frozen endpoints below are unchanged; **additive** endpoints (14 in
-total, counting the feed and vision routes listed further down) were added.
+The 16 plan-frozen endpoints below are unchanged; **additive** endpoints (15 in
+total, counting the feed, vision and assigned road-route preview routes) were added.
 The dashboard/demo ones: `POST /api/simulation/resume` (because `start()` resets state —
 without it, pause → resume silently wiped the session),
 `POST /api/overrides/impact` (enhancement 4: read-only override risk preview),
@@ -19,7 +19,7 @@ live loads lazily on the first decision), and
 2–10 fabricated reports from fake identities, feeding per-stream trust scoring), and
 `GET /api/dashboard` (optimization: one round trip per poll returning
 `{state, incidents, decisions, resources, audit}`).
-30 routes total (16 frozen + 14 additive), ledger asserted in
+31 routes total (16 frozen + 15 additive), ledger asserted in
 `tests/jevcity/test_audit_phase4.py::FROZEN_ROUTES`. Live feeds (workstream B1,
 additive): `GET /api/feeds` — feed health + weather snapshot + advisories;
 `POST /api/feeds/refresh` — force one poll cycle. Env `JEVCITY_FEED_MODE=mock|live`
@@ -44,6 +44,7 @@ store), `POST /api/incidents/{incident_id}/images`
 | GET | `/api/state` | `StatePayload` — dashboard polls every 1–2 s |
 | GET | `/api/incidents` | `IncidentListResponse` |
 | GET | `/api/incidents/{incident_id}` | `IncidentResponse` (incident + validation + latest decision) |
+| GET | `/api/incidents/{incident_id}/routes/{resource_id}` | `RoutePreview` — read-only assigned road-route preview (optional provider) |
 | GET | `/api/decisions` | `DecisionListResponse` |
 | GET | `/api/decisions/{decision_id}` | `DecisionRecord` (includes optional `lineage` block — evidence terms, decisive clause, expression; enhancement 3) |
 | GET | `/api/resources` | `ResourceListResponse` |
@@ -66,24 +67,48 @@ store), `POST /api/incidents/{incident_id}/images`
 
 All control responses: `SimulationActionResponse {ok, incident_id, decision_ids}`.
 
+## Unit selection reasons (`DecisionRecord.unit_review`)
+
+`unit_review` is `null` when allocation was not evaluated, for example a case held for
+human review. Otherwise it is
+`{units, unavailable_types, ranking, position_source, fallback_reason}`:
+
+- `units`: every unit of the requested types, each with `resource_id`, `type`, `zone`,
+  `status` (when the choice was made), `selected`, `reason_code`, `reason` and
+  `estimated_travel_s` (only when units were ranked by road time).
+- `unavailable_types`: requested types that had no available unit.
+- `ranking`: `road_time`, `zone_then_id` or `eco_score`; `null` when nothing was
+  dispatched or an operator override set the assignment.
+- `position_source`: for `road_time`, `simulation` (mock-mode marker positions) or
+  `station_and_report`.
+- `fallback_reason`: for `zone_then_id`, why road time was not used.
+
+With `JEVCITY_OSRM_URL` set, the allocator takes the free unit with the shortest
+estimated road time, then the lowest unit ID; units without an estimate rank last.
+Without a router, or when it gives no usable answer, it takes a free unit in the
+incident's zone, then the lowest unit ID. The ECO position always takes the highest eco
+score. Road times come from one OSRM `table` request per decision (1 s timeout, cached
+per trip, 30 s pause after a connection failure), are free-flow estimates without live
+traffic, and are computed from simulated or static station positions, not live GPS.
+Unit availability is simulated. An operator override that assigns a unit records
+`operator_override` or `route_review` for it instead of an allocator reason.
+
 ## Live feeds (workstream B1)
 
 | Method | Path | Body / notes |
 |--------|------|--------------|
 | POST | `/api/feeds/refresh` | — force one synchronous poll cycle across all feeds; response `FeedRefreshResponse {events_ingested, feed_errors}`. **409** when `JEVCITY_FEED_MODE=mock`. |
 
-Feeds (all free, no API key): Open-Meteo weather (flood-risk flag at ≥7.5 mm/h →
-synthetic flood suggestion in the lowest zone), USGS seismic (bbox-filtered
-M≥4.0 → honest `traffic_spike` mapping with magnitude/distance notes — the
-IncidentType enum is frozen), GDACS orange/red FL+EQ within 300 km, ReliefWeb
-Pakistan disaster list (advisories for the dashboard context strip, never
-incidents). The `FeedManager` daemon polls on a jittered ~5-min cycle with a
-circuit breaker (3 consecutive failures → hold open, probe every 5th cycle).
+Feeds (all free, no API key): Open-Meteo weather (flood-risk flag and advisory at
+≥7.5 mm/h), USGS seismic (bbox-filtered M≥4.0), GDACS orange/red floods and
+earthquakes within 300 km, ReliefWeb Pakistan disaster list. Every live source is
+context only: its advisories feed the dashboard context strip and never create an
+incident. The `FeedManager` daemon polls on a jittered ~5-min cycle with a circuit
+breaker (3 consecutive failures → hold open, probe after cooldown).
 
-**Honest labeling (live mode):** Incident stream = live environmental feeds +
-manual reports; traffic synthetic (weather-modulated); Rescue 1122 CPS
-integration pending — no public API. Station coords static until real GPS
-telemetry is available.
+**Honest labeling (live mode):** Incident stream = manual reports only; traffic
+synthetic (weather-modulated); Rescue 1122 CPS integration pending — no public
+API. Station coords static until real GPS telemetry is available.
 
 ## Governance
 
@@ -138,3 +163,23 @@ endpoints (asserted in `test_dashboard_bundle_matches_single_endpoints`).
 `laya_unavailable · laya_timeout · laya_invalid_output · laya_blocked_by_policy ·
 laya_fallback_used` — derived from `decision.laya.status` + `matched_rules`
 (`R-LAYA-*` prefixes) + `final_decision_source`.
+
+## Assigned road route preview (legacy React map)
+
+`GET /api/incidents/{incident_id}/routes/{resource_id}` is an additive, read-only
+endpoint for a currently assigned or busy resource on an active incident.
+The server sends coordinates to an operator-configured OSRM driving endpoint
+(`JEVCITY_OSRM_URL`, e.g. an approved self-hosted service). There is no default
+external provider. Do not configure a third-party provider for sensitive
+incident locations without authorization.
+
+The result selects the lowest estimated duration among returned alternatives
+for that unit; it does not claim a globally fastest route or reassign resources.
+It returns GeoJSON longitude/latitude geometry, metres, seconds, position source,
+number of alternatives, or an explicit unavailable reason. Mock coordinates
+are illustrative and match map markers; live mode uses recorded station and
+incident coordinates, not vehicle GPS. Missing live coordinates, stale
+assignments and provider failures never produce a fabricated straight line.
+The original React dashboard draws persistent routes for the selected incident.
+This endpoint is separate from the v5 workbench's simulated topology planner.
+No dispatch, allocation, audit or guardrail behavior is changed.

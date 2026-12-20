@@ -27,7 +27,7 @@ def load_recording(path: str | Path, *, base: Path = DEFAULT_BASE) -> list[Event
             target = base / target
     resolved = target.resolve()
     if not resolved.is_relative_to(base.resolve()):
-        raise ValueError(f"recording must live under {base}, got {path}")
+        raise ValueError(f"recording must live under {base.as_posix()}, got {path}")
     try:
         lines = resolved.read_text().splitlines()
     except OSError as exc:

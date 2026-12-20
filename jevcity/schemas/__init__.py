@@ -48,6 +48,9 @@ from .decision import (
     Signals,
     TrafficSignal,
     TrustBlock,
+    UnitAssessment,
+    UnitReasonCode,
+    UnitReview,
 )
 from .enums import (
     DecisionSource,
@@ -151,6 +154,9 @@ __all__ = [
     "LayaStatus",
     "LayaUsage",
     "LineageBlock",
+    "UnitAssessment",
+    "UnitReasonCode",
+    "UnitReview",
     "LineageTerm",
     "Location",
     "ModelOutput",

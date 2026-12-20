@@ -24,6 +24,7 @@ import type {
   Priority,
   Resource,
 } from '../types/api';
+import { unitReviewView } from './unitReview';
 import { VisionEvidence } from './VisionEvidence';
 
 interface IncidentInspectorProps {
@@ -67,6 +68,7 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
   const laya = decision?.laya;
   const signals = decision?.signals;
   const override = decision?.override;
+  const unitReview = decision ? unitReviewView(decision) : null;
 
   const assignedUnits = resources.filter((r) =>
     incident.assigned_resource_ids.includes(r.resource_id)
@@ -855,6 +857,29 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
               </span>
             )}
           </div>
+
+          {unitReview && (
+            <div className="mt-3 border-t border-slate-800/80 pt-2">
+              <p className="text-[10px] font-mono text-slate-400">
+                Units considered · at decision time · simulated availability
+              </p>
+              {unitReview.note && <p className="mt-1 text-xs text-slate-500">{unitReview.note}</p>}
+              {unitReview.basis && <p className="mt-1 text-[11px] text-slate-500">{unitReview.basis}</p>}
+              {unitReview.shortages.map((shortage) => (
+                <p key={shortage} className="mt-1 text-xs font-semibold text-amber-400">{shortage}</p>
+              ))}
+              <ul className="mt-1 space-y-1">
+                {unitReview.units.map((unit) => (
+                  <li key={unit.resource_id} className="text-xs text-slate-400">
+                    <span className={`font-mono font-semibold ${unit.selected ? 'text-emerald-400' : 'text-slate-300'}`}>
+                      {unit.resource_id}
+                    </span>{' '}
+                    {unit.reason}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       )}
     </div>

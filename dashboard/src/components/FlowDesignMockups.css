@@ -1,0 +1,203 @@
+.flow-mockups-page {
+  --app-bg: #f1f1e9;
+  --app-surface: #fffdf8;
+  --app-card: #fffdf8;
+  --app-elevated: #e7ece8;
+  --app-border: rgba(24, 51, 59, .18);
+  --app-text: #18333b;
+  --app-muted: #526870;
+  --app-blue: #2d72ae;
+  --app-cyan: #087e79;
+  --app-success: #267c58;
+  --app-warning: #a76500;
+  --app-critical: #b4453e;
+  min-height: 100dvh;
+  padding: clamp(18px, 3vw, 42px);
+  color: var(--app-text);
+  background: var(--app-bg);
+  font-family: 'IBM Plex Sans', 'Segoe UI', sans-serif;
+  transition: color .3s ease, background-color .3s ease;
+}
+.flow-mockups-header { width: min(100%, 1280px); display: flex; align-items: end; justify-content: space-between; gap: 24px; margin: 0 auto 22px; }
+.flow-mockups-kicker { color: var(--app-cyan); font: 600 10px/1.4 'IBM Plex Mono', monospace; letter-spacing: .12em; }
+.flow-mockups-header h1 { margin: 7px 0 5px; color: var(--app-text); font-size: clamp(24px, 3vw, 34px); line-height: 1.16; letter-spacing: -.035em; }
+.flow-mockups-header p { max-width: 68ch; margin: 0; color: var(--app-muted); font-size: 14px; line-height: 1.5; }
+.flow-mockups-header > a { flex: 0 0 auto; border-bottom: 1px solid currentColor; padding: 6px 0; color: var(--app-cyan); font-size: 13px; text-decoration: none; }
+.flow-mockup-choices { width: min(100%, 1280px); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0 auto; }
+.flow-mockup-choices button { position: relative; min-width: 0; display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: start; gap: 4px 12px; border: 1px solid var(--app-border); border-radius: 10px; padding: 14px 16px; color: var(--app-text); background: var(--app-surface); text-align: left; cursor: pointer; transition: transform .2s ease, border-color .2s ease, background-color .3s ease; }
+.flow-mockup-choices button:hover { transform: translateY(-2px); }
+.flow-mockup-choices button.selected { border-color: var(--app-cyan); }
+.flow-mockup-index { grid-row: 1 / span 2; color: var(--app-cyan); font: 500 12px/1.5 'IBM Plex Mono', monospace; }
+.flow-mockup-choices strong { font-size: 14px; }
+.flow-mockup-choices small { color: var(--app-muted); font-size: 11px; }
+.flow-mockup-swatches { grid-column: 2; display: flex; gap: 6px; margin-top: 7px; }
+.flow-mockup-swatches i { width: 18px; height: 18px; border: 1px solid rgba(24, 51, 59, .12); border-radius: 50%; }
+.flow-mockup-caption { width: min(100%, 1280px); display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 18px auto 0; border-bottom: 1px solid var(--app-border); padding: 0 2px 12px; }
+.flow-mockup-caption > div { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+.flow-mockup-caption strong { flex: 0 0 auto; font-size: 13px; }
+.flow-mockup-caption > div > span { color: var(--app-muted); font-size: 12px; }
+.flow-mockup-live { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 7px; color: var(--app-muted); font-size: 11px; }
+.flow-mockup-live i { width: 7px; height: 7px; border-radius: 50%; background: var(--app-success); animation: mockup-live-pulse 2s ease-in-out infinite; }
+.flow-mockups-page > .decision-flow { width: min(100%, 1280px); margin: 18px auto 0; }
+.flow-mockups-page .decision-flow .flow-topbar { border-color: var(--app-border); }
+.flow-mockups-page .decision-flow .flow-stage-panel { border-color: var(--app-border); }
+.flow-mockups-page .decision-flow .flow-stage-copy { border-color: var(--app-border); }
+
+/* Research Lab: light surfaces, technical labels and evidence-first charts. */
+.decision-flow[data-theme='research-lab'] { --flow-line: rgba(24, 51, 59, .18); font-family: 'IBM Plex Sans', 'Segoe UI', sans-serif; }
+.decision-flow[data-theme='research-lab'] .flow-brand-mark { border-radius: 7px; }
+.decision-flow[data-theme='research-lab'] .flow-brand > div > span,
+.decision-flow[data-theme='research-lab'] .flow-eyebrow,
+.decision-flow[data-theme='research-lab'] .flow-detail dt,
+.decision-flow[data-theme='research-lab'] .flow-current-outcome > span { color: #61777d; }
+.decision-flow[data-theme='research-lab'] .flow-operations-link,
+.decision-flow[data-theme='research-lab'] .flow-stage-controls button { border-radius: 6px; color: var(--app-text); background: #fffdf8; }
+.decision-flow[data-theme='research-lab'] .flow-current-incident { border-radius: 8px; background-color: #e8eee9; background-image: linear-gradient(rgba(8, 126, 121, .035) 1px, transparent 1px), linear-gradient(90deg, rgba(8, 126, 121, .035) 1px, transparent 1px); background-size: 20px 20px; }
+.decision-flow[data-theme='research-lab'] .flow-stage-panel { border-radius: 8px; background: #fffdf8; }
+.decision-flow[data-theme='research-lab'] .flow-stage-copy { background: #e9eee9; }
+.decision-flow[data-theme='research-lab'] .flow-stage-copy > p { color: #41565d; }
+.decision-flow[data-theme='research-lab'] .flow-stage-disclaimer { color: #61777d; }
+.decision-flow[data-theme='research-lab'] .flow-detail dd { color: #18333b; }
+.decision-flow[data-theme='research-lab'] .flow-confidence-chart { border-radius: 6px; background: #f1f3ed; }
+.decision-flow[data-theme='research-lab'] .flow-chart-track { background: #d9e2dd; }
+.decision-flow[data-theme='research-lab'] .flow-step-number { background: #f1f1e9; }
+.decision-flow[data-theme='research-lab'] .flow-step-nav li.complete .flow-step-number { background: #d7eae2; }
+
+/* Civic Operations: a dark field with a vertical process rail and spatial evidence. */
+.flow-mockups-page[data-theme='civic-operations'] { --app-bg: #071421; --app-surface: #0c1e2d; --app-card: #102638; --app-elevated: #173449; --app-border: rgba(132, 173, 195, .22); --app-text: #e4edf2; --app-muted: #9bb2bf; --app-blue: #4ca9df; --app-cyan: #52d7bd; --app-success: #47c99b; --app-warning: #f1b75d; --app-critical: #ef7774; font-family: 'Source Sans 3', 'Segoe UI', sans-serif; }
+.decision-flow[data-theme='civic-operations'] { display: grid; grid-template-columns: 220px minmax(0, 1fr); align-items: start; gap: 22px 28px; --flow-line: rgba(132, 173, 195, .22); }
+.decision-flow[data-theme='civic-operations'] > :is(.flow-topbar, .flow-alert, .flow-incident-row, .flow-current-incident) { grid-column: 1 / -1; }
+.decision-flow[data-theme='civic-operations'] .flow-brand-mark { border-radius: 8px; color: #52d7bd; border-color: rgba(82, 215, 189, .28); background: rgba(82, 215, 189, .08); }
+.decision-flow[data-theme='civic-operations'] .flow-step-nav { grid-column: 1; grid-row: 4 / span 2; align-self: stretch; margin: 0; }
+.decision-flow[data-theme='civic-operations'] .flow-step-nav ol { display: flex; flex-direction: column; gap: 8px; }
+.decision-flow[data-theme='civic-operations'] .flow-step-nav button { grid-template-columns: 38px minmax(0, 1fr); justify-items: start; min-height: 48px; text-align: left; }
+.decision-flow[data-theme='civic-operations'] .flow-progress-track { top: 20px; bottom: 20px; left: 22px; right: auto; width: 2px; height: auto; }
+.decision-flow[data-theme='civic-operations'] .flow-progress-track span { width: 100%; height: 100%; transform-origin: top center; }
+.decision-flow[data-theme='civic-operations'] .flow-step-number { background: #071421; }
+.decision-flow[data-theme='civic-operations'] .flow-step-nav li.current .flow-step-number { color: #071421; background: #52d7bd; }
+.decision-flow[data-theme='civic-operations'] .flow-stage-panel { grid-column: 2; background: #0c1e2d; }
+.decision-flow[data-theme='civic-operations'] .flow-stage-copy { border-color: var(--flow-line); background: #102638; }
+.decision-flow[data-theme='civic-operations'] .flow-stage-visual { background-image: linear-gradient(rgba(82, 215, 189, .035) 1px, transparent 1px), linear-gradient(90deg, rgba(82, 215, 189, .035) 1px, transparent 1px); background-size: 24px 24px; }
+.decision-flow[data-theme='civic-operations'] .flow-stage-controls { grid-column: 2; }
+.decision-flow[data-theme='civic-operations'] .flow-validation.valid svg,
+.decision-flow[data-theme='civic-operations'] .flow-audit-status svg { color: #47c99b; }
+
+/* Editorial Briefing: report-like hierarchy and page transitions. */
+.flow-mockups-page[data-theme='editorial-briefing'] { --app-bg: #f6f3ec; --app-surface: #fbfaf6; --app-card: #fbfaf6; --app-elevated: #ede9df; --app-border: rgba(37, 43, 49, .2); --app-text: #252b31; --app-muted: #626970; --app-blue: #315eb5; --app-cyan: #315eb5; --app-success: #42765d; --app-warning: #a76526; --app-critical: #a8493f; font-family: 'Source Sans 3', 'Segoe UI', sans-serif; }
+.decision-flow[data-theme='editorial-briefing'] { --flow-line: rgba(37, 43, 49, .2); }
+.decision-flow[data-theme='editorial-briefing'] .flow-brand h1,
+.decision-flow[data-theme='editorial-briefing'] .flow-current-incident h2,
+.decision-flow[data-theme='editorial-briefing'] .flow-stage-copy h2,
+.decision-flow[data-theme='editorial-briefing'] .flow-empty-state h2 { font-family: 'Source Serif 4', Georgia, serif; font-weight: 500; letter-spacing: -.025em; }
+.decision-flow[data-theme='editorial-briefing'] .flow-brand-mark { border: 0; border-radius: 0; color: var(--app-blue); background: transparent; }
+.decision-flow[data-theme='editorial-briefing'] .flow-current-incident { border-radius: 0; border-color: var(--flow-line); background: transparent; }
+.decision-flow[data-theme='editorial-briefing'] .flow-stage-copy > p { color: #4f5960; }
+.decision-flow[data-theme='editorial-briefing'] .flow-detail dd { color: #252b31; }
+.decision-flow[data-theme='editorial-briefing'] .flow-stage-panel { min-height: 340px; border: 0; border-top: 1px solid var(--flow-line); border-bottom: 1px solid var(--flow-line); border-radius: 0; background: transparent; }
+.decision-flow[data-theme='editorial-briefing'] .flow-stage-copy { border-color: var(--flow-line); background: transparent; }
+.decision-flow[data-theme='editorial-briefing'] .flow-confidence-chart { border-radius: 0; background: #efede6; }
+.decision-flow[data-theme='editorial-briefing'] .flow-step-number { width: 32px; height: 32px; border-radius: 4px; background: #f6f3ec; }
+.decision-flow[data-theme='editorial-briefing'] .flow-step-nav li.current .flow-step-number { color: #fff; background: var(--app-blue); }
+.decision-flow[data-theme='editorial-briefing'] .flow-stage-panel { animation-name: editorial-stage-enter; animation-duration: .45s; }
+.decision-flow[data-theme='editorial-briefing'] .flow-operations-link,
+.decision-flow[data-theme='editorial-briefing'] .flow-stage-controls button { border-radius: 2px; }
+
+/* Signal Spine: keep attention on the active point in one luminous sequence. */
+.flow-mockups-page[data-theme='signal-spine'] { --app-bg: #050b12; --app-surface: #0b1520; --app-card: #0b1520; --app-elevated: #102330; --app-border: rgba(85, 230, 255, .24); --app-text: #e4f6ff; --app-muted: #91aebd; --app-blue: #70aaff; --app-cyan: #55e6ff; --app-success: #a8ffcf; --app-warning: #ffd17a; --app-critical: #ff8f9b; font-family: 'IBM Plex Sans', 'Segoe UI', sans-serif; }
+.decision-flow[data-theme='signal-spine'] { --flow-line: rgba(85, 230, 255, .24); }
+.decision-flow[data-theme='signal-spine'] .flow-current-incident,
+.decision-flow[data-theme='signal-spine'] .flow-stage-visual { background-image: linear-gradient(rgba(85, 230, 255, .035) 1px, transparent 1px), linear-gradient(90deg, rgba(85, 230, 255, .035) 1px, transparent 1px); background-size: 28px 28px; }
+.decision-flow[data-theme='signal-spine'] .flow-brand-mark { color: #55e6ff; border-color: rgba(85, 230, 255, .4); background: rgba(85, 230, 255, .08); box-shadow: 0 0 22px rgba(85, 230, 255, .08); }
+.decision-flow[data-theme='signal-spine'] .flow-step-number { background: #08121b; }
+.decision-flow[data-theme='signal-spine'] .flow-step-nav li.current .flow-step-number { color: #050b12; background: #55e6ff; box-shadow: 0 0 18px rgba(85, 230, 255, .38); }
+.decision-flow[data-theme='signal-spine'] .flow-progress-track span { box-shadow: 0 0 12px rgba(85, 230, 255, .65); }
+.decision-flow[data-theme='signal-spine'] .flow-stage-panel { animation: signal-stage-enter .42s ease both; }
+
+/* Civic Hologram: map-like grid and spatial evidence, without adding another data panel. */
+.flow-mockups-page[data-theme='civic-hologram'] { --app-bg: #09131c; --app-surface: #0d1c28; --app-card: #102431; --app-elevated: #173341; --app-border: rgba(112, 217, 255, .24); --app-text: #e3f2f5; --app-muted: #9ab5bf; --app-blue: #70d9ff; --app-cyan: #d4ff79; --app-success: #9be7a5; --app-warning: #ffd277; --app-critical: #ff9088; font-family: 'Source Sans 3', 'Segoe UI', sans-serif; }
+.decision-flow[data-theme='civic-hologram'] { --flow-line: rgba(112, 217, 255, .24); }
+.decision-flow[data-theme='civic-hologram'] .flow-current-incident,
+.decision-flow[data-theme='civic-hologram'] .flow-stage-visual { background-color: #0d1c28; background-image: linear-gradient(rgba(112, 217, 255, .07) 1px, transparent 1px), linear-gradient(90deg, rgba(112, 217, 255, .07) 1px, transparent 1px), radial-gradient(ellipse at 78% 18%, rgba(112, 217, 255, .1), transparent 45%); background-size: 30px 30px, 30px 30px, auto; }
+.decision-flow[data-theme='civic-hologram'] .flow-brand-mark { color: #d4ff79; border-color: rgba(212, 255, 121, .35); background: rgba(212, 255, 121, .08); }
+.decision-flow[data-theme='civic-hologram'] .flow-step-nav li.current .flow-step-number { color: #09131c; background: #d4ff79; box-shadow: 0 0 16px rgba(212, 255, 121, .3); }
+.decision-flow[data-theme='civic-hologram'] .flow-progress-track span { background: linear-gradient(90deg, #70d9ff, #d4ff79); }
+.decision-flow[data-theme='civic-hologram'] .flow-stage-panel { animation: hologram-stage-enter .5s cubic-bezier(.2,.8,.2,1) both; }
+
+/* Atlas Hologram: contour-map texture and amber incident emphasis. */
+.flow-mockups-page[data-theme='atlas-hologram'] { --app-bg: #071923; --app-surface: #0c202b; --app-card: #102833; --app-elevated: #173642; --app-border: rgba(88, 215, 237, .23); --app-text: #e2f4f5; --app-muted: #96b3bc; --app-blue: #58d7ed; --app-cyan: #ffc36c; --app-success: #8be2b2; --app-warning: #ffc36c; --app-critical: #ff9287; font-family: 'IBM Plex Sans', 'Segoe UI', sans-serif; }
+.decision-flow[data-theme='atlas-hologram'] { --flow-line: rgba(88, 215, 237, .24); }
+.decision-flow[data-theme='atlas-hologram'] .flow-current-incident,
+.decision-flow[data-theme='atlas-hologram'] .flow-stage-visual { background-color: #0c202b; background-image: repeating-radial-gradient(ellipse at 80% 20%, transparent 0 19px, rgba(88, 215, 237, .10) 20px 21px, transparent 22px 39px), linear-gradient(135deg, rgba(255, 195, 108, .045), transparent 48%); }
+.decision-flow[data-theme='atlas-hologram'] .flow-current-outcome strong { color: #ffc36c; }
+.decision-flow[data-theme='atlas-hologram'] .flow-brand-mark { color: #58d7ed; border-color: rgba(88, 215, 237, .38); background: rgba(88, 215, 237, .07); }
+.decision-flow[data-theme='atlas-hologram'] .flow-step-nav li.current .flow-step-number { color: #071923; background: #58d7ed; box-shadow: 0 0 0 4px rgba(88, 215, 237, .13); }
+.decision-flow[data-theme='atlas-hologram'] .flow-progress-track span { background: linear-gradient(90deg, #58d7ed, #ffc36c); }
+.decision-flow[data-theme='atlas-hologram'] .flow-stage-panel { animation: atlas-stage-enter .45s ease both; }
+
+/* Aurora Route: blue-hour depth and one animated route-color transition. */
+.flow-mockups-page[data-theme='aurora-route'] { --app-bg: #0b1020; --app-surface: #111a2c; --app-card: #131e33; --app-elevated: #1b2942; --app-border: rgba(139, 131, 255, .25); --app-text: #edf1ff; --app-muted: #a5b0cb; --app-blue: #8b83ff; --app-cyan: #53e9f2; --app-success: #75e4bd; --app-warning: #ffd17c; --app-critical: #ff8da2; font-family: 'Source Sans 3', 'Segoe UI', sans-serif; }
+.decision-flow[data-theme='aurora-route'] { --flow-line: rgba(139, 131, 255, .26); }
+.decision-flow[data-theme='aurora-route'] .flow-current-incident,
+.decision-flow[data-theme='aurora-route'] .flow-stage-visual { background-color: #111a2c; background-image: radial-gradient(ellipse at 80% 0%, rgba(139, 131, 255, .16), transparent 54%), radial-gradient(ellipse at 8% 100%, rgba(83, 233, 242, .08), transparent 48%); }
+.decision-flow[data-theme='aurora-route'] .flow-brand-mark { color: #b4adff; border-color: rgba(139, 131, 255, .38); background: rgba(139, 131, 255, .09); }
+.decision-flow[data-theme='aurora-route'] .flow-step-nav li.current .flow-step-number { color: #0b1020; background: #a9a0ff; box-shadow: 0 0 18px rgba(139, 131, 255, .35); }
+.decision-flow[data-theme='aurora-route'] .flow-progress-track span { background: linear-gradient(90deg, #8b83ff, #53e9f2); background-size: 180% 100%; animation: aurora-route-flow 3.6s ease-in-out infinite alternate; }
+.decision-flow[data-theme='aurora-route'] .flow-stage-panel { animation: aurora-stage-enter .55s cubic-bezier(.2,.7,.2,1) both; }
+
+/* Daylight Dispatch: outdoor legibility, clean map-paper, and jade route cues. */
+.flow-mockups-page[data-theme='daylight-dispatch'] { --app-bg: #eaf3f1; --app-surface: #fbfefd; --app-card: #fbfefd; --app-elevated: #dcebe7; --app-border: rgba(20, 63, 67, .2); --app-text: #14333b; --app-muted: #526d70; --app-blue: #286f9c; --app-cyan: #087f78; --app-success: #24734f; --app-warning: #a36318; --app-critical: #ae4943; font-family: 'Source Sans 3', 'Segoe UI', sans-serif; }
+.decision-flow[data-theme='daylight-dispatch'] { --flow-line: rgba(8, 127, 120, .22); }
+.decision-flow[data-theme='daylight-dispatch'] .flow-current-incident,
+.decision-flow[data-theme='daylight-dispatch'] .flow-stage-visual { background-color: #f5faf8; background-image: linear-gradient(rgba(8, 127, 120, .055) 1px, transparent 1px), linear-gradient(90deg, rgba(8, 127, 120, .055) 1px, transparent 1px), radial-gradient(ellipse at 86% 12%, rgba(8, 127, 120, .09), transparent 46%); background-size: 26px 26px, 26px 26px, auto; }
+.decision-flow[data-theme='daylight-dispatch'] .flow-brand-mark { color: #087f78; border-color: rgba(8, 127, 120, .25); background: #e1f0eb; }
+.decision-flow[data-theme='daylight-dispatch'] .flow-stage-copy { background: #fbfefd; }
+.decision-flow[data-theme='daylight-dispatch'] .flow-stage-copy > p,
+.decision-flow[data-theme='daylight-dispatch'] .flow-stage-disclaimer { color: #526d70; }
+.decision-flow[data-theme='daylight-dispatch'] .flow-detail dd { color: #14333b; }
+.decision-flow[data-theme='daylight-dispatch'] .flow-step-nav li.current .flow-step-number { color: #fff; background: #087f78; box-shadow: 0 0 0 4px rgba(8, 127, 120, .12); }
+.decision-flow[data-theme='daylight-dispatch'] .flow-progress-track span { background: linear-gradient(90deg, #087f78, #70a96d); }
+.decision-flow[data-theme='daylight-dispatch'] .flow-stage-panel { animation: daylight-stage-enter .4s ease both; }
+
+/* Trust Graph: evidence-forward light surfaces with connected-state accents. */
+.flow-mockups-page[data-theme='trust-graph'] { --app-bg: #eef4f8; --app-surface: #fff; --app-card: #fff; --app-elevated: #e1ebf2; --app-border: rgba(16, 43, 60, .16); --app-text: #102b3c; --app-muted: #536d7b; --app-blue: #356dff; --app-cyan: #6554d9; --app-success: #168766; --app-warning: #a66a12; --app-critical: #b54651; font-family: 'IBM Plex Sans', 'Segoe UI', sans-serif; }
+.decision-flow[data-theme='trust-graph'] { --flow-line: rgba(53, 109, 255, .2); }
+.decision-flow[data-theme='trust-graph'] .flow-current-incident,
+.decision-flow[data-theme='trust-graph'] .flow-stage-visual { background-color: #f6f9fc; background-image: radial-gradient(circle, rgba(53, 109, 255, .12) 1px, transparent 1px); background-size: 18px 18px; }
+.decision-flow[data-theme='trust-graph'] .flow-brand-mark { color: #6554d9; border-color: rgba(101, 84, 217, .22); background: rgba(101, 84, 217, .07); }
+.decision-flow[data-theme='trust-graph'] .flow-stage-copy { background: #fff; }
+.decision-flow[data-theme='trust-graph'] .flow-stage-copy > p,
+.decision-flow[data-theme='trust-graph'] .flow-stage-disclaimer { color: #536d7b; }
+.decision-flow[data-theme='trust-graph'] .flow-detail dd { color: #102b3c; }
+.decision-flow[data-theme='trust-graph'] .flow-step-number { background: #eef4f8; }
+.decision-flow[data-theme='trust-graph'] .flow-step-nav li.complete .flow-step-number { color: #fff; background: #168766; }
+.decision-flow[data-theme='trust-graph'] .flow-step-nav li.current .flow-step-number { color: #fff; background: #356dff; box-shadow: 0 0 0 4px rgba(53, 109, 255, .12); }
+.decision-flow[data-theme='trust-graph'] .flow-progress-track span { background: linear-gradient(90deg, #356dff, #6554d9); }
+.decision-flow[data-theme='trust-graph'] .flow-stage-panel { animation: trust-stage-enter .38s ease both; }
+
+@keyframes mockup-live-pulse { 50% { opacity: .38; transform: scale(.8); } }
+@keyframes editorial-stage-enter { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes signal-stage-enter { from { opacity: 0; filter: brightness(1.5); transform: translateY(7px); } to { opacity: 1; filter: brightness(1); transform: translateY(0); } }
+@keyframes hologram-stage-enter { from { opacity: 0; transform: perspective(900px) rotateX(2deg) translateY(8px); } to { opacity: 1; transform: perspective(900px) rotateX(0) translateY(0); } }
+@keyframes atlas-stage-enter { from { opacity: 0; transform: translateX(8px); clip-path: inset(0 0 0 8%); } to { opacity: 1; transform: translateX(0); clip-path: inset(0); } }
+@keyframes aurora-stage-enter { from { opacity: 0; filter: saturate(.65); transform: translateY(8px); } to { opacity: 1; filter: saturate(1); transform: translateY(0); } }
+@keyframes aurora-route-flow { to { background-position: 100% 0; } }
+@keyframes daylight-stage-enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes trust-stage-enter { from { opacity: 0; transform: scale(.985); } to { opacity: 1; transform: scale(1); } }
+@media (max-width: 760px) {
+  .flow-mockups-header { align-items: flex-start; flex-direction: column; }
+  .flow-mockup-choices { grid-template-columns: minmax(0, 1fr); }
+  .flow-mockup-choices button { grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; }
+  .flow-mockup-index { grid-row: 1 / span 2; }
+  .flow-mockup-swatches { grid-column: 3; grid-row: 1 / span 2; margin-top: 0; }
+  .flow-mockups-page > .decision-flow { margin-top: 14px; }
+  .decision-flow[data-theme='civic-operations'] { grid-template-columns: minmax(0, 1fr); }
+  .decision-flow[data-theme='civic-operations'] .flow-step-nav,
+  .decision-flow[data-theme='civic-operations'] .flow-stage-panel,
+  .decision-flow[data-theme='civic-operations'] .flow-stage-controls { grid-column: 1; grid-row: auto; }
+  .decision-flow[data-theme='civic-operations'] .flow-step-nav ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .decision-flow[data-theme='civic-operations'] .flow-progress-track { display: none; }
+  .decision-flow[data-theme='civic-operations'] .flow-step-nav button { grid-template-columns: 34px minmax(0, 1fr); min-height: 38px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flow-mockups-page *, .flow-mockups-page *::before, .flow-mockups-page *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}

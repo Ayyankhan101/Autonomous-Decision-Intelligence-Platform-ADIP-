@@ -13,6 +13,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import statistics
 import sys
@@ -30,7 +31,10 @@ from jevcity.decision_engine.laya_adapter.normalize import (  # noqa: E402
     normalize,
     to_raw,
 )
-from jevcity.decision_engine.laya_adapter.questions import QUESTIONS  # noqa: E402
+from jevcity.decision_engine.laya_adapter.questions import (  # noqa: E402
+    QUESTIONS,
+    QUESTIONS_VERSION,
+)
 from jevcity.decision_engine.laya_adapter.state_text import render_state  # noqa: E402
 from jevcity.schemas import LayaRequest, LayaState  # noqa: E402
 
@@ -38,6 +42,23 @@ ACC_GATE = 0.70
 ECE_GATE = 0.15
 DTYPE = "float16"
 QUESTION_KEYS = ("priority", "needs_human_review", "recommended_resource_type")
+QUESTION_VARIANTS = ("baseline", "review_clarified")
+
+
+def questions_for_variant(variant: str) -> dict:
+    if variant == "baseline":
+        return dict(QUESTIONS)
+    if variant == "review_clarified":
+        out = dict(QUESTIONS)
+        out["needs_human_review"] = QUESTIONS["needs_human_review"].model_copy(update={
+            "instructions": (
+                "Does this structured incident state show unreliable data or low model "
+                "confidence that requires a human review before automation? "
+                "If neither is present, answer no. High priority alone is not a reason to hold."
+            )
+        })
+        return out
+    raise ValueError(f"unknown question variant: {variant}")
 
 
 def score_answers(normalized: dict, expected: dict) -> dict[str, tuple[float, bool]]:
@@ -83,19 +104,37 @@ def gates_passed(overall: dict) -> bool:
     return overall["accuracy"] >= ACC_GATE and overall["ece"] <= ECE_GATE
 
 
-def run_eval(path: Path, repeats: int, batch_size: int, strict: bool) -> int:
-    import laya_mlx as laya
-
-    rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+def run_eval(
+    path: Path,
+    repeats: int,
+    batch_size: int,
+    strict: bool,
+    *,
+    rows: list[dict] | None = None,
+    provenance: dict | None = None,
+    variant: str = "baseline",
+) -> int:
+    if rows is None:
+        rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+        known_fixture = path.resolve() == (REPO_ROOT / "fixtures/jevcity_decisions.jsonl").resolve()
+        provenance = {
+            "role": "regression",
+            "label_provenance": "policy_agreement" if known_fixture else "unspecified",
+            "source_kind": "synthetic" if known_fixture else "unspecified",
+            "dataset_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+        }
     if not rows:
         print(f"FAIL: no fixtures in {path}")
         return 1
     for row in rows:
         LayaState.model_validate(row["state"])
 
+    import laya_mlx as laya
+
     print(f"loading checkpoint (batch_size={batch_size}) ...", file=sys.stderr)
     agent = laya.load(CHECKPOINT, dtype=DTYPE, batch_size=batch_size)
-    questions = {k: v.model_dump(mode="json") for k, v in QUESTIONS.items()}
+    question_defs = questions_for_variant(variant)
+    questions = {k: v.model_dump(mode="json") for k, v in question_defs.items()}
 
     for i in range(min(2, len(rows))):
         agent.predict(render_state(LayaState.model_validate(rows[i]["state"])),
@@ -114,7 +153,7 @@ def run_eval(path: Path, repeats: int, batch_size: int, strict: bool) -> int:
             if raw is None:
                 predictions.append(None)
                 continue
-            request = LayaRequest(state=state, questions=QUESTIONS)
+            request = LayaRequest(state=state, questions=question_defs)
             normalized = normalize(
                 request, raw,
                 state_hash="sha256:fixture",
@@ -156,8 +195,19 @@ def run_eval(path: Path, repeats: int, batch_size: int, strict: bool) -> int:
     passed = gates_passed(overall) and (deterministic is not False)
     report = {
         "schema": "jevcity.eval.v1",
-        "file": str(path.relative_to(REPO_ROOT)),
+        "file": str(path.resolve()),
         "checkpoint": CHECKPOINT,
+        "question_variant": variant,
+        "dtype": DTYPE,
+        "batch_size": batch_size,
+        "questions_version": QUESTIONS_VERSION if variant == "baseline" else f"{QUESTIONS_VERSION}+{variant}",
+        "questions_sha256": hashlib.sha256(
+            json.dumps(questions, sort_keys=True).encode()
+        ).hexdigest(),
+        "state_renderer_sha256": hashlib.sha256(
+            (REPO_ROOT / "jevcity/decision_engine/laya_adapter/state_text.py").read_bytes()
+        ).hexdigest(),
+        "provenance": provenance,
         "n": len(rows),
         "repeats": repeats,
         "accuracy": overall["accuracy"],
@@ -227,19 +277,46 @@ def run_selftest() -> int:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--file", default="fixtures/jevcity_decisions.jsonl")
+    ap.add_argument("--manifest", type=Path)
+    ap.add_argument("--role", choices=("development", "calibration", "test"))
     ap.add_argument("--strict", action="store_true")
     ap.add_argument("--repeats", type=int, default=2)
     ap.add_argument("--batch-size", type=int, default=8)
+    ap.add_argument("--variant", choices=QUESTION_VARIANTS, default="baseline")
     ap.add_argument("--selftest", action="store_true")
     args = ap.parse_args()
     if args.selftest:
         return run_selftest()
     if args.strict and args.repeats < 2:
         ap.error("--strict requires --repeats >= 2")
+    if bool(args.manifest) != bool(args.role):
+        ap.error("--manifest and --role must be supplied together")
+    if args.manifest:
+        from jevcity_dataset import load_manifest
+
+        try:
+            manifest = load_manifest(args.manifest)
+            dataset = manifest["datasets"][args.role]
+        except (ValueError, KeyError) as exc:
+            ap.error(str(exc))
+        provenance = {
+            "role": args.role,
+            "label_provenance": dataset["label_provenance"],
+            "source_kind": dataset["source_kind"],
+            "dataset_sha256": dataset["sha256"],
+            "split_sha256": {
+                role: value["sha256"] for role, value in manifest["datasets"].items()
+            },
+            "manifest_sha256": manifest["manifest_sha256"],
+        }
+        return run_eval(
+            dataset["path"], args.repeats, args.batch_size, args.strict,
+            rows=dataset["rows"], provenance=provenance, variant=args.variant,
+        )
     target = Path(args.file)
     if not target.is_absolute():
         target = REPO_ROOT / target
-    return run_eval(target, args.repeats, args.batch_size, args.strict)
+    return run_eval(target, args.repeats, args.batch_size, args.strict, variant=args.variant)
 
 
 if __name__ == "__main__":

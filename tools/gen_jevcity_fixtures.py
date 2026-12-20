@@ -63,7 +63,11 @@ def _policy_review(record) -> bool:
     return any(r in POLICY_HOLD_RULES for r in record.matched_rules)
 
 
-def generate() -> list[dict]:
+def generate(
+    sessions: list[tuple[int, int]] = SESSIONS,
+    *,
+    include_metadata: bool = False,
+) -> list[dict]:
     captured: dict[str, dict] = {}
     original = engine_mod.build_state
 
@@ -75,10 +79,10 @@ def generate() -> list[dict]:
     engine_mod.build_state = capture
     rows: list[dict] = []
     try:
-        for session_seed, scenario_seed in SESSIONS:
+        for session_index, (session_seed, scenario_seed) in enumerate(sessions):
             engine = build_engine(audit_path=":memory:")
             engine.simulation.start(session_seed, scenario_seed)
-            if session_seed >= SESSIONS[5][0]:
+            if session_index >= 5:
                 for resource in engine.simulation.pool.all():
                     if resource.type is ResourceType.AMBULANCE:
                         engine.simulation.pool.take_offline(resource.resource_id)
@@ -105,7 +109,7 @@ def generate() -> list[dict]:
                 if state is None or record.state is DecisionState.REJECTED_INPUT:
                     continue
                 itype = IncidentType(state["incident_type"])
-                rows.append({
+                row = {
                     "state": state,
                     "expected": {
                         "priority": record.priority.value,
@@ -114,7 +118,11 @@ def generate() -> list[dict]:
                             FALLBACK_RESOURCE[itype][0].value
                         ),
                     },
-                })
+                }
+                if include_metadata:
+                    row["source_group"] = f"sim-{session_seed}-{scenario_seed}"
+                    row["record_id"] = f"sim-{session_seed}-{scenario_seed}-{record.incident_id}"
+                rows.append(row)
     finally:
         engine_mod.build_state = original
     return rows
@@ -123,9 +131,20 @@ def generate() -> list[dict]:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(REPO_ROOT / "fixtures/jevcity_decisions.jsonl"))
+    ap.add_argument("--seed-start", type=int)
+    ap.add_argument("--session-count", type=int, default=2)
     args = ap.parse_args()
-    rows = generate()
-    if len(rows) < 50:
+    if args.seed_start is None:
+        rows = generate()
+    else:
+        if args.session_count < 1:
+            ap.error("--session-count must be positive")
+        rows = generate(
+            sessions=[(args.seed_start + i, args.seed_start + 1000 + i)
+                      for i in range(args.session_count)],
+            include_metadata=True,
+        )
+    if args.seed_start is None and len(rows) < 50:
         print(f"FAIL: only {len(rows)} fixtures (<50)", file=sys.stderr)
         return 1
     out = Path(args.out)

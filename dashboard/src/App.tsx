@@ -3,6 +3,7 @@ import { useDashboardData } from './hooks/useDashboardData';
 import { Header } from './components/Header';
 import { AppSidebar, type DashboardTab } from './components/AppSidebar';
 import { KpiStrip } from './components/KpiStrip';
+import { ContextStrip } from './components/ContextStrip';
 import { MapLayer } from './components/MapLayer';
 import { IncidentInspector } from './components/IncidentInspector';
 import { SimulationControls } from './components/SimulationControls';
@@ -10,12 +11,16 @@ import { PolicySandbox } from './components/PolicySandbox';
 import { OverrideModal } from './components/OverrideModal';
 import { AuditTrail } from './components/AuditTrail';
 import { GovernanceCenter } from './components/GovernanceCenter';
+import { DecisionFlow } from './components/DecisionFlow';
+import { FlowDesignMockups } from './components/FlowDesignMockups';
 import { WhatIfSandbox } from './components/WhatIfSandbox';
 import { AlertTriangle, Brain, ShieldAlert, WifiOff, UserRoundCheck, ArrowRight, ClipboardCheck, Radio } from 'lucide-react';
 import { api } from './services/api';
 import { currentDecisions } from './lib/decisions';
+import { filterOpenIncidents } from './lib/incidents';
 import { LandingPage } from './landing/LandingPage';
 import type { IncidentRecord } from './types/api';
+import type { DashboardMode } from './types/dashboard';
 
 const OpsView = lazy(() =>
   import('./components/ops/OpsView').then((m) => ({
@@ -47,6 +52,7 @@ function DashboardOverview({
   onOpenTrustAudit: () => void;
 }) {
   const latestDecisions = currentDecisions(decisions);
+  const openIncidents = filterOpenIncidents(incidents);
   const reviewDecisions = latestDecisions.filter((decision) => ATTENTION_STATES.has(decision.state));
   const reviewIds = new Set(reviewDecisions.map((decision) => decision.incident_id));
   const invalidIncidents = incidents.filter((incident) => incident.validation_status !== 'valid' && !reviewIds.has(incident.incident_id));
@@ -87,9 +93,9 @@ function DashboardOverview({
       </section>
 
       <section className="surface-panel overview-panel" aria-labelledby="overview-incidents-heading">
-        <div className="panel-heading"><div className="panel-title"><span className="panel-icon cyan"><Radio size={17} /></span><div><h3 id="overview-incidents-heading">Active incidents</h3><p>A short summary from the current incident feed</p></div></div><span className="count-badge">{incidents.length}</span></div>
-        {incidents.length ? <div className="overview-list">
-          {[...incidents].reverse().slice(0, 4).map((incident) => {
+        <div className="panel-heading"><div className="panel-title"><span className="panel-icon cyan"><Radio size={17} /></span><div><h3 id="overview-incidents-heading">Active incidents</h3><p>A short summary from the current incident feed</p></div></div><span className="count-badge">{openIncidents.length}</span></div>
+        {openIncidents.length ? <div className="overview-list">
+          {[...openIncidents].reverse().slice(0, 4).map((incident) => {
             const decision = latestDecisions.find((item) => item.incident_id === incident.incident_id);
             const severity = decision?.priority ?? incident.severity_hint ?? 'Priority unavailable';
             return <button type="button" className="overview-row" key={incident.incident_id} onClick={() => onOpenIncident(incident.incident_id)}>
@@ -120,16 +126,26 @@ function DashboardApp() {
     lastError,
     isRefreshing,
     newIds,
+    feeds,
     lastUpdatedAt,
     refresh,
   } = useDashboardData(1500);
 
-  const [activeTab, setActiveTab] = useState<DashboardTab>('command');
+  const [activeTab, setActiveTab] = useState<DashboardTab>(() => new URLSearchParams(window.location.search).get('mode') === 'presenter' ? 'flow' : 'command');
+  const mode: DashboardMode = activeTab === 'flow' ? 'presenter' : 'operations';
   const [sidebarPinned, setSidebarPinned] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [trustAuditView, setTrustAuditView] = useState<'assurance' | 'history'>('assurance');
   const [isOverrideModalOpen, setIsOverrideModalOpen] = useState(false);
   const [playPauseError, setPlayPauseError] = useState<string | null>(null);
+
+  const handleModeChange = (nextMode: DashboardMode) => {
+    setActiveTab((tab) => nextMode === 'presenter' ? 'flow' : tab === 'flow' ? 'command' : tab);
+    const url = new URL(window.location.href);
+    if (nextMode === 'operations') url.searchParams.set('mode', 'operations');
+    else url.searchParams.delete('mode');
+    window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+  };
 
   // Close override modal when selected decision disappears (e.g. after reset)
   // Derived during render instead of effect to avoid cascading renders
@@ -178,6 +194,7 @@ function DashboardApp() {
     <div className="app-frame min-h-screen bg-slate-950 text-slate-100 font-sans selection:bg-blue-500 selection:text-white" data-active-tab={activeTab}>
       <AppSidebar
         activeTab={activeTab}
+        mode={mode}
         setActiveTab={setActiveTab}
         pinned={sidebarPinned}
         onTogglePinned={() => setSidebarPinned((value) => !value)}
@@ -186,7 +203,7 @@ function DashboardApp() {
       />
       <div className="app-content">
       {/* Top Command Center Header */}
-      <Header
+      {activeTab !== 'flow' && <Header
         state={state}
         isConnected={isConnected}
         isRefreshing={isRefreshing}
@@ -195,10 +212,12 @@ function DashboardApp() {
         onTogglePlayPause={handleTogglePlayPause}
         lastUpdatedAt={lastUpdatedAt}
         onMenuClick={() => setMobileNavOpen(true)}
-      />
+        mode={mode}
+        onModeChange={handleModeChange}
+      />}
 
       {/* Connectivity Alert Banner */}
-      {!isConnected && activeTab !== 'command' && (
+      {!isConnected && activeTab !== 'command' && activeTab !== 'flow' && (
         <div className="bg-red-950/90 border-b border-red-500/50 px-4 py-2 text-xs font-mono text-red-200 flex items-center justify-between shadow-lg">
           <div className="flex items-center gap-2">
             <WifiOff className="w-4 h-4 text-red-400 animate-pulse" />
@@ -212,7 +231,7 @@ function DashboardApp() {
       )}
 
       {/* Play/pause error feedback */}
-      {playPauseError && (
+      {playPauseError && activeTab !== 'flow' && (
         <div className="bg-amber-950/80 border-b border-amber-500/50 px-4 py-1.5 text-xs font-mono text-amber-200 flex items-center gap-2">
           <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
           <span>
@@ -222,7 +241,7 @@ function DashboardApp() {
       )}
 
       {/* Audit Write Failed — append-only log rejected a write; trail may be incomplete */}
-      {activeTab !== 'command' && isConnected && state?.audit_write_failed && (
+      {activeTab !== 'command' && activeTab !== 'flow' && isConnected && state?.audit_write_failed && (
         <div className="bg-red-950/90 border-b border-red-500/50 px-4 py-2 text-xs font-mono text-red-200 flex items-center gap-2 shadow-lg">
           <ShieldAlert className="w-4 h-4 text-red-400 animate-pulse" />
           <span>
@@ -234,7 +253,7 @@ function DashboardApp() {
       )}
 
       {/* Contention Alert */}
-      {activeTab !== 'command' && contentionCount > 0 && (
+      {activeTab !== 'command' && activeTab !== 'flow' && contentionCount > 0 && (
         <div className="bg-amber-950/80 border-b border-amber-500/50 px-4 py-1.5 text-xs font-mono text-amber-200 flex items-center gap-2">
           <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
           <span>
@@ -246,7 +265,7 @@ function DashboardApp() {
       )}
 
       {/* Bad-Data Hold */}
-      {activeTab !== 'command' && badDataCount > 0 && (
+      {activeTab !== 'command' && activeTab !== 'flow' && badDataCount > 0 && (
         <div className="bg-rose-950/80 border-b border-rose-500/50 px-4 py-1.5 text-xs font-mono text-rose-200 flex items-center gap-2">
           <ShieldAlert className="w-3.5 h-3.5 text-rose-400" />
           <span>
@@ -258,7 +277,21 @@ function DashboardApp() {
       )}
 
       {/* Main Content Area */}
-      <main className="app-main flex-1 p-4 md:p-6 2xl:px-10 w-full space-y-4">
+      <main className={`app-main flex-1 w-full space-y-4 ${activeTab === 'flow' ? 'decision-flow-main' : 'p-4 md:p-6 2xl:px-10'}`}>
+        {activeTab === 'flow' && <DecisionFlow
+          state={state}
+          incidents={incidents}
+          resources={resources}
+          auditEntries={auditEntries}
+          selectedIncident={selectedIncident}
+          selectedDecision={selectedDecision}
+          selectedIncidentId={selectedIncidentId}
+          setSelectedIncidentId={setSelectedIncidentId}
+          isConnected={isConnected}
+          lastUpdatedAt={lastUpdatedAt}
+          onModeChange={handleModeChange}
+          onOpenNavigation={() => setMobileNavOpen(true)}
+        />}
         {activeTab === 'command' && (
           <DashboardOverview
             state={state}
@@ -296,6 +329,7 @@ function DashboardApp() {
               <SimulationControls running={state?.running ?? false} sessionSeed={state?.session_seed ?? 42} scenarioSeed={state?.scenario_seed ?? 7} incidentCount={state?.incident_count ?? 0} decisionCount={state?.decision_count ?? 0} onRefresh={refresh} layaMode={state?.laya_mode ?? 'mock'} visionMode={state?.vision_mode ?? 'mock'} layaStatus={state?.last_laya_status} visionStatus={latestVisionStatus} isLive={state?.feed_mode === 'live'} isRefreshing={isRefreshing} />
               <details className="policy-settings-details"><summary>Advanced policy settings</summary><PolicySandbox position={state?.policy_position ?? 'RESPONSE_TIME'} objectiveWeights={state?.objective_weights} onRefresh={refresh} /></details>
             </details>
+            <details className="operations-tools"><summary>External context feeds</summary><p className="context-feed-note">External feeds provide city-wide context. The current API does not link them directly to this incident.</p><ContextStrip feeds={feeds} /></details>
           </div>
         )}
 
@@ -349,7 +383,7 @@ function DashboardApp() {
       )}
 
       {/* Status bar — build/runtime meta, dim by design */}
-      <footer className="border-t border-slate-900 bg-slate-950/90 px-4 md:px-6 2xl:px-10 py-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] font-mono text-slate-600">
+      {activeTab !== 'flow' && <footer className="border-t border-slate-900 bg-slate-950/90 px-4 md:px-6 2xl:px-10 py-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] font-mono text-slate-600">
         <span>ADIP v0.1.0</span>
         <span>PORT 8200</span>
         {state && (
@@ -358,7 +392,7 @@ function DashboardApp() {
           </span>
         )}
         <span className="ml-auto">JevCity Command Center</span>
-      </footer>
+      </footer>}
       </div>
     </div>
   );
@@ -367,6 +401,7 @@ function DashboardApp() {
 /** Keep the existing dashboard mounted for all established application paths. */
 export function App() {
   if (window.location.pathname === '/') return <LandingPage />;
+  if (window.location.pathname === '/dashboard' && new URLSearchParams(window.location.search).has('mockups')) return <FlowDesignMockups />;
   return <DashboardApp />;
 }
 

@@ -57,3 +57,29 @@ def test_eval_selftest_passes():
                        cwd=repo, capture_output=True, text=True, timeout=60)
     assert p.returncode == 0, p.stdout + p.stderr
     assert "selftest OK" in p.stdout
+
+
+def test_generated_sessions_have_stable_group_ids_without_changing_legacy_rows():
+    from tools.gen_jevcity_fixtures import generate
+
+    sessions = [(70, 35), (71, 36)]
+    rows = generate(sessions=sessions, include_metadata=True)
+    assert rows
+    assert {row["source_group"] for row in rows} == {"sim-70-35", "sim-71-36"}
+    assert len({row["record_id"] for row in rows}) == len(rows)
+    assert all(set(row) == {"record_id", "source_group", "state", "expected"}
+               for row in rows)
+    assert all(set(row) == {"state", "expected"} for row in generate(sessions=[sessions[0]]))
+
+
+def test_review_question_variant_does_not_change_frozen_questions():
+    from evals.run_jevcity_eval import questions_for_variant
+    from jevcity.decision_engine.laya_adapter.questions import QUESTIONS
+
+    baseline = questions_for_variant("baseline")
+    candidate = questions_for_variant("review_clarified")
+    assert baseline == QUESTIONS
+    assert candidate["priority"] == baseline["priority"]
+    assert candidate["recommended_resource_type"] == baseline["recommended_resource_type"]
+    assert candidate["needs_human_review"].instructions != baseline["needs_human_review"].instructions
+    assert QUESTIONS["needs_human_review"].instructions == baseline["needs_human_review"].instructions

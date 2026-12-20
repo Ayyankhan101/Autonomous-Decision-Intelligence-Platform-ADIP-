@@ -55,6 +55,43 @@ def payload_hash(payload: str) -> str:
     return "sha256:" + hashlib.sha256(_canonical(data).encode()).hexdigest()
 
 
+# Explicit order shared by the live verifier and the read-only export.
+AUDIT_ROWS_SQL = (
+    "SELECT entry_id, timestamp, actor, action, reason, decision_id, incident_id, "
+    "policy_version, dry_run, payload, previous_hash, entry_hash "
+    "FROM audit_log ORDER BY rowid"
+)
+
+
+def verify_rows(rows):
+    """Verify hash linkage and the SQL projection without rehashing a newer schema."""
+    prev = GENESIS
+    for idx, row in enumerate(rows, start=1):
+        try:
+            (entry_id, timestamp, actor, action, reason, decision_id, incident_id,
+             policy_version, dry_run, payload, previous_hash, entry_hash) = row
+            data = json.loads(payload)
+            expected = {
+                "entry_id": entry_id, "actor": actor, "action": action,
+                "reason": reason, "decision_id": decision_id, "incident_id": incident_id,
+                "policy_version": policy_version, "previous_hash": previous_hash,
+                "entry_hash": entry_hash,
+            }
+            intact = (
+                isinstance(data, dict)
+                and all(data.get(key) == value for key, value in expected.items())
+                and datetime.fromisoformat(data["timestamp"]) == datetime.fromisoformat(timestamp)
+                and dry_run == 0 and data.get("dry_run", False) is False
+                and previous_hash == prev and payload_hash(payload) == entry_hash
+            )
+        except (ValueError, TypeError, KeyError, AttributeError, OverflowError, RecursionError):
+            intact = False
+        if not intact:
+            return {"ok": False, "entry_count": len(rows), "broken_at": idx}
+        prev = entry_hash
+    return {"ok": True, "entry_count": len(rows), "broken_at": None}
+
+
 class AuditLog:
     def __init__(self, path: str | Path = AUDIT_DB) -> None:
         self.path = str(path)
@@ -232,24 +269,10 @@ class AuditLog:
         Returns {ok, entry_count, broken_at} — broken_at is the 1-based position of
         the first bad entry, None when intact.
         """
-        rows = self._conn.execute(
-            "SELECT payload FROM audit_log ORDER BY rowid"
-        ).fetchall()
-        prev = GENESIS
-        for idx, (payload,) in enumerate(rows, start=1):
-            try:
-                data = json.loads(payload)
-                entry_hash = data.pop("entry_hash", None)
-                intact = (
-                    data.get("previous_hash") == prev
-                    and payload_hash(payload) == entry_hash
-                )
-            except (json.JSONDecodeError, AttributeError, TypeError):
-                intact = False
-            if not intact:
-                return {"ok": False, "entry_count": len(rows), "broken_at": idx}
-            prev = entry_hash
-        return {"ok": True, "entry_count": len(rows), "broken_at": None}
+        # Do not inspect an uncommitted row on the shared connection.
+        with self._lock:
+            rows = self._conn.execute(AUDIT_ROWS_SQL).fetchall()
+        return verify_rows(rows)
 
     def close(self) -> None:
         self._conn.close()

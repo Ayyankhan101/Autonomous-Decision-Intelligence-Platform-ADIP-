@@ -21,7 +21,9 @@ from .enums import (
     OverrideType,
     PolicyPosition,
     Priority,
+    ResourceStatus,
     ResourceType,
+    Zone,
 )
 from .models import AnomalyOutput
 
@@ -130,6 +132,63 @@ class TrustBlock(BaseModel):
     availability: dict[str, float] = Field(default_factory=dict)
 
 
+UnitReasonCode = Literal[
+    "selected_same_zone",
+    "selected_no_same_zone",
+    "selected_eco",
+    "selected_fastest",
+    "operator_override",
+    "route_review",
+    "assigned",
+    "busy",
+    "offline",
+    "other_zone",
+    "higher_id",
+    "lower_eco",
+    "slower",
+    "no_route_estimate",
+    "type_not_needed",
+    "low_priority",
+]
+
+
+class UnitAssessment(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    resource_id: str
+    type: ResourceType
+    zone: Zone
+    status: ResourceStatus = Field(description="Status when the choice was made.")
+    selected: bool
+    reason_code: UnitReasonCode
+    reason: str
+    estimated_travel_s: float | None = Field(
+        default=None,
+        description="Estimated road seconds to the incident, when units were ranked by it.",
+    )
+
+
+class UnitReview(BaseModel):
+    """Units of the requested types, and why each was or was not dispatched."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    units: list[UnitAssessment] = Field(default_factory=list)
+    unavailable_types: list[ResourceType] = Field(
+        default_factory=list, description="Requested types with no available unit."
+    )
+    ranking: Literal["road_time", "zone_then_id", "eco_score"] | None = Field(
+        default=None,
+        description="Rule that ordered the free units; null if nothing was dispatched.",
+    )
+    position_source: Literal["simulation", "station_and_report"] | None = Field(
+        default=None, description="Where the positions behind road times came from."
+    )
+    fallback_reason: str | None = Field(
+        default=None, description="Why road time was not used, when zone and ID ruled."
+    )
+
+
 class DecisionRecord(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -157,6 +216,10 @@ class DecisionRecord(BaseModel):
     recommended_resources: list[ResourceType] = Field(default_factory=list)
     assigned_resource_ids: list[str] = Field(default_factory=list)
     available_resource_ids: list[str] = Field(default_factory=list)
+    unit_review: UnitReview | None = Field(
+        default=None,
+        description="None when allocation was not evaluated (held or rejected cases).",
+    )
     reasons: list[str] = Field(default_factory=list)
     decision_time_simulated: datetime
     dry_run: bool = False

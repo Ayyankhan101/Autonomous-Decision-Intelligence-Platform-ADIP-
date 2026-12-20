@@ -9,6 +9,9 @@ from __future__ import annotations
 
 import threading
 import time
+from datetime import UTC, datetime
+
+from jevcity.schemas import EventEnvelope, IncidentType, Location, ReportedAttributes, Zone
 
 from jevcity.feeds import FeedManager
 
@@ -63,23 +66,30 @@ def test_mutating_requests_never_overlap(client, engine, monkeypatch):
     assert len(ids) == len(set(ids)) == 6
 
 
-class _Evt:
-    event_id = "evt-1"
+def _event():
+    now = datetime.now(UTC)
+    return EventEnvelope(event_id="evt-1", incident_id="inc-1", source_id="fixture",
+                         incident_type=IncidentType.ACCIDENT, simulated_time=now,
+                         ingest_time=now, location=Location(zone=Zone.NORTH, lat=34.01,
+                         lon=71.57, road_segment_id="fixture"),
+                         reported_attributes=ReportedAttributes())
 
 
 class _FakePoller:
     name = "fake"
 
     def poll(self):
-        return [_Evt()]
+        return [_event()]
 
 
 class _Target:
     def __init__(self, lock) -> None:
+        self.raw_events: list[dict] = []
         self.lock = lock
         self.held_during_append: list[bool] = []
 
     def append_replay(self, _event) -> None:
+        self.raw_events.append(_event.model_dump(mode="json"))
         self.held_during_append.append(self.lock._is_owned())  # RLock: owned by this thread
 
 

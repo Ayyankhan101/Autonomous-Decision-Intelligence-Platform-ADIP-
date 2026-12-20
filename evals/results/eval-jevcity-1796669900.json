@@ -1,0 +1,53 @@
+{
+  "accuracy": 0.6528,
+  "batch_size": 8,
+  "checkpoint": "aac6fef/laya-typed-decisions-mlx",
+  "determinism": true,
+  "dtype": "float16",
+  "ece": 0.4161,
+  "file": "/Users/mac/projects/professtional-writing-end-sem-project/datasets/jevcity/laya-experiment-v1/development.jsonl",
+  "gates": {
+    "accuracy": 0.7,
+    "ece": 0.15
+  },
+  "gates_passed": false,
+  "latency_ms": {
+    "max": 728.535,
+    "p50": 278.612
+  },
+  "n": 24,
+  "per_question": {
+    "needs_human_review": {
+      "accuracy": 0.3333,
+      "ece": 0.2991,
+      "n": 24
+    },
+    "priority": {
+      "accuracy": 0.7083,
+      "ece": 0.3599,
+      "n": 24
+    },
+    "recommended_resource_type": {
+      "accuracy": 0.9167,
+      "ece": 0.5892,
+      "n": 24
+    }
+  },
+  "provenance": {
+    "dataset_sha256": "680be62a3531a31e241dcb7ee4b573d63eb1ca0c14bad739fac0bb5404219a8b",
+    "label_provenance": "jevcity_policy_generated",
+    "manifest_sha256": "0d680e0de1b9ffc94c2ed52a5ea99ed67e451baad237b4385f0b4ec04279341f",
+    "role": "development",
+    "source_kind": "seeded_simulator",
+    "split_sha256": {
+      "development": "680be62a3531a31e241dcb7ee4b573d63eb1ca0c14bad739fac0bb5404219a8b",
+      "test": "fc03ed515a4602ddb6ddf304b4170661ae90fa514e3ec0db4e884c19ea907f65"
+    }
+  },
+  "question_variant": "baseline",
+  "questions_sha256": "72fe9d9c5b6e8c12709d34ce53481c733f4e2314afd5d4dbfbe371e2918c4976",
+  "questions_version": "q-0.1.0",
+  "repeats": 2,
+  "schema": "jevcity.eval.v1",
+  "state_renderer_sha256": "71683fcd507035f5b901365b2c3e38f5744129a247d2558e21c42b61cd0b4901"
+}

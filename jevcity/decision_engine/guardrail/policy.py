@@ -41,7 +41,7 @@ from ..laya_adapter.adapter import (
 )
 from ..lineage import build_lineage
 from ..policy_position import UNDERSERVED_ZONES, equity_step_up, weights_for
-from .allocate import allocate_for_incident
+from .allocate import TravelEstimate, allocate_for_incident
 from .confidence import (
     LAYA_ANSWER_CONFIDENCE_GATE,
     OVERALL_GATE,
@@ -91,6 +91,7 @@ class DecisionContext:
     decision_id: str = "dec-000000"
     policy_position: PolicyPosition = PolicyPosition.RESPONSE_TIME
     trust: TrustBlock | None = None
+    travel: TravelEstimate | None = None
 
 
 def decide(ctx: DecisionContext) -> DecisionRecord:
@@ -264,6 +265,7 @@ def decide(ctx: DecisionContext) -> DecisionRecord:
         priority=priority,
         recommended=recommended,
         policy_position=ctx.policy_position,
+        travel=ctx.travel,
     )
     if ctx.policy_position == PolicyPosition.ECO:
         rules.append(R_ECO)
@@ -404,6 +406,7 @@ def _finalize(
     if allocation is not None:
         update["assigned_resource_ids"] = allocation.assigned_ids
         update["available_resource_ids"] = allocation.available_ids
+        update["unit_review"] = allocation.review
         if allocation.requested_types:
             update["recommended_resources"] = allocation.requested_types
     return base.model_copy(update=update)

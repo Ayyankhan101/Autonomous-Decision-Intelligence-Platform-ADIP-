@@ -1,0 +1,16 @@
+{
+  "datasets": [
+    {
+      "role": "calibration",
+      "path": "calibration.jsonl",
+      "label_provenance": "jevcity_policy_generated",
+      "source_kind": "seeded_simulator"
+    },
+    {
+      "role": "test",
+      "path": "test.jsonl",
+      "label_provenance": "jevcity_policy_generated",
+      "source_kind": "seeded_simulator"
+    }
+  ]
+}

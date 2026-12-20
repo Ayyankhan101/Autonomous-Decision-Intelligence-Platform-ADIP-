@@ -26,6 +26,12 @@ def _rate_limit_off(monkeypatch):
     monkeypatch.setenv("JEVCITY_RATE_LIMIT", "0")
 
 
+@pytest.fixture(autouse=True)
+def _no_road_router(monkeypatch):
+    """A developer's JEVCITY_OSRM_URL must not make tests call a router."""
+    monkeypatch.delenv("JEVCITY_OSRM_URL", raising=False)
+
+
 @pytest.fixture
 def engine():
     eng = build_engine()

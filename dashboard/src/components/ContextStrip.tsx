@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import type React from 'react';
 import { AlertTriangle, Cloud, ExternalLink, Info } from 'lucide-react';
 import type { FeedsResponse } from '../types/api';
@@ -6,19 +7,56 @@ interface ContextStripProps {
   feeds: FeedsResponse | null;
 }
 
+function advisoryUrl(value?: string | null): string | undefined {
+  if (!value) return;
+  try {
+    const url = new URL(value);
+    if (url.protocol === 'https:' || url.protocol === 'http:') return url.href;
+  } catch {
+    return undefined;
+  }
+}
+
 function weatherLabel(tempC: number | null | undefined): string {
   if (tempC == null) return '—';
   return `${tempC}°C`;
 }
 
 export const ContextStrip: React.FC<ContextStripProps> = ({ feeds }) => {
+  const [now, setNow] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (feeds?.mode !== 'live') return;
+    let timer: number | undefined;
+    const updateClock = () => {
+      const current = Date.now();
+      setNow(current);
+      const nextExpiry = feeds.advisories.reduce((next, item) => {
+        const expiry = Date.parse(item.stale_at ?? '');
+        return !item.stale && expiry > current ? Math.min(next, expiry) : next;
+      }, Infinity);
+      if (Number.isFinite(nextExpiry)) {
+        timer = window.setTimeout(updateClock, Math.min(nextExpiry - current, 2_147_483_647));
+      }
+    };
+    updateClock();
+    return () => window.clearTimeout(timer);
+  }, [feeds]);
+
   if (!feeds || feeds.mode !== 'live') return null;
 
   const weather = feeds.weather;
   const gdacs = feeds.feeds.find((f) => f.name === 'gdacs');
-  const reliefweb = feeds.advisories[0];
+  const gdelt = feeds.feeds.find((f) => f.name === 'gdelt');
+  const gdeltFailed = gdelt != null && !gdelt.ok && gdelt.consecutive_failures > 0;
+  const gdeltEmpty = gdelt?.ok && gdelt.events_last_poll === 0;
+  const reliefwebUnconfigured = feeds.feeds.some((f) => f.name === 'reliefweb' && f.detail === 'not_configured');
+  // One headline per news source, but every GDACS alert: a flood must not hide behind a quake.
+  const advisories = feeds.advisories.filter((item, index, all) =>
+    item.source === 'gdacs' || all.findIndex((other) => other.source === item.source) === index
+  );
 
-  const hasAny = weather || gdacs?.ok || reliefweb;
+  const hasAny = weather || gdacs?.ok || gdeltFailed || gdeltEmpty || reliefwebUnconfigured || advisories.length;
   if (!hasAny) {
     return (
       <div className="bg-slate-900/60 border border-slate-800/80 rounded-xl px-3 py-2 text-xs text-slate-500 font-mono flex items-center gap-2">
@@ -68,19 +106,37 @@ export const ContextStrip: React.FC<ContextStripProps> = ({ feeds }) => {
         </div>
       )}
 
-      {/* Last ReliefWeb advisory */}
-      {reliefweb && (
-        <a
-          href={reliefweb.url || '#'}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex items-center gap-1.5 bg-slate-900/80 border border-slate-800 rounded-md px-2.5 py-1 text-slate-400 hover:text-slate-200 hover:border-slate-700 transition-colors"
-        >
-          <Info className="w-3.5 h-3.5 text-blue-400" />
-          <span className="max-w-[300px] truncate">{reliefweb.title}</span>
-          <ExternalLink className="w-3 h-3" />
-        </a>
+      {gdeltFailed && (
+        <span className="flex items-center gap-1.5 rounded-md px-2.5 py-1 border bg-amber-950/60 border-amber-500/40 text-amber-200">
+          <AlertTriangle className="w-3.5 h-3.5" />
+          GDELT · unavailable
+        </span>
       )}
+      {gdeltEmpty && <span>GDELT · no regional matches</span>}
+      {reliefwebUnconfigured && <span>ReliefWeb · not configured</span>}
+
+      {advisories.map((item, index) => {
+        const href = advisoryUrl(item.url);
+        const stale = item.stale || now == null || !item.stale_at || !(Date.parse(item.stale_at) > now);
+        return (
+          <a
+            key={`${item.source || 'context'}-${index}`}
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-1.5 bg-slate-900/80 border border-slate-800 rounded-md px-2.5 py-1 text-slate-400 hover:text-slate-200 hover:border-slate-700 transition-colors"
+          >
+            <Info className="w-3.5 h-3.5 text-blue-400" />
+            <span>{item.source?.toUpperCase()}</span>
+            {stale && <strong className="text-amber-300">Stale · cached</strong>}
+            {item.retrieved_at && Number.isFinite(Date.parse(item.retrieved_at)) && (
+              <time dateTime={item.retrieved_at}>Retrieved {new Date(item.retrieved_at).toLocaleString()}</time>
+            )}
+            <span className="max-w-[300px] truncate">{item.title}</span>
+            {href && <ExternalLink className="w-3 h-3" />}
+          </a>
+        );
+      })}
     </div>
   );
 };

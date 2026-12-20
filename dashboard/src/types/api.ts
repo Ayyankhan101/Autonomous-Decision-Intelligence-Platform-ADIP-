@@ -153,6 +153,10 @@ export interface WeatherSnapshot {
 }
 
 export interface FeedAdvisory {
+  source?: string | null;
+  retrieved_at?: string | null;
+  stale_at?: string | null;
+  stale?: boolean;
   title: string;
   url?: string | null;
   published?: string | null;
@@ -362,6 +366,25 @@ export interface SybilFloodResponse {
   decision_ids: string[];
 }
 
+export interface UnitAssessment {
+  resource_id: string;
+  type: ResourceType;
+  zone: Zone;
+  status: ResourceStatus;
+  selected: boolean;
+  reason_code: string;
+  reason: string;
+  estimated_travel_s?: number | null;
+}
+
+export interface UnitReview {
+  units: UnitAssessment[];
+  unavailable_types: ResourceType[];
+  ranking?: 'road_time' | 'zone_then_id' | 'eco_score' | null;
+  position_source?: 'simulation' | 'station_and_report' | null;
+  fallback_reason?: string | null;
+}
+
 export interface DecisionRecord {
   decision_id: string;
   incident_id: string;
@@ -380,6 +403,7 @@ export interface DecisionRecord {
   recommended_resources: ResourceType[];
   assigned_resource_ids: string[];
   available_resource_ids: string[];
+  unit_review?: UnitReview | null;
   reasons: string[];
   decision_time_simulated: string;
   dry_run: boolean;

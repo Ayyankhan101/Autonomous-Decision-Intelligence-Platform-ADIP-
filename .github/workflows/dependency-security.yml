@@ -1,0 +1,44 @@
+name: Dependency security
+
+on:
+  push:
+    branches: [main, "release/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Python dependency audit (${{ matrix.platform }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [x86_64-unknown-linux-gnu, aarch64-apple-darwin]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+      - name: Audit locked dependencies
+        run: uv audit --locked --python-platform "${{ matrix.platform }}"
+
+  dashboard:
+    name: Dashboard dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Install pnpm
+        run: npm install -g pnpm@10
+      - name: Audit locked dashboard dependencies
+        working-directory: dashboard
+        run: pnpm audit --audit-level high

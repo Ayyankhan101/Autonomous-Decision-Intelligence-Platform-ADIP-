@@ -1,0 +1,122 @@
+{
+  "calibrated_test": {
+    "accuracy": 0.6296,
+    "ece": 0.1438,
+    "invalid_responses": 0,
+    "n": 36,
+    "nll": 0.7189,
+    "per_question": {
+      "needs_human_review": {
+        "accuracy": 0.3611,
+        "ece": 0.151,
+        "n": 36,
+        "nll": 0.7001
+      },
+      "priority": {
+        "accuracy": 0.7222,
+        "ece": 0.2333,
+        "n": 36,
+        "nll": 0.8723
+      },
+      "recommended_resource_type": {
+        "accuracy": 0.8056,
+        "ece": 0.216,
+        "n": 36,
+        "nll": 0.5844
+      }
+    }
+  },
+  "checkpoint": "aac6fef/laya-typed-decisions-mlx",
+  "dtype": "float16",
+  "fitted_temperatures": {
+    "needs_human_review": 4.0,
+    "priority": 0.25,
+    "recommended_resource_type": 0.25
+  },
+  "gates": {
+    "accuracy": 0.7,
+    "ece": 0.15
+  },
+  "gates_passed": false,
+  "label_provenance": {
+    "calibration": "jevcity_policy_generated",
+    "test": "jevcity_policy_generated"
+  },
+  "manifest_sha256": "2cc3ebc56eccc1798552447c0d1dbf94acbb636d76ee5735d5bd8a473f2b8364",
+  "question_variant": "review_clarified",
+  "questions_sha256": "c944faf4658283373a86834b5008e07e546122bcf3544541c7e713ad24402df2",
+  "raw_calibration": {
+    "accuracy": 0.6111,
+    "ece": 0.3297,
+    "invalid_responses": 0,
+    "n": 36,
+    "nll": 1.0113,
+    "per_question": {
+      "needs_human_review": {
+        "accuracy": 0.3611,
+        "ece": 0.1831,
+        "n": 36,
+        "nll": 0.7242
+      },
+      "priority": {
+        "accuracy": 0.6111,
+        "ece": 0.2638,
+        "n": 36,
+        "nll": 1.1514
+      },
+      "recommended_resource_type": {
+        "accuracy": 0.8611,
+        "ece": 0.5421,
+        "n": 36,
+        "nll": 1.1582
+      }
+    }
+  },
+  "raw_test": {
+    "accuracy": 0.6296,
+    "ece": 0.3456,
+    "invalid_responses": 0,
+    "n": 36,
+    "nll": 1.0042,
+    "per_question": {
+      "needs_human_review": {
+        "accuracy": 0.3611,
+        "ece": 0.1872,
+        "n": 36,
+        "nll": 0.7252
+      },
+      "priority": {
+        "accuracy": 0.7222,
+        "ece": 0.37,
+        "n": 36,
+        "nll": 1.1416
+      },
+      "recommended_resource_type": {
+        "accuracy": 0.8056,
+        "ece": 0.4797,
+        "n": 36,
+        "nll": 1.1457
+      }
+    }
+  },
+  "schema": "jevcity.calibration.v1",
+  "source_kind": {
+    "calibration": "seeded_simulator",
+    "test": "seeded_simulator"
+  },
+  "split_sha256": {
+    "calibration": "0ea78c9ef6dcb0c898858f5e9ff30340187449c6f788c5de10c1efa86b8054a9",
+    "test": "8028fbb0f62c71aef05be8508f267bfc9d9ca34d46707eacfb696f36b934183e"
+  },
+  "temperature_grid": [
+    0.25,
+    0.35,
+    0.5,
+    0.7,
+    1.0,
+    1.5,
+    2.0,
+    3.0,
+    4.0
+  ]
+}

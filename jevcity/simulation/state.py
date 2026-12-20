@@ -35,6 +35,11 @@ class SimulationState:
         self._peshawar = peshawar
         self.reset(config or SeedConfig())
 
+    @property
+    def uses_station_fleet(self) -> bool:
+        """True for the live-mode fleet, whose units carry station coordinates."""
+        return self._peshawar
+
     def reset(self, config: SeedConfig | None = None) -> None:
         self.config = config or self.config
         self.session_rng, self.scenario_rng = build_rngs(self.config)

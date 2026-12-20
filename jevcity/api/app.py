@@ -20,11 +20,13 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from adip.auth import bearer_ok
+from jevcity.api.unit_routes import RoutePreview, preview_route
 from jevcity.audit.log import AuditLog
 from jevcity.decision_engine.engine import AuditWriteError, JevCityEngine, SupersededDecisionError
 from jevcity.decision_engine.laya_adapter.adapter import LayaAdapter
 from jevcity.decision_engine.policy_position import weights_for
 from jevcity.feeds import FeedManager, GdacsFeed, ReliefWebFeed, SeismicFeed, WeatherFeed
+from jevcity.feeds.public_context import EonetFeed, FloodForecastFeed, GdeltNewsFeed
 from jevcity.schemas import (
     AuditListResponse,
     AuditVerifyResponse,
@@ -34,6 +36,7 @@ from jevcity.schemas import (
     FeedMode,
     FeedRefreshResponse,
     FeedsResponse,
+    FeedStatus,
     IncidentListResponse,
     IncidentResponse,
     ImpactPreviewRequest,
@@ -220,6 +223,7 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
 
     feed_mode = FeedMode(os.environ.get("JEVCITY_FEED_MODE", "mock"))
     feed_manager: FeedManager | None = None
+    reliefweb_configured = bool(os.environ.get("RELIEFWEB_APPNAME", "").strip())
     if feed_mode is FeedMode.LIVE:
         import httpx as _httpx
 
@@ -229,12 +233,16 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
                 WeatherFeed(_client),
                 SeismicFeed(_client),
                 GdacsFeed(_client),
-                ReliefWebFeed(_client),
+                EonetFeed(_client),
+                GdeltNewsFeed(_client),
+                FloodForecastFeed(_client),
+                *([ReliefWebFeed(_client)] if reliefweb_configured else []),
             ],
             target=engine.simulation,
             cycle_seconds=300.0,
             client=_client,
             lock=engine.lock,
+            process_pending=engine.process_pending,
         )
 
     def _decisions_for(incident_id: str) -> list[DecisionRecord]:
@@ -294,6 +302,10 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
             validation=validation,
             latest_decision=history[-1] if history else None,
         )
+
+    @app.get("/api/incidents/{incident_id}/routes/{resource_id}", response_model=RoutePreview)
+    def get_incident_route(incident_id: str, resource_id: str) -> RoutePreview:
+        return preview_route(engine, incident_id, resource_id, mock=feed_mode is FeedMode.MOCK)
 
     @app.get("/api/decisions", response_model=DecisionListResponse)
     def list_decisions() -> DecisionListResponse:
@@ -536,17 +548,14 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
         advisories: list = []
         statuses = []
         if feed_manager is not None:
-            statuses = feed_manager.snapshots()
+            statuses, advisories = feed_manager.context_snapshot()
+            if not reliefweb_configured:
+                statuses.append(FeedStatus(name="reliefweb", ok=False, detail="not_configured"))
             weather_feed = next(
                 (p for p in feed_manager.pollers if p.name == "weather"), None
             )
             if weather_feed is not None and getattr(weather_feed, "last_snapshot", None):
                 weather = WeatherSnapshot(**weather_feed.last_snapshot)
-            relief = next(
-                (p for p in feed_manager.pollers if p.name == "reliefweb"), None
-            )
-            if relief is not None:
-                advisories = list(getattr(relief, "advisories", []))
         return FeedsResponse(
             mode=feed_mode,
             running=feed_manager is not None and feed_manager.running,
@@ -625,6 +634,15 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
 
     dist_dir = Path(__file__).resolve().parents[2] / "dashboard" / "dist"
     if dist_dir.exists():
+        # The landing page links to /dashboard. Serve the SPA entry for that
+        # path while preserving normal static asset and API routing.
+        @app.get("/dashboard", include_in_schema=False)
+        def dashboard_entry() -> Response:
+            index = dist_dir / "index.html"
+            if not index.is_file():
+                raise HTTPException(status_code=404, detail="dashboard not built")
+            return Response(index.read_text(encoding="utf-8"), media_type="text/html")
+
         app.mount("/", StaticFiles(directory=str(dist_dir), html=True), name="dashboard")
 
     app.state.engine = engine

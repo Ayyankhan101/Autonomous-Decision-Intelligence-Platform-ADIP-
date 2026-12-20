@@ -349,6 +349,10 @@ def test_chained_overrides_dedupe_rule_ids(client):
         if override_type == "CHANGE_PRIORITY":
             body["new_priority"] = "CRITICAL"
             body["break_glass"] = True  # life-safety raise = BREAK_GLASS tier
+        if override_type == "ASSIGN_RESOURCES":
+            body["impact_ack"] = True
+            body["context_code"] = "SCENE_REPORT"
+
         resp = client.post("/api/overrides", json=body)
         assert resp.status_code == 200
         latest = [

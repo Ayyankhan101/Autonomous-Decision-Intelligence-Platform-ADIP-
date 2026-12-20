@@ -1,23 +1,15 @@
 """Open-Meteo weather feed (free, no API key). Peshawar coordinates.
 
-Weather itself is context (`EventContext.weather`); heavy precipitation raises a
-flood-risk flag. When flood risk is on, a synthetic flood suggestion is appended
-for the lowest-lying zone — honest because it is labeled as feed-derived and the
-same deterministic validation/policy path applies.
+Weather is context only. Heavy precipitation raises a flood-risk flag and one
+advisory; modeled rainfall is not a flood report, so it never creates an
+incident.
 """
 from __future__ import annotations
 
+import math
 from datetime import datetime, timezone
 
-from jevcity.schemas import (
-    EventContext,
-    EventEnvelope,
-    IncidentType,
-    Location,
-    QualityHints,
-    ReportedAttributes,
-    Zone,
-)
+from jevcity.schemas import FeedAdvisory
 
 from .base import FeedError
 
@@ -36,18 +28,18 @@ _CODE_LABELS = {
     80: "rain_showers", 81: "heavy_rain_showers", 82: "violent_showers",
     95: "thunderstorm", 96: "thunderstorm_hail", 99: "thunderstorm_heavy_hail",
 }
-FLOOD_RAIN_MM_H = 7.5  # Open-Meteo precipitation is mm over the last hour
+FLOOD_RAIN_MM_H = 7.5  # Heuristic rate threshold, not a verified flood.
 
 
 class WeatherFeed:
     name = "weather"
 
-    def __init__(self, client, lowest_zone: Zone = Zone.SOUTH) -> None:
+    def __init__(self, client) -> None:
         self._client = client
-        self._lowest_zone = lowest_zone
         self.last_snapshot: dict | None = None
+        self.advisories: list[FeedAdvisory] = []
 
-    def poll(self) -> list[EventEnvelope]:
+    def poll(self) -> list[FeedAdvisory]:
         try:
             resp = self._client.get(URL)
             resp.raise_for_status()
@@ -60,48 +52,32 @@ class WeatherFeed:
             precip = float(current["precipitation"])
             wind = float(current["wind_speed_10m"])
             code = int(current["weather_code"])
+            interval = int(current.get("interval", 3600))
+            if interval <= 0 or not all(math.isfinite(v) for v in (temp, precip, wind)) or precip < 0 or wind < 0:
+                raise ValueError("invalid weather observation")
+            rate = precip * 3600 / interval
+            source_time = current.get("time")
+            observed = (datetime.fromisoformat(source_time).replace(tzinfo=timezone.utc)
+                        if source_time else datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0))
         except (KeyError, TypeError, ValueError) as exc:
             raise FeedError(f"open-meteo bad payload: {exc}") from exc
 
-        summary = _CODE_LABELS.get(code, "unknown")
-        flood_risk = precip >= FLOOD_RAIN_MM_H
+        flood_risk = rate >= FLOOD_RAIN_MM_H
         self.last_snapshot = {
             "temperature_c": temp,
             "precipitation_mm": precip,
             "wind_speed_kmh": wind,
             "weather_code": code,
-            "summary": summary,
+            "summary": _CODE_LABELS.get(code, "unknown"),
             "flood_risk": flood_risk,
         }
-        if not flood_risk:
-            return []
-        return [self._flood_suggestion(temp, precip, wind, summary)]
-
-    def _flood_suggestion(
-        self, temp: float, precip: float, wind: float, summary: str
-    ) -> EventEnvelope:
-        now = datetime.now(timezone.utc)
-        zone = self._lowest_zone
-        return EventEnvelope(
-            event_id=f"evt-feed-weather-{now.strftime('%Y%m%dT%H%M%S')}",
-            incident_id=f"inc-feed-weather-{now.strftime('%Y%m%dT%H%M%S')}",
-            source_id="feed-open-meteo",
-            incident_type=IncidentType.FLOOD,
-            simulated_time=now,
-            ingest_time=now,
-            location=Location(
-                zone=zone,
-                lat=33.979,
-                lon=71.565,
-                road_segment_id="feed-lowest-zone",
-            ),
-            reported_attributes=ReportedAttributes(
-                notes=(
-                    f"feed-derived flood risk: {precip}mm/h precipitation "
-                    f"(threshold {FLOOD_RAIN_MM_H}), {summary}, "
-                    f"{temp}C, wind {wind}km/h"
+        self.advisories = [
+            FeedAdvisory(
+                title=(
+                    f"Heavy rain, flood risk: {rate:.1f} mm/h modeled "
+                    f"(threshold {FLOOD_RAIN_MM_H}), not a flood report"
                 ),
-            ),
-            context=EventContext(weather=summary),
-            quality_hints=QualityHints(is_synthetic=True),
-        )
+                published=observed,
+            )
+        ] if flood_risk else []
+        return self.advisories

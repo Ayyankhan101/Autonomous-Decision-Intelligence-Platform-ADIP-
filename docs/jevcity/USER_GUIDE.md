@@ -38,8 +38,8 @@ JEVCITY_FEED_MODE=live uv run uvicorn jevcity.api.app:app --port 8200
 What changes in live mode:
 
 - **Header**: wall-clock PKT (UTC+5) replaces simulated clock; cyan LIVE badge; seeds hidden.
-- **ContextStrip** (under KPIs): weather chip (temp/precip/flood risk), GDACS chip (alerts), last ReliefWeb advisory.
-- **Incident stream**: Open-Meteo (weather → flood), USGS (seismic → traffic_spike), GDACS (orange/red FL/EQ within 300 km); ReliefWeb advisories for context only.
+- **ContextStrip** (under KPIs): weather chip (temp/precip/flood risk), GDACS chip and every GDACS alert, plus one headline from each other advisory source.
+- **Incident stream**: operator reports only. Every live source (Open-Meteo rain, GDACS floods and earthquakes, USGS, ReliefWeb) is a context-only advisory and never becomes an incident.
 - **Station coords**: 17 Peshawar units at real Rescue 1122 / fire-station / police-post coords (static until real GPS telemetry available).
 - **Inject form**: labelled "Manual Report" — same validation + trust path.
 - **Circuit breaker**: 3 consecutive feed failures → held open, probe after cooldown; dashboard shows feed status honestly, never fakes green.

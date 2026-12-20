@@ -16,6 +16,7 @@ from jevcity.models.anomaly import AnomalyDetector
 from jevcity.models.severity import SeverityModel
 from jevcity.models.traffic import TrafficModel
 from jevcity.models.wrapper import AnomalyWrapper, ModelWrapper
+from jevcity.routing import RoadTimeEstimator
 from jevcity.schemas import (
     AuditLayaMetadata,
     DecisionRecord,
@@ -31,7 +32,10 @@ from jevcity.schemas import (
     OverrideType,
     PolicyPosition,
     Priority,
+    ResourceStatus,
     ResourceType,
+    UnitAssessment,
+    UnitReview,
     ValidationResult,
     ValidationStatus,
     VisionAttachment,
@@ -78,6 +82,7 @@ class JevCityEngine:
         self.traffic = ModelWrapper(traffic or TrafficModel())
         self.anomaly = AnomalyWrapper(anomaly or AnomalyDetector())
         self.trust = TrustRegistry()
+        self.travel_times = RoadTimeEstimator(mock=not simulation.uses_station_fleet)
         self.decisions: dict[str, DecisionRecord] = {}
         self.decision_history: list[DecisionRecord] = []
         self._latest_by_incident: dict[str, DecisionRecord] = {}
@@ -89,6 +94,8 @@ class JevCityEngine:
         self._validation_by_incident: dict[str, list[ValidationResult]] = {}
         self.policy_position: PolicyPosition = PolicyPosition.RESPONSE_TIME
         self.audit_write_failed: bool = False
+        # Optional, instance-local human-reviewed primary allocation strategy.
+        self.override_route_selector = None
         self._processed = 0
         # continue past ids already in a durable audit chain so a restart never
         # reissues dec-000001 (ambiguous audit lookups / override references)
@@ -287,6 +294,7 @@ class JevCityEngine:
                 contradictions=correlation.contradictions,
                 laya=laya_response,
                 pool=pool,
+                travel=self.travel_times(pool.available(), incident),
                 now=self.simulation.clock.now,
                 active_competing_incidents=competing,
                 laya_mode=adapter.mode,
@@ -424,6 +432,9 @@ class JevCityEngine:
             req.decision_id, req.override_type, effective_new
         )
         friction.enforce(assessment, req)
+        route_allocation = None
+        if self.override_route_selector is not None and req.override_type == OverrideType.ASSIGN_RESOURCES:
+            route_allocation = self.override_route_selector(self, original)
         self._counter += 1
         override_record = original.model_copy(
             update={
@@ -435,7 +446,8 @@ class JevCityEngine:
                 ),
                 "reasons": original.reasons
                 + [f"Operator {req.operator_id} overrode decision "
-                   f"({req.override_type.value}): {req.reason}"],
+                   f"({req.override_type.value}): {req.reason}"]
+                + ([route_allocation["audit_suffix"].strip()] if route_allocation else []),
                 "override": OverrideRecord(
                     operator_id=req.operator_id,
                     override_type=req.override_type,
@@ -452,10 +464,16 @@ class JevCityEngine:
                 "assigned_resource_ids": (
                     list(original.assigned_resource_ids)
                     if req.override_type.value != "ASSIGN_RESOURCES"
-                    else self._assign_recommended(original)
+                    else self._assign_recommended(original, route_allocation)
                 ),
             }
         )
+        if override_record.assigned_resource_ids != original.assigned_resource_ids:
+            override_record = override_record.model_copy(update={
+                "unit_review": self._operator_review(
+                    original, override_record.assigned_resource_ids, route_allocation
+                )
+            })
         incident = self.simulation.incidents[original.incident_id]
         # Invariant 7: audit first. An override that cannot be audited must not take
         # effect, so release any units the copy above just assigned and fail closed.
@@ -463,7 +481,7 @@ class JevCityEngine:
             self.audit.append(
                 actor=req.operator_id,
                 action="OVERRIDE_APPLIED",
-                reason=req.reason,
+                reason=req.reason + (route_allocation["audit_suffix"] if route_allocation else ""),
                 before_state=original.state.value,
                 after_state=DecisionState.OVERRIDE_ACTIVE.value,
                 decision_id=original.decision_id,
@@ -489,9 +507,50 @@ class JevCityEngine:
             incident.assigned_resource_ids = list(
                 override_record.assigned_resource_ids
             )
+            # Advance only after the operator action has been successfully audited.
+            if (override_record.assigned_resource_ids
+                    and incident.lifecycle != IncidentLifecycle.RESOLVED
+                    and incident.validation_status != ValidationStatus.HARD_REJECTED):
+                self._advance_lifecycle(incident, override_record)
         return override_record
 
-    def _assign_recommended(self, record: DecisionRecord) -> list[str]:
+    def _operator_review(
+        self, original: DecisionRecord, assigned: list[str], route_allocation
+    ) -> UnitReview:
+        """An override does not follow the allocator's rule, so it cannot reuse its reasons."""
+        if route_allocation is not None:
+            code, reason = "route_review", "Assigned by operator override after route review."
+        else:
+            code, reason = (
+                "operator_override",
+                "Assigned by operator override: lowest free unit ID, zone not considered.",
+            )
+        kept = [
+            u for u in (original.unit_review.units if original.unit_review else [])
+            if u.selected and u.resource_id in original.assigned_resource_ids
+        ]
+        added = []
+        for rid in assigned:
+            if rid in original.assigned_resource_ids:
+                continue
+            unit = self.simulation.pool.get(rid)
+            added.append(UnitAssessment(
+                resource_id=rid, type=unit.type, zone=unit.zone,
+                status=ResourceStatus.AVAILABLE, selected=True,
+                reason_code=code, reason=reason,
+            ))
+        return UnitReview(units=kept + added)
+
+    def _assign_recommended(self, record: DecisionRecord, route_allocation=None) -> list[str]:
+        if route_allocation is not None:
+            rid = route_allocation["selected_resource_id"]
+            if record.assigned_resource_ids or len(record.recommended_resources) != 1:
+                raise ValueError("Route-aware assignment requires one unassigned primary type")
+            candidates = self.simulation.pool.available(record.recommended_resources[0])
+            if not any(r.resource_id == rid and r.assigned_incident_id is None for r in candidates):
+                raise ValueError("Reviewed resource is no longer available")
+            self.simulation.pool.assign(rid, record.incident_id)
+            return [rid]
         assigned = list(record.assigned_resource_ids)
         for rtype in record.recommended_resources:
             candidates = self.simulation.pool.available(rtype)
