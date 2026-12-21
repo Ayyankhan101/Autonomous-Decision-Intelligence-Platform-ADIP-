@@ -6,10 +6,16 @@ const base = process.env.BASE ?? 'http://127.0.0.1:8200';
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage();
 try {
+  // A previous journey test can leave the disposable session explicitly paused.
+  const resetSession = await page.request.post(base+'/api/simulation/reset', {data:{}});
+  assert.equal(resetSession.status(),200);
   await page.goto(`${base}/dashboard?mode=operations`, { waitUntil: 'networkidle' });
   await page.locator('[data-active-tab="command"]').waitFor();
   const guide = page.getByRole('button', { name: 'Hide guide' });
   if (await guide.isVisible()) await guide.click();
+  const operations = () => page.locator('.app-sidebar').getByRole('button', { name: /Command Center/i }).click();
+  await operations();
+  await page.getByText('Simulation Director', {exact:true}).click();
   await page.getByRole('button', { name: 'Report Test Incident' }).click();
   const dialog = page.getByRole('dialog', { name: 'Report Test Incident' });
   await dialog.waitFor();
@@ -59,13 +65,15 @@ try {
       retrieved_at: new Date(now - 3_600_000).toISOString(), stale_at: new Date(now - 3_000_000).toISOString(), stale: true }],
   } }));
   await page.reload({ waitUntil: 'networkidle' });
-  const feedDetails = page.locator('.context-feed-details');
+  await operations();
+  const feedDetails = page.locator('.feed-tools');
   await feedDetails.locator('summary').click();
   await feedDetails.getByText('GDELT · unavailable', { exact: true }).waitFor();
   await feedDetails.getByText('ReliefWeb · not configured', { exact: true }).waitFor();
   await feedDetails.getByText('Stale · cached', { exact: true }).waitFor();
   await feedDetails.getByText('Unverified news lead: regional report', { exact: true }).waitFor();
-  assert.equal(await page.locator('.context-incident').filter({ hasText: 'regional report' }).count(), 0);
+  await page.locator('.incidents-panel').waitFor();
+  assert.equal(await page.locator('.incidents-panel').getByText(/regional report/i).count(), 0);
   console.log('JevCity feed context, stale cache, and unconfigured provider: passed');
 } finally {
   await browser.close();
