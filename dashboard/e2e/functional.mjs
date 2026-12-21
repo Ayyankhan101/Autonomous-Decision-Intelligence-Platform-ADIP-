@@ -76,7 +76,7 @@ check('Command Center shows compact city status', await page.locator('.command-s
 
 // --- City Operations and incident selection
 await page.locator('.app-sidebar').getByRole('button', { name: /Command Center/i }).click();
-await page.getByText('Live City Monitoring').waitFor({ timeout: 10000 });
+await page.getByText('City monitoring').waitFor({ timeout: 10000 });
 check('City Operations opens the interactive map and incident queue', true);
 
 // The Command Center is a one-screen view at the common laptop size: no vertical page scroll.

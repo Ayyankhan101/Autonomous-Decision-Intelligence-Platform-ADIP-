@@ -52,7 +52,7 @@ export const MapLayer: React.FC<MapLayerProps> = ({
                 <MapPin size={17} />
               </span>
               <div>
-                <h3>Live City Monitoring</h3>
+                <h3>City monitoring</h3>
                 <p>
                   Peshawar ·{' '}
                   {live

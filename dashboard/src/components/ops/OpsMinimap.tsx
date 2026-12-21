@@ -170,7 +170,7 @@ export function OpsMinimap({ snapshot }: { snapshot: OpsSnapshot }) {
 
       </svg>
       <div className="px-1 pb-0.5 text-center font-mono text-[7px] uppercase tracking-widest text-slate-400">
-        TACMAP · {heatOn ? 'HEAT' : 'LIVE'}
+        TACMAP · {heatOn ? 'HEAT' : 'MAP'}
       </div>
     </div>
   );
