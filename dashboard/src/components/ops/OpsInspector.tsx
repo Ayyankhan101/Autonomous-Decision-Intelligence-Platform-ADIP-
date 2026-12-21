@@ -1,3 +1,4 @@
+import {useTravel} from './journeys'
 /**
  * Floating entity inspector (D.7): header (icon, id, zone), chips
  * (lifecycle / priority / decision-state / validation), confidence progress
@@ -154,6 +155,8 @@ function IncidentInspector({
       )}
       <div className="mt-2">
         <KVRow label="type">{INCIDENT_TYPE_LABEL[inc.incident_type]}</KVRow>
+        <KVRow label="LAYA proposal">{latest?.laya?.recommended_resource_type?.replaceAll('_',' ')??'Unavailable'}</KVRow>
+        <KVRow label="assigned">{inc.assigned_resource_ids.join(', ')||'None recorded'}</KVRow>
         <KVRow label="details">{inc.notes ?? '—'}</KVRow>
         <KVRow label="detected">{fmtClock(inc.first_seen_simulated)}</KVRow>
         <KVRow label="last update">{fmtClock(inc.latest_simulated)}</KVRow>
@@ -202,7 +205,9 @@ function ResourceInspector({
   const assignedInc = res.assigned_incident_id
     ? incidents.find((i) => i.incident_id === res.assigned_incident_id)
     : null;
-  const { x, z } = entityPos(res.lat, res.lon, res.zone, res.resource_id); // mock units have no lat/lon
+  const trip=useTravel()?.journeys.get(res.resource_id)
+  const following=useOpsStore(s=>s.following===res.resource_id)
+  const {x,z}=trip?.point??entityPos(res.lat,res.lon,res.zone,res.resource_id,.006); // mock units have no lat/lon
 
   return (
     <>
@@ -216,6 +221,8 @@ function ResourceInspector({
       <div className="mt-2">
         <KVRow label="type">{RESOURCE_TYPE_LABEL[res.type]}</KVRow>
         <KVRow label="status">{meta.label}</KVRow>
+        {trip?.source==='Simulation'&&<KVRow label="simulation">{trip.reason?.replaceAll('_',' ')} {trip.duration!=null&&('· ETA '+trip.duration+'s')}</KVRow>}
+        {trip?.track && <button className="twin-button" aria-pressed={following} onClick={()=>{if(!following)useOpsStore.setState({focusPoint:{x,z},zoom:5200});useOpsStore.setState({following:following?null:res.resource_id})}}>{following?'Stop following':'Follow vehicle'} · {trip.progress==null?'preview only':Math.round(trip.progress*100)+'%'}</button>}
         <KVRow label="assigned">{res.assigned_incident_id ?? '—'}</KVRow>
         <KVRow label="assigned to">
           {assignedInc

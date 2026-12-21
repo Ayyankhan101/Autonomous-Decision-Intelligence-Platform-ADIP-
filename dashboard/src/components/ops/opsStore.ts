@@ -21,7 +21,7 @@ const THEME_STORAGE_KEY = 'jevcity-ops-theme';
 const DEFAULT_ZOOM = 56;
 /** Shared by the +/- buttons and OrbitControls so wheel and buttons agree on the range. */
 export const MIN_ZOOM = 16;
-export const MAX_ZOOM = 110;
+export const MAX_ZOOM = 9500;
 
 function loadTheme(): 'light' | 'dark' {
   try {
@@ -52,6 +52,9 @@ export interface OpsLayerVisibility {
 const RESOURCE_TYPES: ResourceType[] = ['ambulance', 'fire_truck', 'police_unit', 'flood_response_unit', 'traffic_management_unit'];
 
 interface OpsState {
+  quality:'low'|'medium'|'high';
+  following:string|null;
+  resetIndex:number;
   themeName: 'light' | 'dark';
   toggleTheme: () => void;
 
@@ -99,7 +102,7 @@ interface OpsState {
 }
 
 export const useOpsStore = create<OpsState>((set, get) => ({
-  themeName: loadTheme(),
+  themeName: loadTheme(),quality:'medium',following:null,resetIndex:0,
   toggleTheme: () => {
     const next = get().themeName === 'light' ? 'dark' : 'light';
     persistTheme(next);
@@ -107,10 +110,10 @@ export const useOpsStore = create<OpsState>((set, get) => ({
   },
 
   selection: null,
-  select: (sel) => set({ selection: sel }),
+  select: (sel) => set({ selection: sel,following:null }),
 
   zoneFocus: null,
-  setZoneFocus: (zone) => set({ zoneFocus: zone }),
+  setZoneFocus: (zone) => set({ zoneFocus: zone,focusPoint:null,following:null,zoom:zone?120:DEFAULT_ZOOM }),
 
   search: '',
   setSearch: (q) => set({ search: q }),
@@ -118,14 +121,14 @@ export const useOpsStore = create<OpsState>((set, get) => ({
   htmlHost: null,
   setHtmlHost: (el) => set({ htmlHost: el }),
 
-  zoom: DEFAULT_ZOOM,
+  zoom: 1120,
   zoomIn: () => set((s) => ({ zoom: Math.min(MAX_ZOOM, s.zoom * 1.14) })),
   zoomOut: () => set((s) => ({ zoom: Math.max(MIN_ZOOM, s.zoom * 0.86) })),
 
-  resetView: () => set({ zoom: DEFAULT_ZOOM, zoneFocus: null, focusPoint: null }),
+  resetView: () => set(s=>({ zoom: DEFAULT_ZOOM, zoneFocus: null, focusPoint: null,following:null,resetIndex:s.resetIndex+1 })),
 
-  focusPoint: null,
-  focusAt: (x, z) => set({ focusPoint: { x, z }, zoom: 72 }),
+  focusPoint: {x:-.68,z:.2},
+  focusAt: (x, z) => set({ focusPoint: { x, z }, zoom: 620,following:null }),
 
   listTab: 'incidents',
   setListTab: (tab) => set({ listTab: tab }),

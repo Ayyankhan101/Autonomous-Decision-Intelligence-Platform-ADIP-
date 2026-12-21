@@ -4,7 +4,9 @@
  * backend code, never presented as telemetry — it always renders under the
  * amber "OFFLINE — SHOWING SEEDED DEMO DATA" banner (OpsView).
  */
+import { jitteredPosition, zoneCentroid } from '../../data/peshawarZones';
 import type {
+  Zone,
   DecisionRecord,
   DecisionState,
   IncidentLifecycle,
@@ -40,7 +42,7 @@ export const RESOURCE_STATUS_META: Record<
 > = {
   available: { label: 'AVAILABLE', color: '#22c55e' },
   assigned: { label: 'ASSIGNED', color: '#38bdf8' },
-  busy: { label: 'ON SCENE', color: '#f59e0b' },
+  busy: { label: 'BUSY', color: '#f59e0b' },
   offline: { label: 'OFFLINE', color: '#64748b' },
 };
 
@@ -178,36 +180,24 @@ export function entityPos(
   lon: number | null | undefined,
   zone: string,
   id: string,
+  spread = 0.008,
 ): { x: number; z: number } {
   if (lat != null && lon != null && !Number.isNaN(lat) && !Number.isNaN(lon)) {
     const [x, z] = projectLL(lat, lon);
     // entities projected outside the road viewport keep at the pad rim
     return { x: Math.max(-15.5, Math.min(15.5, x)), z: Math.max(-15.5, Math.min(15.5, z)) };
   }
-  return fallbackPos(zone, id);
+  const [x,z] = projectLL(...jitteredPosition(zone as Zone,id,spread));
+  return { x,z };
 }
 
 /** Zone centroid scene xz (shared by OpsScene focus logic + OpsMinimap pads). */
 export function zoneCentroidXZ(zone: string): { x: number; z: number } {
-  const [lat, lon] = ZONE_CENTROIDS[zone] ?? [CEN_LAT, CEN_LON];
+  const [lat, lon] = zoneCentroid(zone as Zone);
   const [x, z] = projectLL(lat, lon);
   return { x, z };
 }
 
-function fallbackPos(zone: string, id: string): { x: number; z: number } {
-  let h = 0;
-  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0;
-  const [lat, lon] = ZONE_CENTROIDS[zone] ?? [CEN_LAT, CEN_LON];
-  const [cx, cz] = projectLL(lat, lon);
-  const dx = (((h & 0xff) / 0xff) - 0.5) * 4;
-  const dz = ((((h >>> 8) & 0xff) / 0xff) - 0.5) * 4;
-  return { x: cx + dx, z: cz + dz };
+export function unproject({x,z}: {x:number;z:number}): [number,number] {
+  return [CEN_LAT-z/SCALE,CEN_LON+x/SCALE];
 }
-
-const ZONE_CENTROIDS: Record<string, [number, number]> = {
-  central: [34.007, 71.575],
-  north: [34.036, 71.565],
-  south: [33.979, 71.565],
-  east: [34.01, 71.64],
-  west: [34.015, 71.495],
-};

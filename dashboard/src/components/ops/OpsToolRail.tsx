@@ -51,7 +51,7 @@ export function OpsToolRail() {
 
   return (
     <div
-      className="pointer-events-auto absolute right-2 top-1/2 z-20 flex -translate-y-1/2 flex-col gap-1.5 rounded-lg border border-slate-300/70 bg-white/90 p-1 shadow-lg backdrop-blur dark:border-slate-700 dark:bg-slate-950/85"
+      className="pointer-events-auto absolute left-2 top-1/2 z-20 flex -translate-y-1/2 flex-col gap-1.5 rounded-lg border border-slate-300/70 bg-white/90 p-1 shadow-lg backdrop-blur dark:border-slate-700 dark:bg-slate-950/85"
       data-testid="ops-tool-rail"
     >
       <IconBtn icon={Plus} onClick={zoomIn} title="zoom in" testid="ops-zoom-in" />
@@ -61,12 +61,12 @@ export function OpsToolRail() {
       <IconBtn icon={Flame} onClick={toggleHeat} active={heatOn} title="heat overlay" testid="ops-heat" />
       <IconBtn icon={Maximize} onClick={fullscreen} title="fullscreen" testid="ops-fullscreen" />
       {fsError && (
-        <div className="absolute right-11 top-full mt-1 w-40 rounded border border-amber-400 bg-amber-50 px-2 py-1 font-mono text-[9px] text-amber-700 shadow dark:bg-amber-500/15 dark:text-amber-300">
+        <div className="absolute left-11 top-full mt-1 w-40 rounded border border-amber-400 bg-amber-50 px-2 py-1 font-mono text-[9px] text-amber-700 shadow dark:bg-amber-500/15 dark:text-amber-300">
           {fsError}
         </div>
       )}
       <small className="px-0.5 text-center font-mono text-[7px] tracking-tight text-slate-400">OSM ODbL</small>
-      {layersOpen && <div id="ops-layer-panel" className="absolute right-11 top-0 w-56 rounded-lg border border-slate-300 bg-white/95 p-3 text-slate-800 shadow-xl backdrop-blur dark:border-slate-700 dark:bg-slate-950/95 dark:text-slate-200" data-testid="ops-layer-panel">
+      {layersOpen && <div id="ops-layer-panel" className="absolute left-11 top-0 max-h-72 overflow-auto w-56 rounded-lg border border-slate-300 bg-white/95 p-3 text-slate-800 shadow-xl backdrop-blur dark:border-slate-700 dark:bg-slate-950/95 dark:text-slate-200" data-testid="ops-layer-panel">
         <div className="mb-2 border-b border-slate-200 pb-2 font-mono text-[10px] uppercase tracking-widest text-slate-500 dark:border-slate-700 dark:text-slate-400">Map layers</div>
         {([
           ['zones', 'Zone boundaries & labels'],
