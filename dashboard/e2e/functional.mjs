@@ -78,6 +78,14 @@ check('Command Center shows compact city status', await page.locator('.command-s
 await page.locator('.app-sidebar').getByRole('button', { name: /Command Center/i }).click();
 await page.getByText('Live City Monitoring').waitFor({ timeout: 10000 });
 check('City Operations opens the interactive map and incident queue', true);
+
+// The Command Center is a one-screen view at the common laptop size: no vertical page scroll.
+await page.setViewportSize({ width: 1366, height: 768 });
+await page.waitForTimeout(700);
+const overflowPx = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+check('Command Center fits 1366x768 without a page scroll', overflowPx <= 0, `${overflowPx}px over`);
+await page.setViewportSize({ width: 1500, height: 950 });
+await page.waitForTimeout(500);
 const opIncident = page.locator('.hud-panel .cursor-pointer').filter({ hasText: target.incident_id }).first();
 await opIncident.click();
 await page.getByText('Incident details', { exact: true }).waitFor();

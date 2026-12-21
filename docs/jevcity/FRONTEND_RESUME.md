@@ -29,7 +29,7 @@ Update the "State" section after every green phase.
 | Restore point (tag, pushed) | `frontend-before-ux-consolidation` at `842ac7d` |
 | Head before this work | `842ac7d` (27 commits ahead of `main`, which is `a67ac7d`) |
 | Work commits on top of the restore point | `git log --oneline 842ac7d..HEAD` |
-| Last gates run locally (functional 30/30, report, resolve, execution, guided, backend 965, unit 118, lint, build) | commit `83c9481` |
+| Last gates run locally (functional 38/38, report, resolve, execution, guided, unit 126, lint, build; backend 965 at the merge, untouched since) | the commit after `42b2a40` that adds this line |
 
 Done:
 - P0 baseline: lint, unit tests (69), build and the Presenter lifecycle walk all reproduced on `842ac7d`.
@@ -58,33 +58,48 @@ Done:
   returned no HTTP status and GDELT returned 429, so it is external-network noise, not a code change. Re-check it
   before calling a push green.
 
+- Decision (2026-12-21): the owner reviewed a redesign mockup and rejected it. Keep Zarghuna Farman's UI design and
+  finish inside it. No layout restyle. Everything below is a fix inside the existing screens.
+- Finish pass inside the existing design (commits `bd0a29e` to the one after `42b2a40`):
+  - API error text: a 422 `detail` list is turned into readable text (`lib/apiError.ts`, tested) instead of `[object Object]`.
+  - Honest labels: the 3D status pill reads SIMULATION in mock mode (was LIVE); the Presenter footer no longer
+    says feeds create incidents; the footer shows the real host, not a hardcoded `PORT 8200`.
+  - PR #76 types added (`Resource.availability_source`, `FeedAdvisory.incident_inferred`/`location`,
+    `UnitReview.type_substitution`). The unit review shows the backend's type-substitution sentence.
+  - Presenter caption and 3D inspector lead with the reason a person must act on (`lib/primaryReason.ts`, tested):
+    the service-area sentence, not the first reason in check order.
+  - Theme: every native `<progress>` now uses one cyan to indigo bar (`index.css`); form controls take the cyan accent.
+    Measured, not assumed: no light-background panel on any screen, and the 3D HUD uses the same font and navy family.
+  - Menus: Escape closes the Command Center menus; the More popover closes on an outside click; the Simulation
+    Director stays open on map clicks because "Place incident" needs one (`hooks/useDismissOpenMenus.ts`).
+  - Override dialog: `role="dialog"`, a label, Escape to close, labelled close button. The Escape hook has to sit
+    above the component's early return; putting it below crashed the dialog and only the browser run caught it
+    (lint does not check hook order here).
+  - Command Center fits 1366x768 with no page scroll (it was 27 px over). New check in `functional.mjs`.
+  - Resolved incident is now reachable: Decision History, Decision explorer, shows "Resolved: overrides are closed"
+    and no override button. `resolve.mjs` asserts it again.
+
 ## Known gaps carried forward
 
-- A resolved incident has no reachable detail view. After a resolve the inspector moves to the next open
-  incident, so PR #76's "Resolved: overrides are closed" and "Units released on resolve" copy is never shown.
-  `resolve.mjs` now asserts only that the incident leaves the open queue. P6 (Decision History) must show the
-  resolved incident with its units, reason and audit entry, and `resolve.mjs` must assert it again.
 - `route.mjs` is skipped by CI (no `JEVCITY_OSRM_URL` secret) and needs an OSRM server, so it has not been run on
   this branch. Only its tab selector was fixed. It still selects the incident with `.context-incident`, which
   no longer exists in the frontend layout (use `.hud-panel .cursor-pointer` like `resolve.mjs`), and its route
   panel text may have moved. Port and run it once an OSRM server is available.
-- PR #76 contract items still open (owners in the plan): `services/api.ts` 422/409/404 messages, new fields on
-  `Resource` and `FeedAdvisory`, `OverrideModal` length cap, provenance chips and the Feeds drawer (P4);
-  plain-English copy for the service-area hold and unit-type substitution, and the stale footer line in
-  `GuidedCity.tsx` and the "LIVE" label in `ops/OpsTopBar.tsx` (P5).
+- PR #76 contract items still open: provenance chips and a Feeds panel that is visible in simulation mode
+  (the feeds endpoint returns no feeds in mock mode, so there is nothing to show there yet); the "report from this
+  advisory" prefill (no backend field exists).
+- Mobile (390 px): no sideways scroll, but the Command Center and Presenter stack into a long page (about 1500 px).
+  Not reworked.
+- 3D visual quality (vehicle models, density, lighting) is unchanged. Any new GLB asset must be licensed and
+  documented in `docs/jevcity/ASSET_LICENSES.md`; none was added.
 
-Next, in order:
-- P3 DECIDED (2026-12-21): the owner rejected a redesign mockup and said to keep the UI design Zarghuna Farman made and
-  continue with that design. Do NOT restyle or restructure the layout. The sidebar already has Command Center,
-  Presenter and Decision History, and the Command Center already has a 2D | 3D toggle. Finish the work inside it:
-- P4 (inside the current design) PR #76 contract items in the existing screens: API error messages, feeds visible in
-  simulation mode with provenance labels, resolved-incident handling, Command Center fitting 1366x768 without a page scroll.
-- P5 plain-English wording for holds and substitutions, remove stale or misleading copy (footer "inferred incidents", "LIVE"
-  label in simulation mode), keep raw evidence one click away.
-- P6 a resolved incident gets a reachable detail view in Decision History, and `resolve.mjs` asserts it again.
-- P7 only small, safe 3D polish inside the current look (no new assets unless licensed and documented).
-- P8 verification: end-to-end scripts for the new navigation, screenshots at 1366x768 and 390 px,
-  reviews, QA log, `gh pr checks 68` green on the exact pushed SHA.
+Next, in order (all inside the existing design):
+- Confirm `gh pr checks 68` on the head SHA. The live feed probe is external and flaky; the browser job must be green.
+- Optional polish: Feeds visibility in simulation mode with provenance labels; mobile layout; 3D visual quality.
+- Verification still to do: before and after screenshots of Decision History and 3D for the final report;
+  reviews (`review`, `reviewer`, `ecc:react-reviewer`, `ecc:silent-failure-hunter`); `QA.md` entry; stale lines in
+  `AGENT_HANDOFF.md`; port and run `route.mjs` once an OSRM server exists.
+- Rules still apply: no merge into `develop` or `main`, pre-push guard, never force-push.
 
 ## Presenter diagnosis (measured on `842ac7d`)
 

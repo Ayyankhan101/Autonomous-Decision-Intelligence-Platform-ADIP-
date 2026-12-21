@@ -1,6 +1,7 @@
 /* One viewport and one contextual panel for both map renderers. */
 .app-frame:is([data-active-tab='operations'], [data-active-tab='cityops']) {
-  --map-height: clamp(450px, calc(100dvh - 185px), 1050px);
+  /* 213px = header, toolbar, timeline row and the 28px status footer, so the page fits one screen */
+  --map-height: clamp(450px, calc(100dvh - 213px), 1050px);
 }
 .app-frame .command-signal {
   font-size: 13px;
