@@ -9,6 +9,7 @@ import { api } from '../services/api';
 import { ZONE_GEO } from '../data/peshawarZones';
 import { outcome, words, differences } from '../lib/story';
 import { latestDecisionByIncident } from '../lib/decisions';
+import { planStart } from '../lib/presenterStart';
 import type { WhatIfResult } from '../types/api';
 import {
   INCIDENT_TYPE_LABEL,
@@ -105,6 +106,15 @@ export function GuidedCity({
   const [execute, setExecute] = useState(true);
   const [fresh, setFresh] = useState(true);
   const supported = !!execution && state?.feed_mode === 'mock';
+  const plan = planStart({
+    scenario,
+    supported,
+    execute,
+    fresh,
+    hasOpenWork: incidents.length > 0 || !!state?.running,
+    executionEnabled: !!execution?.enabled,
+    hasIncidents: incidents.length > 0,
+  });
   const moving = execution?.units.find(
     (u) =>
       u.incident_id === selected &&
@@ -225,16 +235,14 @@ export function GuidedCity({
           select(result.decision.incident_id);
           return;
         }
-        const startFresh = supported && execute && fresh && scenario === 0;
-        if (startFresh) {
+        if (plan.reset) {
           await api.startSimulation();
           setAuto(
             !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
           );
           await api.setExecutionSpeed(2);
         } else {
-          if (supported && execute && !execution.enabled)
-            await api.setExecutionSpeed(2);
+          if (plan.enableExecution) await api.setExecutionSpeed(2);
           if (!state?.running) await api.resumeSimulation();
         }
         const report = async (second = false) => {
@@ -471,14 +479,7 @@ export function GuidedCity({
             </select>
           </label>
           <p>
-            {scenarios[scenario][1]}{' '}
-            {scenario === 0 && supported && execute && fresh
-              ? 'Starts a new simulation. Existing incidents and vehicle activity will be cleared.'
-              : scenario !== 3
-                ? 'Adds reports to this session and resumes it if paused.'
-                : !incidents.length
-                  ? 'Report an incident first.'
-                  : ''}
+            {scenarios[scenario][1]} {plan.note}
           </p>
           {supported && !execution.enabled && scenario !== 3 && (
             <label className="sim-opt-in">
@@ -491,7 +492,7 @@ export function GuidedCity({
               Run eligible assignments until reset
             </label>
           )}
-          {supported && execute && scenario === 0 && (
+          {supported && execute && scenario !== 3 && (
             <label className="sim-opt-in">
               <input
                 type="checkbox"
@@ -512,11 +513,7 @@ export function GuidedCity({
             }
             onClick={() => {
               if (
-                supported &&
-                execute &&
-                fresh &&
-                scenario === 0 &&
-                (incidents.length > 0 || state?.running) &&
+                plan.needsConfirm &&
                 !window.confirm(
                   'Start a fresh simulation and clear the current incidents and vehicle activity?',
                 )

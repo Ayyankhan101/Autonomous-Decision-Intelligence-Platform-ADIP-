@@ -140,8 +140,23 @@ try {
   await page.locator('.guide-outcome').getByText('Ready to begin').waitFor();
   assert.equal((await data()).execution.events.length, 0);
   assert.equal(await page.locator('.execution-status').count(), 0);
+  // Every story scenario starts clean, not only the first. A dirty session must not leak into the
+  // human-review story, and the held case must still dispatch nobody.
+  await post('incident', { incident_type: 'fire', zone: 'north', severity: 'severe' });
+  await page.getByLabel('Inspect incident').locator('option').first().waitFor({ state: 'attached' });
+  await page.locator('.guide-layout>aside select').first().selectOption({ index: 2 });
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.locator('.guide-start').click();
+  await page.getByRole('heading', { name: 'Human review required' }).waitFor();
+  const held = await data();
+  assert.equal(held.state.incident_count, 1, 'the earlier incident was cleared by the clean start');
+  assert.ok(
+    held.execution.units.every((u) => u.phase === 'available' && !u.incident_id),
+    'a held case dispatches no vehicle',
+  );
+  assert.equal(await page.getByText(/Illustrate journey/).count(), 0);
   assert.deepEqual(errors, []);
-  console.log('Accident response reset passed');
+  console.log('Accident response reset and clean human-review start passed');
 } finally {
   await browser.close();
 }
