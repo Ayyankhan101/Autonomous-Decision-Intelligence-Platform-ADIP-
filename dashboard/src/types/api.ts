@@ -187,6 +187,10 @@ export interface FeedAdvisory {
   stale_at?: string | null;
   stale?: boolean;
   title: string;
+  /** Always false: an advisory is context and never becomes an incident. */
+  incident_inferred?: false;
+  /** Source-stated coordinates or place (USGS, GDACS); null when the record carries none. */
+  location?: { lat?: number | null; lon?: number | null; place?: string | null } | null;
   url?: string | null;
   published?: string | null;
 }
@@ -208,6 +212,8 @@ export interface Resource {
   lat?: number | null;
   lon?: number | null;
   eco_score?: number | null;
+  /** Always "simulation": no live dispatch or vehicle-location feed is connected. */
+  availability_source?: 'simulation';
 }
 
 export interface IncidentRecord {
@@ -425,6 +431,8 @@ export interface UnitReview {
   ranking?: 'road_time' | 'zone_then_id' | 'eco_score' | null;
   position_source?: 'simulation' | 'station_and_report' | null;
   fallback_reason?: string | null;
+  /** Set when an operator's assignment replaced Laya's recommended unit types with the policy table's. */
+  type_substitution?: string | null;
 }
 
 export interface DecisionRecord {

@@ -24,6 +24,7 @@ import { canOverrideIncident } from '../../lib/resolveIncident';
 import { useOpsStore } from './opsStore';
 import { Chip, KVRow, OpsCard, ProgressBar } from './opsUi';
 import type { Tone } from './opsTheme';
+import { primaryReason } from '../../lib/primaryReason';
 
 function fmtClock(iso: string | null | undefined): string {
   if (!iso) return '—';
@@ -168,7 +169,7 @@ function IncidentInspector({
         <KVRow label="matched">
           {latest?.matched_rules?.join(', ') || '—'}
         </KVRow>
-        <KVRow label="reasons">{latest?.reasons?.[0] ?? '—'}</KVRow>
+        <KVRow label="reasons">{(latest && primaryReason(latest)) ?? '—'}</KVRow>
         <KVRow label="scene x/z">{`${x.toFixed(1)} / ${z.toFixed(1)}`}</KVRow>
       </div>
       <Actions

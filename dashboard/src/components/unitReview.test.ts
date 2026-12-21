@@ -63,3 +63,14 @@ test('a zone ranking says why road time was not used', () => {
 test('a review without a ranking claims none', () => {
   expect(basisOf({})).toBeNull();
 });
+
+test('an operator assignment that replaced the recommended unit types says so', () => {
+  const note = 'Laya recommended fire truck; the policy table assigned ambulance.';
+  const withNote = unitReviewView(decision({
+    unit_review: { units: [], unavailable_types: [], type_substitution: note },
+  }));
+  const without = unitReviewView(decision({ unit_review: { units: [], unavailable_types: [] } }));
+
+  expect(withNote.substitution).toBe(note);
+  expect(without.substitution).toBeNull();
+});

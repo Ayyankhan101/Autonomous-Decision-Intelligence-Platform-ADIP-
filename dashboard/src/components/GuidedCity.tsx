@@ -9,6 +9,7 @@ import { api } from '../services/api';
 import { ZONE_GEO } from '../data/peshawarZones';
 import { outcome, words, differences } from '../lib/story';
 import { latestDecisionByIncident } from '../lib/decisions';
+import { primaryReason } from '../lib/primaryReason';
 import { planStart } from '../lib/presenterStart';
 import type { WhatIfResult } from '../types/api';
 import {
@@ -704,7 +705,7 @@ export function GuidedCity({
               <strong>Policy and oversight</strong>
               <p>
                 {words(decision.priority)} priority ·{' '}
-                {decision.reasons[0] || 'No detailed reason was recorded.'}
+                {primaryReason(decision) || 'No detailed reason was recorded.'}
               </p>
             </div>
           </section>

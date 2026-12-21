@@ -880,6 +880,11 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
               </p>
               {unitReview.note && <p className="mt-1 text-xs text-slate-500">{unitReview.note}</p>}
               {unitReview.basis && <p className="mt-1 text-[11px] text-slate-500">{unitReview.basis}</p>}
+              {unitReview.substitution && (
+                <p className="mt-1 text-[11px] text-amber-400" data-testid="type-substitution">
+                  Unit types changed: {unitReview.substitution}
+                </p>
+              )}
               {unitReview.shortages.map((shortage) => (
                 <p key={shortage} className="mt-1 text-xs font-semibold text-amber-400">{shortage}</p>
               ))}
