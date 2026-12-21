@@ -113,7 +113,36 @@ export interface PolicyPositionResponse {
   reoptimised: number;
 }
 
+export type ExecutionStage = 'assigned'|'dispatched'|'travelling'|'arrived'|'responding'|'resolved'|'returning'|'released'|'route_unavailable'|'cancelled'
+export interface ExecutionUnit {
+  resource_id:string
+  category:ResourceType
+  incident_id:string|null
+  decision_id:string|null
+  phase:ExecutionStage|ResourceStatus
+  station:[number,number]
+  position:[number,number]
+  heading:number|null
+  speed_mps:number
+  destination:[number,number]|null
+  route:[number,number][]
+  progress:number|null
+  remaining_m:number|null
+  eta_s:number|null
+}
+export interface ExecutionSnapshot {
+  session:number
+  updated_at:string
+  enabled:boolean
+  speed:number
+  speed_mps:number
+  response_seconds: Record<IncidentType,number>
+  units:ExecutionUnit[]
+  events:{sequence:number;time:string;incident_id:string;decision_id:string;resource_id:string;phase:ExecutionStage}[]
+}
+
 export interface StatePayload {
+  execution?:ExecutionSnapshot;
   simulated_time: string;
   running: boolean;
   session_seed: number;
@@ -467,6 +496,7 @@ export interface SimulationActionResponse {
 }
 
 export interface DashboardResponse {
+  execution?:ExecutionSnapshot;
   state: StatePayload;
   incidents: { incidents: IncidentRecord[] };
   decisions: { decisions: DecisionRecord[] };

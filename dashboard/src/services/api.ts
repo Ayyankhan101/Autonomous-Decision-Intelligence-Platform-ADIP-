@@ -85,7 +85,7 @@ export const api = {
   // --- Reads: the dashboard polls ONE bundle; the per-resource GET routes stay
   // server-side (frozen API surface) but have no client wrapper ---
   getDashboard: (auditLimit = 100): Promise<DashboardResponse> =>
-    fetchJson<DashboardResponse>(`${API_BASE}/dashboard?audit_limit=${auditLimit}`),
+    fetchJson<DashboardResponse>(`${API_BASE}/dashboard?audit_limit=${auditLimit}&include_execution=true`),
 
   getIncidentRoute: (incidentId: string, resourceId: string, signal: AbortSignal) =>
     fetchJson<RoutePreview>(`${API_BASE}/incidents/${encodeURIComponent(incidentId)}/routes/${encodeURIComponent(resourceId)}`, { signal }),
@@ -131,6 +131,11 @@ export const api = {
       method: 'POST',
     }),
 
+  setExecutionSpeed: (speed:number) =>
+    fetchJson<import('../types/api').ExecutionSnapshot>(`${API_BASE}/simulation/execution`, {
+      method:'POST', body: JSON.stringify({speed}),
+    }),
+
   resumeSimulation: (): Promise<SimulationActionResponse> =>
     fetchJson<SimulationActionResponse>(`${API_BASE}/simulation/resume`, {
       method: 'POST',
@@ -149,6 +154,8 @@ export const api = {
     source_id?: string;
     notes?: string;
     multi_report?: boolean;
+    lat?: number;
+    lon?: number;
   }): Promise<SimulationActionResponse> =>
     fetchJson<SimulationActionResponse>(`${API_BASE}/simulation/incident`, {
       method: 'POST',
@@ -159,6 +166,7 @@ export const api = {
         source_id: params.source_id ?? 'sensor-dashboard-01',
         notes: params.notes || null,
         multi_report: params.multi_report ?? false,
+        ...(params.lat != null && params.lon != null ? {lat:params.lat, lon:params.lon} : {}),
       }),
     }),
 

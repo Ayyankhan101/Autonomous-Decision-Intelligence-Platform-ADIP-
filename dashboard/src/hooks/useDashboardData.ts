@@ -49,6 +49,18 @@ export function useDashboardData(pollIntervalMs = 1500) {
   const lastFeedsAtRef = useRef(0);
   const pausedUntilRef = useRef(0);
 
+  // A report can finish while a poll containing the previous session is still
+  // in flight. Match its decision as well as its ID before handing selection back.
+  const pendingReport = useRef<{ id: string; decisionId?: string; until: number } | null>(null);
+  const selectReportedIncident = useCallback((id: string, decisionId?: string) => {
+    pendingReport.current = { id, decisionId, until: Date.now() + 15000 };
+    setSelectedIncidentId(id);
+  }, []);
+  const selectIncident = useCallback((id: string | null) => {
+    pendingReport.current = null;
+    setSelectedIncidentId(id);
+  }, []);
+
   const fetchAll = useCallback(async () => {
     if (inFlightRef.current) return;
     if (Date.now() < pausedUntilRef.current) return; // honouring a 429 Retry-After
@@ -57,20 +69,21 @@ export function useDashboardData(pollIntervalMs = 1500) {
     try {
       const bundle = await api.getDashboard(50);
       if (mySeq !== seqRef.current) return;
+      const nextState = {...bundle.state, execution:bundle.execution};
       const incsRes = bundle.incidents.incidents;
       const decsRes = bundle.decisions.decisions;
       const resRes = bundle.resources.resources;
       const auditRes = bundle.audit.entries;
 
       const sig = {
-        state: JSON.stringify(bundle.state),
+        state: JSON.stringify(nextState),
         incidents: JSON.stringify(incsRes),
         decisions: JSON.stringify(decsRes),
         resources: JSON.stringify(resRes),
         audit: JSON.stringify(auditRes),
       };
       const prevSig = sigRef.current;
-      if (prevSig.state !== sig.state) setState(bundle.state);
+      if (prevSig.state !== sig.state) setState(nextState);
       if (prevSig.incidents !== sig.incidents) setIncidents(incsRes);
       if (prevSig.decisions !== sig.decisions) setDecisions(decsRes);
       if (prevSig.resources !== sig.resources) setResources(resRes);
@@ -127,7 +140,17 @@ export function useDashboardData(pollIntervalMs = 1500) {
         ]);
       }
 
-      setSelectedIncidentId((prevSel) => chooseDefaultIncidentId(incsRes, prevSel));
+      const pending = pendingReport.current;
+      if (pending && Date.now() < pending.until) {
+        if (incsRes.some(incident => incident.incident_id === pending.id) &&
+            (!pending.decisionId || decsRes.some(decision => decision.decision_id === pending.decisionId))) {
+          pendingReport.current = null;
+          setSelectedIncidentId(pending.id);
+        }
+      } else {
+        pendingReport.current = null;
+        setSelectedIncidentId(previous => chooseDefaultIncidentId(incsRes, previous));
+      }
     } catch (err: unknown) {
       if (mySeq !== seqRef.current) return;
       if (err instanceof ThrottledError) {
@@ -203,7 +226,8 @@ export function useDashboardData(pollIntervalMs = 1500) {
     resources,
     auditEntries,
     selectedIncidentId,
-    setSelectedIncidentId,
+    setSelectedIncidentId:selectIncident,
+    selectReportedIncident,
     selectedIncident,
     selectedDecision,
     isConnected,
