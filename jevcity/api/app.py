@@ -19,7 +19,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from pydantic import BaseModel, ConfigDict, Field
+
 from adip.auth import bearer_ok
+from jevcity.simulation.execution import Execution
 from jevcity.api.unit_routes import RoutePreview, preview_route
 from jevcity.audit.log import AuditLog
 from jevcity.decision_engine.engine import AuditWriteError, JevCityEngine, SupersededDecisionError
@@ -143,8 +146,28 @@ class _RateLimiter:
             return (1.0 - tokens) / self.rate if self.rate else 1.0
 
 
-def create_app(engine: JevCityEngine | None = None) -> FastAPI:
+class PlaybackRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    speed: int = Field(default=4, strict=True)
+
+
+class ExecutionDashboard(DashboardPayload):
+    execution: dict
+
+
+def create_app(
+    engine: JevCityEngine | None = None,
+    *,
+    response_seconds: dict[str, int] | None = None,
+    travel_speed_mps: float = 12,
+) -> FastAPI:
     engine = engine or build_engine()
+    execution = Execution(engine, durations=response_seconds, speed_mps=travel_speed_mps)
+
+    def drive(stop):
+        while not stop.wait(0.25):
+            with engine.lock:
+                execution.pulse()
 
     def serialized(fn):
         """One state-changing operator action at a time. The engine, resource pool and id
@@ -155,12 +178,20 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
         @functools.wraps(fn)
         def wrapper(*args, **kwargs):
             with engine.lock:
-                return fn(*args, **kwargs)
+                previous = (engine.simulation.clock.now, len(engine.decision_history))
+                result = fn(*args, **kwargs)
+                # A sandbox restores both values before releasing this lock.
+                if previous != (engine.simulation.clock.now, len(engine.decision_history)):
+                    execution.sync()
+                return result
 
         return wrapper
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
+        stop = threading.Event()
+        driver = threading.Thread(target=drive, args=(stop,), daemon=True, name="jevcity-ticks")
+        driver.start()
         # Live feeds run on a daemon thread tied to the app lifecycle: started on
         # startup, joined and its httpx client closed on shutdown. Mock mode: no-op.
         if feed_manager is not None:
@@ -168,6 +199,8 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
         try:
             yield
         finally:
+            stop.set()
+            driver.join()
             if feed_manager is not None:
                 feed_manager.close()
 
@@ -328,17 +361,34 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
     ) -> AuditListResponse:
         return AuditListResponse(entries=engine.audit.entries(limit=limit))
 
-    @app.get("/api/dashboard", response_model=DashboardPayload)
+    @app.post("/api/simulation/execution")
+    @serialized
+    def configure_execution(req: PlaybackRequest) -> dict:
+        if feed_mode != FeedMode.MOCK or engine.simulation.uses_station_fleet:
+            raise HTTPException(409, "Execution requires the educational mock fleet")
+        try:
+            execution.enable(req.speed)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return execution.snapshot()
+
+    @app.get("/api/dashboard", response_model=ExecutionDashboard | DashboardPayload)
     def get_dashboard(
         audit_limit: Annotated[int, Query(ge=1, le=1000)] = 100,
+        include_execution: bool = False,
     ) -> DashboardPayload:
-        return DashboardPayload(
-            state=get_state(),
-            incidents=list_incidents(),
-            decisions=list_decisions(),
-            resources=list_resources(),
-            audit=list_audit(limit=audit_limit),
-        )
+        with engine.lock:
+            fields = dict(
+                state=get_state(),
+                incidents=list_incidents(),
+                decisions=list_decisions(),
+                resources=list_resources(),
+                audit=list_audit(limit=audit_limit),
+            )
+            if include_execution:
+                snapshot = ExecutionDashboard(**fields, execution=execution.snapshot())
+                return snapshot.model_copy(deep=True)
+            return DashboardPayload(**fields).model_copy(deep=True)
 
     # --- simulation controls -------------------------------------------
 
@@ -353,6 +403,7 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
                 raise HTTPException(status_code=422, detail=str(exc)) from exc
         engine.simulation.start(req.session_seed, req.scenario_seed)
         engine.reset_session()
+        execution.reset()
         if records is None:
             return SimulationActionResponse()
         stream(engine.simulation, records, speed=req.speed, sleeper=lambda _s: None)
@@ -381,6 +432,7 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
     def sim_reset(req: SimulationResetRequest) -> SimulationActionResponse:
         engine.simulation.reset(SeedConfig(req.session_seed, req.scenario_seed))
         engine.reset_session()
+        execution.reset()
         return SimulationActionResponse()
 
     def _require_running() -> None:

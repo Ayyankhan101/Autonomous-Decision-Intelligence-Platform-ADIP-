@@ -40,6 +40,8 @@ FROZEN_ROUTES = {
     # Additive extension (plan §5.13 fixes pause/resume data loss); the 16
     # frozen endpoints above are unchanged. start() resets — resume() does not.
     ("POST", "/api/simulation/resume"),
+    # Additive extension: optional mock-session execution and pacing.
+    ("POST", "/api/simulation/execution"),
     ("POST", "/api/simulation/reset"),
     ("POST", "/api/simulation/incident"),
     ("POST", "/api/simulation/bad-data"),
