@@ -112,10 +112,10 @@ const LIGHT_SCENE: SceneTokens = {
 const DARK_SCENE: SceneTokens = {
   background: '#a9d2e8',
   fog: '#c9e0ed',
-  ground: '#9cac9b',
-  road: '#46535e',
+  ground: '#738779',
+  road: '#364653',
   roadLine: '#f2e8c7',
-  district: '#b8d0c7',
+  district: '#7c9a91',
   districtEdge: '#657f80',
   building: '#a5b5c1',
   buildingRoof: '#788895',
@@ -133,6 +133,17 @@ export const THEMES: Record<'light' | 'dark', Theme> = {
   light: { name: 'light', scene: LIGHT_SCENE, cls: LIGHT_CLS },
   dark: { name: 'dark', scene: DARK_SCENE, cls: DARK_CLS },
 };
+
+export const ATMOSPHERES = {
+  daylight: {...DARK_SCENE, ground:'#788788', road:'#38434f', urban:'#87949a'},
+  dusk: {...DARK_SCENE, background:'#1c2951', fog:'#37466a', ground:'#484d65',
+    road:'#263149', urban:'#747d90', district:'#6e86a1', districtEdge:'#738ba9',
+    ambient:'#b8c7ff', sun:'#ffc89a', emissiveWindows:true},
+  intelligence: {...DARK_SCENE, background:'#101c2d', fog:'#182944', ground:'#253248',
+    road:'#233755', urban:'#404d68', district:'#45648a', districtEdge:'#6dabc4',
+    roadLine:'#89bbca', ambient:'#a6c8ff', sun:'#a5c9ff', emissiveWindows:true},
+} satisfies Record<string,SceneTokens>;
+export type Atmosphere = keyof typeof ATMOSPHERES;
 
 export type Tone = 'good' | 'bad' | 'warn' | 'info' | 'accent' | 'neutral';
 

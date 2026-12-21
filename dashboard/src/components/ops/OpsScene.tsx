@@ -1,43 +1,34 @@
-/**
- * City Ops 3D scene (D.3). R3F, orthographic iso rig.
- * Streets from data/peshawarRoads.ts merged into 4 single-draw layers;
- * units run street routes (opsRouter); pins spin with HOLD/CONTENTION rings;
- * clusters at low zoom; no postprocessing; DPR clamped by Canvas owner.
- * StateCapture keeps the R3F root state in a module ref for imperative
- * re-framing (export/deep-link needs).
- */
-import { useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type RefObject } from 'react';
+import { AmbientTraffic } from './AmbientTraffic';
+import {IncidentEffects} from './IncidentEffects'
+import { useEffect, useMemo, useRef, type ComponentProps, type RefObject } from 'react';
+import {Ambulance,Truck,Shield,LifeBuoy,TrafficCone,Flame,Waves,Car,TrafficCone as Congestion} from 'lucide-react'
+import {UrbanGeometry} from './UrbanGeometry'
+import {useTravel,type Journey} from './journeys'
+import {streets} from '../../data/streets'
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Html, Line, ContactShadows, RoundedBox, Sky } from '@react-three/drei';
-import { PESHAWAR_ROADS, ROAD_WIDTH, type RoadCls } from '../../data/peshawarRoads';
+import { Html, Line, RoundedBox, Sky } from '@react-three/drei';
+import { type RoadCls } from '../../data/peshawarRoads';
 import { ZONE_GEO } from '../../data/peshawarZones';
-import type { DecisionState, IncidentRecord, Resource } from '../../types/api';
-import { mixHex, THEMES } from './opsTheme';
+import type { DecisionRecord, IncidentRecord, Resource } from '../../types/api';
+import { ATMOSPHERES, type Atmosphere, mixHex, THEMES } from './opsTheme';
 import { useOpsStore } from './opsStore';
 import {
   entityPos,
-  LIFECYCLE_STAGES,
-  lifecycleIndex,
+  projectLL,
   PRIORITY_META,
   RESOURCE_STATUS_META,
   RESOURCE_TYPE_LABEL,
   INCIDENT_TYPE_LABEL,
-  decisionStateMeta,
+
   zoneCentroidXZ,
   type OpsSnapshot,
 } from './opsData';
-import { routeAlongRoads, finalize, pointAlong, type Finalized } from './opsRouter';
-import { currentDecisions } from '../../lib/decisions';
+import { pointAlong, nearbyStreet } from './opsRouter';
+import { latestDecisionByIncident } from '../../lib/decisions';
 import { approachZoom, useReducedMotion } from './opsSceneUtil';
 
 // ---------------------------------------------------------------- helpers
-
-function hashStr(s: string): number {
-  let h = 0;
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
-  return h >>> 0;
-}
 
 // ---------------------------------------------------------------- IsoRig
 
@@ -58,7 +49,7 @@ function desiredTarget(st: ReturnType<typeof useOpsStore.getState>): THREE.Vecto
 function focusKey(st: ReturnType<typeof useOpsStore.getState>): string {
   if (st.focusPoint) return `p:${st.focusPoint.x.toFixed(2)}:${st.focusPoint.z.toFixed(2)}`;
   if (st.zoneFocus) return `z:${st.zoneFocus}`;
-  return 'o';
+  return 'o'+st.resetIndex;
 }
 
 /** drei <Html> pinned to the owner-controlled overlay in OpsView, so label DOM is
@@ -78,20 +69,94 @@ function OpsHtml(props: ComponentProps<typeof Html>) {
   );
 }
 
+// Blend only between consecutive server samples. Never extrapolate, cut
+// corners or advance the displayed phase from a render frame.
+function useRoadPose(journey?: Journey) {
+  const travel = useTravel();
+  const reduced = useReducedMotion();
+  const pose = useRef(journey?.point);
+  const sample = useRef({key:'',from:0,to:0,elapsed:0,distance:0});
+  const key = [travel?.execution?.session,journey?.id,journey?.decision,journey?.reason].join('/');
+  useFrame((_,dt)=>{
+    if (!journey?.track || journey.source!=='Simulation' || !travel?.running || reduced ||
+        (journey.reason!=='travelling' && journey.reason!=='returning')) {
+      pose.current=journey?.point;
+      sample.current.key='';
+      return;
+    }
+    const s=sample.current;
+    const target=journey.track.total*(journey.progress??0);
+    if(s.key!==key || target<s.to){
+      s.key=key;
+      s.from=s.to=s.distance=target;
+    }else if(target!==s.to){
+      s.from=s.distance;
+      s.to=target;
+      s.elapsed=0;
+    }
+    s.elapsed=Math.min(1.4,s.elapsed+dt);
+    s.distance=s.from+(s.to-s.from)*s.elapsed/1.4;
+    pose.current=pointAlong(journey.track,s.distance);
+  },-2);
+  return pose;
+}
+
 function IsoRig() {
   const camera = useThree((s) => s.camera);
   const controls = useThree((s) => s.controls) as
-    | { target: THREE.Vector3; update: () => void }
+    | { target: THREE.Vector3; update: () => void; addEventListener:(event:string,cb:()=>void)=>void;removeEventListener:(event:string,cb:()=>void)=>void }
     | null;
+  const following=useOpsStore(s=>s.following)
+  const pose=useRoadPose(useTravel()?.journeys.get(following??''))
+  const lift=useRef<{original:number}|null>(null)
+  const orbitRef=useRef(new THREE.Spherical())
+  const reduced=useReducedMotion()
+  const resetIndex=useRef(useOpsStore.getState().resetIndex)
+  const invalidate=useThree(s=>s.invalidate)
+  useEffect(()=>useOpsStore.subscribe((state,prev)=>{
+    if(state.zoom!==prev.zoom||state.focusPoint!==prev.focusPoint||state.zoneFocus!==prev.zoneFocus||state.resetIndex!==prev.resetIndex)invalidate()
+  }),[invalidate])
   const zoomGoal = useRef(56);
   const lastCamZoom = useRef(56);
   const lastKey = useRef('\u0000init');
   const tweenZoom = useRef(false);
   const tweenTarget = useRef(false);
+  useEffect(()=>{
+    const interrupt=()=>{
+      lift.current=null
+      tweenTarget.current=false
+      tweenZoom.current=false
+      useOpsStore.setState({following:null})
+    }
+    controls?.addEventListener('start',interrupt)
+    return ()=>controls?.removeEventListener('start',interrupt)
+  },[controls])
 
   useFrame((_, dtRaw) => {
     const st = useOpsStore.getState();
-    const dt = Math.min(0.05, dtRaw);
+    if(resetIndex.current!==st.resetIndex){
+      lift.current=null
+      resetIndex.current=st.resetIndex
+      camera.position.set(23,27,44)
+      controls?.target.set(0,0,0)
+      controls?.update()
+    }
+    const dt = Math.min(0.2, dtRaw);
+
+    // Look down into narrow streets while tracking. Restore the presenter's
+    // previous tilt on arrival, unless an orbit gesture interrupted the shot.
+    if(controls && !reduced && (following || lift.current)){
+      const orbit=orbitRef.current
+      orbit.setFromVector3(_target.copy(camera.position).sub(controls.target))
+      if(!lift.current) lift.current={original:orbit.phi}
+      const goal=following?Math.min(.43,lift.current.original):lift.current.original
+      if(Math.abs(orbit.phi-goal)>.001){
+        orbit.phi=THREE.MathUtils.damp(orbit.phi,goal,6,dt)
+        camera.position.setFromSpherical(orbit).add(controls.target)
+        controls.update()
+        invalidate()
+      }else if(!following) lift.current=null
+    }
 
     // zoom: lerp only while the store zoom differs from the applied one, so a
     // manual OrbitControls dolly is never fought
@@ -119,18 +184,22 @@ function IsoRig() {
       lastKey.current = key;
       tweenTarget.current = true;
     }
+    const point=pose.current;
+    if (point) tweenTarget.current=true;
     if (controls && tweenTarget.current && controls.target) {
-      const d = desiredTarget(st);
+      const d = point?_desired.set(point.x,0,point.z):desiredTarget(st);
       _target.copy(controls.target);
-      const k = 1 - Math.exp(-4.5 * dt);
+      const k = 1 - Math.exp(-(point?22:5) * dt);
       _target.lerp(d, k);
-      if (_target.distanceTo(d) < 0.02) {
+      if (_target.distanceTo(d) < 0.0002) {
         _target.copy(d);
         tweenTarget.current = false;
       }
+      camera.position.add(_target).sub(controls.target);
       controls.target.copy(_target);
       controls.update();
     }
+    if(tweenZoom.current||tweenTarget.current)invalidate()
   });
   return null;
 }
@@ -155,7 +224,7 @@ function buildRibbonLayer(
   const idx: number[] = [];
   let ringBase = 0;
 
-  for (const way of PESHAWAR_ROADS) {
+  for (const way of streets) {
     if (!pick(way.cls)) continue;
     const pts = way.pts;
     if (pts.length < 2) continue;
@@ -185,7 +254,7 @@ function buildRibbonLayer(
         const L1 = base + i * 2;
         const R1 = L1 + 1;
         // up-facing winding: cross.y > 0 for both triangles
-        idx.push(L0, R1, L1, L0, R0, R1);
+        idx.push(L0, L1, R1, L0, R1, R0);
         quads++;
       }
     }
@@ -208,13 +277,14 @@ function buildRibbonLayer(
 }
 
 function Roads({ scene }: { scene: (typeof THEMES)['dark']['scene'] }) {
+  const far=useOpsStore(s=>s.zoom<135)
   const layers = useMemo(() => {
     const majors = new Set<RoadCls>(['motorway', 'trunk', 'primary']);
     return [
-      { key: 'urban', cls: 'urban' as const, geo: buildRibbonLayer(() => true, (c) => DAY_ROAD_WIDTH[c] + 0.52), y: -0.07 },
-      { key: 'casing', cls: 'casing' as const, geo: buildRibbonLayer(() => true, (c) => DAY_ROAD_WIDTH[c] + 0.12), y: -0.05 },
-      { key: 'surface', cls: 'surface' as const, geo: buildRibbonLayer(() => true, (c) => DAY_ROAD_WIDTH[c]), y: -0.03 },
-      { key: 'centre', cls: 'centre' as const, geo: buildRibbonLayer((c) => majors.has(c), () => 0.02), y: -0.012 },
+      { key: 'urban', cls: 'urban' as const, geo: buildRibbonLayer(() => true, (c) => DAY_ROAD_WIDTH[c] + 0.008), y: -0.002 },
+      { key: 'casing', cls: 'casing' as const, geo: buildRibbonLayer(() => true, (c) => DAY_ROAD_WIDTH[c] + 0.003), y: -0.0015 },
+      { key: 'surface', cls: 'surface' as const, geo: buildRibbonLayer(() => true, (c) => DAY_ROAD_WIDTH[c]), y: -0.0008 },
+      { key: 'centre', cls: 'centre' as const, geo: buildRibbonLayer((c) => majors.has(c), () => 0.001), y: 0 },
     ];
   }, []);
   const colors: Record<string, string> = {
@@ -227,425 +297,26 @@ function Roads({ scene }: { scene: (typeof THEMES)['dark']['scene'] }) {
     <>
       {layers.map(
         (l) =>
-          l.geo && (
+          l.geo && (!far||l.key==='surface') && (
             <mesh
               key={l.key}
               geometry={l.geo.geometry}
               position={[0, l.y, 0]}
               renderOrder={l.cls === 'urban' ? 0 : 1}
             >
-              <meshStandardMaterial
-                color={colors[l.key]}
-                roughness={0.9}
-                metalness={0.05}
-              />
+              <meshBasicMaterial color={colors[l.key]}/>
             </mesh>
           ),
       )}
-      <BikeLaneMarkings />
-      <LaneDividers />
-      <CrosswalkMarkings />
     </>
   );
 }
 
-/** Muted painted cycle lanes on a few mapped local streets; markings sit on the
- * road surface and do not create or alter any operational route. */
-function BikeLaneMarkings() {
-  const lanes = useMemo(() => PESHAWAR_ROADS
-    .filter((way) => way.cls === 'tertiary' && way.pts.length >= 9)
-    .filter((way) => way.pts.reduce((length, point, index) => index === 0 ? length : length + Math.hypot(point[0] - way.pts[index - 1][0], point[1] - way.pts[index - 1][1]), 0) > 1.8)
-    .slice(0, 4)
-    .map((way) => {
-      const side = way.id % 2 ? 1 : -1;
-      return way.pts.map(([x, z], index) => {
-        const before = way.pts[Math.max(0, index - 1)];
-        const after = way.pts[Math.min(way.pts.length - 1, index + 1)];
-        const dx = after[0] - before[0];
-        const dz = after[1] - before[1];
-        const length = Math.hypot(dx, dz) || 1;
-        return new THREE.Vector3(x - (dz / length) * 0.11 * side, -0.004, z + (dx / length) * 0.11 * side);
-      });
-    }), []);
-  return <>{lanes.map((points, index) => <Line key={`cycle-lane-${index}`} points={points} color="#8aa995" lineWidth={0.7} transparent opacity={0.38} dashed dashSize={0.18} gapSize={0.22} />)}</>;
-}
-
-function LaneDividers() {
-  const dividers = useMemo(() => {
-    const majorRoads = new Set<RoadCls>(['trunk', 'primary']);
-    return PESHAWAR_ROADS
-    .filter((way) => majorRoads.has(way.cls) && way.pts.length >= 6)
-    .slice(0, 7)
-    .flatMap((way) => [-0.3, 0.3].map((side) => way.pts.map(([x, z], index) => {
-      const before = way.pts[Math.max(0, index - 1)];
-      const after = way.pts[Math.min(way.pts.length - 1, index + 1)];
-      const dx = after[0] - before[0];
-      const dz = after[1] - before[1];
-      const length = Math.hypot(dx, dz) || 1;
-      return new THREE.Vector3(x - (dz / length) * side, -0.006, z + (dx / length) * side);
-    })));
-  }, []);
-  return <>{dividers.map((points, index) => <Line key={`lane-divider-${index}`} points={points} color="#e5dcc1" lineWidth={0.55} transparent opacity={0.58} dashed dashSize={0.22} gapSize={0.2} />)}</>;
-}
-
-function CrosswalkMarkings() {
-  const crossings = useMemo(() => {
-    type Node = { x: number; z: number; ways: Map<number, { angle: number; width: number }> };
-    const nodes = new Map<string, Node>();
-    const urbanRoads = new Set<RoadCls>(['trunk', 'primary', 'secondary', 'tertiary']);
-    for (const way of PESHAWAR_ROADS) {
-      if (!urbanRoads.has(way.cls)) continue;
-      way.pts.forEach(([x, z], index) => {
-        const before = way.pts[Math.max(0, index - 1)];
-        const after = way.pts[Math.min(way.pts.length - 1, index + 1)];
-        const key = `${x.toFixed(2)}:${z.toFixed(2)}`;
-        const node = nodes.get(key) ?? { x, z, ways: new Map() };
-        node.ways.set(way.id, { angle: Math.atan2(after[1] - before[1], after[0] - before[0]), width: DAY_ROAD_WIDTH[way.cls] });
-        nodes.set(key, node);
-      });
-    }
-    const selected: Array<{ x: number; z: number; angle: number; width: number }> = [];
-    for (const node of nodes.values()) {
-      const directions = [...node.ways.values()];
-      let mainRoad: { angle: number; width: number } | undefined;
-      for (let i = 0; i < directions.length && !mainRoad; i++) {
-        for (const crossing of directions.slice(i + 1)) {
-          if (Math.abs(Math.sin(directions[i].angle - crossing.angle)) > 0.48) {
-            mainRoad = directions[i].width >= crossing.width ? directions[i] : crossing;
-            break;
-          }
-        }
-      }
-      if (!mainRoad || Math.abs(node.x) > 13 || Math.abs(node.z) > 13) continue;
-      if (selected.some((placed) => Math.hypot(placed.x - node.x, placed.z - node.z) < 2.2)) continue;
-      selected.push({ x: node.x, z: node.z, angle: mainRoad.angle, width: mainRoad.width * 0.92 });
-      if (selected.length >= 12) break;
-    }
-    return selected;
-  }, []);
-  const stripes = useRef<THREE.InstancedMesh>(null);
-  useLayoutEffect(() => {
-    if (!stripes.current) return;
-    const matrix = new THREE.Matrix4();
-    const position = new THREE.Vector3();
-    const scale = new THREE.Vector3(1, 1, 1);
-    const rotation = new THREE.Quaternion();
-    let index = 0;
-    crossings.forEach((crossing) => {
-      rotation.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -crossing.angle);
-      scale.z = crossing.width / 0.56;
-      for (let stripe = -2; stripe <= 2; stripe++) {
-        const along = stripe * 0.085;
-        position.set(crossing.x + Math.cos(crossing.angle) * along, -0.02, crossing.z + Math.sin(crossing.angle) * along);
-        matrix.compose(position, rotation, scale);
-        stripes.current?.setMatrixAt(index++, matrix);
-      }
-    });
-    stripes.current.instanceMatrix.needsUpdate = true;
-  }, [crossings]);
-  if (!crossings.length) return null;
-  return <instancedMesh ref={stripes} args={[undefined, undefined, crossings.length * 5]}>
-    <boxGeometry args={[0.042, 0.009, 0.56]} /><meshStandardMaterial color="#e8e4d4" roughness={0.92} />
-  </instancedMesh>;
-}
-
-// ---------------------------------------------------------------- terrain
-
-const GEO_SCALE = 95;
-const GEO_LAT = 34.008;
-const GEO_LON = 71.578;
-const DAY_ROAD_WIDTH: Record<RoadCls, number> = {
-  motorway: 1.7,
-  trunk: 1.5,
-  primary: 1.22,
-  secondary: 0.82,
-  tertiary: 0.56,
-};
+const DAY_ROAD_WIDTH: Record<RoadCls,number> = {motorway:.031,trunk:.024,primary:.018,secondary:.014,tertiary:.01,local:.006}
 const ZONE_TINT: Record<string, string> = {
   central: '#22d3ee', north: '#3b82f6', south: '#22c55e', east: '#f59e0b', west: '#818cf8',
 };
-const BUILDING_TINT: Record<string, string> = {
-  central: '#c4cfdb', north: '#afbdcc', south: '#b9c8d2', east: '#c8c1b5', west: '#b2bfd1',
-};
-
-function zoneXZ([lat, lon]: [number, number]): [number, number] {
-  return [(lon - GEO_LON) * GEO_SCALE, -(lat - GEO_LAT) * GEO_SCALE];
-}
-
-function pointInPolygon(x: number, z: number, polygon: [number, number][]): boolean {
-  let inside = false;
-  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-    const [xi, zi] = polygon[i];
-    const [xj, zj] = polygon[j];
-    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
-  }
-  return inside;
-}
-
-function distanceToSegmentSq(px: number, pz: number, ax: number, az: number, bx: number, bz: number) {
-  const dx = bx - ax;
-  const dz = bz - az;
-  const len = dx * dx + dz * dz;
-  const t = len === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / len));
-  const x = ax + t * dx - px;
-  const z = az + t * dz - pz;
-  return x * x + z * z;
-}
-
-interface CityLot {
-  x: number;
-  z: number;
-  w: number;
-  d: number;
-  h: number;
-  zone: string;
-  tower?: boolean;
-  towerStyle?: 'spire' | 'mechanical';
-}
-interface CityTree { x: number; z: number; scale: number; kind: 'canopy' | 'evergreen' }
-interface CityPlan {
-  lots: CityLot[];
-  signs: CityLot[];
-  parks: Array<{ x: number; z: number; zone: string }>;
-  trees: CityTree[];
-}
-
-/** City massing is seeded from the real zone footprints and leaves mapped OSM
- * street corridors clear. Operational entities still come only from the snapshot. */
-function makeCityPlan(): CityPlan {
-  const zones = ZONE_GEO.map((zone) => ({ ...zone, polygonXZ: zone.polygon.map(zoneXZ) }));
-  const lots: CityLot[] = [];
-  const signs: CityLot[] = [];
-  const parks: CityPlan['parks'] = [];
-  const trees: CityPlan['trees'] = [];
-  let towerCount = 0;
-  for (let z = -11.8; z <= 11.8; z += 0.9) {
-    for (let x = -12.2; x <= 12.2; x += 0.96) {
-      const zone = zones.find((candidate) => pointInPolygon(x, z, candidate.polygonXZ));
-      if (!zone) continue;
-      const seed = hashStr(`${zone.id}:${x.toFixed(1)}:${z.toFixed(1)}`);
-      const jitter = ((seed % 1000) / 1000 - 0.5) * 0.2;
-      const bx = x + jitter;
-      const bz = z - jitter * 0.7;
-      let nearRoad = false;
-      for (const way of PESHAWAR_ROADS) {
-        for (let i = 1; i < way.pts.length; i++) {
-          if (distanceToSegmentSq(bx, bz, ...way.pts[i - 1], ...way.pts[i]) < (ROAD_WIDTH[way.cls] / 2 + 0.54) ** 2) {
-            nearRoad = true;
-            break;
-          }
-        }
-        if (nearRoad) break;
-      }
-      if (nearRoad) continue;
-      const r = seed / 0xffffffff;
-      if (seed % 47 === 0) {
-        parks.push({ x: bx, z: bz, zone: zone.id });
-        continue;
-      }
-      const tower = zone.id === 'central' && towerCount < 8 && seed % 9 === 0;
-      if (tower) towerCount++;
-      const centralScale = zone.id === 'central' ? 1.6 : 1;
-      const lot: CityLot = {
-        x: bx, z: bz,
-        w: tower ? 0.56 + ((seed % 13) / 100) : 0.46 + (r % 0.34),
-        d: tower ? 0.56 + (((seed >>> 4) % 13) / 100) : 0.46 + ((r * 7.31) % 0.34),
-        h: tower ? 5.2 + (((seed >>> 8) % 100) / 100) * 2.1 : (0.58 + r * 1.12) * centralScale,
-        zone: zone.id,
-        tower,
-        towerStyle: tower ? (seed % 2 ? 'spire' : 'mechanical') : undefined,
-      };
-      lots.push(lot);
-      if (zone.id === 'central' && !tower && seed % 17 === 0 && signs.length < 7) signs.push(lot);
-    }
-  }
-  // Place a restrained, deterministic tree row along mapped local streets.
-  // Tree points stay outside the road corridor and clear nearby building lots.
-  const treeRoads = new Set<RoadCls>(['primary', 'secondary', 'tertiary']);
-  const candidates: CityTree[] = [];
-  for (const way of PESHAWAR_ROADS) {
-    if (!treeRoads.has(way.cls) || way.pts.length < 3) continue;
-    const step = Math.max(8, Math.ceil((way.pts.length - 2) / 2));
-    for (let i = step; i < way.pts.length - 1; i += step) {
-      const [x, z] = way.pts[i];
-      const [ax, az] = way.pts[i - 1];
-      const [bx, bz] = way.pts[i + 1];
-      const dx = bx - ax;
-      const dz = bz - az;
-      const length = Math.hypot(dx, dz) || 1;
-      const side = hashStr(`${way.id}:${i}`) % 2 ? 1 : -1;
-      const offset = ROAD_WIDTH[way.cls] / 2 + 0.78;
-      const tree = { x: x - (dz / length) * offset * side, z: z + (dx / length) * offset * side };
-      if (!zones.some((zone) => pointInPolygon(tree.x, tree.z, zone.polygonXZ))) continue;
-      const nearBuilding = lots.some((lot) =>
-        Math.abs(tree.x - lot.x) < lot.w / 2 + 0.3 && Math.abs(tree.z - lot.z) < lot.d / 2 + 0.3,
-      );
-      if (nearBuilding || parks.some((park) => Math.hypot(tree.x - park.x, tree.z - park.z) < 0.9)) continue;
-      const seed = hashStr(`${way.id}:${i}:tree`);
-      candidates.push({
-        ...tree,
-        scale: 0.78 + ((seed % 100) / 100) * 0.34,
-        kind: seed % 3 === 0 ? 'evergreen' : 'canopy',
-      });
-    }
-  }
-  // Greedy spacing both avoids clumps and caps the static scene cost.
-  for (const tree of candidates) {
-    if (trees.length >= 38) break;
-    if (trees.some((placed) => Math.hypot(tree.x - placed.x, tree.z - placed.z) < 1.35)) continue;
-    trees.push(tree);
-  }
-  return { lots, signs, parks, trees };
-}
-
-function UrbanFabric({ scene }: { scene: (typeof THEMES)['dark']['scene'] }) {
-  const plan = useMemo(() => makeCityPlan(), []);
-  const { lots, signs, parks, trees } = plan;
-  const windows = useMemo(() => lots.flatMap((lot) => {
-    const floors = Math.max(1, Math.floor(lot.h / 0.36));
-    return Array.from({ length: floors }, (_, floor) => {
-      const y = 0.2 + floor * 0.34;
-      return [
-        { x: lot.x - lot.w * 0.22, y, z: lot.z + lot.d / 2 + 0.012, sx: lot.w * 0.18, sy: 0.12, sz: 0.024, side: false, tower: lot.tower },
-        { x: lot.x + lot.w * 0.22, y, z: lot.z + lot.d / 2 + 0.012, sx: lot.w * 0.18, sy: 0.12, sz: 0.024, side: false, tower: lot.tower },
-        { x: lot.x + lot.w / 2 + 0.012, y, z: lot.z - lot.d * 0.22, sx: lot.d * 0.18, sy: 0.12, sz: 0.024, side: true, tower: lot.tower },
-        { x: lot.x + lot.w / 2 + 0.012, y, z: lot.z + lot.d * 0.22, sx: lot.d * 0.18, sy: 0.12, sz: 0.024, side: true, tower: lot.tower },
-      ];
-    }).flat();
-  }), [lots]);
-  const buildings = useRef<THREE.InstancedMesh>(null);
-  const rooftops = useRef<THREE.InstancedMesh>(null);
-  const footprints = useRef<THREE.InstancedMesh>(null);
-  const facadeWindows = useRef<THREE.InstancedMesh>(null);
-  const colors = useMemo(() => new Map(Object.entries(BUILDING_TINT).map(([zone, tint]) => [zone, new THREE.Color(tint)])), []);
-
-  useLayoutEffect(() => {
-    const body = buildings.current;
-    const roof = rooftops.current;
-    const pad = footprints.current;
-    const glass = facadeWindows.current;
-    if (!body || !roof || !pad || !glass) return;
-    const matrix = new THREE.Matrix4();
-    const position = new THREE.Vector3();
-    const scale = new THREE.Vector3();
-    const quaternion = new THREE.Quaternion();
-    lots.forEach((lot, i) => {
-      position.set(lot.x, lot.h / 2, lot.z);
-      scale.set(lot.w, lot.h, lot.d);
-      matrix.compose(position, quaternion, scale);
-      body.setMatrixAt(i, matrix);
-      body.setColorAt(i, lot.tower ? new THREE.Color('#819bad') : colors.get(lot.zone) ?? new THREE.Color(scene.building));
-      position.set(lot.x, lot.h + 0.035, lot.z);
-      scale.set(lot.w + 0.08, 0.07, lot.d + 0.08);
-      matrix.compose(position, quaternion, scale);
-      roof.setMatrixAt(i, matrix);
-      roof.setColorAt(i, colors.get(lot.zone) ?? new THREE.Color(scene.buildingRoof));
-      position.set(lot.x, -0.105, lot.z);
-      scale.set(lot.w + 0.16, 0.055, lot.d + 0.16);
-      matrix.compose(position, quaternion, scale);
-      pad.setMatrixAt(i, matrix);
-    });
-    windows.forEach((window, i) => {
-      position.set(window.x, window.y, window.z);
-      scale.set(window.sx, window.sy, window.sz);
-      if (window.side) quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
-      else quaternion.identity();
-      matrix.compose(position, quaternion, scale);
-      glass.setMatrixAt(i, matrix);
-      glass.setColorAt(i, new THREE.Color(window.tower ? '#c2d8e1' : scene.window));
-    });
-    body.instanceMatrix.needsUpdate = true;
-    roof.instanceMatrix.needsUpdate = true;
-    pad.instanceMatrix.needsUpdate = true;
-    glass.instanceMatrix.needsUpdate = true;
-    if (body.instanceColor) body.instanceColor.needsUpdate = true;
-    if (roof.instanceColor) roof.instanceColor.needsUpdate = true;
-  }, [lots, windows, colors, scene.building, scene.buildingRoof, scene.window]);
-
-  if (!lots.length) return null;
-  return (
-    <>
-      {parks.map((park, index) => <PocketPark key={`park-${index}`} x={park.x} z={park.z} scene={scene} />)}
-      {parks.find((park) => park.zone === 'central') && <WelcomeBanner park={parks.find((park) => park.zone === 'central')!} />}
-      <StreetTrees trees={trees} scene={scene} />
-      <PublicRealm parks={parks} scene={scene} />
-      <StorefrontSigns lots={signs} />
-      {lots.filter((lot) => lot.tower).map((lot, index) => <TowerRoof key={`tower-roof-${index}`} lot={lot} scene={scene} />)}
-      <instancedMesh ref={footprints} args={[undefined, undefined, lots.length]} receiveShadow>
-        <boxGeometry args={[1, 1, 1]} /><meshStandardMaterial color="#1a2b40" roughness={0.92} />
-      </instancedMesh>
-      <instancedMesh ref={buildings} args={[undefined, undefined, lots.length]} castShadow receiveShadow>
-        <boxGeometry args={[1, 1, 1]} />
-        <meshStandardMaterial color={scene.building} roughness={0.88} metalness={0.04} emissive={scene.emissiveWindows ? scene.window : '#000000'} emissiveIntensity={scene.emissiveWindows ? 0.035 : 0} />
-      </instancedMesh>
-      <instancedMesh ref={rooftops} args={[undefined, undefined, lots.length]}>
-        <boxGeometry args={[1, 1, 1]} /><meshStandardMaterial color={scene.buildingRoof} roughness={0.86} metalness={0.12} />
-      </instancedMesh>
-      <instancedMesh ref={facadeWindows} args={[undefined, undefined, windows.length]}>
-        <boxGeometry args={[1, 1, 1]} />
-        <meshStandardMaterial color={scene.window} emissive={scene.emissiveWindows ? scene.window : '#000000'} emissiveIntensity={scene.emissiveWindows ? 0.075 : 0} roughness={0.42} metalness={0.08} />
-      </instancedMesh>
-    </>
-  );
-}
-
-/** A small set of understated shop fascia boards makes the mapped blocks feel inhabited. */
-function StorefrontSigns({ lots }: { lots: CityLot[] }) {
-  const signs = useRef<THREE.InstancedMesh>(null);
-  useLayoutEffect(() => {
-    if (!signs.current) return;
-    const matrix = new THREE.Matrix4();
-    const position = new THREE.Vector3();
-    const scale = new THREE.Vector3();
-    const rotation = new THREE.Quaternion();
-    const colors = ['#5f8291', '#8d7657', '#567c70'];
-    lots.forEach((lot, index) => {
-      position.set(lot.x, Math.min(0.46, lot.h * 0.45), lot.z + lot.d / 2 + 0.016);
-      scale.set(Math.min(0.34, lot.w * 0.56), 0.075, 0.022);
-      matrix.compose(position, rotation, scale);
-      signs.current?.setMatrixAt(index, matrix);
-      signs.current?.setColorAt(index, new THREE.Color(colors[index % colors.length]));
-    });
-    signs.current.instanceMatrix.needsUpdate = true;
-    if (signs.current.instanceColor) signs.current.instanceColor.needsUpdate = true;
-  }, [lots]);
-  if (!lots.length) return null;
-  return <instancedMesh ref={signs} args={[undefined, undefined, lots.length]}>
-    <boxGeometry args={[1, 1, 1]} /><meshStandardMaterial roughness={0.78} metalness={0.04} />
-  </instancedMesh>;
-}
-
-function TowerRoof({ lot, scene }: { lot: CityLot; scene: (typeof THEMES)['dark']['scene'] }) {
-  return <group position={[lot.x, lot.h + 0.07, lot.z]}>
-    <mesh position={[0, 0.17, 0]} castShadow>
-      <boxGeometry args={[lot.w * 0.58, 0.32, lot.d * 0.58]} />
-      <meshStandardMaterial color="#718795" roughness={0.66} metalness={0.12} />
-    </mesh>
-    {lot.towerStyle === 'spire' ? <>
-      <mesh position={[0, 0.52, 0]}><cylinderGeometry args={[0.018, 0.035, 0.42, 6]} /><meshStandardMaterial color="#5e7482" metalness={0.38} roughness={0.55} /></mesh>
-      <mesh position={[0, 0.43, 0]}><boxGeometry args={[lot.w * 0.34, 0.1, lot.d * 0.34]} /><meshStandardMaterial color={scene.window} roughness={0.35} metalness={0.18} /></mesh>
-    </> : <>
-      <mesh position={[-lot.w * 0.13, 0.39, 0]}><boxGeometry args={[lot.w * 0.2, 0.12, lot.d * 0.2]} /><meshStandardMaterial color="#9aa8ae" roughness={0.82} /></mesh>
-      <mesh position={[lot.w * 0.13, 0.39, 0]}><boxGeometry args={[lot.w * 0.2, 0.12, lot.d * 0.2]} /><meshStandardMaterial color="#9aa8ae" roughness={0.82} /></mesh>
-    </>}
-  </group>;
-}
-
-function WelcomeBanner({ park }: { park: { x: number; z: number } }) {
-  return <group position={[park.x, -0.04, park.z - 0.31]}>
-    {[-0.31, 0.31].map((x) => <mesh key={x} position={[x, 0.34, 0]}>
-      <cylinderGeometry args={[0.014, 0.02, 0.68, 6]} /><meshStandardMaterial color="#697d87" metalness={0.24} roughness={0.68} />
-    </mesh>)}
-    <mesh position={[0, 0.55, 0]}><boxGeometry args={[0.62, 0.2, 0.025]} /><meshStandardMaterial color="#294557" roughness={0.82} /></mesh>
-    <mesh position={[0, 0.66, 0.016]}><boxGeometry args={[0.62, 0.018, 0.012]} /><meshStandardMaterial color="#668d7b" roughness={0.85} /></mesh>
-    <OpsHtml position={[0, 0.55, 0.02]} center style={{ pointerEvents: 'none' }}>
-      <div className="rounded-sm border border-slate-500/50 bg-[#172a38]/95 px-2 py-1 font-sans text-[9px] font-semibold tracking-[0.12em] text-slate-100 shadow-sm">
-        WELCOME TO PESHAWAR
-      </div>
-    </OpsHtml>
-  </group>;
-}
-
+function zoneXZ([lat,lon]:[number,number]){return projectLL(lat,lon)}
 function DaySky() {
   return <>
     <Sky distance={450000} sunPosition={[95, 125, 80]} turbidity={4.1} rayleigh={1.7} mieCoefficient={0.003} mieDirectionalG={0.78} />
@@ -698,66 +369,6 @@ function PocketPark({ x, z, scene }: { x: number; z: number; scene: (typeof THEM
   );
 }
 
-/** Low-poly roadside canopy, instanced to keep the streetscape inexpensive. */
-function StreetTrees({ trees, scene }: { trees: CityTree[]; scene: (typeof THEMES)['dark']['scene'] }) {
-  const trunk = useRef<THREE.InstancedMesh>(null);
-  const canopy = useRef<THREE.InstancedMesh>(null);
-  const evergreen = useRef<THREE.InstancedMesh>(null);
-  const broadleafCount = trees.filter((tree) => tree.kind === 'canopy').length;
-  const evergreenCount = trees.length - broadleafCount;
-  useLayoutEffect(() => {
-    if (!trunk.current || (broadleafCount > 0 && !canopy.current) || (evergreenCount > 0 && !evergreen.current)) return;
-    const matrix = new THREE.Matrix4();
-    const position = new THREE.Vector3();
-    const scale = new THREE.Vector3();
-    const rotation = new THREE.Quaternion();
-    let canopyIndex = 0;
-    let evergreenIndex = 0;
-    trees.forEach((tree, index) => {
-      const height = 0.68 * tree.scale;
-      position.set(tree.x, height * 0.42 - 0.16, tree.z);
-      scale.set(0.045 * tree.scale, height * 0.72, 0.045 * tree.scale);
-      matrix.compose(position, rotation, scale);
-      trunk.current?.setMatrixAt(index, matrix);
-      if (tree.kind === 'evergreen') {
-        position.set(tree.x, height * 0.95 - 0.16, tree.z);
-        scale.set(0.29 * tree.scale, 0.68 * tree.scale, 0.29 * tree.scale);
-        matrix.compose(position, rotation, scale);
-        evergreen.current?.setMatrixAt(evergreenIndex, matrix);
-        evergreen.current?.setColorAt(evergreenIndex++, new THREE.Color(index % 2 ? '#466e55' : '#3f674e'));
-      } else {
-        position.set(tree.x, height * 1.03 - 0.16, tree.z);
-        scale.set(0.34 * tree.scale, 0.3 * tree.scale, 0.34 * tree.scale);
-        matrix.compose(position, rotation, scale);
-        canopy.current?.setMatrixAt(canopyIndex, matrix);
-        canopy.current?.setColorAt(canopyIndex++, new THREE.Color(index % 2 ? '#557d61' : '#47745a'));
-      }
-    });
-    trunk.current.instanceMatrix.needsUpdate = true;
-    if (canopy.current) {
-      canopy.current.instanceMatrix.needsUpdate = true;
-      if (canopy.current.instanceColor) canopy.current.instanceColor.needsUpdate = true;
-    }
-    if (evergreen.current) {
-      evergreen.current.instanceMatrix.needsUpdate = true;
-      if (evergreen.current.instanceColor) evergreen.current.instanceColor.needsUpdate = true;
-    }
-  }, [trees, broadleafCount, evergreenCount]);
-  if (!trees.length) return null;
-  return <>
-    <instancedMesh ref={trunk} args={[undefined, undefined, trees.length]} castShadow receiveShadow>
-      <cylinderGeometry args={[1, 1.15, 1, 6]} /><meshStandardMaterial color={scene.trunk} roughness={1} />
-    </instancedMesh>
-    {broadleafCount > 0 && <instancedMesh ref={canopy} args={[undefined, undefined, broadleafCount]} castShadow receiveShadow>
-      <icosahedronGeometry args={[1, 1]} /><meshStandardMaterial color="#4c7659" roughness={0.96} />
-    </instancedMesh>}
-    {evergreenCount > 0 && <instancedMesh ref={evergreen} args={[undefined, undefined, evergreenCount]} castShadow receiveShadow>
-      <coneGeometry args={[1, 1, 7]} /><meshStandardMaterial color="#416d50" roughness={0.96} />
-    </instancedMesh>}
-  </>;
-}
-
-/** A few compact bicycle stands and bus shelters in existing planted pockets. */
 function PublicRealm({ parks, scene }: { parks: Array<{ x: number; z: number }>; scene: (typeof THEMES)['dark']['scene'] }) {
   const stops = parks.filter((_, index) => index % 3 === 1).slice(0, 2);
   const bicycleParks = parks.filter((_, index) => index % 2 === 0).slice(0, 4);
@@ -800,62 +411,6 @@ function BusStop({ x, z, scene }: { x: number; z: number; scene: (typeof THEMES)
   </group>;
 }
 
-function Streetlights() {
-  const positions = useMemo(() => {
-    const points: Array<{ x: number; z: number }> = [];
-    const eligibleRoads = new Set<RoadCls>(['trunk', 'primary']);
-    for (const way of PESHAWAR_ROADS) {
-      if (!eligibleRoads.has(way.cls) || way.pts.length < 4) continue;
-      const i = Math.floor((way.pts.length - 1) / 2);
-      const [x, z] = way.pts[i];
-      const [ax, az] = way.pts[i - 1];
-      const [bx, bz] = way.pts[i + 1];
-      const dx = bx - ax;
-      const dz = bz - az;
-      const length = Math.hypot(dx, dz) || 1;
-      const side = (i % 2 ? 1 : -1) * 0.76;
-      const px = x - (dz / length) * side;
-      const pz = z + (dx / length) * side;
-      if (Math.abs(px) < 13 && Math.abs(pz) < 13 && points.every((p) => Math.hypot(p.x - px, p.z - pz) > 4.2) && points.length < 10) points.push({ x: px, z: pz });
-    }
-    return points;
-  }, []);
-  const poles = useRef<THREE.InstancedMesh>(null);
-  const arms = useRef<THREE.InstancedMesh>(null);
-  const lamps = useRef<THREE.InstancedMesh>(null);
-  useLayoutEffect(() => {
-    if (!poles.current || !arms.current || !lamps.current) return;
-    const matrix = new THREE.Matrix4();
-    const position = new THREE.Vector3();
-    const scale = new THREE.Vector3(1, 1, 1);
-    const quaternion = new THREE.Quaternion();
-    positions.forEach(({ x, z }, index) => {
-      position.set(x, 0.36, z);
-      matrix.compose(position, quaternion, scale);
-      poles.current?.setMatrixAt(index, matrix);
-      position.set(x + 0.07, 0.72, z);
-      arms.current?.setMatrixAt(index, matrix.compose(position, quaternion, scale));
-      position.set(x + 0.15, 0.71, z);
-      lamps.current?.setMatrixAt(index, matrix.compose(position, quaternion, scale));
-    });
-    poles.current.instanceMatrix.needsUpdate = true;
-    arms.current.instanceMatrix.needsUpdate = true;
-    lamps.current.instanceMatrix.needsUpdate = true;
-  }, [positions]);
-  if (!positions.length) return null;
-  return <>
-    <instancedMesh ref={poles} args={[undefined, undefined, positions.length]}>
-      <cylinderGeometry args={[0.018, 0.026, 0.72, 5]} /><meshStandardMaterial color="#687b8c" metalness={0.35} roughness={0.65} />
-    </instancedMesh>
-    <instancedMesh ref={arms} args={[undefined, undefined, positions.length]}>
-      <boxGeometry args={[0.16, 0.025, 0.025]} /><meshStandardMaterial color="#687b8c" metalness={0.35} roughness={0.65} />
-    </instancedMesh>
-    <instancedMesh ref={lamps} args={[undefined, undefined, positions.length]}>
-      <boxGeometry args={[0.09, 0.04, 0.06]} /><meshStandardMaterial color="#c8c3a8" emissive="#c8c3a8" emissiveIntensity={0.16} roughness={0.55} />
-    </instancedMesh>
-  </>;
-}
-
 function DistrictPad({
   zone,
   openCount,
@@ -870,7 +425,7 @@ function DistrictPad({
   dimmed: boolean;
 }) {
   const heatOn = useOpsStore((s) => s.heatOn);
-  const showLabels = useOpsStore((s) => s.layers.zones);
+  const showLabels = useOpsStore((s) => s.layers.zones && s.zoom<300);
   const c = zoneCentroidXZ(zone);
   const padColor = heatOn
     ? mixDistrictHeat(openCount, scene)
@@ -884,18 +439,18 @@ function DistrictPad({
     shape.moveTo(pts[0][0], -pts[0][1]);
     pts.slice(1).forEach(([x, z]) => shape.lineTo(x, -z));
     shape.closePath();
-    return { fill: new THREE.ShapeGeometry(shape), points: [...pts.map(([x, z]) => new THREE.Vector3(x, 0.015, z)), new THREE.Vector3(pts[0][0], 0.015, pts[0][1])] };
+    return { fill: new THREE.ShapeGeometry(shape), points: [...pts.map(([x, z]) => new THREE.Vector3(x, 0.001, z)), new THREE.Vector3(pts[0][0], 0.015, pts[0][1])] };
   }, [zoneGeo]);
 
   return (
     <group>
       {boundary && <>
-        <mesh geometry={boundary.fill} rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.08, 0]}>
+        <mesh geometry={boundary.fill} rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.0025, 0]}>
           <meshBasicMaterial color={padColor} transparent opacity={opacity * 0.23} side={THREE.DoubleSide} depthWrite={false} />
         </mesh>
         <Line points={boundary.points} color={ZONE_TINT[zone] ?? scene.accent} lineWidth={0.85} transparent opacity={opacity * 0.48} />
       </>}
-      {showLabels && <OpsHtml position={[c.x, 1.45, c.z]} center style={{ pointerEvents: 'none' }}>
+      {showLabels && <OpsHtml position={[c.x, 0.05, c.z]} center style={{ pointerEvents: 'none',transform:'translateY(-52px)' }}>
         <div className="rounded-md border bg-slate-950/85 px-2.5 py-1 font-mono text-[10px] tracking-wide text-slate-100 shadow-lg backdrop-blur" style={{ borderColor: `${ZONE_TINT[zone] ?? scene.accent}80` }}>
           <span className="font-semibold">{zoneGeo?.name ?? zone}</span><span className="ml-2 text-slate-300">{openCount} incidents · {availableCount} ready</span>
         </div>
@@ -926,7 +481,7 @@ function Terrain({ scene, openCounts, availableByZone }: { scene: (typeof THEMES
       const x = position.getX(i);
       const z = position.getZ(i);
       const relief = Math.sin(x * 0.24 + Math.sin(z * 0.12)) * 0.018 + Math.cos(z * 0.31) * 0.012;
-      position.setY(i, relief);
+      position.setY(i, Math.min(0,relief)*Math.max(0,Math.max(Math.abs(x),Math.abs(z))-14));
       const texture = (Math.sin(x * 0.47) * Math.cos(z * 0.39) + 1) * 0.025;
       color.lerpColors(base, highlight, texture);
       color.toArray(colors, i * 3);
@@ -937,11 +492,14 @@ function Terrain({ scene, openCounts, availableByZone }: { scene: (typeof THEMES
   }, [scene.ground]);
   return (
     <>
-      <mesh geometry={ground} position={[0, -0.16, 0]} receiveShadow>
+      <mesh geometry={ground} position={[0, -0.003, 0]} receiveShadow>
         <meshStandardMaterial vertexColors roughness={0.96} metalness={0.015} />
       </mesh>
-      {showBuildings && <UrbanFabric scene={scene} />}
-      <Streetlights />
+      {showBuildings && <UrbanGeometry dusk={scene.emissiveWindows}/>}
+      {showBuildings && <group position={[-.28,0,.095]} scale={.024}>
+        <PocketPark x={0} z={0} scene={scene}/>
+        <PublicRealm parks={[{x:-.85,z:0},{x:.92,z:0}]} scene={scene}/>
+      </group>}
       {showZones && ZONES.map((z) => (
         <DistrictPad
           key={z}
@@ -1071,341 +629,74 @@ function UnitBody({
   );
 }
 
-function AssignmentEdge({
-  route,
-  pulseColor,
-  animate,
-  dim = 1,
-}: {
-  route: Finalized;
-  pulseColor: string;
-  animate: boolean;
-  dim?: number;
-}) {
-  const pts = useMemo(() => route.path.map((p) => new THREE.Vector3(p.x, 0.9, p.z)), [route]);
-  const pulse = useRef<THREE.Mesh>(null);
-  useFrame((state) => {
-    if (!animate || !pulse.current) return;
-    const t = (state.clock.elapsedTime * 2.2) % route.total;
-    const p = pointAlong(route, t);
-    pulse.current.position.set(p.x, 0.9, p.z);
-    pulse.current.visible = route.total > 1.2;
-  });
-  return (
-    <>
-      <Line
-        points={pts}
-        color={pulseColor}
-        lineWidth={1.2}
-        dashed
-        dashSize={0.35}
-        gapSize={0.22}
-        transparent
-        opacity={0.85 * dim}
-      />
-      {animate && (
-        <mesh ref={pulse}>
-          <sphereGeometry args={[0.11, 8, 8]} />
-          <meshStandardMaterial color={pulseColor} emissive={pulseColor} emissiveIntensity={1.25} toneMapped={false} transparent opacity={dim} />
-        </mesh>
-      )}
-    </>
-  );
+
+const unitIcons={ambulance:Ambulance,fire_truck:Truck,police_unit:Shield,flood_response_unit:LifeBuoy,traffic_management_unit:TrafficCone}
+function UnitVehicle({res,journey,dimmed,reducedMotion}:{res:Resource;journey?:Journey;dimmed:boolean;reducedMotion:boolean}){
+ const select=useOpsStore(s=>s.select)
+ const selected=useOpsStore(s=>s.selection?.kind==='resource'&&s.selection.id===res.resource_id)
+ const incidentRoute=useOpsStore(s=>!!journey?.incident && s.selection?.kind==='incident' && s.selection.id===journey.incident)
+ const detail=useOpsStore(s=>s.zoom>850)
+ const origin=journey?.point??entityPos(res.lat,res.lon,res.zone,res.resource_id,.006)
+ const root=useRef<THREE.Group>(null)
+ const track=journey?.track
+ const target=(journey?.progress??0)*(track?.total??0)
+ const distance=useRef(target)
+ const pose=useRoadPose(journey)
+ const following=useOpsStore(s=>s.following===res.resource_id)
+ const highlighted=following||selected||incidentRoute
+ const path=useMemo(()=>track?.path.map(p=>new THREE.Vector3(p.x,.0025,p.z)),[track])
+ useFrame((_,dt)=>{
+ const g=root.current
+ if(!g)return
+ if(journey?.source==='Simulation' && pose.current){
+   const p=pose.current
+   g.position.set(p.x,0,p.z)
+   g.rotation.y=p.heading
+   return
+ }
+ if(!track || !journey?.point){
+ distance.current=0;g.position.set(origin.x,0,origin.z);g.rotation.y=journey?.point?.heading??0;return
+ }
+ distance.current=reducedMotion||target<distance.current?target:THREE.MathUtils.damp(distance.current,target,22,Math.min(.1,dt))
+ const p=pointAlong(track,distance.current)
+ g.position.set(p.x,0,p.z)
+ g.rotation.y=p.heading
+ })
+ const Icon=unitIcons[res.type],meta=RESOURCE_STATUS_META[res.status]
+ const inspect=()=>select({kind:'resource',id:res.resource_id})
+ return <>
+ {path && <>{highlighted&&<Line points={path} color="#08132b" lineWidth={8}/>}<Line points={path} color={highlighted?'#71f0fc':'#067492'} lineWidth={highlighted?4.5:2.5} dashed={journey?.source==='Street sketch'} dashSize={.018} gapSize={.007}/>
+ <mesh position={path[0]}><sphereGeometry args={[.002,8,6]}/><meshBasicMaterial color="#284b76"/></mesh>
+ <mesh position={path[path.length-1]}><sphereGeometry args={[.002,8,6]}/><meshBasicMaterial color="#fa9638"/></mesh></>}
+ <group ref={root}>
+ {detail&&following&&<mesh rotation={[-Math.PI/2,0,0]} position={[0,.0003,0]}><ringGeometry args={[.006,.0065,36]}/><meshBasicMaterial color="#22d3ee"/></mesh>}
+ {detail && <group scale={res.type==='fire_truck'?[.0045,.0045,.008]:[.0036,.0036,.0052]} onClick={e=>{e.stopPropagation();inspect()}}>
+ <UnitBody type={res.type} beacon={meta.color} active={!!journey && (journey.source!=='Simulation'||['dispatched','travelling','arrived','responding'].includes(journey.reason??''))} reducedMotion={reducedMotion}/>
+ </group>}
+ <OpsHtml center position={[0,detail?.015:0,0]}>
+ <button className="city-beacon" aria-label={res.resource_id+' · '+meta.label} title={RESOURCE_TYPE_LABEL[res.type]+' · '+res.resource_id+' · '+meta.label} aria-pressed={selected} style={{color:highlighted?'#a8f2fa':meta.color,opacity:dimmed?.36:1,transform:detail&&highlighted?'translateY(-13px)':undefined}} onClick={inspect}><Icon size={14}/>{(selected||following)&&res.resource_id}</button>
+ </OpsHtml>
+ </group></>
 }
 
-function UnitVehicle({
-  res,
-  latestDecisionFor,
-  dimmed,
-  theme,
-  reducedMotion,
-}: {
-  res: Resource;
-  latestDecisionFor: (incidentId: string) => string | null;
-  dimmed: boolean;
-  theme: 'light' | 'dark';
-  reducedMotion: boolean;
-}) {
-  const select = useOpsStore((s) => s.select);
-  const selected = useOpsStore((s) => s.selection?.kind === 'resource' && s.selection.id === res.resource_id);
-  const [hovered, setHovered] = useState(false);
-  const routeRef = useRef<Finalized | null>(null);
-  const distRef = useRef(0);
-  const arrivedRef = useRef(true);
-  const group = useRef<THREE.Group>(null);
-
-  const origin = entityPos(res.lat, res.lon, res.zone, res.resource_id);
-  const incidentId = res.assigned_incident_id ?? null;
-
-  // street route is pure per (assignment, origin) — compute during render;
-  // useFrame resets travel state purely from route identity (no render refs)
-  const route = useMemo<Finalized | null>(() => {
-    if (!incidentId) return null;
-    const [ix, iz] = lookupIncidentPos(incidentId);
-    if (ix == null) return null;
-    // disconnected graph pair ⇒ beeline (spec D.4)
-    return finalize(
-      routeAlongRoads({ x: origin.x, z: origin.z }, { x: ix, z: iz }) ?? [
-        { x: origin.x, z: origin.z },
-        { x: ix, z: iz },
-      ],
-    );
-  }, [incidentId, origin.x, origin.z]);
-
-  useFrame((state, dt) => {
-    if (!group.current) return;
-    if (routeRef.current !== route) {
-      // route changed (or unit un-assigned) → restart travel
-      routeRef.current = route;
-      distRef.current = 0;
-      arrivedRef.current = !route;
-    }
-    if (route && !arrivedRef.current) {
-      distRef.current = Math.min(route.total, distRef.current + Math.min(0.05, dt) * 2.8);
-      const p = pointAlong(route, distRef.current);
-      group.current.position.set(p.x, 0.24, p.z);
-      group.current.rotation.y = p.heading;
-      if (distRef.current >= route.total) arrivedRef.current = true;
-    } else {
-      group.current.position.set(origin.x, 0.24, origin.z);
-      if (!reducedMotion && res.status === 'busy') {
-        // subtle idle wiggle on scene
-        group.current.position.y = 0.24 + Math.sin(state.clock.elapsedTime * 5 + hashStr(res.resource_id)) * 0.02;
-      }
-    }
-  });
-
-  const meta = RESOURCE_STATUS_META[res.status];
-  const label = `${res.resource_id} · ${RESOURCE_TYPE_LABEL[res.type]}`;
-  const dim = dimmed && !selected ? 0.25 : 1;
-  const edgeColor = (() => {
-    if (!incidentId) return '#94a3b8';
-    const st = latestDecisionFor(incidentId);
-    return st ? decisionStateMeta(st as DecisionState).color : '#f59e0b';
-  })();
-
-  return (
-    <>
-      <group
-        ref={group}
-        scale={dim < 1 ? 1.35 : 1.6}
-        visible={dim >= 0.25}
-        onClick={(e) => {
-          e.stopPropagation();
-          select({ kind: 'resource', id: res.resource_id });
-        }}
-        onPointerOver={(e) => {
-          e.stopPropagation();
-          setHovered(true);
-          document.body.style.cursor = 'pointer';
-        }}
-        onPointerOut={() => {
-          setHovered(false);
-          document.body.style.cursor = 'auto';
-        }}
-      >
-        <UnitBody
-          type={res.type}
-          beacon={res.status === 'offline' ? '#475569' : meta.color}
-          opacity={dim}
-          active={res.status === 'assigned' || res.status === 'busy'}
-          reducedMotion={reducedMotion}
-        />
-        <mesh position={[0, 0.05, 0]}>
-          <circleGeometry args={[0.5, 20]} />
-          <meshBasicMaterial color={meta.color} transparent opacity={0.16 * dim} />
-        </mesh>
-      </group>
-      {(hovered || selected) && dim >= 0.25 && (
-        <OpsHtml position={[origin.x, 1.5, origin.z]} center style={{ pointerEvents: 'none' }}>
-          <EntityChip
-            label={label}
-            meta={meta.label}
-            theme={theme}
-            emphasis={selected}
-          />
-        </OpsHtml>
-      )}
-      {/* selected: dashed route line; en-route: persistent faint edge (edge
-          is memoryless per render: shown whenever an assignment route exists) */}
-      {incidentId && route && (
-        <AssignmentEdge route={route} pulseColor={edgeColor} animate={!reducedMotion} dim={dim} />
-      )}
-    </>
-  );
-}
-
-function lookupIncidentPos(incidentId: string): [number, number] {
-  // OpsScene passes incidents through closure via module map set in OpsScene body
-  const inc = INCIDENT_LOOKUP.get(incidentId);
-  if (!inc) return [null as never, null as never];
-  const p = entityPos(inc.lat, inc.lon, inc.zone, inc.incident_id);
-  return [p.x, p.z];
-}
-
-const INCIDENT_LOOKUP = new Map<string, IncidentRecord>();
-const LATEST_DECISIONS = new Map<string, { state: string; priority: string }>();
-let lookupsSyncedFor: OpsSnapshot | null = null;
-
-/** Idempotent per-snapshot sync of the module lookup maps (called at the top
- * of the OpsScene render body; a no-op when the snapshot identity is same). */
-function syncLookups(snapshot: OpsSnapshot): void {
-  if (lookupsSyncedFor === snapshot) return;
-  lookupsSyncedFor = snapshot;
-  INCIDENT_LOOKUP.clear();
-  for (const i of snapshot.incidents) INCIDENT_LOOKUP.set(i.incident_id, i);
-  LATEST_DECISIONS.clear();
-  // current decision per incident: the API is append-ordered, so the last one wins
-  for (const d of currentDecisions(snapshot.decisions)) {
-    LATEST_DECISIONS.set(d.incident_id, { state: d.state, priority: d.priority });
-  }
-}
-
-function IncidentPin({
-  inc,
-  theme,
-  reducedMotion,
-  dimmed,
-}: {
-  inc: IncidentRecord;
-  theme: 'light' | 'dark';
-  reducedMotion: boolean;
-  dimmed: boolean;
-}) {
-  const select = useOpsStore((s) => s.select);
-  const selected = useOpsStore((s) => s.selection?.kind === 'incident' && s.selection.id === inc.incident_id);
-  const [hovered, setHovered] = useState(false);
-  const pin = useRef<THREE.Group>(null);
-  const strobe = useRef<THREE.Mesh>(null);
-  const activityRing = useRef<THREE.Mesh>(null);
-
-  const p = entityPos(inc.lat, inc.lon, inc.zone, inc.incident_id);
-  const color = PRIORITY_META[priorityOf(inc)].color;
-  const typeColor = ({ fire: '#fb7185', flood: '#38bdf8', accident: '#fbbf24', traffic_spike: '#a78bfa' } as const)[inc.incident_type];
-  const stage = lifecycleIndex(inc.lifecycle);
-  const resolved = inc.lifecycle === 'resolved';
-  const held = latestDecisionStateOf(inc.incident_id) === 'HOLD_FOR_HUMAN';
-  const contention = latestDecisionStateOf(inc.incident_id) === 'CONTENTION_ESCALATION';
-  const dim = dimmed && !selected ? 0.15 : resolved ? 0.35 : 1;
-
-  useFrame((state, dt) => {
-    if (pin.current && !reducedMotion && !resolved) {
-      pin.current.rotation.y += Math.min(0.05, dt) * 1.2;
-    }
-    if (strobe.current) {
-      if (reducedMotion) {
-        strobe.current.scale.setScalar(1.5);
-        (strobe.current.material as THREE.MeshBasicMaterial).opacity = 0.7;
-      } else {
-        const phase = (state.clock.elapsedTime % 1.2) / 1.2;
-        strobe.current.scale.setScalar(1.0 + phase * 1.8);
-        (strobe.current.material as THREE.MeshBasicMaterial).opacity = (1 - phase) * 0.8;
-      }
-    }
-    if (activityRing.current && !resolved) {
-      const pulse = reducedMotion ? 0 : (Math.sin(state.clock.elapsedTime * 2.1) + 1) / 2;
-      activityRing.current.scale.setScalar(1 + pulse * 0.14);
-      (activityRing.current.material as THREE.MeshBasicMaterial).opacity = 0.38 + pulse * 0.2;
-    }
-  });
-
-  const label = `${inc.incident_id} · ${INCIDENT_TYPE_LABEL[inc.incident_type]} · ${LIFECYCLE_STAGES[stage].toUpperCase()}`;
-  return (
-    <>
-      <group
-        position={[p.x, 0, p.z]}
-        onClick={(e) => {
-          e.stopPropagation();
-          select({ kind: 'incident', id: inc.incident_id });
-        }}
-        onPointerOver={(e) => {
-          e.stopPropagation();
-          setHovered(true);
-          document.body.style.cursor = 'pointer';
-        }}
-        onPointerOut={() => {
-          setHovered(false);
-          document.body.style.cursor = 'auto';
-        }}
-      >
-        {!resolved && <mesh ref={activityRing} position={[0, 0.035, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[0.62, 0.69, 32]} />
-          <meshBasicMaterial color={color} transparent opacity={0.5} side={THREE.DoubleSide} />
-        </mesh>}
-        <group ref={pin} position={[0, 1.15, 0]}>
-          {/* inverted cone apex-down */}
-          <mesh position={[0, -0.55, 0]}>
-            <coneGeometry args={[0.32, 1.1, 10]} />
-            <meshStandardMaterial color={typeColor} roughness={0.45} transparent opacity={dim} />
-          </mesh>
-          <mesh>
-            <sphereGeometry args={[0.45, 18, 14]} />
-            <meshStandardMaterial
-              color={typeColor}
-              roughness={0.35}
-              emissive={typeColor}
-              emissiveIntensity={0.38}
-              transparent
-              opacity={dim}
-            />
-          </mesh>
-        </group>
-        {/* HOLD: static amber ring */}
-        {held && (
-          <mesh position={[0, 0.06, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-            <ringGeometry args={[0.72, 0.95, 28]} />
-            <meshBasicMaterial color="#f59e0b" transparent opacity={0.85} side={THREE.DoubleSide} />
-          </mesh>
-        )}
-        {/* CONTENTION: strobing expanding rose ring */}
-        {contention && (
-          <mesh ref={strobe} position={[0, 0.08, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-            <ringGeometry args={[0.85, 1.05, 32]} />
-            <meshBasicMaterial color="#f43f5e" transparent opacity={0.7} side={THREE.DoubleSide} />
-          </mesh>
-        )}
-        {/* selection halo */}
-        {selected && (
-          <mesh position={[0, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-            <ringGeometry args={[0.95, 1.15, 32]} />
-            <meshBasicMaterial color={theme === 'dark' ? '#00e5ff' : '#2266ff'} transparent opacity={0.9} side={THREE.DoubleSide} />
-          </mesh>
-        )}
-      </group>
-      {(hovered || selected) && (
-        <OpsHtml position={[p.x, 2.1, p.z]} center style={{ pointerEvents: 'none' }}>
-          <EntityChip label={label} meta={resolved ? 'RESOLVED' : LIFECYCLE_STAGES[stage].toUpperCase()} theme={theme} emphasis={selected} />
-        </OpsHtml>
-      )}
-    </>
-  );
-}
-
-function EntityChip({
-  label,
-  meta,
-  theme,
-  emphasis,
-}: {
-  label: string;
-  meta: string;
-  theme: 'light' | 'dark';
-  emphasis: boolean;
-}) {
-  return (
-    <div
-      className={`whitespace-nowrap rounded px-2 py-1 font-mono shadow-lg text-[10px] backdrop-blur ${
-        emphasis ? 'text-[11px]' : ''
-      } ${
-        theme === 'dark'
-          ? 'bg-slate-950/90 text-cyan-100 border border-cyan-500/50'
-          : 'bg-white/95 text-slate-700 border border-slate-300'
-      }`}
-    >
-      {label}
-      <span className="ml-2 opacity-70">{meta}</span>
-    </div>
-  );
+const categoryIcons={accident:Car,fire:Flame,traffic_spike:Congestion,flood:Waves}
+function IncidentPin({inc,decision,reducedMotion,dimmed}:{inc:IncidentRecord;decision?:DecisionRecord;reducedMotion:boolean;dimmed:boolean}){
+ const {x,z}=entityPos(inc.lat,inc.lon,inc.zone,inc.incident_id)
+ const responding=useTravel()?.execution?.units.some(unit=>unit.incident_id===inc.incident_id && unit.phase==='responding');
+ const street=useMemo(()=>inc.incident_type==='accident'||inc.incident_type==='traffic_spike'?nearbyStreet({x,z}):null,[x,z,inc.incident_type])
+ const selected=useOpsStore(s=>s.selection?.kind==='incident'&&s.selection.id===inc.incident_id)
+ const store=useOpsStore.getState
+ const Icon=categoryIcons[inc.incident_type]
+ const color=inc.lifecycle==='resolved'?'#64748b':decision?.priority?PRIORITY_META[decision.priority].color:'#cbd5e1'
+ const detail=useOpsStore(s=>s.zoom>160)
+ return <group position={[x,0,z]}>
+ {responding && (detail||selected) && <mesh position={[0,.0015,0]} rotation={[-Math.PI/2,0,0]}><ringGeometry args={[.036,.038,48]}/><meshBasicMaterial color="#81e4dd" transparent opacity={.8}/></mesh>}
+ {inc.lifecycle!=='resolved' && (detail||selected) && <group position={[street?street.x-x:0,0,street?street.z-z:0]} rotation={[0,street?.heading??0,0]}><IncidentEffects x={x} z={z} category={inc.incident_type} paused={reducedMotion} color={color}/></group>}
+ <OpsHtml center position={[0,detail?.062:0,0]}>
+ <button className="city-beacon incident-beacon" title={inc.incident_id+' · '+INCIDENT_TYPE_LABEL[inc.incident_type]+' · '+(decision?.state??inc.lifecycle)} style={{color,opacity:dimmed?.45:1}} aria-pressed={selected} onClick={()=>{store().select({kind:'incident',id:inc.incident_id});useOpsStore.setState({focusPoint:{x,z},zoom:2400,following:null})}}>
+ <Icon size={16}/>{selected?inc.incident_id:inc.lifecycle!=='resolved'&&decision?.priority==='CRITICAL'?'!':''}</button>
+ </OpsHtml>
+ </group>
 }
 
 function ClusterMarker({
@@ -1422,8 +713,8 @@ function ClusterMarker({
   const focusAt = useOpsStore((s) => s.focusAt);
   return (
     <group position={[x, 0, z]}>
-      <mesh position={[0, 1.0, 0]}>
-        <sphereGeometry args={[0.85, 16, 12]} />
+      <mesh position={[0,.04,0]}>
+        <sphereGeometry args={[.08, 10, 6]} />
         <meshStandardMaterial
           color={theme === 'dark' ? '#00e5ff' : '#2266ff'}
           emissive={theme === 'dark' ? '#00e5ff' : '#2266ff'}
@@ -1434,7 +725,7 @@ function ClusterMarker({
           toneMapped={false}
         />
       </mesh>
-      <OpsHtml position={[0, 2.0, 0]} center>
+      <OpsHtml position={[0, .1, 0]} center>
         <button
           onClick={(e) => {
             e.stopPropagation();
@@ -1455,28 +746,28 @@ function ClusterMarker({
 
 // ---------------------------------------------------------------- orchestration
 
-function priorityOf(inc: IncidentRecord): keyof typeof PRIORITY_META {
-  // route via latest decision priority if present, else MEDIUM
-  const d = LATEST_DECISIONS.get(inc.incident_id);
-  return (d?.priority as keyof typeof PRIORITY_META) ?? 'MEDIUM';
-}
-
-function latestDecisionStateOf(incidentId: string): string | null {
-  return LATEST_DECISIONS.get(incidentId)?.state ?? null;
-}
-
-export function OpsScene({ snapshot }: { snapshot: OpsSnapshot }) {
+export function OpsScene({ snapshot, atmosphere, ambientTraffic }: { snapshot: OpsSnapshot; atmosphere:Atmosphere; ambientTraffic:boolean }) {
   const themeName = useOpsStore((s) => s.themeName);
   const zoom = useOpsStore((s) => s.zoom);
   const search = useOpsStore((s) => s.search);
   const zoneFocus = useOpsStore((s) => s.zoneFocus);
   const layers = useOpsStore((s) => s.layers);
   const resourceTypes = useOpsStore((s) => s.resourceTypes);
-  const reducedMotion = useReducedMotion();
-  const scene = THEMES[themeName].scene;
+  const travel=useTravel()
+  const reducedMotion = useReducedMotion() || !travel?.running;
+  const located=(item:IncidentRecord|Resource)=>snapshot.state?.feed_mode!=='live'||(item.lat!=null&&item.lon!=null)
+  const pins=useMemo(()=>snapshot.incidents.filter(i=>snapshot.state?.feed_mode!=='live'||(i.lat!=null&&i.lon!=null)),[snapshot.incidents,snapshot.state?.feed_mode])
+  const invalidate=useThree(s=>s.invalidate)
+  const trafficVisible=ambientTraffic && zoom>240 && !reducedMotion;
+  const moving= trafficVisible || !reducedMotion && ((zoom>160 && pins.some(i=>i.lifecycle!=='resolved')) || (zoom>850 && [...(travel?.journeys.values()??[])].some(j=>j.track)))
+  useEffect(()=>{
+   if(!moving)return
+   const timer=setInterval(()=>{if(!document.hidden)invalidate()},1000/16)
+   return ()=>clearInterval(timer)
+  },[invalidate,moving])
+  const scene = ATMOSPHERES[atmosphere];
 
-  // module-level lookup tables (cheap, rebuilt per bundle change)
-  syncLookups(snapshot);
+  const latest=latestDecisionByIncident(snapshot.decisions.filter(d=>!d.dry_run));
 
   const openCounts = useMemo(() => {
     const m: Record<string, number> = {};
@@ -1506,7 +797,7 @@ export function OpsScene({ snapshot }: { snapshot: OpsSnapshot }) {
     if (!clusterOn) return null;
     const cell = 4;
     const map = new Map<string, { x: number; z: number; items: IncidentRecord[] }>();
-    for (const inc of snapshot.incidents) {
+    for (const inc of pins) {
       if (zoneFocus && inc.zone !== zoneFocus) continue;
       const p = entityPos(inc.lat, inc.lon, inc.zone, inc.incident_id);
       const k = `${Math.floor(p.x / cell)}:${Math.floor(p.z / cell)}`;
@@ -1519,22 +810,22 @@ export function OpsScene({ snapshot }: { snapshot: OpsSnapshot }) {
     return [...map.values()]
       .map((b) => ({ x: b.x / b.items.length, z: b.z / b.items.length, n: b.items.length }))
       .filter((b) => b.n > 1);
-  }, [clusterOn, snapshot.incidents, zoneFocus]);
+  }, [clusterOn, pins, zoneFocus]);
 
-  const latestDecisionFor = (incidentId: string): string | null => latestDecisionStateOf(incidentId);
+
 
   return (
     <>
       <color attach="background" args={[scene.background]} />
-      <DaySky />
+      {zoom<45 && atmosphere==='daylight' && <DaySky />}
       <fog attach="fog" args={[scene.fog, 68, 150]} />
-      <ambientLight intensity={1.08} color={scene.ambient} />
+      <ambientLight intensity={.57} color={scene.ambient} />
       <hemisphereLight
-        args={[scene.ambient, scene.ground, 0.8]}
+        args={[scene.ambient, scene.ground, .66]}
       />
       <directionalLight
         position={[-24, 34, -16]}
-        intensity={2.05}
+        intensity={atmosphere==='daylight'?1.95:1.55}
         color={scene.sun}
         castShadow
         shadow-camera-left={-26}
@@ -1547,25 +838,25 @@ export function OpsScene({ snapshot }: { snapshot: OpsSnapshot }) {
 
       <Terrain scene={scene} openCounts={openCounts} availableByZone={availableByZone} />
       <Roads scene={scene} />
+      {trafficVisible && <AmbientTraffic/>}
 
       {/* entities */}
-      {layers.resources && snapshot.resources.filter((r) => resourceTypes[r.type]).map((r) => (
+      {layers.resources && snapshot.resources.filter((r) => located(r)&&resourceTypes[r.type]).map((r) => (
         <UnitVehicle
           key={r.resource_id}
           res={r}
-          latestDecisionFor={latestDecisionFor}
+          journey={travel?.journeys.get(r.resource_id)}
           dimmed={
             (searchKey ? isSearchDim(r.zone, r.resource_id, RESOURCE_TYPE_LABEL[r.type]) : false) ||
             (zoneFocus != null && r.zone !== zoneFocus)
           }
-          theme={themeName}
           reducedMotion={reducedMotion}
         />
       ))}
 
       {/* incidents: clustered at low zoom, pins otherwise */}
       {layers.incidents && (clusterOn && clusters
-        ? snapshot.incidents
+        ? pins
             .filter((inc) => !zoneFocus || inc.zone === zoneFocus)
             .filter((inc) => {
               const p = entityPos(inc.lat, inc.lon, inc.zone, inc.incident_id);
@@ -1574,23 +865,15 @@ export function OpsScene({ snapshot }: { snapshot: OpsSnapshot }) {
               );
             })
             .map((inc) => (
-              <IncidentPin key={inc.incident_id} inc={inc} theme={themeName} reducedMotion={reducedMotion} dimmed={!!searchKey} />
+              <IncidentPin key={inc.incident_id} inc={inc} decision={latest.get(inc.incident_id)} reducedMotion={reducedMotion} dimmed={isSearchDim(inc.zone,inc.incident_id,inc.incident_type)} />
             ))
-        : snapshot.incidents
+        : pins
             .filter((inc) => !zoneFocus || inc.zone === zoneFocus)
             .map((inc) => (
-              <IncidentPin key={inc.incident_id} inc={inc} theme={themeName} reducedMotion={reducedMotion} dimmed={!!searchKey} />
+              <IncidentPin key={inc.incident_id} inc={inc} decision={latest.get(inc.incident_id)} reducedMotion={reducedMotion} dimmed={isSearchDim(inc.zone,inc.incident_id,inc.incident_type)} />
             )))}
       {layers.incidents && clusterOn && clusters?.map((c) => <ClusterMarker key={`cl${c.x}:${c.z}`} x={c.x} z={c.z} count={c.n} theme={themeName} />)}
 
-      <ContactShadows
-        position={[0, -0.15, 0]}
-        scale={44}
-        resolution={1024}
-        blur={2.4}
-        opacity={themeName === 'dark' ? 0.35 : 0.5}
-        frames={1}
-      />
     </>
   );
 }

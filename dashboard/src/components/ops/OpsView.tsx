@@ -5,7 +5,7 @@
  * While the API is unreachable the last polled data stays on screen under an
  * amber STALE banner (never shown as live). Desktop-first.
  */
-import { Component, Suspense, type ReactNode } from 'react';
+import { Component, Suspense, useState, type ReactNode } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import type { OpsSnapshot } from './opsData';
@@ -18,9 +18,11 @@ import { OpsToolRail } from './OpsToolRail';
 import { OpsLifecycleStepper } from './OpsLifecycleStepper';
 import { OpsResourcePanel } from './OpsResourcePanel';
 import { OpsMinimap } from './OpsMinimap';
-import { THEMES } from './opsTheme';
+import { type Atmosphere, THEMES } from './opsTheme';
 
 export interface OpsViewProps {
+  presenting?:boolean;
+  onManualCamera?:()=>void;
   snapshot: OpsSnapshot | null;
   isConnected: boolean;
   /** open the shared override modal for this incident's latest decision */
@@ -41,7 +43,7 @@ class OpsErrorBoundary extends Component<{ children: ReactNode }, { error: Error
             data-testid="ops-error-boundary"
             className="max-w-md rounded-lg border border-rose-400 bg-rose-50 p-6 text-center text-rose-800 dark:bg-rose-950/60 dark:text-rose-200"
           >
-            <div className="font-mono text-sm uppercase tracking-widest">CITY OPS RENDERER CRASHED</div>
+            <div className="font-mono text-sm uppercase tracking-widest">3D rendering unavailable · Select 2D Map above to continue</div>
             <p className="mt-2 text-xs opacity-80">
               {this.state.error.message || 'unexpected render error'} — other tabs are unaffected.
             </p>
@@ -53,9 +55,12 @@ class OpsErrorBoundary extends Component<{ children: ReactNode }, { error: Error
   }
 }
 
-export function OpsView({ snapshot, isConnected, onOverride, onOpenInCommand }: OpsViewProps) {
+export function OpsView({ presenting,onManualCamera,snapshot, isConnected, onOverride, onOpenInCommand }: OpsViewProps) {
   const themeName = useOpsStore((s) => s.themeName);
   const setHtmlHost = useOpsStore((s) => s.setHtmlHost); // stable action: ref is attached once
+  const [ambientTraffic,setAmbientTraffic]=useState(false);
+  const [atmosphere,setAtmosphere]=useState<Atmosphere>(presenting?'dusk':'intelligence');
+  const quality=useOpsStore(s=>s.quality)
   const cls = THEMES[themeName].cls;
 
   // nothing has ever been polled and the API is down: say so, draw nothing
@@ -91,24 +96,29 @@ export function OpsView({ snapshot, isConnected, onOverride, onOpenInCommand }: 
 
         {view && (
           <>
-            <OpsTopBar snapshot={view} live={isConnected} />
-            <OpsKpiCards snapshot={view} live={isConnected} />
+            {!presenting && <><OpsTopBar snapshot={view} live={isConnected} />
+            <OpsKpiCards snapshot={view} live={isConnected} /></>}
             <div id="ops-viewport" className="relative min-h-0 w-full flex-1 overflow-hidden">
               <div className="absolute inset-0">
                 <Canvas
+                  frameloop="demand"
                   orthographic
-                  shadows
-                  gl={{ antialias: true }}
-                  dpr={[1, 1.75]}
-                  camera={{ position: [23, 35, 44], zoom: 56, near: -100, far: 400 }}
+                  key={quality}
+                  fallback={<p>WebGL unavailable. Choose 2D Map above.</p>}
+                  shadows={quality==='high'}
+                  gl={{ antialias: quality==='high' }}
+                  dpr={quality==='low'?.8:quality==='medium'?1:[1,1.5]}
+                  camera={{ position: [23, 27, 44], zoom: useOpsStore.getState().zoom, near: .1, far: 130 }}
                 >
                   <Suspense fallback={null}>
-                    <OpsScene snapshot={view} />
-                    <OrbitControls
+                    <OpsScene snapshot={view} ambientTraffic={ambientTraffic} atmosphere={themeName==='light'&&!presenting?'daylight':atmosphere} />
+                    <OrbitControls onStart={onManualCamera}
                       makeDefault
                       enableDamping
                       minZoom={MIN_ZOOM}
                       maxZoom={MAX_ZOOM}
+                      maxPolarAngle={Math.PI*.45}
+                      minPolarAngle={.1}
                       enablePan
                     />
                   </Suspense>
@@ -120,7 +130,7 @@ export function OpsView({ snapshot, isConnected, onOverride, onOpenInCommand }: 
                 className="pointer-events-none absolute inset-0 isolate overflow-hidden"
               />
               {/* HUD layer remains inside the canvas viewport so its corners track the map at every size. */}
-              <OpsToolRail />
+              {!presenting && <><OpsToolRail />
               <OpsInspector
                 snapshot={view}
                 onOpenInCommand={onOpenInCommand}
@@ -135,10 +145,24 @@ export function OpsView({ snapshot, isConnected, onOverride, onOpenInCommand }: 
               />
               <OpsLifecycleStepper snapshot={view} />
               <OpsResourcePanel snapshot={view} />
-              <OpsMinimap snapshot={view} />
-              <small className="pointer-events-none absolute bottom-1 right-2 z-10 font-mono text-[8px] text-slate-400">
-                OpenStreetMap © OpenStreetMap contributors (ODbL)
-              </small>
+              <OpsMinimap snapshot={view} /></>}
+            </div>
+            <div className="city-credit twin-inline">
+              <button onClick={()=>useOpsStore.getState().resetView()}>Citywide</button>
+              <button onClick={()=>useOpsStore.setState({focusPoint:{x:-.68,z:.2},zoom:1250,zoneFocus:null,following:null})}>Central streets</button>
+              <label className="scene-atmosphere"><span className="sr-only">City lighting</span>
+                <select aria-label="City lighting" value={themeName==='light'&&!presenting?'daylight':atmosphere} onChange={event=>{
+                  if(themeName==='light'&&!presenting)useOpsStore.getState().toggleTheme();
+                  setAtmosphere(event.target.value as Atmosphere);
+                }}>
+                  <option value="daylight">Daylight</option><option value="dusk">Blue hour</option><option value="intelligence">Intelligence</option>
+                </select></label>
+              <select aria-label="Graphics quality" value={quality} onChange={e=>useOpsStore.setState({quality:e.target.value as typeof quality})}>
+              <option value="low">Low</option><option value="medium">Medium</option><option value="high">High · shadows</option></select>
+              <label><input type="checkbox" checked={ambientTraffic} onChange={event=>setAmbientTraffic(event.target.checked)}/> Illustrative traffic</label>
+              <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors · ODbL</a>
+              <span>Central footprints · estimated heights &amp; procedural scenery · illustrative effects</span>
+              {view.state?.feed_mode!=='live' && <span>{view.state?.execution?.enabled?'Simulated positions · no GPS':'Missing positions estimated by zone'}</span>}
             </div>
           </>
         )}
