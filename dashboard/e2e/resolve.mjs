@@ -79,12 +79,17 @@ try {
   await page.getByRole('status').filter({ hasText: `Incident ${incidentId} resolved` }).waitFor({ timeout: 10000 });
   await page.screenshot({ path: join(out, '3-after-resolve.png'), fullPage: true });
 
-  // 3b. The resolved incident leaves the open queue and the inspector moves on to an open one.
-  // GAP (FRONTEND_RESUME.md, P6): the "Resolved: overrides are closed" / "Units released on
-  // resolve" view from PR #76 has no reachable home in this layout yet. Decision History must show
-  // it, and this script must then assert it again.
+  // 3b. The resolved incident leaves the open queue, and Decision History still shows it as closed.
   await page.locator('.hud-panel .cursor-pointer').filter({ hasText: incidentId }).waitFor({ state: 'detached', timeout: 10000 });
   await page.screenshot({ path: join(out, '4-queue-after-resolve.png'), fullPage: true });
+  await page.locator('.app-sidebar').getByRole('button', { name: /Decision History/i }).click();
+  await page.getByRole('button', { name: 'Decision explorer' }).click();
+  const picker = page.locator('.gov-explorer-select select');
+  const optionValue = await picker.locator('option').filter({ hasText: incidentId }).first().getAttribute('value');
+  await picker.selectOption(optionValue);
+  await page.getByText('Resolved: overrides are closed.').first().waitFor({ timeout: 5000 });
+  assert.equal(await page.getByRole('button', { name: /human override flow/i }).count(), 0, 'no override entry point on a resolved incident');
+  await page.screenshot({ path: join(out, '5-decision-history-resolved.png'), fullPage: true });
 
   // 4. The server agrees: incident resolved, unit free, audit chain intact.
   assert.equal(await unitStatus(unit), 'available', 'unit is free after resolve');

@@ -101,7 +101,13 @@ await page.getByRole('button',{name:'City tools',exact:true}).click();
 await page.getByTestId('ops-view-root').waitFor({ timeout: 20000 });
 await page.getByTestId('ops-mode-pill').waitFor({ timeout: 20000 });
 const pill = (await page.getByTestId('ops-mode-pill').innerText()).trim();
-check('City Ops loads with LIVE pill', /LIVE/.test(pill), pill);
+// Simulated data must never be labelled LIVE: the pill follows the backend's feed mode.
+const feedMode = (await (await page.request.get(WEB + '/api/state')).json()).feed_mode;
+check(
+  `City Ops pill matches the feed mode (${feedMode})`,
+  feedMode === 'mock' ? /SIMULATION/.test(pill) && !/LIVE/.test(pill) : /LIVE/.test(pill),
+  pill,
+);
 await page.locator('canvas').first().waitFor();
 await page.waitForTimeout(2500);
 await page.screenshot({ path: `${OUT}/02-cityops.png` });

@@ -660,7 +660,7 @@ export function GuidedCity({
       <footer>
         Educational simulation ·{' '}
         {state?.feed_mode === 'live'
-          ? 'Live feed mode includes inferred incidents'
+          ? 'Live feeds add context only and never create incidents'
           : state?.feed_mode === 'mock'
             ? 'Simulated reports'
             : 'Feed mode unavailable'}{' '}

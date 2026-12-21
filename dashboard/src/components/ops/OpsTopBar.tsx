@@ -42,7 +42,8 @@ export function OpsTopBar({ snapshot, live }: { snapshot: OpsSnapshot; live: boo
     (d) => d.state === 'HOLD_FOR_HUMAN' || d.state === 'CONTENTION_ESCALATION',
   );
 
-  const mode = live ? 'LIVE' : 'STALE';
+  // "LIVE" would mislead on simulated data: say SIMULATION whenever the feed is the mock one
+  const mode = !live ? 'STALE' : snapshot.state?.feed_mode === 'mock' ? 'SIMULATION' : 'LIVE';
   const clock = snapshot.state?.simulated_time ?? '';
   const hhmm = clock ? new Date(clock).toISOString().slice(11, 16) : '--:--';
 
@@ -103,10 +104,12 @@ export function OpsTopBar({ snapshot, live }: { snapshot: OpsSnapshot; live: boo
         className={`rounded-lg border px-3 py-2 font-mono text-[11px] uppercase tracking-widest shadow-lg backdrop-blur ${
           mode === 'LIVE'
             ? 'border-emerald-400 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/50'
-            : 'border-amber-400 bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/50'
+            : mode === 'SIMULATION'
+              ? 'border-cyan-400 bg-cyan-50 text-cyan-700 dark:bg-cyan-500/15 dark:text-cyan-300 dark:border-cyan-500/50'
+              : 'border-amber-400 bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/50'
         }`}
       >
-        {mode} · {hhmm} sim
+        {mode} · {hhmm}{mode === 'SIMULATION' ? '' : ' sim'}
       </div>
 
       {/* alerts bell */}
