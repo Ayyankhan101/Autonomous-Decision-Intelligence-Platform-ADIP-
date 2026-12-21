@@ -183,6 +183,12 @@ await page.screenshot({ path: `${OUT}/04-inspector.png` });
 await page.getByTestId('insp-override').click();
 await page.getByText('Apply Human Override').waitFor({ timeout: 8000 });
 check('Override from City Ops opens the global modal', true);
+check('the override modal is a labelled dialog', (await page.getByRole('dialog', { name: 'Apply human override' }).count()) === 1);
+await page.keyboard.press('Escape');
+await page.getByRole('dialog', { name: 'Apply human override' }).waitFor({ state: 'hidden', timeout: 5000 });
+check('Escape closes the override modal', true);
+await page.getByTestId('insp-override').click();
+await page.getByText('Apply Human Override').waitFor({ timeout: 8000 });
 
 await page.getByPlaceholder('e.g. op-commander-01').fill('op-e2e-01');
 await page.locator('select').filter({ hasText: 'OVERRIDE AUTOMATION HOLD' }).first().selectOption('OVERRIDE_AUTOMATION_HOLD');
@@ -241,6 +247,21 @@ await page.screenshot({ path: `${OUT}/07-audit.png` });
 // --- What-If isolated run and disabled backend scenario
 await page.locator('.app-sidebar').hover();
 await page.locator('.app-sidebar').getByRole('button',{name:'Command Center',exact:true}).click();
+// Menus must not float over later dialogs: Escape closes them, "More" also closes on an outside
+// click, and the Director survives a map click because "Place incident" needs one while it is open.
+const openMenus = (sel) => page.locator(`details${sel}[open]`).count();
+await page.locator('.feed-tools summary').click();
+check('More menu opens', (await openMenus('.feed-tools')) === 1);
+await page.keyboard.press('Escape');
+check('Escape closes the More menu', (await openMenus('.feed-tools')) === 0);
+await page.locator('.feed-tools summary').click();
+await page.locator('.command-signal').click();
+check('a click outside closes the More menu', (await openMenus('.feed-tools')) === 0);
+await page.locator('details.operations-tools:not(.feed-tools) > summary').click();
+await page.locator('.leaflet-container').click({ position: { x: 300, y: 200 } });
+check('the Simulation Director stays open after a map click', (await openMenus(':not(.feed-tools)')) === 1);
+await page.keyboard.press('Escape');
+check('Escape closes the Simulation Director', (await openMenus('.operations-tools')) === 0);
 await page.locator('.feed-tools summary').click();
 await page.locator('.feed-tools').getByRole('button', { name: /What-if Simulation/i }).click();
 await page.waitForTimeout(800);

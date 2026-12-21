@@ -94,6 +94,17 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
     }
   }
 
+  // Escape closes the dialog like the resolve dialog does, but never while a signed override is in
+  // flight. This hook must stay above the early return below so the hook count never changes.
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !isSubmitting) onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [isOpen, isSubmitting, onClose]);
+
   if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -162,9 +173,15 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
-        <div className="bg-slate-900 border border-slate-700 rounded-xl shadow-2xl max-w-lg w-full p-5 relative max-h-[85vh] overflow-y-auto">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Apply human override"
+          className="bg-slate-900 border border-slate-700 rounded-xl shadow-2xl max-w-lg w-full p-5 relative max-h-[85vh] overflow-y-auto"
+        >
         <button
           onClick={onClose}
+          aria-label="Close override dialog"
           className="absolute top-4 right-4 text-slate-400 hover:text-white transition-colors"
         >
           <X className="w-5 h-5" />

@@ -785,6 +785,7 @@ body {
 .experience-mode-switch button[aria-pressed='true'] { background: rgba(8,145,178,.24); color: #e6faff; }
 .experience-mode-switch button:focus-visible { outline: 2px solid var(--app-cyan); outline-offset: 2px; }
 .context-feed-note { color: #8fa0b7; font-size: 11px; line-height: 1.45; }
+.feed-tools h3 { margin: 12px 0 2px; color: #b6c2d6; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
 .decision-flow-main { min-width: 0; padding: clamp(18px, 3vw, 40px); }
 
 @container app-content (max-width: 920px) {
@@ -900,6 +901,44 @@ body {
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #475569;
+}
+
+/* One look for every journey/route progress bar. The browser default is green on grey and three
+   stylesheets each set a different accent, so the same bar read as three different components. */
+progress {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #16223a;
+  color: #22d3ee;
+}
+progress::-webkit-progress-bar {
+  background: #16223a;
+  border-radius: 999px;
+}
+progress::-webkit-progress-value {
+  background: linear-gradient(90deg, #22d3ee, #6366f1);
+  border-radius: 999px;
+  transition: width 0.4s linear;
+}
+progress::-moz-progress-bar {
+  background: linear-gradient(90deg, #22d3ee, #6366f1);
+  border-radius: 999px;
+}
+input[type='checkbox'],
+input[type='radio'],
+input[type='range'] {
+  accent-color: #22d3ee;
+}
+@media (prefers-reduced-motion: reduce) {
+  progress::-webkit-progress-value {
+    transition: none;
+  }
 }
 
 .scanlines {

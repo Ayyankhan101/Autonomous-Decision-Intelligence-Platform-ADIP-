@@ -15,6 +15,7 @@ import { useOpsStore } from './components/ops/opsStore';
 import { Suspense, lazy, useState, useMemo, useEffect } from 'react';
 import { useDashboardData } from './hooks/useDashboardData';
 import { useActionToast } from './hooks/useActionToast';
+import { useDismissOpenMenus } from './hooks/useDismissOpenMenus';
 import { Header } from './components/Header';
 import { AppSidebar, type DashboardTab } from './components/AppSidebar';
 import { ContextStrip } from './components/ContextStrip';
@@ -74,6 +75,7 @@ function DashboardApp() {
   const [isOverrideModalOpen, setIsOverrideModalOpen] = useState(false);
   const [resolveTargetId, setResolveTargetId] = useState<string | null>(null);
   const { message: toast, show: showToast, dismiss: dismissToast } = useActionToast(8000);
+  useDismissOpenMenus();
   const [playPauseError, setPlayPauseError] = useState<string | null>(null);
 
   const handleModeChange = (nextMode: DashboardMode) => {
@@ -382,7 +384,7 @@ function DashboardApp() {
       {/* Status bar — build/runtime meta, dim by design */}
       {activeTab !== 'flow' && <footer className="border-t border-slate-900 bg-slate-950/90 px-4 md:px-6 2xl:px-10 py-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] font-mono text-slate-600">
         <span>ADIP v0.1.0</span>
-        <span>PORT 8200</span>
+        <span>{window.location.host}</span>
         {state && (
           <span>
             Seeds S:{state.session_seed} / R:{state.scenario_seed}
