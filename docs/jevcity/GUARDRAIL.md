@@ -26,7 +26,7 @@ not the model (`LAYA_MODEL_CARD.md` measured-below-gate).
 | 15 | What-If Laya runs never write live audit; isolated cache namespace | `test_what_if_uses_isolated_laya_cache`, `test_what_if_second_emergency_leaves_no_trace`, dry-run rejection |
 | 16 | Incident text is untrusted; bounded copy only, never instructions | `test_notes_never_reach_state_or_render`, `test_adversarial_free_text_is_cleaned_and_bounded`, `test_adversarial_notes_flagged_not_followed` |
 
-## Matched rules (15)
+## Matched rules (16)
 
 | Rule ID | Fires when |
 |---|---|
@@ -34,6 +34,7 @@ not the model (`LAYA_MODEL_CARD.md` measured-below-gate).
 | `R-MODEL-FAILURE-HOLD-01` | severity/traffic status ≠ ok or anomaly model failed (Inv 4) → `MODEL_DEGRADED` |
 | `R-DATA-QUALITY-HOLD-01` | data-quality anomaly (Inv 2) → `HOLD_FOR_HUMAN`, CRITICAL downgraded |
 | `R-LOW-CONFIDENCE-HOLD-01` | `overall_confidence < 0.6` (§5.8) → `HOLD_FOR_HUMAN` |
+| `R-LOCATION-OUTSIDE-SERVICE-AREA-01` | the report's coordinates are more than `JEVCITY_SERVICE_RADIUS_KM` (default 50) from the Peshawar service centre (34.0151, 71.5249), or more than 15 km from the centroid of the zone it names (haversine) → `HOLD_FOR_HUMAN`, no unit assigned automatically, reason states each distance that exceeds its limit, to 0.1 km. The zone test binds first beyond about 25 km from the centre (the zone centroids lie 3 to 11 km from it), so the radius setting can only tighten the area, never widen it. Not evaluated when an upstream model failure already gives `MODEL_DEGRADED` (nothing is dispatched automatically on either path). Held, not rejected, so a real emergency just outside the area still reaches a person; an operator can still dispatch it. A report with no usable coordinates is inside by construction. Applies in every Laya mode and leaves the frozen Laya gates and every other rule unchanged (`test_service_area.py`) |
 | `R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01` | CRITICAL requested with < 2 independent signals (Inv 5) → blocked |
 | `R-LAYA-CRITICAL-BLOCKED-INSUFFICIENT-SIGNALS-01` | Laya suggests CRITICAL, signals insufficient (Inv 10) → blocked |
 | `R-LAYA-LOW-ANSWER-CONFIDENCE-01` | Laya `answer_confidence < 0.5` → `HOLD_FOR_HUMAN` |
@@ -48,8 +49,8 @@ not the model (`LAYA_MODEL_CARD.md` measured-below-gate).
 
 ## Guardrail precedence (order `decide()` applies)
 
-`REJECTED_INPUT` → `MODEL_DEGRADED` (upstream ML) → `HOLD_FOR_HUMAN` (DQ / low
-overall / low Laya AC / review suggestion) → `MODEL_DEGRADED` (Laya-only) →
+`REJECTED_INPUT` → `MODEL_DEGRADED` (upstream ML) → `HOLD_FOR_HUMAN` (DQ / low overall /
+outside service area / low Laya AC / review suggestion) → `MODEL_DEGRADED` (Laya-only) →
 `CONTENTION_ESCALATION` → `AUTO_APPROVED` (with `OVERRIDE_ACTIVE` possible later via
 operator override on any decidable record).
 
@@ -61,9 +62,13 @@ rejects missing acknowledgements with 422.
 
 | Tier | When | Required (else 422) |
 |---|---|---|
-| `LOW` | non-priority-changing, non-life-safety overrides | `operator_id` + `reason` only (Invariant 7) |
-| `HIGH` | priority changes / dismissals on open incidents | + `impact_ack=true` + `context_code` |
-| `BREAK_GLASS` | life-safety priority raises (e.g. dismissing a CRITICAL fire) | + `break_glass=true` |
+| `LOW` | everything not listed below, including lowering a priority and dismissing an incident that holds no units | `operator_id` + `reason` only (Invariant 7) |
+| `HIGH` | any priority raise on a non-life-safety incident, a dismissal of an incident that holds units, or `ASSIGN_RESOURCES` | + `impact_ack=true` + `context_code` |
+| `BREAK_GLASS` | a priority raise on a life-safety incident (fire or accident) | + `break_glass=true` |
+
+A life-safety priority raise is checked first, so it is `BREAK_GLASS` and never `HIGH`.
+Dismissing a fire is therefore `HIGH` (it releases units), not `BREAK_GLASS`: only a
+priority raise is break-glass. The classifier is `jevcity/decision_engine/friction.py`.
 
 `new_priority` is honored only for `CHANGE_PRIORITY` — stray values are normalized to
 `None` client- and server-side so they can never escalate the tier. Tier, `context_code`

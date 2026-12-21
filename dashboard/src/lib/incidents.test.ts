@@ -37,4 +37,22 @@ describe('filterOpenIncidents', () => {
     ] as const;
     expect(filterOpenIncidents([...records]).map((incident) => incident.incident_id)).toEqual(['active']);
   });
+
+  it('treats every lifecycle stage before resolved as open', () => {
+    const records = [
+      { incident_id: 'a', lifecycle: 'detected' },
+      { incident_id: 'b', lifecycle: 'validated' },
+      { incident_id: 'c', lifecycle: 'prioritized' },
+      { incident_id: 'd', lifecycle: 'resource_assigned' },
+      { incident_id: 'e', lifecycle: 'active' },
+      { incident_id: 'f', lifecycle: 'resolved' },
+    ] as const;
+    expect(filterOpenIncidents([...records]).map((incident) => incident.incident_id)).toEqual([
+      'a',
+      'b',
+      'c',
+      'd',
+      'e',
+    ]);
+  });
 });

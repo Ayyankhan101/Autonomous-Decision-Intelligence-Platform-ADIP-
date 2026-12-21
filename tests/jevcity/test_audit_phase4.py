@@ -64,6 +64,8 @@ FROZEN_ROUTES = {
     ("POST", "/api/feeds/refresh"),
     # Additive extension: read-only, assignment-bound road route preview.
     ("GET", "/api/incidents/{incident_id}/routes/{resource_id}"),
+    # Additive extension (incident resolution contract): close an incident, free its units.
+    ("POST", "/api/incidents/{incident_id}/resolve"),
 }
 
 

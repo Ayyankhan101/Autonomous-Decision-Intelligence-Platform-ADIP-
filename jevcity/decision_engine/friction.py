@@ -23,6 +23,7 @@ from jevcity.schemas import (
     IncidentType,
     OverrideType,
     Priority,
+    ResourceType,
 )
 
 _PRIORITY_RANK = {Priority.CRITICAL: 3, Priority.HIGH: 2, Priority.MEDIUM: 1, Priority.LOW: 0}
@@ -62,7 +63,13 @@ def assess(
     incident: IncidentRecord,
     *,
     available_recommended: int,
+    assign_types: list[ResourceType] | None = None,
+    type_substitution: str | None = None,
+    input_rejected: bool = False,
 ) -> FrictionAssessment:
+    """`assign_types`, `type_substitution`, `input_rejected`: for ASSIGN_RESOURCES only, what
+    the assignment will really dispatch (see JevCityEngine._operator_plan), so the warning
+    does not describe Laya's types when the policy table's are used."""
     raise_priority = _is_priority_raise(decision, new_priority)
     life_safety = incident.incident_type in LIFE_SAFETY_TYPES
     dismiss_with_units = (
@@ -70,7 +77,11 @@ def assess(
         and bool(decision.assigned_resource_ids)
     )
     zone = incident.zone.value
-    types = ",".join(t.value for t in decision.recommended_resources) or "any"
+    types = ",".join(
+        t.value for t in (
+            decision.recommended_resources if assign_types is None else assign_types
+        )
+    ) or "any"
     projected: dict[str, str | int | bool] = {
         "zone": zone,
         "priority_from": decision.priority.value,
@@ -80,6 +91,8 @@ def assess(
         "recommended_types": types,
         "available_recommended": available_recommended,
     }
+    if type_substitution:
+        projected["type_substitution"] = type_substitution
 
     if life_safety and raise_priority:
         warning = (
@@ -104,12 +117,21 @@ def assess(
 
     # ADIP V4: every resource allocation changes fleet coverage.
     if override_type == OverrideType.ASSIGN_RESOURCES:
-        return FrictionAssessment(
-            ImpactTier.HIGH,
-            "HIGH RISK: assignment changes fleet coverage; confirm the reviewed "
-            f"incident, recommended types ({types}), and operator context.",
-            projected,
-        )
+        if input_rejected:
+            warning = (
+                "HIGH RISK: the input was rejected, so no unit would be assigned; "
+                "confirm the reviewed incident and operator context."
+            )
+        else:
+            # when Laya's types were replaced, the types shown are the table's, not Laya's
+            label = "unit types" if type_substitution else "recommended types"
+            warning = (
+                "HIGH RISK: assignment changes fleet coverage; confirm the reviewed "
+                f"incident, {label} ({types}), and operator context."
+            )
+            if type_substitution:
+                warning += f" {type_substitution}"
+        return FrictionAssessment(ImpactTier.HIGH, warning, projected)
 
     if dismiss_with_units:
         warning = (

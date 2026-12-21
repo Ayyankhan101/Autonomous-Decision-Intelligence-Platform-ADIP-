@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 
 from jevcity.schemas import FeedAdvisory
 
-from .base import FeedError, haversine_km
+from .base import FeedError, advisory_location, haversine_km
 
 URL = (
     "https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH"
@@ -66,11 +66,11 @@ class GdacsFeed:
             dist = haversine_km(CENTER[0], CENTER[1], lat, lon)
             if dist > MAX_DISTANCE_KM:
                 continue
-            advisories.append(self._to_advisory(props, dist))
+            advisories.append(self._to_advisory(props, dist, lat, lon))
         self.advisories = advisories
         return advisories
 
-    def _to_advisory(self, props: dict, dist_km: float) -> FeedAdvisory:
+    def _to_advisory(self, props: dict, dist_km: float, lat: float, lon: float) -> FeedAdvisory:
         kind = "flood" if props["eventType"] == "FL" else "earthquake"
         return FeedAdvisory(
             title=(
@@ -79,4 +79,5 @@ class GdacsFeed:
                 f"({props.get('country') or 'PK'})"
             ),
             published=_source_time(props),
+            location=advisory_location(lat, lon, props.get("country")),
         )

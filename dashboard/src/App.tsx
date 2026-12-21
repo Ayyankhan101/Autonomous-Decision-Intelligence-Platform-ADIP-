@@ -1,5 +1,6 @@
 import { Fragment, Suspense, lazy, useState, useMemo, useEffect, useRef } from 'react';
 import { useDashboardData } from './hooks/useDashboardData';
+import { useActionToast } from './hooks/useActionToast';
 import { Header } from './components/Header';
 import { AppSidebar, type DashboardTab } from './components/AppSidebar';
 import { KpiStrip } from './components/KpiStrip';
@@ -10,6 +11,8 @@ import { IncidentInspector } from './components/IncidentInspector';
 import { SimulationControls } from './components/SimulationControls';
 import { PolicySandbox } from './components/PolicySandbox';
 import { OverrideModal } from './components/OverrideModal';
+import { ResolveIncidentModal } from './components/ResolveIncidentModal';
+import { ToastBanner } from './components/ToastBanner';
 import { AuditTrail } from './components/AuditTrail';
 import { GovernanceCenter } from './components/GovernanceCenter';
 import { DecisionFlow } from './components/DecisionFlow';
@@ -19,6 +22,7 @@ import { AlertTriangle, Brain, ChevronDown, PanelRightClose, PanelRightOpen, Shi
 import { api } from './services/api';
 import { currentDecisions } from './lib/decisions';
 import { filterOpenIncidents } from './lib/incidents';
+import { formatResolveSuccess } from './lib/resolveIncident';
 import { LandingPage } from './landing/LandingPage';
 import type { Resource, ResourceType } from './types/api';
 import type { DashboardMode } from './types/dashboard';
@@ -114,6 +118,8 @@ function DashboardApp() {
   const [contextSidebarCollapsed, setContextSidebarCollapsed] = useState(false);
   const [expandedDecisionId, setExpandedDecisionId] = useState<string | null>(null);
   const [isOverrideModalOpen, setIsOverrideModalOpen] = useState(false);
+  const [resolveTargetId, setResolveTargetId] = useState<string | null>(null);
+  const { message: toast, show: showToast, dismiss: dismissToast } = useActionToast(8000);
   const [playPauseError, setPlayPauseError] = useState<string | null>(null);
   const inspectorDetailsRef = useRef<HTMLDetailsElement>(null);
 
@@ -125,6 +131,13 @@ function DashboardApp() {
   // Derived during render instead of effect to avoid cascading renders
   if (!selectedDecision && isOverrideModalOpen) {
     setIsOverrideModalOpen(false);
+  }
+  // Same for the resolve dialog when its incident disappears from the snapshot
+  const resolveTarget = resolveTargetId
+    ? (incidents.find((incident) => incident.incident_id === resolveTargetId) ?? null)
+    : null;
+  if (resolveTargetId && !resolveTarget) {
+    setResolveTargetId(null);
   }
 
   // Memoize snapshot so the City Ops scene doesn't re-derive every poll
@@ -266,7 +279,7 @@ function DashboardApp() {
       </section>
 
       {/* Main Content Area */}
-      <main className={`app-main flex-1 w-full space-y-4 ${activeTab === 'flow' ? 'decision-flow-main' : 'p-4 md:p-6 2xl:px-10'}`}>
+      <main id="app-main" tabIndex={-1} className={`app-main flex-1 w-full space-y-4 focus:outline-none ${activeTab === 'flow' ? 'decision-flow-main' : 'p-4 md:p-6 2xl:px-10'}`}>
         {activeTab === 'flow' && <DecisionFlow
           state={state}
           incidents={incidents}
@@ -295,7 +308,7 @@ function DashboardApp() {
             <div className={`command-layout ${contextSidebarCollapsed ? 'context-collapsed' : ''}`}>
               <section className="command-main-column" aria-label="City operations dashboard">
                 <MapLayer
-                  incidents={incidents}
+                  incidents={openIncidents}
                   decisions={decisions}
                   resources={resources}
                   selectedIncidentId={selectedIncidentId}
@@ -395,7 +408,7 @@ function DashboardApp() {
                   </div> : <div className="context-empty selected-empty">Select an incident from the map or queue to view its response details.</div>}
                   <details ref={inspectorDetailsRef} className="full-decision-trace">
                     <summary><span>Full decision trace and evidence</span><ChevronDown size={14} /></summary>
-                    <IncidentInspector incident={selectedIncident} decision={selectedDecision} resources={resources} auditEntries={auditEntries} onOpenOverrideModal={() => setIsOverrideModalOpen(true)} />
+                    <IncidentInspector incident={selectedIncident} decision={selectedDecision} resources={resources} auditEntries={auditEntries} onOpenOverrideModal={() => setIsOverrideModalOpen(true)} onOpenResolveModal={() => setResolveTargetId(selectedIncidentId)} />
                   </details>
                 </section>
 
@@ -483,6 +496,25 @@ function DashboardApp() {
             refresh();
           }}
         />
+      )}
+
+      {/* Resolve Incident Dialog */}
+      {resolveTarget && (
+        <ResolveIncidentModal
+          key={resolveTarget.incident_id}
+          incident={resolveTarget}
+          onClose={() => setResolveTargetId(null)}
+          onResolved={(result) => {
+            showToast(formatResolveSuccess(result));
+            refresh();
+          }}
+        />
+      )}
+
+      {toast && (
+        <div className="fixed bottom-4 right-4 z-[60] w-[min(28rem,calc(100vw-2rem))]">
+          <ToastBanner message={toast} onDismiss={dismissToast} />
+        </div>
       )}
 
       {/* Status bar — build/runtime meta, dim by design */}

@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Html, Line } from '@react-three/drei';
 import type { DecisionRecord, IncidentRecord, Resource, ResourceType } from '../../types/api';
 import { projectGeoToScene, getZoneCenterPos, hashString } from './cityCoords';
+import { deployedIncidentId, isDeployed } from '../../lib/unitAssignment';
 import { useSimulationUiStore } from '../../stores/simulationUiStore';
 import { Flame, LifeBuoy, Shield, Truck, Wind } from 'lucide-react';
 
@@ -139,7 +140,9 @@ export const CityResourceMarkers: React.FC<CityResourceMarkersProps> = ({
         const dist = 1.0 + ((h & 0xff) / 0xff) * 1.2;
         pos = [center[0] + Math.cos(angle) * dist, 0, center[2] + Math.sin(angle) * dist];
       }
-      const assignedIncidentId = r.assigned_incident_id || assignmentMap.get(r.resource_id);
+      // pool status is the truth: a unit released by a resolve is not deployed even
+      // though an old decision still names it
+      const assignedIncidentId = deployedIncidentId(r, assignmentMap.get(r.resource_id));
       return { resource: r, pos, assignedIncidentId };
     });
   }, [resources, assignmentMap]);
@@ -150,7 +153,7 @@ export const CityResourceMarkers: React.FC<CityResourceMarkersProps> = ({
     <group>
       {unitsWithPos.map(({ resource, pos, assignedIncidentId }) => {
         const isHovered = hoveredId === resource.resource_id;
-        const isAssigned = resource.status === 'assigned' || resource.status === 'busy' || !!assignedIncidentId;
+        const isAssigned = isDeployed(resource);
         const targetPos = assignedIncidentId ? incidentPosMap.get(assignedIncidentId) : undefined;
         const isSelectedIncidentTarget = assignedIncidentId === selectedIncidentId && !!selectedIncidentId;
 

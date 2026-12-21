@@ -1,8 +1,9 @@
 # Live feed readiness and presentation checks
 
 The live mode is a research demonstration, not a production emergency dispatch service.
-Live external observations may generate **inferred** incidents; unit availability and
-dispatch are simulated. A quiet local feed is a valid successful outcome.
+Live external observations are context-only advisories and never create incidents (an
+incident starts from an operator report); unit availability and dispatch are simulated.
+A quiet local feed is a valid successful outcome.
 
 ## Verification
 

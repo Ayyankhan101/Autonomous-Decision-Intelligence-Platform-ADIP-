@@ -20,13 +20,20 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from adip.auth import bearer_ok
+from adip.validation import install_json_safe_validation_handler
 from jevcity.api.unit_routes import RoutePreview, preview_route
 from jevcity.audit.log import AuditLog
-from jevcity.decision_engine.engine import AuditWriteError, JevCityEngine, SupersededDecisionError
+from jevcity.decision_engine.engine import (
+    AuditWriteError,
+    IncidentResolvedError,
+    JevCityEngine,
+    SupersededDecisionError,
+)
 from jevcity.decision_engine.laya_adapter.adapter import LayaAdapter
 from jevcity.decision_engine.policy_position import weights_for
 from jevcity.feeds import FeedManager, GdacsFeed, ReliefWebFeed, SeismicFeed, WeatherFeed
 from jevcity.feeds.public_context import EonetFeed, FloodForecastFeed, GdeltNewsFeed
+from jevcity.geo import DEFAULT_SERVICE_RADIUS_KM
 from jevcity.schemas import (
     AuditListResponse,
     AuditVerifyResponse,
@@ -48,6 +55,8 @@ from jevcity.schemas import (
     OverrideRequest,
     PolicyPositionRequest,
     PolicyPositionResponse,
+    ResolveIncidentRequest,
+    ResolveIncidentResponse,
     ResourceListResponse,
     SecondEmergencyRequest,
     SimulationActionResponse,
@@ -78,14 +87,49 @@ from vision.analyzer import VisionAnalyzer
 from vision.store import ImageStore, decode_b64, sniff_mime
 
 
+def _laya_mode_from_env() -> LayaMode:
+    """JEVCITY_LAYA_MODE: mock (default when unset) | cache | live. Any other value,
+    including an empty one, fails at startup instead of silently falling back to mock."""
+    raw = os.environ.get("JEVCITY_LAYA_MODE")
+    if raw is None:
+        return LayaMode.MOCK
+    try:
+        return LayaMode(raw.strip().lower())
+    except ValueError:
+        allowed = ", ".join(m.value for m in LayaMode)
+        raise ValueError(
+            f"invalid JEVCITY_LAYA_MODE={raw!r}: expected one of {allowed}"
+        ) from None
+
+
+def _service_radius_km_from_env() -> float:
+    """JEVCITY_SERVICE_RADIUS_KM: positive kilometres, default 50. A value that is not a
+    finite positive number fails at startup instead of silently using the default."""
+    raw = os.environ.get("JEVCITY_SERVICE_RADIUS_KM")
+    if raw is None:
+        return DEFAULT_SERVICE_RADIUS_KM
+    try:
+        value = float(raw)
+    except ValueError:
+        value = math.nan
+    if not math.isfinite(value) or value <= 0:
+        raise ValueError(
+            f"invalid JEVCITY_SERVICE_RADIUS_KM={raw!r}: expected a positive number of km"
+        )
+    return value
+
+
 def build_engine(
     *,
-    mode: LayaMode = LayaMode.MOCK,
+    mode: LayaMode | None = None,
     audit_path: str | Path | None = None,
     session_seed: int = 42,
     scenario_seed: int = 7,
     feed_mode: FeedMode | None = None,
 ) -> JevCityEngine:
+    if mode is None:
+        mode = _laya_mode_from_env()
+    service_radius_km = _service_radius_km_from_env()
     if feed_mode is None:
         feed_mode = FeedMode(os.environ.get("JEVCITY_FEED_MODE", "mock"))
     if audit_path is None:
@@ -106,6 +150,7 @@ def build_engine(
         simulation,
         adapter=LayaAdapter(mode=mode),
         audit=AuditLog(audit_path),
+        service_radius_km=service_radius_km,
     )
 
 
@@ -172,6 +217,7 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
                 feed_manager.close()
 
     app = FastAPI(title="JevCity Command Center API", version="0.1.0", lifespan=lifespan)
+    install_json_safe_validation_handler(app)
     app.add_middleware(
         CORSMiddleware,
         # allow_credentials=False: auth is a bearer header, not cookies; "*"
@@ -413,9 +459,13 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
     def sim_bad_data(req: SimulationBadDataRequest) -> SimulationActionResponse:
         _require_running()
         try:
+            if req.target_incident_id is not None:
+                engine.refuse_if_resolved(req.target_incident_id)  # unknown ids fall to 404
             incident_id = engine.simulation.inject_bad_data(req.mode, req.target_incident_id)
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc).strip("'\"")) from exc
+        except IncidentResolvedError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
         records = engine.process_pending()
         return SimulationActionResponse(
             incident_id=incident_id, decision_ids=[r.decision_id for r in records]
@@ -459,7 +509,7 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
             raise HTTPException(404, str(exc).strip("'\"")) from exc
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
-        except SupersededDecisionError as exc:
+        except (SupersededDecisionError, IncidentResolvedError) as exc:
             raise HTTPException(409, str(exc)) from exc
         except AuditWriteError as exc:
             raise HTTPException(503, str(exc)) from exc
@@ -467,6 +517,23 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
         return OverrideApplyResponse(
             decision_id=record.decision_id, override=record.override
         )
+
+    @app.post("/api/incidents/{incident_id}/resolve", response_model=ResolveIncidentResponse)
+    @serialized
+    def resolve_incident(incident_id: str, req: ResolveIncidentRequest) -> ResolveIncidentResponse:
+        """Close an incident and return its units to the pool; audited first (503 if the
+        audit write fails, with nothing changed)."""
+        try:
+            released = engine.resolve_incident(
+                incident_id, operator_id=req.operator_id, reason=req.reason
+            )
+        except KeyError as exc:
+            raise HTTPException(404, str(exc).strip("'\"")) from exc
+        except IncidentResolvedError as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except AuditWriteError as exc:
+            raise HTTPException(503, str(exc)) from exc
+        return ResolveIncidentResponse(incident_id=incident_id, released_resource_ids=released)
 
     @app.post(
         "/api/overrides/impact", response_model=ImpactPreviewResponse
@@ -479,6 +546,8 @@ def create_app(engine: JevCityEngine | None = None) -> FastAPI:
             )
         except KeyError as exc:
             raise HTTPException(404, str(exc).strip("'\"")) from exc
+        except IncidentResolvedError as exc:
+            raise HTTPException(409, str(exc)) from exc
         return ImpactPreviewResponse(
             decision_id=req.decision_id,
             tier=assessment.tier,

@@ -14,6 +14,8 @@ import type {
   PolicyPosition,
   PolicyPositionResponse,
   Priority,
+  ResolveIncidentRequest,
+  ResolveIncidentResponse,
   SimulationActionResponse,
   SybilFloodResponse,
   UploadResponse,
@@ -242,6 +244,19 @@ export const api = {
         new_priority: params.new_priority || null,
       }),
     }),
+
+  // --- Incident resolution (releases the incident's units) ---
+  resolveIncident: (
+    incidentId: string,
+    body: ResolveIncidentRequest,
+  ): Promise<ResolveIncidentResponse> =>
+    fetchJson<ResolveIncidentResponse>(
+      `${API_BASE}/incidents/${encodeURIComponent(incidentId)}/resolve`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ operator_id: body.operator_id, reason: body.reason }),
+      },
+    ),
 
   // --- Policy Sandbox (enhancement 2) ---
   policyPosition: (

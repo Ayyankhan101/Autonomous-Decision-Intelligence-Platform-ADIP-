@@ -317,6 +317,19 @@ export interface OverrideApplyResponse {
   override: OverrideRecord;
 }
 
+/** Body of `POST /api/incidents/{incident_id}/resolve`; both fields must be non-empty. */
+export interface ResolveIncidentRequest {
+  operator_id: string; // 1-120 chars
+  reason: string; // 1-1000 chars
+}
+
+/** 200 reply of the resolve route: the incident and the units released back to `available`. */
+export interface ResolveIncidentResponse {
+  incident_id: string;
+  lifecycle: 'resolved';
+  released_resource_ids: string[];
+}
+
 export type OverrideReasonCode = 'POLICY_CLAUSE' | 'POLICY_GAP' | 'EXTERNAL_CONTEXT';
 
 export type ImpactTier = 'LOW' | 'HIGH' | 'BREAK_GLASS';

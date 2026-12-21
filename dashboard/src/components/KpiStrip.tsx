@@ -8,6 +8,7 @@ import type {
   Resource,
   StatePayload,
 } from '../types/api';
+import { filterOpenIncidents } from '../lib/incidents';
 import { Sparkline } from './Sparkline';
 
 interface KpiStripProps {
@@ -88,7 +89,7 @@ export const KpiStrip: React.FC<KpiStripProps> = ({
   resources,
   latencySeries,
 }) => {
-  const open = state?.open_incident_count ?? incidents.length;
+  const open = state?.open_incident_count ?? filterOpenIncidents(incidents).length;
   const total = resources.length;
   const available = resources.filter((r) => r.status === 'available').length;
   const busy = resources.filter((r) => r.status === 'assigned' || r.status === 'busy').length;
