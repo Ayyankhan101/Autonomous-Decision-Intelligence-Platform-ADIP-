@@ -1,7 +1,7 @@
 /**
- * City Ops view-state store (UI-only): selection, filters, camera intent, theme.
+ * City Ops view-state store (UI-only): selection, filters, camera intent.
  * Backend data comes from the polled App bundle, never from here.
- * Theme persists in localStorage['jevcity-ops-theme'].
+ * A 'jevcity-ops-theme' value left in localStorage by the removed light toggle is ignored.
  */
 import { create } from 'zustand';
 import type { ResourceType, Zone } from '../../types/api';
@@ -17,29 +17,10 @@ export interface FocusPoint {
   z: number;
 }
 
-const THEME_STORAGE_KEY = 'jevcity-ops-theme';
 const DEFAULT_ZOOM = 56;
 /** Shared by the +/- buttons and OrbitControls so wheel and buttons agree on the range. */
 export const MIN_ZOOM = 16;
 export const MAX_ZOOM = 9500;
-
-function loadTheme(): 'light' | 'dark' {
-  try {
-    if (typeof localStorage === 'undefined') return 'dark';
-    const v = localStorage.getItem(THEME_STORAGE_KEY);
-    return v === 'light' ? 'light' : 'dark'; // unknown/vanilla → dark default
-  } catch {
-    return 'dark';
-  }
-}
-
-function persistTheme(name: 'light' | 'dark'): void {
-  try {
-    if (typeof localStorage !== 'undefined') localStorage.setItem(THEME_STORAGE_KEY, name);
-  } catch {
-    // storage unavailable (private mode) — theme stays session-only
-  }
-}
 
 export type ListTab = 'units' | 'incidents' | 'decisions';
 export interface OpsLayerVisibility {
@@ -55,8 +36,8 @@ interface OpsState {
   quality:'low'|'medium'|'high';
   following:string|null;
   resetIndex:number;
-  themeName: 'light' | 'dark';
-  toggleTheme: () => void;
+  /** City Ops is dark only. The light theme and its toggle were removed so every panel shares one theme. */
+  themeName: 'dark';
 
   selection: Selection | null;
   select: (sel: Selection | null) => void;
@@ -102,12 +83,7 @@ interface OpsState {
 }
 
 export const useOpsStore = create<OpsState>((set, get) => ({
-  themeName: loadTheme(),quality:'medium',following:null,resetIndex:0,
-  toggleTheme: () => {
-    const next = get().themeName === 'light' ? 'dark' : 'light';
-    persistTheme(next);
-    set({ themeName: next });
-  },
+  themeName: 'dark',quality:'medium',following:null,resetIndex:0,
 
   selection: null,
   select: (sel) => set({ selection: sel,following:null }),

@@ -88,6 +88,7 @@ await page.getByRole('button', { name: '3D City' }).click();
 await page.waitForTimeout(1500);
 const overflow3d = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
 check('the 3D view fits 1366x768 without a page scroll', overflow3d <= 0, `${overflow3d}px over`);
+check('City Ops is always dark', (await page.locator('.ops-view-shell.dark').count()) === 1);
 await page.getByRole('button', { name: '2D Map' }).click();
 await page.waitForTimeout(800);
 await page.setViewportSize({ width: 1500, height: 950 });
@@ -121,6 +122,11 @@ check(
   `City Ops pill matches the feed mode (${feedMode})`,
   feedMode === 'mock' ? /SIMULATION/.test(pill) && !/LIVE/.test(pill) : /LIVE FEEDS/.test(pill),
   pill,
+);
+// The top bar is on screen here, so this cannot pass by the bar simply not being drawn.
+check(
+  'City Ops top bar has no light-theme toggle',
+  (await page.getByTestId('ops-topbar').count()) === 1 && (await page.getByTestId('ops-theme-toggle').count()) === 0,
 );
 await page.locator('canvas').first().waitFor();
 await page.waitForTimeout(2500);

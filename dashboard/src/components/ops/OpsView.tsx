@@ -57,7 +57,7 @@ class OpsErrorBoundary extends Component<{ children: ReactNode }, { error: Error
 }
 
 export function OpsView({ presenting,onManualCamera,snapshot, isConnected, onOverride, onOpenInCommand }: OpsViewProps) {
-  const themeName = useOpsStore((s) => s.themeName);
+  const themeName = useOpsStore((s) => s.themeName); // always 'dark'
   const setHtmlHost = useOpsStore((s) => s.setHtmlHost); // stable action: ref is attached once
   useForwardBeaconWheel(useOpsStore((s) => s.htmlHost)); // wheel over a marker still zooms
   const [ambientTraffic,setAmbientTraffic]=useState(false);
@@ -113,7 +113,7 @@ export function OpsView({ presenting,onManualCamera,snapshot, isConnected, onOve
                   camera={{ position: [23, 27, 44], zoom: useOpsStore.getState().zoom, near: .1, far: 130 }}
                 >
                   <Suspense fallback={null}>
-                    <OpsScene snapshot={view} ambientTraffic={ambientTraffic} atmosphere={themeName==='light'&&!presenting?'daylight':atmosphere} />
+                    <OpsScene snapshot={view} ambientTraffic={ambientTraffic} atmosphere={atmosphere} />
                     <OrbitControls onStart={onManualCamera}
                       makeDefault
                       enableDamping
@@ -153,10 +153,7 @@ export function OpsView({ presenting,onManualCamera,snapshot, isConnected, onOve
               <button onClick={()=>useOpsStore.getState().resetView()}>Citywide</button>
               <button onClick={()=>useOpsStore.setState({focusPoint:{x:-.68,z:.2},zoom:1250,zoneFocus:null,following:null})}>Central streets</button>
               <label className="scene-atmosphere"><span className="sr-only">City lighting</span>
-                <select aria-label="City lighting" value={themeName==='light'&&!presenting?'daylight':atmosphere} onChange={event=>{
-                  if(themeName==='light'&&!presenting)useOpsStore.getState().toggleTheme();
-                  setAtmosphere(event.target.value as Atmosphere);
-                }}>
+                <select aria-label="City lighting" value={atmosphere} onChange={event=>setAtmosphere(event.target.value as Atmosphere)}>
                   <option value="daylight">Daylight</option><option value="dusk">Blue hour</option><option value="intelligence">Intelligence</option>
                 </select></label>
               <select aria-label="Graphics quality" value={quality} onChange={e=>useOpsStore.setState({quality:e.target.value as typeof quality})}>

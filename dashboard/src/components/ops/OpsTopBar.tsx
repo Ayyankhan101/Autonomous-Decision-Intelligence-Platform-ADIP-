@@ -4,7 +4,7 @@
  * clock pill, alerts bell + popover, theme toggle, operator chip.
  */
 import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Bell, Boxes, Moon, Search, Sun, X } from 'lucide-react';
+import { AlertTriangle, Bell, Boxes, Search, X } from 'lucide-react';
 import type { OpsSnapshot } from './opsData';
 import { currentDecisions } from '../../lib/decisions';
 import { useOpsStore } from './opsStore';
@@ -16,8 +16,6 @@ export function OpsTopBar({ snapshot, live }: { snapshot: OpsSnapshot; live: boo
   const setSearch = useOpsStore((s) => s.setSearch);
   const zoneFocus = useOpsStore((s) => s.zoneFocus);
   const setZoneFocus = useOpsStore((s) => s.setZoneFocus);
-  const themeName = useOpsStore((s) => s.themeName);
-  const toggleTheme = useOpsStore((s) => s.toggleTheme);
   const inputRef = useRef<HTMLInputElement>(null);
   const [bellOpen, setBellOpen] = useState(false);
 
@@ -159,14 +157,6 @@ export function OpsTopBar({ snapshot, live }: { snapshot: OpsSnapshot; live: boo
           </div>
         )}
       </div>
-
-      {/* theme toggle */}
-      <IconBtn
-        icon={themeName === 'dark' ? Sun : Moon}
-        onClick={toggleTheme}
-        title="toggle theme"
-        testid="ops-theme-toggle"
-      />
 
       {/* operator chip */}
       <div className="flex items-center gap-2 rounded-lg border border-slate-300/70 bg-white/90 px-3 py-2 shadow-lg backdrop-blur dark:border-slate-700 dark:bg-slate-950/85">

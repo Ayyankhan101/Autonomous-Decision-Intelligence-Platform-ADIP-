@@ -72,8 +72,10 @@ Done:
     Measured, not assumed: in the default theme no screen has a light-background panel, and the 3D HUD uses the
     same font and navy family. The global rules live in `@layer base` so Tailwind utilities still win (an
     unlayered rule had turned the override dialog's amber and red warning checkboxes cyan; checked in the browser).
-    Known exception: City Ops has an optional light theme toggle (`ops-theme-toggle`, Zarghuna's feature) that turns
-    its panels white inside the dark shell. It was left in place; remove it if one theme everywhere is wanted.
+    The City Ops light theme toggle (`ops-theme-toggle`) was removed at the owner's request, together with its saved
+    preference: City Ops is always dark, and a `jevcity-ops-theme` value already saved in a browser is ignored.
+    The separate Daylight lighting choice for the 3D scene is unchanged. `THEMES.light` in `opsTheme.ts` is now
+    unused data, left in place because `opsTheme.test.ts` covers it.
   - Menus: Escape closes the Command Center menus; the More popover closes on an outside click; the Simulation
     Director stays open on map clicks because "Place incident" needs one (`hooks/useDismissOpenMenus.ts`).
   - Override dialog: `role="dialog"`, a label, Escape to close, labelled close button. The Escape hook has to sit
