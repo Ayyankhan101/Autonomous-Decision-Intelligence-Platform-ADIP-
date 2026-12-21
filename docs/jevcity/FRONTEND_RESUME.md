@@ -29,7 +29,7 @@ Update the "State" section after every green phase.
 | Restore point (tag, pushed) | `frontend-before-ux-consolidation` at `842ac7d` |
 | Head before this work | `842ac7d` (27 commits ahead of `main`, which is `a67ac7d`) |
 | Work commits on top of the restore point | `git log --oneline 842ac7d..HEAD` |
-| Last gates run locally (functional 30/30, report, execution, guided, unit 81/81, lint, build) | commit `b385165` |
+| Last gates run locally (functional 30/30, report, resolve, execution, guided, backend 965, unit 118, lint, build) | commit `83c9481` |
 
 Done:
 - P0 baseline: lint, unit tests (69), build and the Presenter lifecycle walk all reproduced on `842ac7d`.
@@ -48,9 +48,30 @@ Done:
   before, because `functional.mjs` failed first. Fixed in `b385165`. Expect more stale scripts to surface
   as the navigation changes; run the same sequence CI runs (`npm test`, then `test:report`).
 
+- P2: `feat/live-mode-hardening` (PR #76) merged INTO `frontend` (merge commit `83c9481`; the PR #76 branch and
+  `main` are untouched). Interactions fixed: `execution.py` imported a centroid table PR #76 moved
+  (`jevcity.geo.ZONE_CENTROIDS`); `test_unreachable` used lat/lon 0,0 which the new service-area guardrail now
+  holds for human review; resolving an incident did not reconcile the execution engine, so a paused run kept
+  showing a vehicle for a closed incident (the resolve route now calls `execution.sync()`, with a test).
+  Backend: ruff clean, 965 tests pass. Dashboard: 118 unit tests pass. `resolve.mjs` was ported to the new layout.
+- CI note: "Live external feed probe" failed once on `b2f946f` and passed on the previous push. GDACS and EONET
+  returned no HTTP status and GDELT returned 429, so it is external-network noise, not a code change. Re-check it
+  before calling a push green.
+
+## Known gaps carried forward
+
+- A resolved incident has no reachable detail view. After a resolve the inspector moves to the next open
+  incident, so PR #76's "Resolved: overrides are closed" and "Units released on resolve" copy is never shown.
+  `resolve.mjs` now asserts only that the incident leaves the open queue. P6 (Decision History) must show the
+  resolved incident with its units, reason and audit entry, and `resolve.mjs` must assert it again.
+- `route.mjs` needs an OSRM server (`JEVCITY_OSRM_URL`) and has not been run on this branch; it only had its
+  stale `command` tab selector fixed.
+- PR #76 contract items still open (owners in the plan): `services/api.ts` 422/409/404 messages, new fields on
+  `Resource` and `FeedAdvisory`, `OverrideModal` length cap, provenance chips and the Feeds drawer (P4);
+  plain-English copy for the service-area hold and unit-type substitution, and the stale footer line in
+  `GuidedCity.tsx` and the "LIVE" label in `ops/OpsTopBar.tsx` (P5).
+
 Next, in order:
-- P2 merge `feat/live-mode-hardening` INTO `frontend` (never the reverse), reconcile `/resolve` with the
-  execution engine, replace hard-coded `inc-0000` ids in the end-to-end scripts.
 - P3 one design checkpoint with the user (Command Center and Presenter at 1366x768).
 - P4 Command Center: merge Dashboard and City Operations into one map-first view with a 2D | 3D toggle.
 - P5 Presenter as a watchable simulation; plain-English captions with raw evidence on demand.
