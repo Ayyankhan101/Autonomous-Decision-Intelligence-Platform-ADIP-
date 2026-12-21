@@ -1,0 +1,267 @@
+.app-frame[data-active-tab='flow'] .decision-flow-main {
+  padding: 12px 16px;
+  min-width: 0;
+}
+.guided {
+  color: #e5efff;
+  font-size: 14px;
+}
+.guided > header,
+.guide-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.guided > header {
+  padding-bottom: 12px;
+}
+.guided > header strong {
+  margin-right: auto;
+  font-size: 19px;
+}
+.guided > header span,
+.guided small,
+.guided footer,
+.guide-tools span {
+  color: #a9bcd3;
+  font-size: 13px;
+}
+.guided > header time,
+.guided aside > strong,
+.guide-outcome small {
+  color: #65dcf2;
+}
+.guided :is(header, .guide-tools, aside) > button,
+.guided aside select {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: #142239;
+  border: 1px solid #304761;
+  border-radius: 8px;
+  min-height: 36px;
+  padding: 6px 12px;
+  font-weight: 600;
+  cursor: pointer;
+  max-width: 100%;
+}
+.guided button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.guided button:enabled:hover {
+  border-color: #70d5f0;
+}
+.guide-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(305px, 26%, 385px);
+  gap: 12px;
+}
+.guide-layout > aside,
+.guide-stage {
+  min-width: 0;
+  height: max(500px, calc(100dvh - 199px));
+  border: 1px solid #283950;
+  border-radius: 14px;
+  overflow: auto;
+  background: #0e192b;
+}
+.guide-layout > aside {
+  padding: 16px;
+  line-height: 1.55;
+}
+.guide-layout > aside select,
+.guide-layout > aside button,
+.guide-layout progress {
+  width: 100%;
+  margin: 6px 0;
+  accent-color: #22d3ee;
+}
+.guide-layout > aside p {
+  margin: 3px 0 11px;
+  color: #c0cfe1;
+  overflow-wrap: anywhere;
+}
+.guide-layout > aside p[role='alert'] {
+  color: #ffb087;
+}
+.guide-layout > aside .guide-start {
+  background: #235ec5;
+  color: white;
+}
+.guide-outcome {
+  border-top: 1px solid #2d435e;
+  padding-top: 12px;
+  margin-top: 10px;
+}
+.guide-outcome h2 {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.guide-stage {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.guide-tools {
+  padding: 9px 10px;
+  font-size: 13px;
+}
+.guide-tools span {
+  margin-left: auto;
+}
+.guide-scene {
+  flex: 1;
+  min-height: 0;
+}
+.guide-scene .ops-view-shell {
+  min-height: 0;
+}
+.guide-scene .city-credit {
+  padding: 6px 9px;
+}
+.guided footer {
+  padding: 8px 0;
+}
+.guided > details > summary {
+  cursor: pointer;
+  color: #93c5fd;
+  font-size: 13px;
+}
+.guided > header > button:first-child {
+  display: none;
+}
+.app-frame .twin-command .operations-tools[open] {
+  max-height: 48vh;
+  overflow-y: auto;
+}
+@media (max-width: 980px) {
+  .guide-layout {
+    grid-template-columns: 1fr;
+  }
+  .guide-layout > aside {
+    height: auto;
+  }
+  .guide-stage {
+    height: 65dvh;
+    min-height: 465px;
+  }
+  .guided > header > button:first-child {
+    display: inline-flex;
+  }
+  .guided > header strong {
+    font-size: 16px;
+  }
+  .guided > header small {
+    display: none;
+  }
+  .guided > header time {
+    order: 3;
+  }
+  .guide-tools span {
+    margin: 0;
+  }
+  .app-frame[data-active-tab='flow'] .decision-flow-main {
+    padding: 8px;
+  }
+}
+
+@media (min-width: 980px) and (max-height: 840px) {
+  .guide-layout > aside {
+    padding: 12px 14px;
+    line-height: 1.38;
+  }
+  .guide-layout > aside p {
+    margin: 2px 0 7px;
+  }
+  .guide-outcome {
+    margin-top: 6px;
+    padding-top: 8px;
+  }
+  .guide-layout > aside select,
+  .guide-layout > aside button {
+    margin: 4px 0;
+  }
+}
+
+.guide-evidence {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.6fr;
+  gap: 16px;
+  padding: 10px 14px;
+  background: #111f34;
+  border-top: 1px solid #2a4057;
+  line-height: 1.4;
+  overflow: auto;
+  max-height: 29%;
+  overflow-wrap: anywhere;
+}
+.guide-evidence strong {
+  color: #70def0;
+}
+.guide-evidence div:nth-child(2) strong {
+  color: #c6baff;
+}
+.guide-evidence div:last-child strong {
+  color: #f1f5f9;
+}
+.guide-evidence p {
+  margin: 3px 0;
+  color: #cddeec;
+  font-size: 13px;
+}
+@media (max-width: 850px) {
+  .guide-evidence {
+    grid-template-columns: 1fr;
+    gap: 6px;
+    max-height: none;
+  }
+  .guide-layout .guide-stage {
+    height: auto;
+  }
+  .guide-stage .guide-scene {
+    flex: none;
+    height: 55dvh;
+    min-height: 350px;
+  }
+}
+
+.app-frame .sim-speed,
+.guided .sim-opt-in {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+  color: #bcd3ed;
+  accent-color: #22d3ee;
+}
+.guided .sim-opt-in {
+  margin-block: 4px;
+}
+.app-frame .sim-speed select {
+  padding: 6px 9px;
+  background: #142239;
+  color: #a5efff;
+  border-radius: 7px;
+  border: 1px solid #304761;
+  cursor: pointer;
+}
+.guided .execution-status {
+  padding: 9px 12px;
+  border-left: 3px solid #22d3ee;
+  background: #14263b;
+  margin: 5px 0 12px;
+}
+.guided .execution-status [data-stage='released'] p {
+  color: #89edbb;
+}
+.guided .execution-status [data-stage='route_unavailable'] p {
+  color: #ffd696;
+}
+.guided .execution-status progress {
+  height: 8px;
+  display: block;
+}

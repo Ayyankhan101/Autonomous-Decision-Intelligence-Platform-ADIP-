@@ -22,7 +22,10 @@ interface AuditTrailProps {
 export const AuditTrail: React.FC<AuditTrailProps> = ({ entries, newIds }) => {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [verify, setVerify] = useState<AuditVerifyResponse | null>(null);
+  const auditWindow=entries.map(e=>e.entry_hash).join('|');
+  const [verifiedWindow, setVerifiedWindow]=useState<string|null>(null)
+  const [result, setVerify]=useState<AuditVerifyResponse|null>(null)
+  const verify=verifiedWindow===auditWindow?result:null;
   const [verifyError, setVerifyError] = useState<string | null>(null);
   const [isVerifying, setIsVerifying] = useState(false);
 
@@ -30,7 +33,9 @@ export const AuditTrail: React.FC<AuditTrailProps> = ({ entries, newIds }) => {
     setIsVerifying(true);
     setVerifyError(null);
     try {
-      setVerify(await api.auditVerify());
+      const response=await api.auditVerify();
+      setVerifiedWindow(auditWindow);
+      setVerify(response);
     } catch (e) {
       setVerify(null);
       setVerifyError(e instanceof Error ? e.message : 'verify failed');

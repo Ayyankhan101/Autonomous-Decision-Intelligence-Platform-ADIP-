@@ -123,7 +123,7 @@ export const IncidentList: React.FC<IncidentListProps> = ({
         <div className="flex items-center gap-2">
           <Radio className="w-4 h-4 text-cyan-400 animate-pulse" />
           <h2 className="text-xs font-bold uppercase tracking-wider text-slate-200">
-            Incident Stream
+            Incident queue
           </h2>
           <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyan-950/80 text-cyan-300 border border-cyan-800/40">
             {incidents.length}
@@ -177,9 +177,9 @@ export const IncidentList: React.FC<IncidentListProps> = ({
             const dec = decisionMap.get(inc.incident_id);
             const isSelected = inc.incident_id === selectedIncidentId;
             const isNew = newIncidentIds.includes(inc.incident_id);
-            const prio = dec?.priority ?? 'MEDIUM';
+            const prio = dec?.priority;
             const state = dec?.state;
-            const prioBadge = PRIORITY_BADGE[prio] ?? PRIORITY_BADGE.MEDIUM;
+            const prioBadge = prio ? PRIORITY_BADGE[prio] : {label:'Pending',cls:'text-slate-400'};
             const stateBadge = state ? STATE_BADGE[state] : undefined;
             const age = formatAge(inc.first_seen_simulated, inc.latest_simulated);
             const hasBadData = inc.validation_status === 'hard_rejected';
@@ -187,7 +187,7 @@ export const IncidentList: React.FC<IncidentListProps> = ({
 
             return (
               <div
-                key={inc.incident_id}
+                key={inc.incident_id} role="button" tabIndex={0} aria-pressed={isSelected} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onSelectIncident(inc.incident_id)}}}
                 onClick={() => onSelectIncident(inc.incident_id)}
                 className={`p-2.5 rounded-lg border transition-all cursor-pointer relative overflow-hidden ${
                   isSelected
@@ -205,7 +205,7 @@ export const IncidentList: React.FC<IncidentListProps> = ({
                   <div className="flex items-center gap-1.5">
                     {TYPE_ICONS[inc.incident_type]}
                     <span className="font-mono font-bold text-xs text-slate-100">
-                      {inc.incident_id}
+                      {inc.incident_id} · {inc.incident_type.replaceAll('_',' ')}
                     </span>
                   </div>
 

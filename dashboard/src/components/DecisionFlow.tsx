@@ -1,3 +1,5 @@
+import { PeshawarMap } from './PeshawarMap';
+import { RouteControls } from './EventRail';
 import { useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, CircleAlert, Clock3, LocateFixed, Menu, Radio, ShieldCheck, Workflow } from 'lucide-react';
 import type { AuditEntry, DecisionRecord, IncidentRecord, Resource, StatePayload } from '../types/api';
@@ -14,6 +16,7 @@ const STEPS = [
 ] as const;
 
 type Props = {
+  decisions?: DecisionRecord[];
   state: StatePayload | null;
   incidents: IncidentRecord[];
   resources: Resource[];
@@ -58,10 +61,11 @@ function ConfidenceTrack({ name, value, color }: { name: string; value: number |
   </div>;
 }
 
-export function DecisionFlow({ state, incidents, resources, auditEntries, selectedIncident, selectedDecision, selectedIncidentId, setSelectedIncidentId, isConnected, lastUpdatedAt, onModeChange, onOpenNavigation, theme = 'default' }: Props) {
+export function DecisionFlow({ decisions,state, incidents, resources, auditEntries, selectedIncident, selectedDecision, selectedIncidentId, setSelectedIncidentId, isConnected, lastUpdatedAt, onModeChange, onOpenNavigation, theme = 'default' }: Props) {
   const [stage, setStage] = useState<{ incidentId: string | null; index: number }>({ incidentId: null, index: 0 });
   const step = stage.incidentId === selectedIncidentId ? stage.index : 0;
   const changeStep = (index: number) => setStage({ incidentId: selectedIncidentId, index });
+  const [showMap,setShowMap]=useState(false);
   const relatedAudit = auditEntries.filter((entry) => entry.incident_id === selectedIncident?.incident_id);
   const latestAudit = relatedAudit[0]; // API returns audit entries newest-first
   const assignedIds = selectedDecision?.assigned_resource_ids.length
@@ -140,6 +144,7 @@ export function DecisionFlow({ state, incidents, resources, auditEntries, select
         <span className="flow-mode-context" data-testid="flow-data-mode"><strong>SIMULATION</strong><small>{state ? state.feed_mode === 'live' ? 'External feeds live' : 'External feeds mock' : 'Feed mode unavailable'}</small></span>
         <span className={`flow-connection ${isConnected ? 'connected' : 'disconnected'}`} aria-label={isConnected ? 'Backend connected' : 'Backend offline'}><i /><span>{isConnected ? 'Backend connected' : 'Backend offline'}</span></span>
         <span className="flow-updated">{updated}</span>
+        {decisions && <button className="twin-button" aria-pressed={showMap} onClick={()=>setShowMap(!showMap)}>{showMap?'Hide map':'Present map'}</button>}
         <ExperienceModeSwitch mode="presenter" onChange={onModeChange} />
       </div>
     </div>
@@ -155,6 +160,7 @@ export function DecisionFlow({ state, incidents, resources, auditEntries, select
       </select></label>
     </div>
 
+    {showMap && decisions && <section className="presentation-map"><RouteControls/><div><PeshawarMap live={state?.feed_mode==='live'} incidents={incidents} resources={resources} decisions={decisions} selectedIncidentId={selectedIncidentId} onSelectIncident={setSelectedIncidentId}/></div></section>}
     {selectedIncident ? <>
       <div className="flow-current-incident">
         <div><span className="flow-eyebrow">CURRENT INCIDENT</span><h2>{label(selectedIncident.incident_type)} <span>·</span> {label(selectedIncident.zone)}</h2><p>{selectedIncident.incident_id} <span>·</span> {label(selectedIncident.severity_hint)} severity <span>·</span> {selectedIncident.report_count} report{selectedIncident.report_count === 1 ? '' : 's'} <span>·</span> {selectedIncident.source_ids.length} source{selectedIncident.source_ids.length === 1 ? '' : 's'}</p></div>

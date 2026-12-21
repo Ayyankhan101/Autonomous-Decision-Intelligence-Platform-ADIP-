@@ -12,6 +12,7 @@ import type {
 
 type Section = 'overview' | 'explorer' | 'policies' | 'fairness' | 'audit';
 type Props = {
+  initialSection?:Section;
   incidents: IncidentRecord[];
   decisions: DecisionRecord[];
   resources: Resource[];
@@ -50,10 +51,13 @@ function Metric({ label, value, detail, icon: Icon, tone = 'blue' }: { label: st
   return <article className="gov-metric"><span className={`gov-metric-icon ${tone}`}><Icon size={18} /></span><div><span className="gov-label">{label}</span><strong>{value}</strong><small>{detail}</small></div></article>;
 }
 
-export function GovernanceCenter({ incidents, decisions, resources, auditEntries, selectedIncidentId, onSelectIncident, onOpenOverride }: Props) {
-  const [section, setSection] = useState<Section>('overview');
+export function GovernanceCenter({ initialSection,incidents, decisions, resources, auditEntries, selectedIncidentId, onSelectIncident, onOpenOverride }: Props) {
+  const [section, setSection] = useState<Section>(initialSection??'overview');
   const [decisionId, setDecisionId] = useState('');
-  const [verify, setVerify] = useState<AuditVerifyResponse | null>(null);
+  const auditWindow=auditEntries.map(e=>e.entry_hash).join('|');
+  const [verifiedWindow, setVerifiedWindow]=useState<string|null>(null)
+  const [result, setVerify]=useState<AuditVerifyResponse|null>(null)
+  const verify=verifiedWindow===auditWindow?result:null;
   const [verifiedAt, setVerifiedAt] = useState<string | null>(null);
   const [verifyError, setVerifyError] = useState<string | null>(null);
   const [verifying, setVerifying] = useState(false);
@@ -82,6 +86,7 @@ export function GovernanceCenter({ incidents, decisions, resources, auditEntries
     setVerifyError(null);
     try {
       const result = await api.auditVerify();
+      setVerifiedWindow(auditWindow);
       setVerify(result);
       setVerifiedAt(new Date().toISOString());
     } catch (error) {
@@ -183,6 +188,15 @@ export function GovernanceCenter({ incidents, decisions, resources, auditEntries
       {!chosenDecision ? <div className="gov-empty large"><FileSearch size={28} /><strong>No decision records available</strong><span>Decision lifecycle evidence will appear here when it is returned by the application.</span></div> : <>
         <section className="gov-panel gov-incident-overview"><div className="gov-panel-head"><div><span className="gov-label">INCIDENT OVERVIEW</span><h3>{chosenIncident?.incident_id ?? chosenDecision.incident_id}</h3></div><Status tone={outcomeTone(chosenDecision.state)}>{pretty(chosenDecision.state)}</Status></div><div className="gov-facts-grid"><div><span>Category</span><strong>{pretty(chosenIncident?.incident_type)}</strong></div><div><span>Zone</span><strong>{pretty(chosenIncident?.zone)}</strong></div><div><span>Severity hint</span><strong>{pretty(chosenIncident?.severity_hint)}</strong></div><div><span>Validation</span><strong>{pretty(chosenIncident?.validation_status)}</strong></div><div><span>Reported</span><strong>{stamp(chosenIncident?.first_seen_simulated)}</strong></div><div><span>Reports / sources</span><strong>{chosenIncident ? `${chosenIncident.report_count} / ${chosenIncident.source_ids.length}` : 'Not available'}</strong></div></div>{chosenIncident?.notes && <p className="gov-evidence-text">{chosenIncident.notes}</p>}</section>
         <section className="gov-panel"><div className="gov-panel-head"><div><span className="gov-label">EVIDENCE SEQUENCE</span><h3>Decision lifecycle</h3></div><span className="gov-subtle">Unavailable stages remain explicitly unassessed</span></div>
+          <div className="evidence-path">
+          {[
+            ['Model severity',chosenDecision.signals?.severity?.prediction],
+            ['LAYA proposal',chosenDecision.laya?.suggested_priority],
+            ['Policy '+chosenDecision.policy_id,chosenDecision.matched_rules?.join(', ') || 'No matched rules recorded'],
+            ['Recorded outcome',chosenDecision.state.replaceAll('_',' ')],
+            ['Oversight',chosenDecision.override?'Override recorded':chosenDecision.state==='HOLD_FOR_HUMAN'?'Review required':'No override recorded']
+          ].map(([label,value])=><div key={label}><span>{label}</span><strong>{value??'Not available'}</strong></div>)}
+          </div>
           <div className="gov-lifecycle">
             <article><span className="gov-step-number">01</span><div><strong>Incident received</strong><Status tone={chosenIncident ? 'good' : 'neutral'}>{chosenIncident ? 'Recorded' : 'Not available'}</Status><p>{chosenIncident ? `${pretty(chosenIncident.incident_type)} · ${chosenIncident.report_count} report(s) · ${chosenIncident.source_ids.length} source(s)` : 'No incident record was returned.'}</p><small>{stamp(chosenIncident?.first_seen_simulated)}</small></div></article>
             <article><span className="gov-step-number">02</span><div><strong>Input validation</strong><Status tone={chosenIncident?.validation_status === 'valid' ? 'good' : chosenIncident?.validation_status === 'hard_rejected' ? 'bad' : chosenIncident?.validation_status === 'soft_flagged' ? 'warn' : 'neutral'}>{pretty(chosenIncident?.validation_status)}</Status><p>{chosenIncident?.validation_status === 'hard_rejected' ? 'Input was rejected by recorded validation status.' : chosenIncident?.validation_status === 'soft_flagged' ? 'Input carries a soft validation flag.' : chosenIncident?.validation_status === 'valid' ? 'Input is marked valid in the incident record.' : 'Validation result is unavailable.'}</p><small>Validation timestamp not exposed</small></div></article>
