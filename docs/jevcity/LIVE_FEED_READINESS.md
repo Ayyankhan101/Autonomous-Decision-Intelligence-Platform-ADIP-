@@ -11,8 +11,11 @@ Run `uv sync --locked --python 3.13`, then
 `uv run --locked --python 3.13 python -m tools.check_live_feeds`.
 The command makes real HTTP requests through the actual feed adapters and writes
 `live-feed-report.json` with HTTP statuses, upstream record counts when available,
-filtered counts, and the weather snapshot. It fails if any configured provider fails.
-CI archives the same report. Zero locally matching records is not an API failure.
+filtered counts, and the weather snapshot. It fails if any configured provider fails,
+with one exception: if GDELT answers HTTP 429 on every attempt (after the one allowed
+retry), its row is `rate_limited` and the probe still passes. That means GDELT was not
+verified on that run; the other providers are checked as before, and any other GDELT
+error still fails. CI archives the same report. Zero locally matching records is not an API failure.
 
 The `/api/feeds` advisory contract includes `source`, `retrieved_at`, `stale_at`,
 and `stale`. Retrieval time is the last successful provider poll, not the article's

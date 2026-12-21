@@ -68,10 +68,21 @@ def main() -> int:
                 if not responses or not 200 <= responses[-1] < 300:
                     raise RuntimeError("No successful upstream HTTP response")
             except Exception as exc:
-                row["status"] = "failed"
-                # Do not expose configured appname or URL parameters in logs.
-                row["error_type"] = type(exc).__name__
-                failed = True
+                if (
+                    isinstance(feed, GdeltNewsFeed)
+                    and isinstance(exc, FeedError)
+                    and responses
+                    and all(code == 429 for code in responses)
+                ):
+                    # GDELT's free tier limits shared runner addresses. Every attempt was
+                    # refused with 429, so there is nothing to judge: record it, do not fail.
+                    row["status"] = "rate_limited"
+                    row["detail"] = "GDELT answered HTTP 429 on every attempt; not verified"
+                else:
+                    row["status"] = "failed"
+                    # Do not expose configured appname or URL parameters in logs.
+                    row["error_type"] = type(exc).__name__
+                    failed = True
             row["http_statuses"] = responses
     output = json.dumps(report, indent=2)
     Path("live-feed-report.json").write_text(output + "\n", encoding="utf-8")
