@@ -1,3 +1,4 @@
+import { differences } from '../lib/story';
 import type React from 'react';
 import { useMemo, useState } from 'react';
 import {
@@ -47,7 +48,7 @@ const SCENARIOS: Array<{
     id: 'remove_one_ambulance',
     title: 'Remove one ambulance',
     summary: 'Test resource scarcity against the current decidable incident.',
-    changes: 'One ambulance is removed from the sandbox allocation pool.',
+    changes: 'Remove one ambulance from the copied fleet if present.',
     observe: 'Allocation, contention, and whether policy holds the decision.',
     enabled: true,
   },
@@ -92,6 +93,7 @@ export const WhatIfSandbox: React.FC<WhatIfSandboxProps> = ({ latestDecision, de
 
   const baselineDecision = useMemo(() => {
     if (!result) return latestDecision;
+    if(result.scenario==='second_emergency')return null;
     return currentDecisions(baselineDecisions ?? []).find((item) => item.incident_id === result.decision.incident_id) ?? null;
   }, [baselineDecisions, latestDecision, result]);
 
@@ -139,7 +141,6 @@ export const WhatIfSandbox: React.FC<WhatIfSandboxProps> = ({ latestDecision, de
   };
 
   const resourceById = new Map((baselineResources ?? []).map((resource) => [resource.resource_id, resource]));
-  const simulatedAvailableIds = new Set(result?.decision.available_resource_ids ?? []);
   const simulatedAssignedIds = new Set(result?.decision.assigned_resource_ids ?? []);
 
   const baselineCounts = (type: ResourceType) => {
@@ -158,9 +159,6 @@ export const WhatIfSandbox: React.FC<WhatIfSandboxProps> = ({ latestDecision, de
     return String([...ids].filter((id) => resourceById.get(id)?.type === type).length);
   };
 
-  const baselineAvailableIds = new Set((baselineResources ?? []).filter((resource) => resource.status === 'available').map((resource) => resource.resource_id));
-  const noLongerAvailable = baselineResources ? [...baselineAvailableIds].filter((id) => !simulatedAvailableIds.has(id)).length : null;
-
   const activeScenario = SCENARIOS.find((item) => item.id === scenario);
   const resultScenario = result ? SCENARIOS.find((item) => item.id === result.scenario) : undefined;
   const safetyMismatch = result && (!result.dry_run || result.audit_written || result.live_state_mutated);
@@ -171,9 +169,9 @@ export const WhatIfSandbox: React.FC<WhatIfSandboxProps> = ({ latestDecision, de
       <header className="whatif-header">
         <div className="whatif-title">
           <span className="whatif-title-icon"><Cpu size={20} /></span>
-          <div><span className="whatif-kicker">CONTROLLED EXPERIMENTATION</span><h1>Counterfactual What-If Sandbox</h1><p>Test alternative emergency scenarios without changing live city operations.</p></div>
+          <div><span className="whatif-kicker">CONTROLLED EXPERIMENTATION</span><h1>Scenario laboratory</h1><p>Choose a disruption, run an isolated experiment and compare the recorded decisions.</p></div>
         </div>
-        <div className="sandbox-isolation-label"><ShieldCheck size={16} /> SIMULATION ONLY — LIVE OPERATIONS UNAFFECTED</div>
+        <div className="sandbox-isolation-label"><ShieldCheck size={16} /> Isolated experiment</div>
       </header>
 
       <details className="sandbox-safety-details">
@@ -200,7 +198,7 @@ export const WhatIfSandbox: React.FC<WhatIfSandboxProps> = ({ latestDecision, de
           </article>)}
         </div>
         <div className="sandbox-run-row">
-          <div><strong>{isRunning ? `Evaluating: ${activeScenario?.title ?? scenario}` : activeScenario?.title ?? 'Scenario selected'}</strong><span>{isRunning ? 'The isolated run is in progress. Repeated submissions are disabled.' : 'Results use the backend response and the live resource snapshot captured at execution.'}</span></div>
+          <div><strong>{isRunning ? `Evaluating: ${activeScenario?.title ?? scenario}` : activeScenario?.title ?? 'Scenario selected'}</strong><span>{isRunning ? 'The isolated run is in progress. Repeated submissions are disabled.' : 'Compare the baseline decision with the isolated result.'}</span></div>
           <button type="button" className="sandbox-primary-button" disabled={isRunning} onClick={handleRunWhatIf}>{isRunning ? <LoaderCircle className="spinning" size={17} /> : <GitBranch size={17} />}{isRunning ? 'Running scenario…' : 'Stage 2 · Run simulation'}</button>
         </div>
         {isRunning && <div className="sandbox-loading" role="status"><LoaderCircle className="spinning" size={18} /><span>Evaluating {activeScenario?.title ?? scenario} in an isolated dry run…</span></div>}
@@ -219,17 +217,22 @@ export const WhatIfSandbox: React.FC<WhatIfSandboxProps> = ({ latestDecision, de
           <DecisionSummary title="Counterfactual decision" decision={result.decision} tone="scenario" />
         </div>
 
+        <section className="allocation-lab"><h3>What changed</h3>
+        {differences(baselineDecision,result).map(line=><p key={line}>{line}</p>)}
+        <p>Each decision lists candidates for its own request. A missing ambulance in that list tells us nothing about the total fleet available.</p>
+        {baselineDecision && <p>Baseline reasoning · {baselineDecision.reasons.join(' ')||'Not recorded'}</p>}
+        </section>
         <div className="sandbox-simple-result-grid">
-          <article><span>Resources affected</span><strong>{noLongerAvailable == null ? 'Not available' : noLongerAvailable}</strong><small>{noLongerAvailable == null ? 'Baseline resource snapshot is missing.' : 'Baseline-available units absent from the scenario response.'}</small></article>
+          <article><span>Scenario assignments</span><strong>{result.decision.assigned_resource_ids.join(', ')||'None recorded'}</strong><small>Scenario fleet totals are unavailable.</small></article>
           <article><span>Response performance</span><strong>Not returned</strong><small>This run does not include response-time or performance-change metrics.</small></article>
-          <article><span>System recommendation</span><strong>{result.decision.laya?.recommended_resource_type?.replaceAll('_', ' ') ?? (result.decision.recommended_resources.map((item) => item.replaceAll('_', ' ')).join(', ') || 'No recommendation recorded')}</strong><small>Recorded outcome: {result.decision.state.replaceAll('_', ' ').toLowerCase()}</small></article>
+          <article><span>System recommendation</span><strong>{(result.decision.recommended_resources.map((item) => item.replaceAll('_', ' ')).join(', ') || 'No recommendation recorded')}</strong><small>Recorded outcome: {result.decision.state.replaceAll('_', ' ').toLowerCase()}</small></article>
         </div>
 
         {result.decision.reasons.length > 0 && <section className="sandbox-reasons"><div className="sandbox-section-heading"><h3>Why the system chose this response</h3></div><ul>{result.decision.reasons.map((reason, index) => <li key={`${index}-${reason}`}>{reason}</li>)}</ul></section>}
         <details className="sandbox-advanced-details"><summary>Advanced Technical Details</summary>
-        <div className="sandbox-section-heading resource-heading"><div><span className="whatif-kicker">RESOURCE IMPACT</span><h3>Availability and allocation</h3></div><p>Scenario availability uses returned resource IDs. The API does not return a full counterfactual fleet inventory, so scenario totals are unavailable.</p></div>
+        <div className="sandbox-section-heading resource-heading"><div><span className="whatif-kicker">RESOURCE IMPACT</span><h3>Availability and allocation</h3></div><p>Decision candidates · {result.decision.available_resource_ids.join(", ") || "None listed"}. The API does not return a full counterfactual fleet inventory, so scenario totals are unavailable.</p></div>
         <div className="resource-compare-table-wrap"><table className="resource-compare-table"><thead><tr><th>Resource</th><th>Baseline total</th><th>Baseline available</th><th>Baseline deployed</th><th>Scenario total</th><th>Scenario available</th><th>Scenario assigned</th></tr></thead><tbody>
-          {RESOURCE_TYPES.map(({ type, label }) => { const base = baselineCounts(type); const remaining = scenarioCount(simulatedAvailableIds, type); const assigned = scenarioCount(simulatedAssignedIds, type); const pct = base.total ? Math.round(base.available / base.total * 100) : 0; return <tr key={type}><th scope="row">{label}</th><td>{baselineResources ? base.total : 'N/A'}</td><td>{baselineResources ? `${base.available} (${pct}%)` : 'N/A'}</td><td>{baselineResources ? base.deployed : 'N/A'}</td><td>N/A</td><td>{remaining}</td><td>{assigned}</td></tr>; })}
+          {RESOURCE_TYPES.map(({ type, label }) => { const base = baselineCounts(type);  const assigned = scenarioCount(simulatedAssignedIds, type); const pct = base.total ? Math.round(base.available / base.total * 100) : 0; return <tr key={type}><th scope="row">{label}</th><td>{baselineResources ? base.total : 'N/A'}</td><td>{baselineResources ? `${base.available} (${pct}%)` : 'N/A'}</td><td>{baselineResources ? base.deployed : 'N/A'}</td><td>N/A</td><td>N/A</td><td>{assigned}</td></tr>; })}
         </tbody></table></div>
 
         <div className="sandbox-section-heading analysis-heading"><div><span className="whatif-kicker">TECHNICAL EVIDENCE</span><h3>How the scenario was evaluated</h3></div></div>
@@ -253,7 +256,7 @@ function DecisionSummary({ title, decision, tone }: { title: string; decision: D
     {decision ? <dl>
       <div><dt>Priority</dt><dd>{decision.priority}</dd></div>
       <div><dt>AI suggestion</dt><dd>{decision.laya?.suggested_priority ?? 'Not available'}</dd></div>
-      <div><dt>Recommended response</dt><dd>{decision.laya?.recommended_resource_type?.replaceAll('_', ' ') ?? (decision.recommended_resources.map((item) => item.replaceAll('_', ' ')).join(', ') || 'None recorded')}</dd></div>
+      <div><dt>Recommended response</dt><dd>{(decision.recommended_resources.map((item) => item.replaceAll('_', ' ')).join(', ') || 'None recorded')}</dd></div>
       <div><dt>Confidence</dt><dd>{decision.overall_confidence != null ? `${(decision.overall_confidence * 100).toFixed(1)}%` : 'Not available'}</dd></div>
     </dl> : <p className="decision-summary-unavailable">There is no recorded baseline decision for the simulated incident.</p>}
     {decision && <details className="decision-summary-more"><summary>More decision details</summary><dl><div><dt>Incident</dt><dd>{decision.incident_id}</dd></div><div><dt>Assigned resources</dt><dd>{decision.assigned_resource_ids.join(', ') || 'None recorded'}</dd></div><div><dt>Final state</dt><dd>{decision.state.replaceAll('_', ' ')}</dd></div></dl></details>}

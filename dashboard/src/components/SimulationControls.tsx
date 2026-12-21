@@ -32,6 +32,10 @@ interface SimulationControlsProps {
   scenarioSeed: number;
   incidentCount: number;
   decisionCount: number;
+  point?: import('./PeshawarMap').MapPoint|null;
+  onClearPoint?:()=>void;
+  onCreated?:(id:string)=>void;
+  onReset?:()=>void;
   onRefresh: () => void;
   layaMode?: string;
   visionMode?: string;
@@ -47,6 +51,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
   scenarioSeed,
   incidentCount,
   decisionCount,
+  point,onClearPoint,onCreated,onReset,
   onRefresh,
   layaMode = 'mock',
   visionMode = 'mock',
@@ -111,6 +116,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
     if (!window.confirm('Reset the simulation and clear its current scenario state?')) return;
     run(async () => {
       await api.resetSimulation(sSeed, rSeed);
+      onReset?.();
       onRefresh();
       return `Simulation reset with seeds S:${sSeed} / R:${rSeed}`;
     });
@@ -121,13 +127,15 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
     return run(async () => {
       const res = await api.injectIncident({
         incident_type: incType,
-        zone: incZone,
+        zone: point?.zone ?? incZone,
+        ...(point && {lat:point.lat,lon:point.lon}),
         severity: incSeverity,
         notes: incNotes || undefined,
         multi_report: multiReport,
       });
       setIncNotes('');
       setReportOpen(false);
+      if(res.incident_id) onCreated?.(res.incident_id);
       onRefresh();
       return `Incident injected: ${res.incident_id || 'OK'}`;
     });
@@ -290,7 +298,8 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
       </section>
       </div>
 
-      <button type="button" className="report-incident-trigger" onClick={() => setReportOpen(true)}>
+      {point && <p className="twin-inline">Map pin · {point.zone} · {point.lat.toFixed(5)}, {point.lon.toFixed(5)} <button onClick={onClearPoint}>Clear pin</button></p>}
+      <button type="button" className="report-incident-trigger"  onClick={() => setReportOpen(true)}>
         <Zap className="w-4 h-4" />
         <span>{isLive ? 'Report Incident' : 'Report Test Incident'}</span>
       </button>
@@ -321,7 +330,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
           <div>
             <label className="text-[10px] text-slate-400 block mb-1">Zone</label>
             <select
-              value={incZone}
+              value={point?.zone ?? incZone} disabled={!!point}
               onChange={(e) => setIncZone(e.target.value as Zone)}
               className="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1.5 text-slate-200 focus:border-blue-500 focus:outline-none capitalize"
             >

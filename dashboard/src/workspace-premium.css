@@ -1,0 +1,445 @@
+/* Workspace-only tokens derived from the landing page. */
+.app-frame {
+  --work-bg: #060910;
+  --work-raised: #101827;
+  --work-line: #94baff26;
+  --work-muted: #a2b2c9;
+  --work-accent: #81eaf4;
+  --work-primary: #6568e8;
+  background: var(--work-bg);
+  color: #f1f5f9;
+  font-family: Manrope, Inter, system-ui, sans-serif;
+}
+.app-frame :is(button, select, summary):focus-visible {
+  outline: 2px solid var(--work-accent);
+  outline-offset: 2px;
+}
+.app-frame :is(.app-sidebar, .app-header) {
+  background: #090e18;
+  border-color: var(--work-line);
+}
+.app-frame :is(.overview-heading h2, .workbench-intro h2) {
+  font-size: clamp(26px, 4vw, 44px);
+  letter-spacing: -0.055em;
+  line-height: 1.05;
+}
+.app-frame .overview-heading {
+  padding-block: 10px;
+}
+.overview-map {
+  position: relative;
+  height: clamp(320px, 49vh, 600px);
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #101827;
+}
+.overview-map-caption {
+  position: absolute;
+  z-index: 510;
+  inset: auto 19px 25px auto;
+  pointer-events: none;
+  display: grid;
+  gap: 5px;
+  background: #060a13e8;
+  padding: 14px 19px;
+  border-radius: 9px;
+}
+.overview-map-caption strong {
+  font-size: 32px;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+.overview-map-caption :is(span, small) {
+  font-size: 12px;
+  color: var(--work-muted);
+}
+.app-frame .overview-map .map-options {
+  display: none;
+}
+.app-frame .dashboard-overview :is(.overview-panels, .city-summary) {
+  margin-top: 20px;
+}
+.app-frame .surface-panel.overview-panel {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--work-line);
+  border-radius: 0;
+  box-shadow: none;
+}
+.app-frame .twin-command .operations-tools[open] {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  width: min(590px, 100%);
+  z-index: 780;
+  background: #111928;
+  max-height: min(68dvh, 660px);
+  border: 1px solid var(--work-line);
+  box-shadow: 0 22px 60px #000a;
+}
+.app-frame .twin-command {
+  position: relative;
+  z-index: 600;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.app-frame:is([data-active-tab='operations'], [data-active-tab='cityops']) {
+  --map-height: clamp(425px, calc(100dvh - 185px), 1100px);
+}
+.app-frame .monitoring-grid {
+  gap: 0;
+}
+.app-frame .monitoring-grid:not(.map-only) {
+  grid-template-columns: minmax(0, 1fr) minmax(305px, 29%);
+}
+.app-frame .map-panel {
+  border-radius: 14px 0 0 14px;
+  overflow: hidden;
+  border-color: var(--work-line);
+  box-shadow: none;
+}
+.app-frame .twin-side {
+  gap: 0;
+  background: #0c1320;
+  border-radius: 0 14px 14px 0;
+  border: 1px solid var(--work-line);
+  border-left: 0;
+}
+.app-frame .twin-side .surface-panel {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.workspace-context-switch {
+  display: flex;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  justify-content: space-between;
+  background: #0c1320;
+  border-bottom: 1px solid var(--work-line);
+  padding: 6px 14px;
+}
+.workspace-context-switch button {
+  padding: 8px 10px;
+  color: var(--work-muted);
+  font-weight: 650;
+  font-size: 14px;
+}
+.workspace-context-switch button[aria-pressed='true'] {
+  color: var(--work-accent);
+  border-bottom: 2px solid var(--work-accent);
+}
+.workspace-context-switch span {
+  margin-left: 6px;
+  font-size: 11px;
+}
+.workspace-fleet {
+  padding: 14px;
+}
+.workspace-fleet label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+.workspace-fleet select,
+.scene-atmosphere select {
+  background: var(--work-raised);
+  padding: 7px;
+  border: 1px solid var(--work-line);
+  border-radius: 6px;
+  color: #f1f5f9;
+}
+.workspace-fleet ul {
+  list-style: none;
+  padding: 0;
+  margin-top: 8px;
+}
+.workspace-fleet li {
+  border-top: 1px solid var(--work-line);
+  padding: 10px 0;
+}
+.fleet-unit {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 30px 1fr auto;
+  gap: 10px;
+  align-items: center;
+  text-align: left;
+  padding: 5px 3px;
+  font-size: 13px;
+}
+.fleet-unit[aria-pressed='true'] {
+  background: #15273c;
+  border-radius: 6px;
+}
+.fleet-unit small,
+.workspace-fleet li > small {
+  display: block;
+  color: var(--work-muted);
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+}
+.fleet-unit em {
+  color: var(--work-accent);
+  font-style: normal;
+  font-size: 11px;
+}
+[data-fleet-status='Available'] .fleet-unit em {
+  color: #8be7c1;
+}
+[data-fleet-status='Unavailable'] .fleet-unit em {
+  color: #f5c578;
+}
+.fleet-unit-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.fleet-unit-footer button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--work-accent);
+  padding: 6px;
+  font-size: 12px;
+  margin-left: auto;
+}
+.workspace-fleet progress {
+  width: 100%;
+  accent-color: #22d3ee;
+  height: 6px;
+}
+.app-frame .twin-side .execution-status {
+  padding: 8px 10px;
+  background: #111e30;
+  border-inline-start: 2px solid #22d3ee;
+}
+.app-frame .twin-side .monitoring-grid {
+  min-width: 0;
+}
+.app-frame .workbench-intro {
+  padding: 8px 0 20px;
+}
+.app-frame .workbench-intro p {
+  color: var(--work-muted);
+  margin-top: 8px;
+}
+.app-frame .trust-audit-page .event-rail {
+  margin-bottom: 14px;
+}
+.app-frame .sandbox-results .decision-compare-grid {
+  border-block: 1px solid var(--work-line);
+}
+.app-frame .decision-compare-grid .decision-summary-card {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.app-frame .sandbox-results .allocation-lab {
+  border: 0;
+  border-left: 3px solid var(--work-accent);
+  background: #101827;
+}
+.app-frame .event-rail {
+  border: 0;
+  border-top: 1px solid var(--work-line);
+  background: transparent;
+  border-radius: 0;
+}
+.app-frame[data-active-tab='flow'] .decision-flow-main {
+  padding: 8px 14px;
+}
+.app-frame .guided {
+  background: #060910;
+}
+.app-frame .guided:fullscreen {
+  overflow: auto;
+  padding: 12px;
+}
+.app-frame .guided .guide-layout {
+  display: block;
+  position: relative;
+  isolation: isolate;
+}
+.app-frame .guided .guide-stage {
+  height: max(490px, calc(100dvh - 147px));
+  border: 1px solid var(--work-line);
+  border-radius: 16px;
+  background: #0c1423;
+}
+.app-frame .guided .guide-tools {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 3;
+  background: #0a101be8;
+  border-radius: 8px;
+  padding: 5px;
+  max-width: calc(100% - 24px);
+}
+.app-frame .guided .guide-tools span {
+  display: none;
+}
+.app-frame .guided .guide-outcome {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  bottom: 36px;
+  width: min(72%, 820px);
+  padding: 38px 34px 24px;
+  margin: 0;
+  border: 0;
+  background: linear-gradient(0deg, #060910f7, #060910dc 62%, transparent);
+  pointer-events: none;
+}
+.cinema-location {
+  font-size: 12px;
+  color: #9bdfec;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 700;
+}
+.cinema-location i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: #22d3ee;
+  border-radius: 50%;
+}
+.app-frame .guided .guide-outcome h2 {
+  font-size: clamp(28px, 4.3vw, 65px);
+  letter-spacing: -0.06em;
+  line-height: 0.99;
+  margin: 9px 0 12px;
+  max-width: 14ch;
+  animation: caption-in 0.25s ease-out;
+}
+.app-frame .guided .guide-outcome p {
+  max-width: 48ch;
+  font-size: 14px;
+  color: #c2d0e3;
+}
+@keyframes caption-in {
+  from {
+    opacity: 0.25;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.app-frame .guided .guide-layout > aside {
+  position: absolute;
+  z-index: 4;
+  right: 16px;
+  top: 60px;
+  width: clamp(245px, 24%, 310px);
+  height: auto;
+  max-height: calc(100% - 115px);
+  overflow: auto;
+  background: #090f1bea;
+  border: 1px solid var(--work-line);
+  border-radius: 12px;
+  padding: 14px;
+  box-shadow: 0 10px 35px #0005;
+}
+.app-frame .guided .guide-start {
+  background: var(--work-primary);
+  border-color: transparent;
+}
+.app-frame .guided .guide-evidence {
+  max-height: none;
+  margin-block: 12px;
+}
+.app-frame .guided .guide-scene .city-credit {
+  position: relative;
+  z-index: 3;
+  background: #0b1220;
+}
+.app-frame .guided > footer {
+  color: var(--work-muted);
+  padding: 4px 0;
+}
+.app-frame .guided > details:not(.event-rail) > summary {
+  color: var(--work-accent);
+}
+@media (max-width: 900px) {
+  .app-frame .monitoring-grid:not(.map-only) {
+    grid-template-columns: 1fr;
+  }
+  .app-frame .map-panel,
+  .app-frame .twin-side {
+    border-radius: 12px;
+    border: 1px solid var(--work-line);
+  }
+  .app-frame .twin-side {
+    height: auto;
+    max-height: 480px;
+  }
+  .app-frame .guided .guide-stage {
+    height: auto;
+    min-height: 0;
+  }
+  .app-frame .guided .guide-stage .guide-scene {
+    flex: none;
+    height: clamp(365px, 60dvh, 650px);
+  }
+  .app-frame .guided .guide-outcome {
+    position: relative;
+    bottom: auto;
+    width: auto;
+    padding: 8px 6px 12px;
+    background: none;
+  }
+  .app-frame .guided .guide-tools {
+    position: relative;
+    top: auto;
+    left: auto;
+  }
+  .app-frame .guided .guide-layout > aside {
+    position: relative;
+    top: auto;
+    right: auto;
+    width: auto;
+    margin-top: 9px;
+    max-height: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-frame .guided .guide-outcome h2 {
+    animation: none;
+  }
+}
+
+@media (min-width: 901px) {
+  .app-frame[data-active-tab='flow'] .app-sidebar {
+    display: none;
+  }
+}
+.app-frame .guided .guide-outcome {
+  background:
+    linear-gradient(90deg, #060910e8, transparent),
+    linear-gradient(0deg, #060910e8, transparent);
+  bottom: 49px;
+}
+.app-frame .guided .guide-outcome p {
+  text-shadow: 0 1px 4px #060910;
+}
+.app-frame .city-credit label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+@media (max-width: 900px) {
+  .app-frame .guided .guide-outcome {
+    background: none;
+    bottom: auto;
+  }
+}

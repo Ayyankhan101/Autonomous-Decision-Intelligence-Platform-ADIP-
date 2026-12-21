@@ -4,7 +4,6 @@ import { Brain, ChevronDown, Clock3, Menu, Pause, RefreshCw, Wifi, WifiOff } fro
 import type { StatePayload } from '../types/api';
 import type { DashboardTab } from './AppSidebar';
 import type { DashboardMode } from '../types/dashboard';
-import { ExperienceModeSwitch } from './ExperienceModeSwitch';
 
 interface HeaderProps {
   state: StatePayload | null;
@@ -22,13 +21,13 @@ interface HeaderProps {
 const PAGE: Record<DashboardTab, { title: string; description: string }> = {
   flow: { title: 'Decision Flow', description: 'Follow the evidence behind one incident.' },
   command: { title: 'Dashboard', description: 'A clear view of incidents, response resources and items needing attention.' },
-  operations: { title: 'City Operations', description: 'Monitor the live map, select an incident and review its response.' },
-  cityops: { title: '3D City View', description: 'Explore the city digital twin and its live operational activity.' },
+  operations: { title: 'Command Center', description: 'Monitor the live map, select an incident and review its response.' },
+  cityops: { title: 'Command Center', description: 'Explore the city digital twin and its live operational activity.' },
   whatif: { title: 'What-if Simulation', description: 'Test a response scenario without changing live operations.' },
-  audit: { title: 'Trust & Audit', description: 'Review decision evidence, oversight and audit history.' },
+  audit: { title: 'Decision History', description: 'Review decision evidence, oversight and audit history.' },
 };
 
-export const Header: React.FC<HeaderProps> = ({ state, isConnected, isRefreshing, activeTab, onRefresh, onTogglePlayPause, lastUpdatedAt, onMenuClick, mode, onModeChange }) => {
+export const Header: React.FC<HeaderProps> = ({ state, isConnected, isRefreshing, activeTab, onRefresh, onTogglePlayPause, lastUpdatedAt, onMenuClick }) => {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -54,7 +53,6 @@ export const Header: React.FC<HeaderProps> = ({ state, isConnected, isRefreshing
         <p>{PAGE[activeTab].description}</p>
       </div>
       <div className="header-actions">
-        <ExperienceModeSwitch mode={mode} onChange={onModeChange} />
         <div className={`header-pill ${isConnected ? 'is-good' : 'is-bad'}`} title={isConnected ? 'Backend connected' : 'Backend unreachable'}>
           {isConnected ? <Wifi size={15} /> : <WifiOff size={15} />}<span>{isConnected ? 'Connected' : 'Offline'}</span>
         </div>

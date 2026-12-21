@@ -1,0 +1,119 @@
+/* One viewport and one contextual panel for both map renderers. */
+.app-frame:is([data-active-tab='operations'], [data-active-tab='cityops']) {
+  --map-height: clamp(450px, calc(100dvh - 185px), 1050px);
+}
+.app-frame .command-signal {
+  font-size: 13px;
+  color: #9bb6d1;
+  margin-inline: 8px auto;
+}
+.app-frame .map-canvas > [data-testid='ops-view-root'] {
+  height: 100%;
+}
+.app-frame .monitoring-grid .map-panel > .panel-heading {
+  padding: 8px 12px;
+  min-height: 43px;
+}
+.app-frame .monitoring-grid .map-panel .panel-title p {
+  display: none;
+}
+.app-frame .monitoring-grid .map-panel .panel-icon {
+  display: none;
+}
+.app-frame .twin-side .incident-heading {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px 5px;
+}
+.incident-heading span {
+  font:
+    11px ui-monospace,
+    monospace;
+  color: #99b6ce;
+  text-transform: capitalize;
+}
+.incident-heading h3 {
+  font-size: 21px;
+  letter-spacing: -0.04em;
+  font-weight: 750;
+}
+.incident-heading strong {
+  font-size: 14px;
+  text-transform: capitalize;
+  color: #c6d8e9;
+}
+.incident-policy {
+  font-size: 13px;
+  color: #8fe6ee;
+  font-weight: 700;
+}
+.incident-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+.app-frame .app-sidebar .nav-item[aria-current='page'] {
+  color: #a8f0fc;
+}
+.app-frame .guided .guide-outcome {
+  left: 14px;
+  bottom: 53px;
+  width: min(510px, 58%);
+  background: #080e19eb;
+  border-inline-start: 3px solid #58d9ed;
+  border-radius: 5px 12px 12px 5px;
+  padding: 11px 19px 13px;
+}
+.app-frame .guided .guide-outcome h2 {
+  max-width: none;
+  font-size: clamp(24px, 3vw, 38px);
+  line-height: 1.13;
+  margin: 4px 0;
+  letter-spacing: -0.045em;
+}
+.app-frame .guided .guide-outcome p {
+  margin: 0;
+  font-size: 13px;
+}
+.app-frame .guided .guide-layout > aside {
+  width: clamp(230px, 21%, 284px);
+  top: 12px;
+  right: 12px;
+  max-height: calc(100% - 83px);
+}
+.app-frame .guided .guide-stage {
+  height: max(460px, calc(100dvh - 166px));
+}
+.app-frame .guided .guide-tools {
+  max-width: calc(100% - 270px);
+}
+.event-track button[aria-pressed='true'] {
+  border-color: #38c6dd;
+  color: #def8fb;
+}
+@media (max-width: 900px) {
+  .app-frame .guided .guide-outcome {
+    width: auto;
+    inset: auto;
+    margin: 0 0 8px;
+    background: #0e192b;
+  }
+  .app-frame .guided .guide-layout > aside {
+    inset: auto;
+    width: auto;
+    max-height: none;
+  }
+  .app-frame .guided .guide-stage {
+    height: auto;
+  }
+  .app-frame .guided .guide-tools {
+    max-width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-frame .app-sidebar {
+    transition: none;
+  }
+}

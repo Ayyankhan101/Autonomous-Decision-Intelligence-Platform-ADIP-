@@ -1,6 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { MapContainer, TileLayer, Polygon, Polyline, Marker, Tooltip, useMap } from 'react-leaflet';
-import { api, type RoutePreview } from '../services/api';
+import { MapContainer, TileLayer, Polygon, Polyline, Marker, Tooltip, CircleMarker, useMapEvents, useMap } from 'react-leaflet';
+import {useTravel,type Journey} from './ops/journeys'
+import {useOpsStore} from './ops/opsStore'
+import {unproject, RESOURCE_TYPE_LABEL} from './ops/opsData'
+export type MapPoint={zone:Zone;lat:number;lon:number}
+
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type {
@@ -15,6 +19,10 @@ import { latestDecisionByIncident } from '../lib/decisions';
 import { incidentColor } from '../theme/colors';
 
 interface PeshawarMapProps {
+  frameRoute?:boolean;
+  live?:boolean;
+  point?:MapPoint|null;
+  onPick?:(point:MapPoint)=>void;
   incidents: IncidentRecord[];
   decisions: DecisionRecord[];
   resources: Resource[];
@@ -43,13 +51,13 @@ function escapeHtml(s: string): string {
 }
 
 function incidentIcon(inc: IncidentRecord, decision: DecisionRecord | undefined, isNew: boolean, selected: boolean): L.DivIcon {
-  const color = incidentColor(decision?.priority, decision?.state);
+  const color = inc.lifecycle==='resolved'?'#64748b':incidentColor(decision?.priority, decision?.state);
   const ring = selected
     ? 'box-shadow:0 0 0 3px rgba(99,102,241,.8), 0 0 12px rgba(99,102,241,.5);'
     : isNew
       ? 'box-shadow:0 0 0 2px rgba(34,211,238,.9), 0 0 14px rgba(34,211,238,.6);'
       : 'box-shadow:0 0 8px ' + color + '66;';
-  const pulse = decision?.priority === 'CRITICAL' ? 'animation:jev-pulse 1.4s ease-in-out infinite;' : '';
+  const pulse = inc.lifecycle!=='resolved' && decision?.priority === 'CRITICAL' ? 'animation:jev-pulse 1.4s ease-in-out infinite;' : '';
   return L.divIcon({
     className: '',
     iconSize: [18, 18],
@@ -80,11 +88,25 @@ function markerPos(
   return jitteredPosition(zone, id, spread);
 }
 
-// Fit only on an explicit user request, so polling never resets manual zoom.
-function FitRouteButton({ routes }: { routes: RoutePreview[] }) {
+// Frame a new Presenter assignment once, leaving manual zoom alone on later polls.
+function FrameRoute({journey,incident}:{journey?:Journey;incident?:IncidentRecord}){
+ const map=useMap()
+ const key=journey?.track?journey.decision+':'+journey.id+':'+(journey.reason==='returning'?'return':'outbound'):incident?.incident_id??null
+ const last=React.useRef<string|null>(null)
+ useEffect(()=>{
+   if(key&&key!==last.current){
+     if(journey?.track) map.fitBounds(L.latLngBounds(journey.track.path.map(unproject)),{padding:[48,48],maxZoom:16,animate:false})
+     else if(incident)map.setView(markerPos(incident.zone,incident.incident_id,incident.lat,incident.lon),15)
+   }
+   last.current=key
+ },[key,map,journey,incident])
+ return null
+}
+
+function FitRouteButton({ routes }: { routes: Journey[] }) {
   const map = useMap();
   const fit = () => {
-    const points = routes.flatMap(route => (route.geometry?.coordinates ?? []).map(([lon, lat]): [number, number] => [lat, lon]));
+    const points = routes.flatMap(route => route.track?.path.map(unproject) ?? []);
     if (points.length) map.fitBounds(L.latLngBounds(points), { padding: [35, 35], maxZoom: 15 });
   };
   return routes.length ? <button type="button" onClick={fit} style={{ position: 'absolute', top: 10, right: 10, zIndex: 500, background: '#0b0f19', color: '#e2e8f0', border: '1px solid #64748b', borderRadius: 6, padding: '6px 10px' }}>Fit routes on map</button> : null;
@@ -96,52 +118,36 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
   resources,
   selectedIncidentId,
   onSelectIncident,
-  newIncidentIds,
+  newIncidentIds,live,point,onPick,frameRoute
 }) => {
-  const selected = incidents.find(i => i.incident_id === selectedIncidentId && i.lifecycle !== 'resolved');
-  const assigned = selected ? resources.filter(r =>
-    selected.assigned_resource_ids.includes(r.resource_id) &&
-    r.assigned_incident_id === selected.incident_id &&
-    (r.status === 'assigned' || r.status === 'busy')
-  ).sort((a, b) => a.resource_id.localeCompare(b.resource_id)) : [];
-  const routeKey = JSON.stringify({
-    incident: selected ? [selected.incident_id, selected.lat, selected.lon, selected.zone] : null,
-    units: assigned.map(r => [r.resource_id, r.lat, r.lon, r.zone]),
-  });
-  const [routeState, setRouteState] = useState<{ key: string; routes: RoutePreview[]; errors: string[] } | null>(null);
-  const [retry, setRetry] = useState(0);
-
-  useEffect(() => {
-    const selection = JSON.parse(routeKey) as { incident: [string, ...unknown[]] | null; units: [string, ...unknown[]][] };
-    if (!selection.incident || !selection.units.length) return;
-    const incidentId = selection.incident[0];
-    const controller = new AbortController();
-    let disposed = false;
-    const timer = window.setTimeout(() => controller.abort(), 10_000);
-    void Promise.allSettled(selection.units.map(([id]) => api.getIncidentRoute(incidentId, id, controller.signal)))
-      .then(results => {
-        if (disposed) return;
-        const routes: RoutePreview[] = [];
-        const errors: string[] = [];
-        results.forEach((r, i) => {
-          const id = selection.units[i][0];
-          if (r.status === 'fulfilled' && r.value.incident_id === incidentId && r.value.resource_id === id) {
-            routes.push(r.value);
-          } else {
-            errors.push(`${id}: route request failed`);
-          }
-        });
-        setRouteState({ key: routeKey, routes, errors });
-      }).finally(() => window.clearTimeout(timer));
-    return () => { disposed = true; controller.abort(); window.clearTimeout(timer); };
-  }, [routeKey, retry]);
-
-  const current = routeState?.key === routeKey ? routeState : null;
-  const visibleRoutes = current?.routes.filter(r => r.status === 'ok' && r.geometry) ?? [];
-
+ const travel=useTravel()
+ const [zones,setZones]=useState(true)
+ const [routes,setRoutes]=useState(true)
+ const [fleet,setFleet]=useState('all')
+ const [picking,setPicking]=useState(false)
+ const [error,setError]=useState('')
+ const selection=useOpsStore(s=>s.selection)
+ const located=(r:Resource|IncidentRecord)=>!live || (r.lat!=null && r.lon!=null)
+ const visibleRoutes=[...(travel?.journeys.values()??[])].filter(r=>routes && r.track && (fleet==='all'||resources.some(u=>u.resource_id===r.id&&u.type===fleet)))
+ const [zoom,setZoom]=useState(12)
+ const groups=new Map<string,IncidentRecord[]>()
+ for(const i of incidents.filter(located)){
+ const [lat,lon]=markerPos(i.zone,i.incident_id,i.lat,i.lon)
+ const cell=2**zoom/32
+ const key=zoom>=15||selectedIncidentId===i.incident_id?i.incident_id:Math.round(lat*cell)+'/'+Math.round(lon*cell)
+ groups.set(key,[...(groups.get(key)??[]),i])
+ }
+ const pick=(lat:number,lon:number)=>{
+ const zone=ZONE_GEO.find(z=>z.polygon.reduce((inside,[y,x],n,a)=>{
+ const [yy,xx]=a[(n+1)%a.length]
+ return (y>lat)!==(yy>lat) && lon<(xx-x)*(lat-y)/(yy-y)+x?!inside:inside
+ },false))
+ if(!zone){setError('Choose a point inside an operational zone.');return}
+ setPicking(false);setError('');onPick?.({zone:zone.id,lat,lon})
+ }
   const incidentByZone = useMemo(() => {
     const m = new Map<Zone, number>();
-    for (const inc of incidents) m.set(inc.zone, (m.get(inc.zone) ?? 0) + 1);
+    for (const inc of incidents) if(inc.lifecycle!=='resolved')m.set(inc.zone, (m.get(inc.zone) ?? 0) + 1);
     return m;
   }, [incidents]);
 
@@ -170,10 +176,10 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         maxZoom={19}
       />
-      {ZONE_GEO.map((z) => (
+      {zones && ZONE_GEO.map((z) => (
         <Polygon key={z.id} positions={z.polygon} pathOptions={zoneFill(z.id)} />
       ))}
-      {ZONE_GEO.map((z) => (
+      {zones && ZONE_GEO.map((z) => (
         <Marker
           key={`label-${z.id}`}
           position={z.centroid}
@@ -186,25 +192,30 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
           })}
         />
       ))}
+      <MapEvents onZoom={setZoom} pick={picking?pick:null} selected={incidents.find(i=>i.incident_id===selectedIncidentId && located(i))}/>
+      {point && <CircleMarker center={[point.lat,point.lon]} radius={8} pathOptions={{color:'#6366f1',fillOpacity:1}}/>}
       <FitRouteButton routes={visibleRoutes} />
-      {visibleRoutes.map(route => (
-        <Polyline
-          key={route.resource_id}
-          positions={route.geometry!.coordinates.map(([lon, lat]): [number, number] => [lat, lon])}
-          pathOptions={{ color: '#22d3ee', weight: 6, opacity: 0.95 }}
-        >
-          <Tooltip sticky>{route.resource_id} · {((route.distance_m ?? 0) / 1000).toFixed(2)} km · {((route.duration_s ?? 0) / 60).toFixed(1)} estimated min</Tooltip>
+      {frameRoute && <FrameRoute
+        journey={visibleRoutes.find(j=>j.id===(selection?.kind==='resource'?selection.id:null))??visibleRoutes.find(j=>j.incident===selectedIncidentId)}
+        incident={incidents.find(item=>item.incident_id===selectedIncidentId && located(item))}
+      />}
+      {visibleRoutes.map(r=> <React.Fragment key={r.id}>
+        <Polyline positions={r.track!.path.map(unproject)} pathOptions={{color:r.incident===selectedIncidentId?'#0891b2':'#64748b',weight:r.incident===selectedIncidentId?5:3,dashArray:r.source==='Street sketch'?'6 5':undefined}}>
+         <Tooltip sticky>{r.id} · {r.source} · estimated path</Tooltip>
         </Polyline>
-      ))}
-      {resources.map((r) => (
-        <Marker
-          key={r.resource_id}
-          position={markerPos(r.zone, r.resource_id, r.lat, r.lon, 0.006)}
-          icon={unitIcon(r)}
-          zIndexOffset={-100}
-        />
-      ))}
-      {incidents.map((inc) => (
+        <CircleMarker center={unproject(r.track!.path[0])} radius={4}><Tooltip>{r.id} · route origin</Tooltip></CircleMarker>
+      </React.Fragment>)}
+      {resources.filter(r=>located(r)&&(fleet==='all'||r.type===fleet)).map(r=>{
+        const pos=travel?.journeys.get(r.resource_id)?.point
+        return <Marker key={r.resource_id} position={pos?unproject(pos):markerPos(r.zone,r.resource_id,r.lat,r.lon,.006)} icon={unitIcon(r)}
+          eventHandlers={{click:()=>useOpsStore.getState().select({kind:'resource',id:r.resource_id})}}
+          zIndexOffset={selection?.id===r.resource_id?250:-100}>
+          <Tooltip permanent={selection?.id===r.resource_id} key={String(selection?.id===r.resource_id)}>{r.resource_id} · {RESOURCE_TYPE_LABEL[r.type]} · {r.status} {travel?.execution?.enabled?'· simulated location':pos?'· estimated':''}</Tooltip>
+        </Marker>})}
+      {[...groups.entries()].map(([key,items])=>{
+        const inc=items[0]
+        if(items.length>1)return <Cluster key={key} items={items}/>
+        return (
         <Marker
           key={inc.incident_id}
           position={markerPos(inc.zone, inc.incident_id, inc.lat, inc.lon)}
@@ -215,23 +226,32 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
             inc.incident_id === selectedIncidentId,
           )}
           eventHandlers={{ click: () => onSelectIncident(inc.incident_id) }}
-          zIndexOffset={100}
-        />
-      ))}
+          zIndexOffset={inc.incident_id===selectedIncidentId?200:100}
+        ><Tooltip>{inc.incident_id} · {inc.incident_type} · {decisionByIncident.get(inc.incident_id)?.priority ?? inc.severity_hint ?? 'Priority unavailable'}</Tooltip></Marker>
+      )})}
     </MapContainer>
-    <div role="status" aria-live="polite" style={{ position: 'absolute', bottom: 30, right: 8, zIndex: 500, maxWidth: 'min(320px, 75%)', padding: 10, borderRadius: 8, background: '#0b0f19ee', color: '#e2e8f0', fontSize: 12 }}>
-      <strong>Fastest estimated road routes</strong>
-      {!selected ? <div>Select an active incident to see its assigned routes.</div> : !assigned.length ? <div>No assigned units yet. Check the decision or human-review status.</div> : !current ? <div>Loading road routes…</div> : <>
-        {current.routes.map(r => <div key={r.resource_id}>
-          {r.resource_id}: {r.status === 'ok'
-            ? `${((r.distance_m ?? 0) / 1000).toFixed(2)} km · ${((r.duration_s ?? 0) / 60).toFixed(1)} estimated min · ${r.position_source === 'simulation' ? 'simulated positions' : 'station / report positions'}`
-            : r.reason ?? 'Route unavailable'}
-        </div>)}
-        {current.errors.map(error => <div key={error}>{error}</div>)}
-        <div>Best estimated driving time per assigned unit among provider-returned routes. Not live traffic or vehicle GPS.</div>
-        <button type="button" onClick={() => { setRouteState(null); setRetry(n => n + 1); }}>Refresh routes</button>
-      </>}
+    <div className="map-options twin-inline">
+      <details><summary>Layers</summary><div>
+       <label><input type="checkbox" checked={zones} onChange={()=>setZones(!zones)}/> Zones</label>
+       <label><input type="checkbox" checked={routes} onChange={()=>setRoutes(!routes)}/> Routes</label>
+       <select aria-label="Fleet filter" value={fleet} onChange={e=>setFleet(e.target.value)}><option value="all">All units</option><option value="none">Hide units</option>{Object.entries(RESOURCE_TYPE_LABEL).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select>
+      </div></details>
+      {onPick && <button aria-pressed={picking} onClick={()=>{setPicking(!picking);setZones(true);setError('')}}>{picking?'Cancel placement':'Place incident'}</button>}
+      {picking && <span role="status">{error||'Choose a point in a zone'}</span>}
     </div>
     </div>
   );
 };
+
+function Cluster({items}:{items:IncidentRecord[]}){
+ const map=useMap()
+ const i=items[0],position=markerPos(i.zone,i.incident_id,i.lat,i.lon)
+ return <Marker position={position} icon={L.divIcon({className:'map-group',iconSize:[30,30],html:String(items.length)})} eventHandlers={{click:()=>map.setView(position,Math.min(16,map.getZoom()+2))}}><Tooltip>{items.length} incidents · Zoom in</Tooltip></Marker>
+}
+function MapEvents({onZoom,pick,selected}:{onZoom:(z:number)=>void;pick:((lat:number,lon:number)=>void)|null;selected?:IncidentRecord}){
+ const map=useMapEvents({zoomend:()=>onZoom(map.getZoom()),click:e=>pick?.(e.latlng.lat,e.latlng.lng)})
+ const id=selected?.incident_id,lat=selected?.lat,lon=selected?.lon,zone=selected?.zone
+ useEffect(()=>{if(id&&zone)map.panInside(markerPos(zone,id,lat,lon),{padding:[70,70]})},[id,zone,lat,lon,map])
+ useEffect(()=>{const observer=new ResizeObserver(()=>map.invalidateSize({pan:false}));observer.observe(map.getContainer());return ()=>observer.disconnect()},[map])
+ return null
+}

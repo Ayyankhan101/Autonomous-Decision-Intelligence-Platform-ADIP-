@@ -68,14 +68,14 @@ await page.goto(WEB + '/', { waitUntil: 'networkidle' });
 await page.getByRole('link', { name: /Launch Command Center/i }).first().click();
 // Sidebar labels are intentionally compact until the pointer enters the rail.
 await page.locator('.app-sidebar').hover();
-await page.locator('.nav-item.active').filter({ hasText: 'Dashboard' }).waitFor({ timeout: 15000 });
-check('landing page opens the existing Dashboard', true);
+await page.locator('.nav-item.active').filter({ hasText: 'Command Center' }).waitFor({ timeout: 15000 });
+check('landing page opens Command Center', true);
 await page.screenshot({ path: `${OUT}/01-command.png` });
 check('no UNREACHABLE banner on load', (await page.getByText(/UNREACHABLE/i).count()) === 0);
-check('dashboard shows four first-look summaries', await page.getByText('Available emergency units').count() === 1 && await page.getByText('Decisions needing review').count() === 1);
+check('Command Center shows compact city status', await page.locator('.command-signal').count() === 1);
 
 // --- City Operations and incident selection
-await page.getByRole('button', { name: /City Operations/i }).click();
+await page.locator('.app-sidebar').getByRole('button', { name: /Command Center/i }).click();
 await page.getByText('Live City Monitoring').waitFor({ timeout: 10000 });
 check('City Operations opens the interactive map and incident queue', true);
 const opIncident = page.locator('.hud-panel .cursor-pointer').filter({ hasText: target.incident_id }).first();
@@ -85,17 +85,19 @@ check('selecting an incident shows its simple incident details', true, target.in
 await page.getByText('Advanced Technical Details', { exact: true }).first().waitFor();
 
 // The report modal remains available from the existing controls, with the same API handler.
-await page.locator('.operations-tools > summary').click();
+await page.getByText('Simulation Director', {exact:true}).click();
 await page.getByRole('button', { name: /Report Test Incident/i }).click();
 await page.getByRole('dialog').getByText('Report Test Incident').waitFor();
 await page.getByRole('button', { name: /Submit Report/i }).click();
 await page.getByText(/Incident injected:/).waitFor({ timeout: 10000 });
 check('incident reporting completes through the existing handler', true);
-await page.getByRole('button', { name: 'Close incident report' }).click();
+await page.getByRole('dialog').waitFor({state:'hidden'});
+await page.getByText('Simulation Director', {exact:true}).click();
 
 // --- City Ops
 await page.locator('.app-sidebar').hover();
-await page.locator('.nav-item').filter({ hasText: '3D City View' }).click();
+await page.getByRole('button',{name:'3D City',exact:true}).click();
+await page.getByRole('button',{name:'City tools',exact:true}).click();
 await page.getByTestId('ops-view-root').waitFor({ timeout: 20000 });
 await page.getByTestId('ops-mode-pill').waitFor({ timeout: 20000 });
 const pill = (await page.getByTestId('ops-mode-pill').innerText()).trim();
@@ -165,13 +167,16 @@ await page.getByPlaceholder('e.g. op-commander-01').fill('op-e2e-01');
 await page.locator('select').filter({ hasText: 'OVERRIDE AUTOMATION HOLD' }).first().selectOption('OVERRIDE_AUTOMATION_HOLD');
 await page.locator('select').filter({ hasText: 'Policy gap' }).selectOption('EXTERNAL_CONTEXT');
 await page.waitForTimeout(1200); // impact preview
-await page.locator('textarea').fill('E2E: on-scene report confirms the hold can be released.');
+await page.locator('textarea:visible').fill('E2E: on-scene report confirms the hold can be released.');
 const ctx = page.locator('select').filter({ hasText: 'Select the external context' });
 if (await ctx.count()) {
   const opts = await ctx.locator('option').evaluateAll((os_) => os_.map((o) => o.value).filter(Boolean));
   await ctx.selectOption(opts[0]);
 }
-for (const cb of await page.locator('input[type=checkbox]').all()) await cb.check();
+const overrideForm = page.locator('.fixed.inset-0').filter({
+  has: page.getByText('Apply Human Override', { exact: true }),
+});
+for (const cb of await overrideForm.locator('input[type=checkbox]:visible').all()) await cb.check();
 await page.screenshot({ path: `${OUT}/05-override-modal.png` });
 await page.getByRole('button', { name: /Authorize & Sign Override/ }).click();
 await page.getByText('Apply Human Override').waitFor({ state: 'detached', timeout: 10000 }).catch(() => {});
@@ -194,7 +199,8 @@ await page.screenshot({ path: `${OUT}/06-after-override.png` });
 await page.getByTestId('ops-bell').click();
 
 // --- Trust & Audit
-await page.getByRole('button', { name: /Trust & Audit/i }).click();
+await page.locator('.app-sidebar').hover();
+await page.locator('.app-sidebar').getByRole('button', { name: /Decision History/i }).click();
 await page.getByText('AI Governance & Assurance').waitFor();
 check('Trust & Audit opens its evidence-based governance overview', true);
 await page.getByRole('button', { name: /Policy evidence/i }).click();
@@ -212,7 +218,10 @@ check('Verify chain reports CHAIN INTACT', true);
 await page.screenshot({ path: `${OUT}/07-audit.png` });
 
 // --- What-If isolated run and disabled backend scenario
-await page.getByRole('button', { name: /What-if Simulation/i }).click();
+await page.locator('.app-sidebar').hover();
+await page.locator('.app-sidebar').getByRole('button',{name:'Command Center',exact:true}).click();
+await page.locator('.feed-tools summary').click();
+await page.locator('.feed-tools').getByRole('button', { name: /What-if Simulation/i }).click();
 await page.waitForTimeout(800);
 check('What-if labels the guided stages', (await page.getByText('STAGE 1').count()) > 0 && (await page.getByText('Stage 2 · Run simulation').count()) > 0);
 check('unimplemented road-closure scenario remains disabled', await page.locator('.scenario-option.reserved button').isDisabled());
@@ -222,7 +231,8 @@ await page.getByText('Show simulation safeguards').click();
 check('What-if result is returned without claiming performance metrics', (await page.getByText('Response performance').count()) === 1 && (await page.getByText('Not returned').count()) === 1);
 
 // --- back to Dashboard
-await page.getByRole('button', { name: /Dashboard/i }).click();
+await page.locator('.app-sidebar').hover();
+await page.locator('.app-sidebar').getByRole('button', { name: /Command Center/i }).click();
 await page.waitForTimeout(1500);
 await page.screenshot({ path: `${OUT}/08-command-after.png` });
 

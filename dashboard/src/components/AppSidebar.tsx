@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type React from 'react';
-import { Activity, Boxes, GitBranch, LayoutDashboard, MapPinned, Pin, PinOff, ShieldCheck, X } from 'lucide-react';
+import { Activity, LayoutDashboard, MapPinned, Pin, PinOff, ShieldCheck, X } from 'lucide-react';
 import type { DashboardMode } from '../types/dashboard';
 
 export type DashboardTab = 'flow' | 'command' | 'operations' | 'cityops' | 'whatif' | 'audit';
@@ -16,20 +16,18 @@ interface AppSidebarProps {
 }
 
 const NAV_ITEMS: { id: DashboardTab; label: string; description: string; icon: typeof LayoutDashboard }[] = [
-  { id: 'flow', label: 'Decision Flow', description: 'Incident to outcome', icon: Activity },
-  { id: 'command', label: 'Dashboard', description: 'City at a glance', icon: LayoutDashboard },
-  { id: 'operations', label: 'City Operations', description: 'Live map and incidents', icon: MapPinned },
-  { id: 'cityops', label: '3D City View', description: 'Explore the digital twin', icon: Boxes },
-  { id: 'whatif', label: 'What-if Simulation', description: 'Test a response scenario', icon: GitBranch },
-  { id: 'audit', label: 'Trust & Audit', description: 'Decision evidence and records', icon: ShieldCheck },
+  { id: 'operations', label: 'Command Center', description: 'City, incidents and fleet', icon: MapPinned },
+  { id: 'flow', label: 'Presenter', description: 'Guided simulation', icon: Activity },
+  { id: 'audit', label: 'Decision History', description: 'Oversight and audit', icon: ShieldCheck },
 ];
 
-export const AppSidebar: React.FC<AppSidebarProps> = ({ activeTab, mode, setActiveTab, pinned, onTogglePinned, mobileOpen, onCloseMobile }) => {
+export const AppSidebar: React.FC<AppSidebarProps> = ({ activeTab, setActiveTab, pinned, onTogglePinned, mobileOpen, onCloseMobile }) => {
   const [pointerInside, setPointerInside] = useState(false);
   const [focusWithin, setFocusWithin] = useState(false);
   const pointerInteraction = useRef(false);
   const expanded = pinned || pointerInside || focusWithin || mobileOpen;
-  const visibleItems = NAV_ITEMS.filter(({ id }) => mode === 'presenter' ? id === 'flow' : id !== 'flow');
+  const visibleItems = NAV_ITEMS;
+  const current = activeTab==='cityops'||activeTab==='whatif'||activeTab==='command'?'operations':activeTab;
 
   const handleMouseEnter = () => {
     if (window.matchMedia('(min-width: 901px)').matches) setPointerInside(true);
@@ -68,7 +66,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ activeTab, mode, setActi
           {expanded && <div className="nav-section-label">WORKSPACE</div>}
           <nav className="sidebar-nav" aria-label="Main navigation">
             {visibleItems.map(({ id, label, description, icon: Icon }) => (
-              <button key={id} type="button" className={`nav-item ${activeTab === id ? 'active' : ''}`} onClick={(event) => { if (event.detail > 0) setFocusWithin(false); setActiveTab(id); onCloseMobile(); }} aria-current={activeTab === id ? 'page' : undefined} title={expanded ? undefined : label}>
+              <button key={id} type="button" className={`nav-item ${current === id ? 'active' : ''}`} onClick={(event) => { if (event.detail > 0) setFocusWithin(false); setActiveTab(id); onCloseMobile(); }} aria-current={current === id ? 'page' : undefined} aria-label={label} title={expanded ? undefined : label}>
                 <Icon size={19} strokeWidth={1.8} />
                 {expanded && <span className="nav-copy"><strong>{label}</strong><small>{description}</small></span>}
                 {!expanded && <span className="nav-tooltip">{label}</span>}
