@@ -24,6 +24,7 @@ import type {
   Priority,
   Resource,
 } from '../types/api';
+import { canOverrideIncident, canResolveIncident, dispatchView } from '../lib/resolveIncident';
 import { unitReviewView } from './unitReview';
 import { VisionEvidence } from './VisionEvidence';
 
@@ -33,6 +34,7 @@ interface IncidentInspectorProps {
   resources: Resource[];
   auditEntries?: AuditEntry[];
   onOpenOverrideModal: () => void;
+  onOpenResolveModal: () => void;
 }
 
 export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
@@ -41,6 +43,7 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
   resources,
   auditEntries = [],
   onOpenOverrideModal,
+  onOpenResolveModal,
 }) => {
   const [advisoryVisible, setAdvisoryVisible] = useState(true);
 
@@ -73,6 +76,7 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
   const assignedUnits = resources.filter((r) =>
     incident.assigned_resource_ids.includes(r.resource_id)
   );
+  const dispatch = dispatchView(incident, decision?.assigned_resource_ids ?? []);
   const relatedAudit = auditEntries.filter((entry) =>
     (decision && entry.decision_id === decision.decision_id) || entry.incident_id === incident.incident_id
   ).at(-1);
@@ -819,11 +823,17 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
       )}
 
       <section id="human-review" className={`human-review-section ${reviewRequired ? 'review-required' : ''}`}>
-        <div><div className="inspector-section-heading"><h4>Human Review &amp; Override</h4><span>{reviewStatus}</span></div>
+        <div><div className="inspector-section-heading"><h4 id="human-review-heading" tabIndex={-1}>Human Review &amp; Override</h4><span>{reviewStatus}</span></div>
           <p>{decision ? `Policy outcome: ${decision.state.replaceAll('_', ' ')} · AI proposal: ${laya?.suggested_priority ?? 'N/A'} · governed priority: ${decision.priority}.` : 'A policy decision has not been recorded for this incident.'}</p>
           {override && <p className="human-review-record">Override by {override.operator_id}: {override.reason} · {new Date(override.timestamp).toLocaleString('en-GB', { timeZone: 'UTC' })} UTC</p>}
+          {!canOverrideIncident(incident) && <p>Resolved: overrides are closed.</p>}
         </div>
-        {decision && <button type="button" className="override-action" onClick={onOpenOverrideModal}><UserCheck size={16} />Open human override</button>}
+        <div className="flex flex-wrap items-center gap-2">
+          {decision && canOverrideIncident(incident) && <button type="button" className="override-action" onClick={onOpenOverrideModal}><UserCheck size={16} />Open human override</button>}
+          {canResolveIncident(incident)
+            ? <button type="button" className="override-action" onClick={onOpenResolveModal}><CheckCircle2 size={16} />Resolve incident</button>
+            : <span role="status" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-mono font-semibold bg-emerald-950/70 text-emerald-300 border border-emerald-800/50"><CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />Resolved</span>}
+        </div>
       </section>
 
       {/* Resource Allocation */}
@@ -831,29 +841,34 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
         <div className="bg-slate-950/70 border border-slate-800/80 rounded-lg p-3">
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
-              Resource Dispatch Assignments
+              {dispatch.heading}
             </span>
             <span className="text-[10px] font-mono text-slate-400">
-              Assigned: {decision.assigned_resource_ids.length}
+              {dispatch.countLabel}
             </span>
           </div>
 
           <div className="flex flex-wrap gap-2">
-            {decision.assigned_resource_ids.length > 0 ? (
-              decision.assigned_resource_ids.map((id) => (
+            {dispatch.ids.length > 0 ? (
+              dispatch.ids.map((id) => (
                 <span
                   key={id}
-                  className="px-2.5 py-1 rounded-md text-xs font-mono font-semibold bg-emerald-950/70 text-emerald-300 border border-emerald-800/50 flex items-center gap-1.5"
+                  className={`px-2.5 py-1 rounded-md text-xs font-mono font-semibold border flex items-center gap-1.5 ${
+                    dispatch.current
+                      ? 'bg-emerald-950/70 text-emerald-300 border-emerald-800/50'
+                      : 'bg-slate-900 text-slate-400 border-slate-700'
+                  }`}
                 >
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                  {dispatch.current && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />}
                   <span>{id}</span>
                 </span>
               ))
             ) : (
               <span className="text-xs text-slate-500 font-mono">
-                {decision.state === 'CONTENTION_ESCALATION'
-                  ? 'Contention Escalation: No resources available in pool'
-                  : 'No resources currently assigned to this incident'}
+                {dispatch.emptyText ??
+                  (decision.state === 'CONTENTION_ESCALATION'
+                    ? 'Contention Escalation: No resources available in pool'
+                    : 'No resources currently assigned to this incident')}
               </span>
             )}
           </div>

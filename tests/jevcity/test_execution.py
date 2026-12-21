@@ -68,7 +68,9 @@ def test_lifecycle(engine, run, category, unit):
 
 
 def test_unreachable(engine, run):
-    report(engine, lat=0, lon=0)
+    # Inside the service area (so the location guardrail does not hold it) but 3.7 km from the
+    # nearest road in the local street graph. Not (0, 0): that is held for human review.
+    report(engine, lat=34.007, lon=71.675)
     run.tick(1000)
     assert run.trips["fire-03"].phase == "route_unavailable"
     assert engine.simulation.pool.get("fire-03").status == "assigned"
@@ -203,3 +205,52 @@ def test_invalid_config(engine):
         Execution(engine, durations={"fire": 0})
     with pytest.raises(ValueError):
         Execution(engine, speed_mps=-1)
+
+
+def test_operator_resolve_cancels_the_journey_even_while_paused(client):
+    """An operator closing an incident is authoritative. While the clock runs the next tick
+    reconciles it, but a paused run never ticks, so the resolve route must reconcile itself or
+    the dashboard keeps showing a vehicle travelling to an incident that is already closed."""
+    url = "/api/dashboard?include_execution=true"
+    client.post("/api/simulation/start", json={})
+    assert client.post("/api/simulation/execution", json={"speed": 8}).status_code == 200
+    reported = client.post(
+        "/api/simulation/incident",
+        json={
+            "zone": "central",
+            "incident_type": "fire",
+            "severity": "severe",
+            "lat": 34.007,
+            "lon": 71.575,
+        },
+    ).json()
+    incident_id = reported["incident_id"]
+    client.post("/api/simulation/pause")
+
+    before = client.get(url).json()["execution"]["units"]
+    moving = [u for u in before if u["incident_id"] == incident_id]
+    assert moving and all(u["phase"] not in ("cancelled", "released") for u in moving)
+    unit_ids = [u["resource_id"] for u in moving]
+
+    response = client.post(
+        f"/api/incidents/{incident_id}/resolve",
+        json={"operator_id": "operator", "reason": "Cleared by the crew on scene."},
+    )
+    assert response.status_code == 200
+    assert sorted(response.json()["released_resource_ids"]) == sorted(unit_ids)
+
+    after = client.get(url).json()
+    by_id = {u["resource_id"]: u for u in after["execution"]["units"]}
+    assert all(by_id[uid]["phase"] == "cancelled" for uid in unit_ids)
+    assert all(by_id[uid]["route"] == [] for uid in unit_ids)
+    pool = {r["resource_id"]: r["status"] for r in after["resources"]["resources"]}
+    assert all(pool[uid] == "available" for uid in unit_ids)
+
+    # Resuming the clock must not bring the closed incident or its vehicles back.
+    client.post("/api/simulation/resume")
+    client.post("/api/simulation/pause")
+    later = client.get(url).json()
+    assert next(i for i in later["incidents"]["incidents"] if i["incident_id"] == incident_id)[
+        "lifecycle"
+    ] == "resolved"
+    assert all(u["phase"] == "cancelled" for u in later["execution"]["units"] if u["incident_id"] == incident_id)

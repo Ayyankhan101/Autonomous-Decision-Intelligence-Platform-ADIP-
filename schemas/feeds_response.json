@@ -4,6 +4,25 @@
       "additionalProperties": false,
       "description": "Public feed advisory \u2014 context only, never an incident.",
       "properties": {
+        "incident_inferred": {
+          "const": false,
+          "default": false,
+          "description": "Always false: an advisory is context and never becomes an incident.",
+          "title": "Incident Inferred",
+          "type": "boolean"
+        },
+        "location": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FeedLocation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Source-stated coordinates/place (USGS, GDACS); null when the source record carries none."
+        },
         "published": {
           "anyOf": [
             {
@@ -82,6 +101,54 @@
         "title"
       ],
       "title": "FeedAdvisory",
+      "type": "object"
+    },
+    "FeedLocation": {
+      "additionalProperties": false,
+      "description": "Where a feed advisory happened, exactly as the source record states it. Filled only\nfrom the source's own coordinates or place name; never geocoded or guessed.",
+      "properties": {
+        "lat": {
+          "anyOf": [
+            {
+              "maximum": 90,
+              "minimum": -90,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lat"
+        },
+        "lon": {
+          "anyOf": [
+            {
+              "maximum": 180,
+              "minimum": -180,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lon"
+        },
+        "place": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Place"
+        }
+      },
+      "title": "FeedLocation",
       "type": "object"
     },
     "FeedMode": {

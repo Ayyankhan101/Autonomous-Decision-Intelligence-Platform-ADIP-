@@ -27,9 +27,22 @@ def _rate_limit_off(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_laya_mode_env(monkeypatch):
+    """scripts/run_live.sh exports JEVCITY_LAYA_MODE=live; tests must stay on the mock
+    adapter unless they opt in themselves."""
+    monkeypatch.delenv("JEVCITY_LAYA_MODE", raising=False)
+
+
+@pytest.fixture(autouse=True)
 def _no_road_router(monkeypatch):
     """A developer's JEVCITY_OSRM_URL must not make tests call a router."""
     monkeypatch.delenv("JEVCITY_OSRM_URL", raising=False)
+
+
+@pytest.fixture(autouse=True)
+def _default_service_radius(monkeypatch):
+    """A developer's JEVCITY_SERVICE_RADIUS_KM must not change which reports tests hold."""
+    monkeypatch.delenv("JEVCITY_SERVICE_RADIUS_KM", raising=False)
 
 
 @pytest.fixture

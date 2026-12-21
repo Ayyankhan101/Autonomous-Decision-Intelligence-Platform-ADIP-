@@ -5,9 +5,17 @@ Laya advisory (never final) → allocation → decision record. Laya can suggest
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from datetime import datetime
 
+from jevcity.geo import (
+    DEFAULT_SERVICE_RADIUS_KM,
+    MAX_ZONE_OFFSET_KM,
+    SERVICE_CENTRE,
+    ZONE_CENTROIDS,
+    haversine_km,
+)
 from jevcity.schemas import (
     AnomalyOutput,
     DecisionRecord,
@@ -64,6 +72,7 @@ R_AUTO = "R-AUTO-APPROVE-01"
 R_EQUITY = "R-EQUITY-UNSERVED-01"
 R_ECO = "R-ECO-ELECTRIC-FIRST-01"
 R_TRUST = "R-TRUST-DOWNWEIGHT-01"
+R_OUTSIDE_AREA = "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
 
 CRITICAL_TRAFFIC_THRESHOLD = 0.6
 
@@ -92,6 +101,7 @@ class DecisionContext:
     policy_position: PolicyPosition = PolicyPosition.RESPONSE_TIME
     trust: TrustBlock | None = None
     travel: TravelEstimate | None = None
+    service_radius_km: float = DEFAULT_SERVICE_RADIUS_KM
 
 
 def decide(ctx: DecisionContext) -> DecisionRecord:
@@ -188,6 +198,11 @@ def decide(ctx: DecisionContext) -> DecisionRecord:
             R_DQ_HOLD,
             "Data-quality anomaly detected: " + ", ".join(ctx.anomaly.reasons) + ".",
         ))
+
+    # --- service area: held for a human, never rejected, in every Laya mode ---
+    outside = _outside_service_area(ctx.incident, ctx.service_radius_km)
+    if outside is not None:
+        hold_rules.append((R_OUTSIDE_AREA, outside))
 
     # --- equity position (enhancement 2): underserved-zone step-up -----
     if (
@@ -312,6 +327,33 @@ def _signals(ctx: DecisionContext) -> Signals:
         situational_anomaly=ctx.anomaly.situational_anomaly,
         anomaly=ctx.anomaly,
     )
+
+
+def _outside_service_area(incident: IncidentRecord, radius_km: float) -> str | None:
+    """Why the report lies outside the service area, with the distances; None if inside.
+
+    Outside means more than `radius_km` from the service centre, or more than
+    MAX_ZONE_OFFSET_KM from the centroid of the zone the report names. A report with no
+    usable coordinates is inside by construction."""
+    lat, lon = incident.lat, incident.lon
+    if lat is None or lon is None or not (math.isfinite(lat) and math.isfinite(lon)):
+        return None
+    parts: list[str] = []
+    from_centre = haversine_km(*SERVICE_CENTRE, lat, lon)
+    if from_centre > radius_km:
+        parts.append(
+            f"Report location ({lat:.4f}, {lon:.4f}) is {from_centre:.1f} km from the "
+            f"service centre, beyond the {radius_km:g} km service radius."
+        )
+    centroid = ZONE_CENTROIDS.get(incident.zone)
+    if centroid is not None:
+        from_zone = haversine_km(*centroid, lat, lon)
+        if from_zone > MAX_ZONE_OFFSET_KM:
+            parts.append(
+                f"Report location is {from_zone:.1f} km from the centroid of its stated "
+                f"zone ({incident.zone.value}), beyond the {MAX_ZONE_OFFSET_KM:g} km limit."
+            )
+    return " ".join(parts) if parts else None
 
 
 def _priority_or_low(severity: ModelOutput) -> Priority:

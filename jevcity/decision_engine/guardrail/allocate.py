@@ -33,6 +33,28 @@ FALLBACK_RESOURCE: dict[IncidentType, list[ResourceType]] = {
 }
 
 
+def operator_types(
+    incident_type: IncidentType, recommended: list[ResourceType]
+) -> tuple[list[ResourceType], str | None]:
+    """Unit types for an operator's assignment: Laya's when all of them suit the incident
+    type, else the table's. Returns the types and, when Laya's were replaced, a note saying
+    what Laya recommended and what the table used instead (None when Laya's types stand)."""
+    table = FALLBACK_RESOURCE.get(incident_type, [])
+    if not table or (recommended and all(t in table for t in recommended)):
+        return list(recommended), None
+    used = ", ".join(t.value for t in table)
+    if not recommended:
+        return list(table), (
+            f"Laya recommended no unit type; policy table used {used} for "
+            f"{incident_type.value}."
+        )
+    wanted = ", ".join(t.value for t in recommended)
+    return list(table), (
+        f"Laya recommended {wanted}, not suitable for {incident_type.value}; "
+        f"policy table used {used}."
+    )
+
+
 @dataclass(frozen=True)
 class TravelEstimate:
     """Estimated road seconds per unit ID, or why none could be made."""
@@ -191,7 +213,10 @@ def allocate_for_incident(
     recommended: list[ResourceType],
     policy_position: PolicyPosition = PolicyPosition.RESPONSE_TIME,
     travel: TravelEstimate | None = None,
+    operator_request: bool = False,
 ) -> AllocationResult:
+    """`operator_request`: a human asked for this dispatch, so the rule that a LOW priority
+    dispatches no unit does not apply."""
     types = recommended or FALLBACK_RESOURCE.get(incident_type, [])
     result = AllocationResult(requested_types=list(types))
     eco = policy_position == PolicyPosition.ECO
@@ -200,7 +225,7 @@ def allocate_for_incident(
         for r in pool.available()
         if not types or r.type in types
     ]
-    if priority == Priority.LOW:
+    if priority == Priority.LOW and not operator_request:
         result.available_ids = [r.resource_id for r in pool.available()]
         result.review = _review(pool, types, pick=None, zone=zone, low=True)
         return result

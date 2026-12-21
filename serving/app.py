@@ -22,6 +22,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
 from adip.auth import bearer_ok
+from adip.validation import install_json_safe_validation_handler
 from adip.questions import PAYLOAD_VERSION
 from vision.analyzer import VisionAnalyzer
 from vision.schema import UploadRequest, UploadResponse
@@ -32,6 +33,7 @@ from .pipeline import DecisionService, replay
 AUDIT_DB = Path(__file__).resolve().parent / "audit.db"
 
 app = FastAPI(title="ADIP Decision Service", version="0.1.0-phase0")
+install_json_safe_validation_handler(app)
 svc = DecisionService(audit_path=AUDIT_DB)
 
 _VISION = VisionAnalyzer()

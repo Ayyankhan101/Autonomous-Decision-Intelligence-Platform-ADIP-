@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 
 from jevcity.schemas import FeedAdvisory
 
-from .base import FeedError, haversine_km
+from .base import FeedError, advisory_location, haversine_km
 from .public_context import _url
 
 URL = "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson"
@@ -70,4 +70,5 @@ class SeismicFeed:
                 if isinstance(when_ms, (int, float))
                 else None
             ),
+            location=advisory_location(lat, lon, props.get("place")),
         )

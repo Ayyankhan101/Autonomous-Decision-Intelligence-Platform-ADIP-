@@ -65,7 +65,7 @@ flowchart TD
     FEAT["2 · FEATURES\nsimulated-time only"]:::stage
     ML["3 · ML TRIAD\nseverity · traffic · anomaly"]:::stage
     LAYA["4 · LAYA ADAPTER\nmock | cache | live · fail-closed"]:::stage
-    GUARD["5 · GUARDRAIL\nLaya proposes · policy decides\n16 invariants · 15 rules"]:::stage
+    GUARD["5 · GUARDRAIL\nLaya proposes · policy decides\n16 invariants · 16 rules"]:::stage
     ALLOC["6 · ALLOCATE\ngreedy · contention honest"]:::stage
     DEC["DECISION RECORD\n6 states · lineage (E3)"]:::decision
     AUDIT[("APPEND-ONLY AUDIT\nSHA-256 chain · sim clock\nGET /api/audit/verify")]:::store

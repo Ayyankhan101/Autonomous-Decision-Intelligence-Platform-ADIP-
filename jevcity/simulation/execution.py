@@ -14,7 +14,7 @@ from itertools import accumulate, pairwise
 
 from jevcity.schemas import IncidentLifecycle, ResourceType
 
-from .event_gen import _ZONE_CENTROIDS
+from jevcity.geo import ZONE_CENTROIDS
 from .roads import Point, Roads, coordinates, network, project
 
 DURATIONS = {"fire": 45, "accident": 30, "flood": 60, "traffic_spike": 25}
@@ -124,7 +124,7 @@ class Execution:
             raise ValueError("Local road data unavailable")
         sim = self.engine.simulation
         for unit in sim.pool.all():
-            center = project(*_ZONE_CENTROIDS[unit.zone])
+            center = project(*ZONE_CENTROIDS[unit.zone])
             # Synthetic station lots, staggered per category. No live GPS.
             shift = list(ResourceType).index(unit.type)
             desired = (center[0] - 330 - shift * 55, center[1] + 100 + shift * 80)

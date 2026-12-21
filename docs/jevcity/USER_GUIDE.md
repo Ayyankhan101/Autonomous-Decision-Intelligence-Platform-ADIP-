@@ -35,6 +35,8 @@ Run against real free public feeds (no API key):
 JEVCITY_FEED_MODE=live uv run uvicorn jevcity.api.app:app --port 8200
 ```
 
+For everything live at once (feeds, local OSRM road routing, live Laya) with free resources only, run `scripts/run_live.sh`; what is live and what stays simulated is in [`LIVE_MODE.md`](LIVE_MODE.md).
+
 What changes in live mode:
 
 - **Header**: wall-clock PKT (UTC+5) replaces simulated clock; cyan LIVE badge; seeds hidden.
@@ -118,7 +120,7 @@ Open **http://localhost:8200**.
 # 3. Under SIMULATE INCIDENT pick Fire → North Sector → severe → Inject
 ```
 
-Within a second you should see: a decision card (`inc-00001`, severity, Laya
+Within a second you should see: a decision card (`inc-00001` on a fresh audit log; ids continue after a restart; severity, Laya
 advisory vs final policy decision), a fire truck marked dispatched in the fleet
 pool, an audit entry in the Audit Trail tab, and the sim clock stepping. That is
 the whole pipeline, end to end.

@@ -20,6 +20,7 @@ import {
   RESOURCE_TYPE_LABEL,
 } from './opsData';
 import { latestDecisionByIncident } from '../../lib/decisions';
+import { canOverrideIncident } from '../../lib/resolveIncident';
 import { useOpsStore } from './opsStore';
 import { Chip, KVRow, OpsCard, ProgressBar } from './opsUi';
 import type { Tone } from './opsTheme';
@@ -116,7 +117,9 @@ function IncidentInspector({
   const stage = lifecycleIndex(inc.lifecycle);
   const { x, z } = entityPos(inc.lat, inc.lon, inc.zone, inc.incident_id); // same placement as the scene
   const overridesAllowed =
-    !!latest && (latest.state === 'HOLD_FOR_HUMAN' || latest.state === 'CONTENTION_ESCALATION');
+    canOverrideIncident(inc) &&
+    !!latest &&
+    (latest.state === 'HOLD_FOR_HUMAN' || latest.state === 'CONTENTION_ESCALATION');
 
   return (
     <>

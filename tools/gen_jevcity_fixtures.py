@@ -40,6 +40,7 @@ from jevcity.decision_engine.guardrail.policy import (  # noqa: E402
 )
 from jevcity.schemas import (  # noqa: E402
     DecisionState,
+    LayaMode,
     InjectionMode,
     IncidentType,
     ResourceType,
@@ -80,7 +81,8 @@ def generate(
     rows: list[dict] = []
     try:
         for session_index, (session_seed, scenario_seed) in enumerate(sessions):
-            engine = build_engine(audit_path=":memory:")
+            # pinned: a shell JEVCITY_LAYA_MODE must never change recorded fixtures
+            engine = build_engine(mode=LayaMode.MOCK, audit_path=":memory:")
             engine.simulation.start(session_seed, scenario_seed)
             if session_index >= 5:
                 for resource in engine.simulation.pool.all():

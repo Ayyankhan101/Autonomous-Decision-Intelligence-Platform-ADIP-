@@ -122,6 +122,17 @@ class AuditLog:
         ).fetchone()
         return int(row[0] or 0)
 
+    def max_incident_seq(self, prefix: str = "inc-") -> int:
+        """Highest numeric suffix among audited incident ids with this prefix (0 when
+        none). Lets a restarted engine continue incident numbering instead of issuing
+        an id that already names an incident in the durable chain."""
+        row = self._conn.execute(
+            "SELECT MAX(CAST(SUBSTR(incident_id, ?) AS INTEGER)) "
+            "FROM audit_log WHERE incident_id LIKE ?",
+            (len(prefix) + 1, prefix + "%"),
+        ).fetchone()
+        return int(row[0] or 0)
+
     @property
     def last_hash(self) -> str:
         row = self._conn.execute(

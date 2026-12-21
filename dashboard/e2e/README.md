@@ -55,6 +55,12 @@ fire to exercise the route for `fire-01`. The screenshot is saved in `OUT`
 (default `/tmp/adip-osrm`). The CI browser job runs this check when the
 `JEVCITY_OSRM_URL` Actions secret is configured.
 
+`npm run test:resolve` checks the "Resolve incident" flow against a disposable instance
+at `BASE`: report a fire, let the guardrail hold it (live Laya) or assign it, dispatch a
+unit as an operator if needed, resolve the incident in the dialog, then check the unit is
+available again, a second resolve returns 409 and the audit chain verifies. It reads the
+incident id from the API, so it works on an audit log that already holds incidents.
+
 ## What `npm test` covers
 
 - Dashboard loads with no UNREACHABLE banner.

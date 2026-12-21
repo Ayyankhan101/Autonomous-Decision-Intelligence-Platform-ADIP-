@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -32,6 +33,11 @@ class Resource(BaseModel):
     lon: float | None = Field(
         default=None, ge=-180, le=180,
         description="Live-mode station longitude (workstream B2); None in mock mode.",
+    )
+    availability_source: Literal["simulation"] = Field(
+        default="simulation",
+        description="Where status/availability comes from. Always simulation: no live "
+        "dispatch or vehicle-location feed is connected.",
     )
     eco_score: float = Field(
         default=0.0,
