@@ -29,7 +29,7 @@ Update the "State" section after every green phase.
 | Restore point (tag, pushed) | `frontend-before-ux-consolidation` at `842ac7d` |
 | Head before this work | `842ac7d` (27 commits ahead of `main`, which is `a67ac7d`) |
 | Work commits on top of the restore point | `git log --oneline 842ac7d..HEAD` |
-| Last gates run (functional end-to-end 30/30, unit 72/72, lint, build) | commit `2aa4612` |
+| Last gates run locally (functional 30/30, report, execution, guided, unit 81/81, lint, build) | commit `b385165` |
 
 Done:
 - P0 baseline: lint, unit tests (69), build and the Presenter lifecycle walk all reproduced on `842ac7d`.
@@ -40,8 +40,15 @@ Done:
   - Leaflet 1.9 timer fired after `map.remove()` (`_leaflet_pos` error) when switching 2D to 3D
     inside 250 ms. Fixed by `lib/leafletGuard*.ts` plus a non-animated incident frame.
 
+- P1b: every story scenario now starts from a clean session in simulation mode (`lib/presenterStart.ts`,
+  unit tested). The Presenter says plainly when a session cannot move vehicles. `execution.mjs` gained a
+  dirty-session to human-review check.
+- CI finding on `a990198`: `functional.mjs` passed 30/30 on CI, but the browser job still failed because
+  `report.mjs` and `route.mjs` waited for the removed `command` tab. CI never reached `report.mjs`
+  before, because `functional.mjs` failed first. Fixed in `b385165`. Expect more stale scripts to surface
+  as the navigation changes; run the same sequence CI runs (`npm test`, then `test:report`).
+
 Next, in order:
-- P1b Presenter recovery (see "Presenter diagnosis").
 - P2 merge `feat/live-mode-hardening` INTO `frontend` (never the reverse), reconcile `/resolve` with the
   execution engine, replace hard-coded `inc-0000` ids in the end-to-end scripts.
 - P3 one design checkpoint with the user (Command Center and Presenter at 1366x768).
