@@ -25,6 +25,7 @@ import type {
   Zone,
   FeedsResponse,
 } from '../types/api';
+import { formatApiDetail } from '../lib/apiError';
 
 export interface RoutePreview {
   incident_id: string;
@@ -68,7 +69,7 @@ async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
     let detail = res.statusText;
     try {
       const err = await res.json();
-      detail = err.detail || JSON.stringify(err);
+      detail = formatApiDetail(err.detail, JSON.stringify(err));
     } catch {
       // ignore json parse error
     }
