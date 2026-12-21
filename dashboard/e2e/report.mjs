@@ -10,7 +10,7 @@ try {
   const resetSession = await page.request.post(base+'/api/simulation/reset', {data:{}});
   assert.equal(resetSession.status(),200);
   await page.goto(`${base}/dashboard?mode=operations`, { waitUntil: 'networkidle' });
-  await page.locator('[data-active-tab="command"]').waitFor();
+  await page.locator('[data-active-tab="operations"]').waitFor();
   const guide = page.getByRole('button', { name: 'Hide guide' });
   if (await guide.isVisible()) await guide.click();
   const operations = () => page.locator('.app-sidebar').getByRole('button', { name: /Command Center/i }).click();

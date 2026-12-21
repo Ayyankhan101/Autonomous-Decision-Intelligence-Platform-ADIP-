@@ -20,7 +20,7 @@ try {
   assert.equal(report.status(), 200);
   assert.equal((await report.json()).incident_id, 'inc-00001');
   await page.goto(`${base}/dashboard?mode=operations`, { waitUntil: 'networkidle' });
-  await page.locator('[data-active-tab="command"]').waitFor();
+  await page.locator('[data-active-tab="operations"]').waitFor();
   const guide = page.getByRole('button', { name: 'Hide guide' });
   if (await guide.isVisible()) await guide.click();
   const incident = page.locator('.context-incident').filter({ hasText: 'inc-00001' });
