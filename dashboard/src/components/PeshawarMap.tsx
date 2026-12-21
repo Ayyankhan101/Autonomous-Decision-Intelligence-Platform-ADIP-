@@ -7,6 +7,7 @@ export type MapPoint={zone:Zone;lat:number;lon:number}
 
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import '../lib/leafletGuard';
 import type {
   DecisionRecord,
   IncidentRecord,
@@ -96,7 +97,7 @@ function FrameRoute({journey,incident}:{journey?:Journey;incident?:IncidentRecor
  useEffect(()=>{
    if(key&&key!==last.current){
      if(journey?.track) map.fitBounds(L.latLngBounds(journey.track.path.map(unproject)),{padding:[48,48],maxZoom:16,animate:false})
-     else if(incident)map.setView(markerPos(incident.zone,incident.incident_id,incident.lat,incident.lon),15)
+     else if(incident)map.setView(markerPos(incident.zone,incident.incident_id,incident.lat,incident.lon),15,{animate:false})
    }
    last.current=key
  },[key,map,journey,incident])

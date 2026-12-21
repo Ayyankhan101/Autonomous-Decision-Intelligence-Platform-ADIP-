@@ -133,6 +133,21 @@ for (let i = 0; i < 14 && !unclustered; i++) {
 }
 check('wheel zoom-in publishes to the store: cluster markers disappear', unclustered);
 
+// markers are HTML overlays: wheeling while the cursor rests on one must still zoom the camera
+await page.getByTestId('ops-reset-view').click();
+await page.waitForTimeout(1500);
+const beacon = page.locator('.city-beacon').first();
+if ((await beacon.count()) > 0) {
+  const beaconBox = await beacon.boundingBox();
+  await page.mouse.move(beaconBox.x + beaconBox.width / 2, beaconBox.y + beaconBox.height / 2);
+  const beforeWheel = await shot();
+  for (let i = 0; i < 3; i++) {
+    await page.mouse.wheel(0, -500);
+    await page.waitForTimeout(700);
+  }
+  check('wheel over a marker still zooms the camera', (await shot()) !== beforeWheel);
+}
+
 // buttons still agree with wherever the wheel left the camera
 await page.getByTestId('ops-reset-view').click();
 await page.waitForTimeout(1500);

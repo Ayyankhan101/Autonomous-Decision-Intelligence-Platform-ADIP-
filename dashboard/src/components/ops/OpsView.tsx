@@ -11,6 +11,7 @@ import { OrbitControls } from '@react-three/drei';
 import type { OpsSnapshot } from './opsData';
 import { useOpsStore, MIN_ZOOM, MAX_ZOOM } from './opsStore';
 import { OpsScene } from './OpsScene';
+import { useForwardBeaconWheel } from './useForwardBeaconWheel';
 import { OpsTopBar } from './OpsTopBar';
 import { OpsKpiCards } from './OpsKpiCards';
 import { OpsInspector } from './OpsInspector';
@@ -58,6 +59,7 @@ class OpsErrorBoundary extends Component<{ children: ReactNode }, { error: Error
 export function OpsView({ presenting,onManualCamera,snapshot, isConnected, onOverride, onOpenInCommand }: OpsViewProps) {
   const themeName = useOpsStore((s) => s.themeName);
   const setHtmlHost = useOpsStore((s) => s.setHtmlHost); // stable action: ref is attached once
+  useForwardBeaconWheel(useOpsStore((s) => s.htmlHost)); // wheel over a marker still zooms
   const [ambientTraffic,setAmbientTraffic]=useState(false);
   const [atmosphere,setAtmosphere]=useState<Atmosphere>(presenting?'dusk':'intelligence');
   const quality=useOpsStore(s=>s.quality)
