@@ -29,7 +29,7 @@ Update the "State" section after every green phase.
 | Restore point (tag, pushed) | `frontend-before-ux-consolidation` at `842ac7d` |
 | Head before this work | `842ac7d` (27 commits ahead of `main`, which is `a67ac7d`) |
 | Work commits on top of the restore point | `git log --oneline 842ac7d..HEAD` |
-| Last gates run locally (functional 38/38, report, resolve, execution, guided, unit 126, lint, build; backend 965 at the merge, untouched since) | the commit after `42b2a40` that adds this line |
+| Last gates run locally (functional 38/38, report, resolve, execution, guided, unit 126, lint, build; backend 965 at the merge, untouched since) | `189b4a8` |
 
 Done:
 - P0 baseline: lint, unit tests (69), build and the Presenter lifecycle walk all reproduced on `842ac7d`.
@@ -60,7 +60,7 @@ Done:
 
 - Decision (2026-12-21): the owner reviewed a redesign mockup and rejected it. Keep Zarghuna Farman's UI design and
   finish inside it. No layout restyle. Everything below is a fix inside the existing screens.
-- Finish pass inside the existing design (commits `bd0a29e` to the one after `42b2a40`):
+- Finish pass inside the existing design (commits `bd0a29e` to `189b4a8`):
   - API error text: a 422 `detail` list is turned into readable text (`lib/apiError.ts`, tested) instead of `[object Object]`.
   - Honest labels: the 3D status pill reads SIMULATION in mock mode (was LIVE); the Presenter footer no longer
     says feeds create incidents; the footer shows the real host, not a hardcoded `PORT 8200`.
