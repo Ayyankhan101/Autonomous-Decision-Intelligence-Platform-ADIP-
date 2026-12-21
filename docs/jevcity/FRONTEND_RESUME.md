@@ -1,7 +1,7 @@
 # Frontend finish: resume notes (PR #68, branch `frontend`)
 
 Read this first when resuming the "UX Consolidation and Simulation Recovery" work.
-Update the "State" section after every push.
+Update the "State" section after every green phase.
 
 ## Rules that do not change
 
@@ -9,9 +9,10 @@ Update the "State" section after every push.
    remote. PR #68 (this branch) and PR #76 (`feat/live-mode-hardening`) stay open.
 2. All work happens on `frontend`, the branch PR #68 was opened from.
 3. Never force-push, never `git reset --hard`, never `git checkout -B` on this branch.
-4. Before each push, confirm nobody else moved the branch:
+4. Before each push, confirm nobody else moved the branch. Run `git fetch origin`, then
+   `git log --oneline HEAD..origin/frontend` must print nothing, and
    `gh api repos/Ayyankhan101/Autonomous-Decision-Intelligence-Platform-ADIP-/branches/frontend --jq .commit.sha`
-   must equal the last SHA recorded below. If it moved and you did not move it, stop and ask.
+   must equal `git rev-parse origin/frontend`. If commits you did not make appear, stop and ask.
    Zarghuna Farman also pushes to this branch.
 5. Backend behavior is preserved: LAYA proposes, the policy guardrail decides, audit and human
    review stay. Do not bypass policy or human review to make a demo look better.
@@ -27,10 +28,8 @@ Update the "State" section after every push.
 |---|---|
 | Restore point (tag, pushed) | `frontend-before-ux-consolidation` at `842ac7d` |
 | Head before this work | `842ac7d` (27 commits ahead of `main`, which is `a67ac7d`) |
-| Last locally verified commit | see `git log`; first commit of this work is "fix: restore 3D wheel zoom over markers..." |
-| Last pushed SHA (guard value) | recorded in the line below after each push |
-
-Last pushed SHA: _(not pushed yet)_
+| Work commits on top of the restore point | `git log --oneline 842ac7d..HEAD` |
+| Last gates run (functional end-to-end 30/30, unit 72/72, lint, build) | commit `2aa4612` |
 
 Done:
 - P0 baseline: lint, unit tests (69), build and the Presenter lifecycle walk all reproduced on `842ac7d`.
