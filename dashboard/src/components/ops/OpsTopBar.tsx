@@ -42,8 +42,16 @@ export function OpsTopBar({ snapshot, live }: { snapshot: OpsSnapshot; live: boo
     (d) => d.state === 'HOLD_FOR_HUMAN' || d.state === 'CONTENTION_ESCALATION',
   );
 
-  // "LIVE" would mislead on simulated data: say SIMULATION whenever the feed is the mock one
-  const mode = !live ? 'STALE' : snapshot.state?.feed_mode === 'mock' ? 'SIMULATION' : 'LIVE';
+  // "LIVE" alone would mislead: units, incidents and the clock are simulated even with live feeds.
+  // Say SIMULATION for the mock feed, LIVE FEEDS for the real ones, and nothing stronger when unknown.
+  const feedMode = snapshot.state?.feed_mode;
+  const mode = !live
+    ? 'STALE'
+    : feedMode === 'mock'
+      ? 'SIMULATION'
+      : feedMode === 'live'
+        ? 'LIVE FEEDS'
+        : 'CONNECTED';
   const clock = snapshot.state?.simulated_time ?? '';
   const hhmm = clock ? new Date(clock).toISOString().slice(11, 16) : '--:--';
 
@@ -102,7 +110,7 @@ export function OpsTopBar({ snapshot, live }: { snapshot: OpsSnapshot; live: boo
       <div
         data-testid="ops-mode-pill"
         className={`rounded-lg border px-3 py-2 font-mono text-[11px] uppercase tracking-widest shadow-lg backdrop-blur ${
-          mode === 'LIVE'
+          mode === 'LIVE FEEDS'
             ? 'border-emerald-400 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/50'
             : mode === 'SIMULATION'
               ? 'border-cyan-400 bg-cyan-50 text-cyan-700 dark:bg-cyan-500/15 dark:text-cyan-300 dark:border-cyan-500/50'

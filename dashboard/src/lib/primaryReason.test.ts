@@ -20,3 +20,14 @@ test('otherwise the first recorded reason is used', () => {
 test('no reasons gives null so the caller can say nothing was recorded', () => {
   expect(primaryReason({ matched_rules: [], reasons: [] })).toBeNull();
 });
+
+test('the zone-offset wording of the same rule is found too', () => {
+  const zone =
+    'Report location is 21.4 km from the centroid of its stated zone (north), beyond the 15 km limit.';
+  expect(
+    primaryReason({
+      matched_rules: ['R-LAYA-CRITICAL-BLOCKED-INSUFFICIENT-SIGNALS-01', 'R-LOCATION-OUTSIDE-SERVICE-AREA-01'],
+      reasons: ['Laya suggested CRITICAL, but fewer than two signals crossed.', zone],
+    }),
+  ).toBe(zone);
+});

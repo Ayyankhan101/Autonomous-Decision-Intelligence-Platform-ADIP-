@@ -96,7 +96,7 @@ export const ResolveIncidentModal: React.FC<ResolveIncidentModalProps> = ({
   const assigned = incident.assigned_resource_ids;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
+    <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
       <div
         ref={dialogRef}
         role="dialog"

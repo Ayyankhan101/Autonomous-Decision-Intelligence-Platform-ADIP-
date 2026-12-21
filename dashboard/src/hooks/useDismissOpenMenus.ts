@@ -13,7 +13,11 @@ export function useDismissOpenMenus(): void {
   useEffect(() => {
     const close = (selector: string, keep?: Element | null) => {
       document.querySelectorAll<HTMLDetailsElement>(`${selector}[open]`).forEach((menu) => {
-        if (menu !== keep) menu.open = false;
+        if (menu === keep) return;
+        // Hiding the menu would drop keyboard focus on <body>; hand it back to the menu's own button.
+        const hadFocus = menu.contains(document.activeElement);
+        menu.open = false;
+        if (hadFocus) menu.querySelector('summary')?.focus();
       });
     };
     const onKey = (event: KeyboardEvent) => {

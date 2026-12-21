@@ -172,10 +172,9 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
+    <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
         <div
           role="dialog"
-          aria-modal="true"
           aria-label="Apply human override"
           className="bg-slate-900 border border-slate-700 rounded-xl shadow-2xl max-w-lg w-full p-5 relative max-h-[85vh] overflow-y-auto"
         >

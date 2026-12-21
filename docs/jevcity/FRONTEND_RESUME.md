@@ -29,7 +29,7 @@ Update the "State" section after every green phase.
 | Restore point (tag, pushed) | `frontend-before-ux-consolidation` at `842ac7d` |
 | Head before this work | `842ac7d` (27 commits ahead of `main`, which is `a67ac7d`) |
 | Work commits on top of the restore point | `git log --oneline 842ac7d..HEAD` |
-| Last gates run locally (functional 38/38, report, resolve, execution, guided, unit 126, lint, build; backend 965 at the merge, untouched since) | `189b4a8` |
+| Last gates run locally (functional 39/39, report, resolve, execution, guided, unit 127, lint, build; backend 965 at the merge, untouched since) | the commit that carries this line (see `git log -1 -- docs/jevcity/FRONTEND_RESUME.md`) |
 
 Done:
 - P0 baseline: lint, unit tests (69), build and the Presenter lifecycle walk all reproduced on `842ac7d`.
@@ -60,7 +60,7 @@ Done:
 
 - Decision (2026-12-21): the owner reviewed a redesign mockup and rejected it. Keep Zarghuna Farman's UI design and
   finish inside it. No layout restyle. Everything below is a fix inside the existing screens.
-- Finish pass inside the existing design (commits `bd0a29e` to `189b4a8`):
+- Finish pass inside the existing design (commits `bd0a29e` onward):
   - API error text: a 422 `detail` list is turned into readable text (`lib/apiError.ts`, tested) instead of `[object Object]`.
   - Honest labels: the 3D status pill reads SIMULATION in mock mode (was LIVE); the Presenter footer no longer
     says feeds create incidents; the footer shows the real host, not a hardcoded `PORT 8200`.
@@ -69,15 +69,25 @@ Done:
   - Presenter caption and 3D inspector lead with the reason a person must act on (`lib/primaryReason.ts`, tested):
     the service-area sentence, not the first reason in check order.
   - Theme: every native `<progress>` now uses one cyan to indigo bar (`index.css`); form controls take the cyan accent.
-    Measured, not assumed: no light-background panel on any screen, and the 3D HUD uses the same font and navy family.
+    Measured, not assumed: in the default theme no screen has a light-background panel, and the 3D HUD uses the
+    same font and navy family. The global rules live in `@layer base` so Tailwind utilities still win (an
+    unlayered rule had turned the override dialog's amber and red warning checkboxes cyan; checked in the browser).
+    Known exception: City Ops has an optional light theme toggle (`ops-theme-toggle`, Zarghuna's feature) that turns
+    its panels white inside the dark shell. It was left in place; remove it if one theme everywhere is wanted.
   - Menus: Escape closes the Command Center menus; the More popover closes on an outside click; the Simulation
     Director stays open on map clicks because "Place incident" needs one (`hooks/useDismissOpenMenus.ts`).
   - Override dialog: `role="dialog"`, a label, Escape to close, labelled close button. The Escape hook has to sit
     above the component's early return; putting it below crashed the dialog and only the browser run caught it
     (lint does not check hook order here).
   - Command Center fits 1366x768 with no page scroll (it was 27 px over). New check in `functional.mjs`.
-  - Resolved incident is now reachable: Decision History, Decision explorer, shows "Resolved: overrides are closed"
-    and no override button. `resolve.mjs` asserts it again.
+  - Resolved incident is partly reachable: Decision History, Decision explorer, shows "Resolved: overrides are
+    closed" and no override button, and `resolve.mjs` asserts the sentence. It does NOT show the released units, the
+    reason or the audit entry (`GovernanceCenter.tsx` does not use `dispatchView`). That part is still open.
+  - Status pill: SIMULATION in mock mode, LIVE FEEDS in live mode (units and clock stay simulated), CONNECTED when
+    unknown. Map titles say "City monitoring" and the minimap tag says MAP, not LIVE.
+  - Dialogs: the override and resolve dialogs now stack above the Command Center menus (`z-[1000]`; the menus sit
+    at `z-index: 600`). The override dialog has no focus trap or focus return, so it is not marked `aria-modal`.
+    `ResolveIncidentModal` has both.
 
 ## Known gaps carried forward
 

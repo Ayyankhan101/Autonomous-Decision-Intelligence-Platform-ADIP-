@@ -84,6 +84,12 @@ await page.setViewportSize({ width: 1366, height: 768 });
 await page.waitForTimeout(700);
 const overflowPx = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
 check('Command Center fits 1366x768 without a page scroll', overflowPx <= 0, `${overflowPx}px over`);
+await page.getByRole('button', { name: '3D City' }).click();
+await page.waitForTimeout(1500);
+const overflow3d = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+check('the 3D view fits 1366x768 without a page scroll', overflow3d <= 0, `${overflow3d}px over`);
+await page.getByRole('button', { name: '2D Map' }).click();
+await page.waitForTimeout(800);
 await page.setViewportSize({ width: 1500, height: 950 });
 await page.waitForTimeout(500);
 const opIncident = page.locator('.hud-panel .cursor-pointer').filter({ hasText: target.incident_id }).first();
@@ -113,7 +119,7 @@ const pill = (await page.getByTestId('ops-mode-pill').innerText()).trim();
 const feedMode = (await (await page.request.get(WEB + '/api/state')).json()).feed_mode;
 check(
   `City Ops pill matches the feed mode (${feedMode})`,
-  feedMode === 'mock' ? /SIMULATION/.test(pill) && !/LIVE/.test(pill) : /LIVE/.test(pill),
+  feedMode === 'mock' ? /SIMULATION/.test(pill) && !/LIVE/.test(pill) : /LIVE FEEDS/.test(pill),
   pill,
 );
 await page.locator('canvas').first().waitFor();
@@ -267,7 +273,7 @@ await page.locator('.command-signal').click();
 check('a click outside closes the More menu', (await openMenus('.feed-tools')) === 0);
 await page.locator('details.operations-tools:not(.feed-tools) > summary').click();
 await page.locator('.leaflet-container').click({ position: { x: 300, y: 200 } });
-check('the Simulation Director stays open after a map click', (await openMenus(':not(.feed-tools)')) === 1);
+check('the Simulation Director stays open after a map click', (await openMenus('.operations-tools:not(.feed-tools)')) === 1);
 await page.keyboard.press('Escape');
 check('Escape closes the Simulation Director', (await openMenus('.operations-tools')) === 0);
 await page.locator('.feed-tools summary').click();

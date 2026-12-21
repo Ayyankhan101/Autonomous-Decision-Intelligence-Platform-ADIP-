@@ -10,7 +10,8 @@ const OUTSIDE_AREA_RULE = 'R-LOCATION-OUTSIDE-SERVICE-AREA-01';
 export function primaryReason(decision: Pick<DecisionRecord, 'matched_rules' | 'reasons'>): string | null {
   const reasons = decision.reasons ?? [];
   if (decision.matched_rules?.includes(OUTSIDE_AREA_RULE)) {
-    const area = reasons.find((reason) => /service radius/i.test(reason));
+    // Two wordings of the same rule: far from the service centre, or far from the stated zone's centroid.
+    const area = reasons.find((reason) => /service radius|centroid of its stated zone/i.test(reason));
     if (area) return area;
   }
   return reasons[0] ?? null;
