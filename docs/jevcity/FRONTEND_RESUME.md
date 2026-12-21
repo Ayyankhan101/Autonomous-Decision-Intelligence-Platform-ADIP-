@@ -74,11 +74,15 @@ Done:
   `GuidedCity.tsx` and the "LIVE" label in `ops/OpsTopBar.tsx` (P5).
 
 Next, in order:
-- P3 one design checkpoint with the user (Command Center and Presenter at 1366x768).
-- P4 Command Center: merge Dashboard and City Operations into one map-first view with a 2D | 3D toggle.
-- P5 Presenter as a watchable simulation; plain-English captions with raw evidence on demand.
-- P6 Decision History: decisions, oversight and audit in one flow, deep link by incident id.
-- P7 3D visual quality: neighborhood scale, lighting, vehicles (licensed assets only, documented).
+- P3 DECIDED (2026-12-21): the owner rejected a redesign mockup and said to keep the UI design Zarghuna Farman made and
+  continue with that design. Do NOT restyle or restructure the layout. The sidebar already has Command Center,
+  Presenter and Decision History, and the Command Center already has a 2D | 3D toggle. Finish the work inside it:
+- P4 (inside the current design) PR #76 contract items in the existing screens: API error messages, feeds visible in
+  simulation mode with provenance labels, resolved-incident handling, Command Center fitting 1366x768 without a page scroll.
+- P5 plain-English wording for holds and substitutions, remove stale or misleading copy (footer "inferred incidents", "LIVE"
+  label in simulation mode), keep raw evidence one click away.
+- P6 a resolved incident gets a reachable detail view in Decision History, and `resolve.mjs` asserts it again.
+- P7 only small, safe 3D polish inside the current look (no new assets unless licensed and documented).
 - P8 verification: end-to-end scripts for the new navigation, screenshots at 1366x768 and 390 px,
   reviews, QA log, `gh pr checks 68` green on the exact pushed SHA.
 
