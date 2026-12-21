@@ -64,8 +64,10 @@ Done:
   incident, so PR #76's "Resolved: overrides are closed" and "Units released on resolve" copy is never shown.
   `resolve.mjs` now asserts only that the incident leaves the open queue. P6 (Decision History) must show the
   resolved incident with its units, reason and audit entry, and `resolve.mjs` must assert it again.
-- `route.mjs` needs an OSRM server (`JEVCITY_OSRM_URL`) and has not been run on this branch; it only had its
-  stale `command` tab selector fixed.
+- `route.mjs` is skipped by CI (no `JEVCITY_OSRM_URL` secret) and needs an OSRM server, so it has not been run on
+  this branch. Only its tab selector was fixed. It still selects the incident with `.context-incident`, which
+  no longer exists in the frontend layout (use `.hud-panel .cursor-pointer` like `resolve.mjs`), and its route
+  panel text may have moved. Port and run it once an OSRM server is available.
 - PR #76 contract items still open (owners in the plan): `services/api.ts` 422/409/404 messages, new fields on
   `Resource` and `FeedAdvisory`, `OverrideModal` length cap, provenance chips and the Feeds drawer (P4);
   plain-English copy for the service-area hold and unit-type substitution, and the stale footer line in
