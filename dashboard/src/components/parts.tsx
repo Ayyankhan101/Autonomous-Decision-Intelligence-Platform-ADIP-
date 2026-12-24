@@ -1,0 +1,130 @@
+import type { ReactNode } from 'react';
+import {
+  Car,
+  ChevronRight,
+  CircleAlert,
+  CircleDashed,
+  CircleDot,
+  CircleMinus,
+  CirclePause,
+  Flame,
+  TrafficCone,
+  Waves,
+} from 'lucide-react';
+import { CASE_STATUS_LABEL, type CaseStatus } from '../lib/cases';
+import type { IncidentType, Priority } from '../types/api';
+
+/** Shared building blocks for the product pages. Every colour comes with a word or an icon. */
+export type Tone = 'red' | 'amber' | 'green' | 'blue' | 'grey';
+
+export const Badge = ({ tone, icon, children }: { tone: Tone; icon?: ReactNode; children: ReactNode }) => (
+  <span className={'badge t-' + tone}>
+    {icon}
+    {children}
+  </span>
+);
+
+const PRIORITY: Record<Priority, { label: string; tone: Tone; bars: number }> = {
+  LOW: { label: 'Low', tone: 'blue', bars: 1 },
+  MEDIUM: { label: 'Medium', tone: 'amber', bars: 2 },
+  HIGH: { label: 'High', tone: 'amber', bars: 3 },
+  CRITICAL: { label: 'Critical', tone: 'red', bars: 4 },
+};
+export function PriorityBadge({ priority }: { priority: Priority | null }) {
+  if (!priority) return <Badge tone="grey">Priority not set</Badge>;
+  const { label, tone, bars } = PRIORITY[priority];
+  return (
+    <Badge
+      tone={tone}
+      icon={
+        <i className={'bars b' + bars} aria-hidden>
+          <b />
+          <b />
+          <b />
+          <b />
+        </i>
+      }
+    >
+      {label}
+      <span className="sr"> priority</span>
+    </Badge>
+  );
+}
+
+const STATUS: Record<CaseStatus, [Tone, typeof CircleDot]> = {
+  assessing: ['blue', CircleDashed],
+  held: ['amber', CirclePause],
+  shortage: ['red', CircleAlert],
+  rejected: ['amber', CircleAlert],
+  no_unit: ['amber', CircleAlert],
+  no_dispatch: ['grey', CircleMinus],
+  stuck: ['amber', CircleAlert],
+  assigned: ['blue', CircleDot],
+  travelling: ['blue', CircleDot],
+  on_scene: ['blue', CircleDot],
+  closed: ['grey', CircleMinus],
+};
+export function StatusBadge({ status }: { status: CaseStatus }) {
+  const [tone, Icon] = STATUS[status];
+  return (
+    <Badge tone={tone} icon={<Icon size={13} aria-hidden />}>
+      {CASE_STATUS_LABEL[status]}
+    </Badge>
+  );
+}
+
+const TYPE_ICON: Record<IncidentType, typeof Car> = {
+  accident: Car,
+  fire: Flame,
+  flood: Waves,
+  traffic_spike: TrafficCone,
+};
+export function TypeIcon({ type, priority }: { type: IncidentType; priority: Priority | null }) {
+  const Icon = TYPE_ICON[type];
+  return (
+    <span className={'type-ic p-' + (priority ?? 'NONE')}>
+      <Icon size={18} aria-hidden />
+    </span>
+  );
+}
+
+export const Panel = ({
+  title,
+  note,
+  actions,
+  children,
+  className = '',
+}: {
+  title: string;
+  note?: ReactNode;
+  actions?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) => (
+  <section className={'panel ' + className}>
+    <header className="panel-h">
+      <div>
+        <h2>{title}</h2>
+        {note && <p>{note}</p>}
+      </div>
+      {actions}
+    </header>
+    <div className="panel-b">{children}</div>
+  </section>
+);
+
+export const Empty = ({ title, children }: { title: string; children: ReactNode }) => (
+  <div className="empty">
+    <strong>{title}</strong>
+    <p>{children}</p>
+  </div>
+);
+
+export const More = ({ title, open = false, children }: { title: string; open?: boolean; children: ReactNode }) => (
+  <details className="more" open={open}>
+    <summary>
+      <ChevronRight size={15} aria-hidden /> {title}
+    </summary>
+    <div>{children}</div>
+  </details>
+);

@@ -1,5 +1,5 @@
 import { describeUnit } from './ops/executionText';
-import { outcome } from '../lib/story';
+import { timelineOf } from '../lib/timeline';
 import { useTravel } from './ops/journeys';
 import type { OpsSnapshot } from './ops/opsData';
 export function RouteControls() {
@@ -9,9 +9,10 @@ export function RouteControls() {
     const active = travel.execution.units.filter(
       (u) => u.incident_id && u.phase !== 'released',
     );
+    if (!active.length) return null;
     return (
       <details className="route-note">
-        <summary>Simulated fleet · {active.length} records</summary>
+        <summary>Simulated fleet · {active.length} {active.length === 1 ? 'unit' : 'units'}</summary>
         <div>
           {active.map((unit) => (
             <p key={unit.resource_id}>
@@ -86,43 +87,7 @@ export function EventRail({
   selected: string | null;
   onSelect: (id: string) => void;
 }) {
-  const execution = snapshot.state?.execution;
-  const events = [
-    ...snapshot.incidents.map((i) => ({
-      time: i.first_seen_simulated,
-      id: i.incident_id,
-      title: i.incident_type.replaceAll('_', ' ') + ' reported',
-      detail: i.zone,
-    })),
-    ...snapshot.decisions
-      .filter((d) => !d.dry_run)
-      .map((d) => ({
-        time: d.decision_time_simulated,
-        id: d.incident_id,
-        title: (d.override ? 'Override · ' : '') + outcome[d.state],
-        detail: [d.decision_id, ...d.assigned_resource_ids].join(' · '),
-      })),
-    ...(execution?.events ?? []).map((e) => ({
-      time: e.time,
-      id: e.incident_id,
-      title: 'Simulation · ' + e.phase.replaceAll('_', ' '),
-      detail: e.resource_id + ' · ' + e.decision_id,
-    })),
-    ...snapshot.incidents
-      .filter(
-        (i) =>
-          i.lifecycle === 'resolved' &&
-          !execution?.events.some(
-            (e) => e.incident_id === i.incident_id && e.phase === 'resolved',
-          ),
-      )
-      .map((i) => ({
-        time: i.latest_simulated,
-        id: i.incident_id,
-        title: 'Resolved',
-        detail: 'Last recorded update',
-      })),
-  ].sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
+  const events = timelineOf(snapshot);
   return (
     <details className="event-rail">
       <summary>
@@ -141,13 +106,13 @@ export function EventRail({
         {events.map((e, n) => (
           <button
             key={n}
-            aria-pressed={selected === e.id}
+            aria-pressed={selected === e.incidentId}
             onClick={() => {
-              onSelect(e.id);
+              onSelect(e.incidentId);
             }}
           >
             <time title={e.time}>
-              {e.time.slice(11, 19)} · {e.id}
+              {e.time.slice(11, 19)} · {e.incidentId}
             </time>
             <strong>{e.title}</strong>
             <small>{e.detail}</small>

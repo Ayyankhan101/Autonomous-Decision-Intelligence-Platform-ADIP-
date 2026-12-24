@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { MapContainer, TileLayer, Polygon, Polyline, Marker, Tooltip, CircleMarker, useMapEvents, useMap } from 'react-leaflet';
 import {useTravel,type Journey} from './ops/journeys'
 import {useOpsStore} from './ops/opsStore'
-import {unproject, RESOURCE_TYPE_LABEL} from './ops/opsData'
+import {unproject, INCIDENT_TYPE_LABEL, RESOURCE_TYPE_LABEL} from './ops/opsData'
 export type MapPoint={zone:Zone;lat:number;lon:number}
 
 import L from 'leaflet';
@@ -17,13 +17,16 @@ import type {
 } from '../types/api';
 import { ZONE_GEO, PESHAWAR_CENTER, jitteredPosition } from '../data/peshawarZones';
 import { latestDecisionByIncident } from '../lib/decisions';
-import { incidentColor } from '../theme/colors';
+import { UNIT_COLORS, incidentMark } from '../theme/colors';
 
 interface PeshawarMapProps {
   frameRoute?:boolean;
   live?:boolean;
   point?:MapPoint|null;
   onPick?:(point:MapPoint)=>void;
+  /** The caller asks for a place. The button of the map can also start this by itself. */
+  placing?:boolean;
+  onCancelPlacing?:()=>void;
   incidents: IncidentRecord[];
   decisions: DecisionRecord[];
   resources: Resource[];
@@ -31,13 +34,6 @@ interface PeshawarMapProps {
   onSelectIncident: (id: string) => void;
   newIncidentIds?: string[];
 }
-
-const UNIT_COLORS: Record<string, string> = {
-  available: '#34d399',
-  assigned: '#22d3ee',
-  busy: '#fbbf24',
-  offline: '#64748b',
-};
 
 const UNIT_SHAPES: Record<ResourceType, string> = {
   ambulance: '▲',
@@ -52,7 +48,8 @@ function escapeHtml(s: string): string {
 }
 
 function incidentIcon(inc: IncidentRecord, decision: DecisionRecord | undefined, isNew: boolean, selected: boolean): L.DivIcon {
-  const color = inc.lifecycle==='resolved'?'#64748b':incidentColor(decision?.priority, decision?.state);
+  const mark = inc.lifecycle==='resolved'?undefined:incidentMark(decision?.priority, decision?.state);
+  const color = inc.lifecycle==='resolved'?'#64748b':mark?.color??'#94a3b8';
   const ring = selected
     ? 'box-shadow:0 0 0 3px rgba(99,102,241,.8), 0 0 12px rgba(99,102,241,.5);'
     : isNew
@@ -61,10 +58,18 @@ function incidentIcon(inc: IncidentRecord, decision: DecisionRecord | undefined,
   const pulse = inc.lifecycle!=='resolved' && decision?.priority === 'CRITICAL' ? 'animation:jev-pulse 1.4s ease-in-out infinite;' : '';
   return L.divIcon({
     className: '',
-    iconSize: [18, 18],
-    iconAnchor: [9, 9],
-    html: `<div title="${escapeHtml(inc.incident_id)}" style="width:18px;height:18px;border-radius:9999px;background:${color};border:2px solid #0b0f19;${ring}${pulse}"></div>`,
+    iconSize: [22, 22],
+    iconAnchor: [11, 11],
+    html: `<div title="${escapeHtml(inc.incident_id)}" style="width:22px;height:22px;display:flex;align-items:center;justify-content:center;border-radius:9999px;background:${color};color:#0b0f19;font:800 12px/1 'Manrope',sans-serif;border:2px solid #0b0f19;${ring}${pulse}">${mark?.letter??''}</div>`,
   });
+}
+
+/** Says the letter of a marker in words, for a map that is shown without the legend. */
+function signText(inc: IncidentRecord, decision?: DecisionRecord): string {
+  if (inc.lifecycle === 'resolved') return 'Closed';
+  if (!decision) return 'No decision yet';
+  const priority = `${incidentMark(decision.priority)?.label} priority`;
+  return decision.state === 'AUTO_APPROVED' ? priority : `${incidentMark(decision.priority, decision.state)?.label}, ${priority}`;
 }
 
 function unitIcon(res: Resource): L.DivIcon {
@@ -119,13 +124,14 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
   resources,
   selectedIncidentId,
   onSelectIncident,
-  newIncidentIds,live,point,onPick,frameRoute
+  newIncidentIds,live,point,onPick,placing=false,onCancelPlacing,frameRoute
 }) => {
  const travel=useTravel()
  const [zones,setZones]=useState(true)
  const [routes,setRoutes]=useState(true)
  const [fleet,setFleet]=useState('all')
- const [picking,setPicking]=useState(false)
+ const [ownPicking,setPicking]=useState(false)
+ const picking=placing||ownPicking
  const [error,setError]=useState('')
  const selection=useOpsStore(s=>s.selection)
  const located=(r:Resource|IncidentRecord)=>!live || (r.lat!=null && r.lon!=null)
@@ -187,9 +193,9 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
           interactive={false}
           icon={L.divIcon({
             className: '',
-            iconSize: [120, 28],
-            iconAnchor: [60, 14],
-            html: `<div style="text-align:center;pointer-events:none;"><div style="font:600 10px 'Manrope',sans-serif;color:#94a3b8;text-shadow:0 1px 3px #000;letter-spacing:.05em;text-transform:uppercase;">${z.name}</div><div style="font:400 9px 'Manrope',sans-serif;color:#64748b;text-shadow:0 1px 3px #000;">${(incidentByZone.get(z.id) ?? 0)} inc</div></div>`,
+            iconSize: [140, 32],
+            iconAnchor: [70, 16],
+            html: `<div style="text-align:center;pointer-events:none;color:#cbd5e1;text-shadow:0 1px 3px #000;"><div style="font:600 12px 'Manrope',sans-serif;">${z.name}</div><div style="font:400 12px 'Manrope',sans-serif;">${incidentByZone.has(z.id) ? `${incidentByZone.get(z.id)} open` : ''}</div></div>`,
           })}
         />
       ))}
@@ -228,7 +234,7 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
           )}
           eventHandlers={{ click: () => onSelectIncident(inc.incident_id) }}
           zIndexOffset={inc.incident_id===selectedIncidentId?200:100}
-        ><Tooltip>{inc.incident_id} · {inc.incident_type} · {decisionByIncident.get(inc.incident_id)?.priority ?? inc.severity_hint ?? 'Priority unavailable'}</Tooltip></Marker>
+        ><Tooltip>{inc.incident_id} · {INCIDENT_TYPE_LABEL[inc.incident_type]} · {signText(inc,decisionByIncident.get(inc.incident_id))}</Tooltip></Marker>
       )})}
     </MapContainer>
     <div className="map-options twin-inline">
@@ -237,7 +243,7 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
        <label><input type="checkbox" checked={routes} onChange={()=>setRoutes(!routes)}/> Routes</label>
        <select aria-label="Fleet filter" value={fleet} onChange={e=>setFleet(e.target.value)}><option value="all">All units</option><option value="none">Hide units</option>{Object.entries(RESOURCE_TYPE_LABEL).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select>
       </div></details>
-      {onPick && <button aria-pressed={picking} onClick={()=>{setPicking(!picking);setZones(true);setError('')}}>{picking?'Cancel placement':'Place incident'}</button>}
+      {onPick && <button aria-pressed={picking} onClick={()=>{setPicking(!picking);setZones(true);setError('');if(placing)onCancelPlacing?.()}}>{picking?'Cancel placement':'Place incident'}</button>}
       {picking && <span role="status">{error||'Choose a point in a zone'}</span>}
     </div>
     </div>

@@ -46,6 +46,8 @@ type Props = {
   selected: string | null;
   select: (id: string) => void;
   onReported: (id: string, decisionId?: string) => void;
+  /** A scenario started a new session, so nothing from the previous one may stay open. */
+  onReset: () => void;
   connected: boolean;
   refresh: () => void;
   exit: () => void;
@@ -58,6 +60,7 @@ export function GuidedCity({
   selected,
   select,
   onReported,
+  onReset,
   connected,
   refresh,
   exit,
@@ -238,6 +241,7 @@ export function GuidedCity({
         }
         if (plan.reset) {
           await api.startSimulation();
+          onReset();
           setAuto(
             !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
           );

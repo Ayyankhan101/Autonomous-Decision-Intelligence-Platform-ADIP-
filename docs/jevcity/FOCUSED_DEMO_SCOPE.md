@@ -4,6 +4,10 @@ This is the scope for the next backend-first demo. The broader ADIP and JevCity
 features remain in the repository, but they are outside this presentation. This
 document governs demo work for both Claude and Codex until the user changes it.
 
+The product interface follows its own plan since 2026-12-24, in
+[PRODUCT_UI.md](PRODUCT_UI.md). The flow, the data rules and the contracts below
+still apply to it.
+
 ## The one flow to show
 
 1. Show current external observations (weather, earthquakes, regional alerts,

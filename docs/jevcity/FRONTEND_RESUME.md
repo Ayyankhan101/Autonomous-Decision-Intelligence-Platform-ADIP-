@@ -60,6 +60,9 @@ Done:
 
 - Decision (2026-12-21): the owner reviewed a redesign mockup and rejected it. Keep Zarghuna Farman's UI design and
   finish inside it. No layout restyle. Everything below is a fix inside the existing screens.
+- Decision (2026-12-24): the owner approved a new product mockup and asked for its integration, without the What-if
+  page. This replaces the "no layout restyle" rule above, on the branch `feat/product-ui` only. See
+  [PRODUCT_UI.md](PRODUCT_UI.md). The branch `frontend` (PR #68) is unchanged.
 - Finish pass inside the existing design (commits `bd0a29e` onward):
   - API error text: a 422 `detail` list is turned into readable text (`lib/apiError.ts`, tested) instead of `[object Object]`.
   - Honest labels: the 3D status pill reads SIMULATION in mock mode (was LIVE); the Presenter footer no longer

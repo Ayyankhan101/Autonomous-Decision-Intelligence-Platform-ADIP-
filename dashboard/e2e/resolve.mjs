@@ -52,16 +52,13 @@ try {
   // 3. Resolve it through the dialog.
   await page.goto(`${base}/dashboard?mode=operations`, { waitUntil: 'networkidle' });
   await page.locator('[data-active-tab="operations"]').waitFor();
-  const guide = page.getByRole('button', { name: 'Hide guide' });
-  if (await guide.isVisible()) await guide.click();
-  await page.locator('.hud-panel .cursor-pointer').filter({ hasText: incidentId }).first().click();
-  await page.getByText('Incident details', { exact: true }).waitFor();
-  // The Resolve action lives with the technical details; open them if they are closed.
-  const details = page.locator('details.operations-technical');
-  if (!(await details.evaluate((node) => node.open))) await details.locator('summary').click();
+  const row = page.locator('.queue button').filter({ hasText: incidentId });
+  await row.first().click();
+  const now = page.getByRole('region', { name: 'What happens now' });
+  await now.waitFor();
   await mkdir(out, { recursive: true });
   await page.screenshot({ path: join(out, '1-before-resolve.png'), fullPage: true });
-  await page.getByRole('button', { name: 'Resolve incident' }).first().click();
+  await now.getByRole('button', { name: 'Close incident' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.waitFor();
   const submit = dialog.getByRole('button', { name: /^resolve/i });
@@ -79,8 +76,14 @@ try {
   await page.getByRole('status').filter({ hasText: `Incident ${incidentId} resolved` }).waitFor({ timeout: 10000 });
   await page.screenshot({ path: join(out, '3-after-resolve.png'), fullPage: true });
 
-  // 3b. The resolved incident leaves the open queue, and Decision History still shows it as closed.
-  await page.locator('.hud-panel .cursor-pointer').filter({ hasText: incidentId }).waitFor({ state: 'detached', timeout: 10000 });
+  // 3b. The open case now says it is closed and why, it leaves the open queue, and Decision History
+  // still shows it as closed.
+  await now.getByRole('heading', { name: 'Closed' }).waitFor({ timeout: 10000 });
+  await now.getByText('e2e: units confirmed back at station').waitFor();
+  assert.equal(await now.getByRole('button', { name: /send|change decision|close/i }).count(), 0, 'a closed case offers no action');
+  await page.getByRole('button', { name: 'All incidents' }).click();
+  await page.locator('.side-tabs').waitFor();
+  assert.equal(await row.count(), 0, 'the closed incident left the open queue');
   await page.screenshot({ path: join(out, '4-queue-after-resolve.png'), fullPage: true });
   await page.locator('.app-sidebar').getByRole('button', { name: /Decision History/i }).click();
   await page.getByRole('button', { name: 'Decision explorer' }).click();

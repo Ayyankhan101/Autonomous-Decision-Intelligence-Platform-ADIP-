@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chooseDefaultIncidentId, filterOpenIncidents } from './incidents';
+import { chooseDefaultIncidentId } from './incidents';
 
 const incidents = [
   { incident_id: 'old-open', lifecycle: 'active' },
@@ -17,6 +17,13 @@ describe('chooseDefaultIncidentId', () => {
     expect(chooseDefaultIncidentId([...incidents], 'closed')).toBe('new-open');
   });
 
+  it('keeps a closed incident while a person reads its record', () => {
+    expect(chooseDefaultIncidentId([...incidents], 'closed', 'closed')).toBe('closed');
+    // The record of another incident does not protect this selection, and a reset removes it.
+    expect(chooseDefaultIncidentId([...incidents], 'closed', 'other')).toBe('new-open');
+    expect(chooseDefaultIncidentId([...incidents], 'gone', 'gone')).toBe('new-open');
+  });
+
   it('falls back to the latest historical incident when all are resolved', () => {
     expect(chooseDefaultIncidentId([
       { incident_id: 'first', lifecycle: 'resolved' },
@@ -26,33 +33,5 @@ describe('chooseDefaultIncidentId', () => {
 
   it('returns null when there are no incidents', () => {
     expect(chooseDefaultIncidentId([], null)).toBeNull();
-  });
-});
-
-describe('filterOpenIncidents', () => {
-  it('keeps active incidents and excludes resolved history', () => {
-    const records = [
-      { incident_id: 'active', lifecycle: 'active' },
-      { incident_id: 'closed', lifecycle: 'resolved' },
-    ] as const;
-    expect(filterOpenIncidents([...records]).map((incident) => incident.incident_id)).toEqual(['active']);
-  });
-
-  it('treats every lifecycle stage before resolved as open', () => {
-    const records = [
-      { incident_id: 'a', lifecycle: 'detected' },
-      { incident_id: 'b', lifecycle: 'validated' },
-      { incident_id: 'c', lifecycle: 'prioritized' },
-      { incident_id: 'd', lifecycle: 'resource_assigned' },
-      { incident_id: 'e', lifecycle: 'active' },
-      { incident_id: 'f', lifecycle: 'resolved' },
-    ] as const;
-    expect(filterOpenIncidents([...records]).map((incident) => incident.incident_id)).toEqual([
-      'a',
-      'b',
-      'c',
-      'd',
-      'e',
-    ]);
   });
 });

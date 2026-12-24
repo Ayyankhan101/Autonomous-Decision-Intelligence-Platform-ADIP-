@@ -27,7 +27,7 @@ Then, in another terminal:
 
 ```bash
 cd dashboard/e2e
-npm test            # functional.mjs: 21 checks, exit code 1 on any failure
+npm test            # functional.mjs: exit code 1 on any failure
 npm run test:report # report failure/success and pause, resume, refresh, reset
 npm run soak        # soak.mjs: 5.5 min at the default 60 req/min limit; fails on any 429
 ```
@@ -63,13 +63,15 @@ incident id from the API, so it works on an audit log that already holds inciden
 
 ## What `npm test` covers
 
-- Dashboard loads with no UNREACHABLE banner.
-- City Ops loads with a LIVE pill; wheel zoom reaches the store (cluster markers appear when
-  zoomed out and disappear when zoomed in); the `+`/`-` buttons change the view.
-- An override started from City Ops opens the global modal, and afterwards the API reports
+- The Dashboard loads with no UNREACHABLE banner and lists the case that waits for a person.
+- The Dashboard, City Operations and the 3D view fit 1366x768 without a page scroll.
+- City Operations: search, the case panel and its sections, the Approve button, keyboard focus on
+  the way back to the list, and a new report that opens its own case.
+- The 3D view: the status pill follows the backend's feed mode; wheel zoom reaches the store (cluster
+  markers appear when zoomed out and disappear when zoomed in); the `+`/`-` buttons change the view.
+- An override started from the 3D view opens the global modal, and afterwards the API reports
   `OVERRIDE_ACTIVE` as the latest decision and the incident leaves the guardrail bell list.
-- The Audit tab renders one panel and *Verify chain* reports `CHAIN INTACT`.
-- What-If hides the reserved `close_road` scenario.
+- Trust & Audit renders one audit panel and *Verify chain* reports `CHAIN INTACT`.
 - No console errors, no HTTP 429, no 5xx.
 
 ## Rebuilding `report.pdf`

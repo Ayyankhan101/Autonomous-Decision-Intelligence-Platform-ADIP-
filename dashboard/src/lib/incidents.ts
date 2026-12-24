@@ -2,15 +2,13 @@ import type { IncidentRecord } from '../types/api';
 
 type IncidentSelection = Pick<IncidentRecord, 'incident_id' | 'lifecycle'>;
 
-export function filterOpenIncidents<T extends IncidentSelection>(incidents: T[]): T[] {
-  return incidents.filter((incident) => incident.lifecycle !== 'resolved');
-}
-
+/** `readingId` is an incident whose record a person opened. It stays selected after it closes. */
 export function chooseDefaultIncidentId(
   incidents: IncidentSelection[],
   selectedId: string | null,
+  readingId: string | null = null,
 ): string | null {
-  if (selectedId && incidents.some((incident) => incident.incident_id === selectedId && incident.lifecycle !== 'resolved')) {
+  if (selectedId && incidents.some((incident) => incident.incident_id === selectedId && (incident.lifecycle !== 'resolved' || selectedId === readingId))) {
     return selectedId;
   }
   const newestOpen = [...incidents].reverse().find((incident) => incident.lifecycle !== 'resolved');

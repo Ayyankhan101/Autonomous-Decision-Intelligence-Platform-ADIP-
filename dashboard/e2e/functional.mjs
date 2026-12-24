@@ -66,51 +66,104 @@ page.on('response', (r) => {
 
 await page.goto(WEB + '/', { waitUntil: 'networkidle' });
 await page.getByRole('link', { name: /Launch Command Center/i }).first().click();
-// Sidebar labels are intentionally compact until the pointer enters the rail.
-await page.locator('.app-sidebar').hover();
-await page.locator('.nav-item.active').filter({ hasText: 'Command Center' }).waitFor({ timeout: 15000 });
-check('landing page opens Command Center', true);
+await page.locator('.nav-item.active').filter({ hasText: 'Dashboard' }).waitFor({ timeout: 15000 });
+check('landing page opens the Dashboard', true);
+const nav = async (name) => {
+  await page.locator('.app-sidebar').getByRole('button', { name: new RegExp(`^${name}`) }).click();
+  await page.waitForTimeout(300);
+};
+await page.locator('.attention').getByText(target.incident_id).waitFor({ timeout: 10000 });
+check('the Dashboard lists the case that waits for a person', true, target.incident_id);
 await page.screenshot({ path: `${OUT}/01-command.png` });
 check('no UNREACHABLE banner on load', (await page.getByText(/UNREACHABLE/i).count()) === 0);
-check('Command Center shows compact city status', await page.locator('.command-signal').count() === 1);
+check('the Dashboard shows five key figures', (await page.locator('.facts button').count()) === 5);
+check('the sidebar has seven pages and no What-if', (await page.locator('.nav-item').count()) === 7 && (await page.getByText(/what-if/i).count()) === 0);
 
-// --- City Operations and incident selection
-await page.locator('.app-sidebar').getByRole('button', { name: /Command Center/i }).click();
-await page.getByText('City monitoring').waitFor({ timeout: 10000 });
-check('City Operations opens the interactive map and incident queue', true);
-
-// The Command Center is a one-screen view at the common laptop size: no vertical page scroll.
+// Both main pages are one-screen views at the common laptop size: no page scroll in any direction.
+const overflow = () =>
+  page.evaluate(() => {
+    const { scrollWidth, scrollHeight } = document.documentElement;
+    return Math.max(scrollWidth - innerWidth, scrollHeight - innerHeight);
+  });
 await page.setViewportSize({ width: 1366, height: 768 });
 await page.waitForTimeout(700);
-const overflowPx = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
-check('Command Center fits 1366x768 without a page scroll', overflowPx <= 0, `${overflowPx}px over`);
-await page.getByRole('button', { name: '3D City' }).click();
+const overflowDashboard = await overflow();
+check('the Dashboard fits 1366x768 without a page scroll', overflowDashboard <= 0, `${overflowDashboard}px over`);
+
+// --- City Operations and incident selection
+await nav('City Operations');
+await page.locator('.leaflet-container').waitFor({ timeout: 10000 });
+check('City Operations opens the interactive map and incident queue', (await page.locator('.queue button').count()) > 0);
+check('City Operations shows compact city status', (await page.locator('.command-signal').count()) === 1);
+await page.waitForTimeout(700);
+const overflowPx = await overflow();
+check('City Operations fits 1366x768 without a page scroll', overflowPx <= 0, `${overflowPx}px over`);
+await page.getByRole('button', { name: '3D City', exact: true }).click();
 await page.waitForTimeout(1500);
-const overflow3d = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+const overflow3d = await overflow();
 check('the 3D view fits 1366x768 without a page scroll', overflow3d <= 0, `${overflow3d}px over`);
 check('City Ops is always dark', (await page.locator('.ops-view-shell.dark').count()) === 1);
-await page.getByRole('button', { name: '2D Map' }).click();
+await page.getByRole('button', { name: '2D Map', exact: true }).click();
 await page.waitForTimeout(800);
 await page.setViewportSize({ width: 1500, height: 950 });
 await page.waitForTimeout(500);
-const opIncident = page.locator('.hud-panel .cursor-pointer').filter({ hasText: target.incident_id }).first();
-await opIncident.click();
-await page.getByText('Incident details', { exact: true }).waitFor();
-check('selecting an incident shows its simple incident details', true, target.incident_id);
-await page.getByText('Advanced Technical Details', { exact: true }).first().waitFor();
+const row = (id) => page.locator('.queue button').filter({ hasText: id });
 
-// The report modal remains available from the existing controls, with the same API handler.
-await page.getByText('Simulation Director', {exact:true}).click();
-await page.getByRole('button', { name: /Report Test Incident/i }).click();
-await page.getByRole('dialog').getByText('Report Test Incident').waitFor();
-await page.getByRole('button', { name: /Submit Report/i }).click();
-await page.getByText(/Incident injected:/).waitFor({ timeout: 10000 });
-check('incident reporting completes through the existing handler', true);
-await page.getByRole('dialog').waitFor({state:'hidden'});
-await page.getByText('Simulation Director', {exact:true}).click();
+// Search narrows the list, and one click removes the filters again.
+await page.getByRole('button', { name: /^Filters/ }).click();
+await page.getByRole('searchbox', { name: 'Search' }).fill(target.incident_id);
+await page.waitForTimeout(300);
+check('search narrows the list to one incident', (await page.locator('.queue button').count()) === 1);
+await page.getByRole('searchbox', { name: 'Search' }).fill('');
+
+await row(target.incident_id).first().click();
+const now = page.getByRole('region', { name: 'What happens now' });
+await now.waitFor();
+check('an open case says what happens now', (await now.locator('h3').innerText()).length > 0, await now.locator('h3').innerText());
+if (target.state === 'HOLD_FOR_HUMAN') {
+  check(
+    'a held case uses the agreed hold sentence',
+    (await now.getByText('Automatic dispatch is on hold because this report requires verification.').count()) === 1,
+  );
+}
+// The first section is "The report" for one report and "The reports" for several.
+for (const name of ['The report', 'Why this recommendation', 'Full technical record']) {
+  check(`the case has the section "${name}"`, (await page.locator('.side summary').filter({ hasText: name }).count()) === 1);
+}
+const primaryBox = await now.getByRole('button').first().boundingBox();
+check('the main action is on screen', !!primaryBox && primaryBox.y + primaryBox.height <= 768);
+
+// The Approve button opens the override dialog with the action it names already chosen.
+const approve = now.getByRole('button', { name: 'Approve and send a unit' });
+if (await approve.count()) {
+  await approve.click();
+  const modal = page.getByRole('dialog', { name: 'Apply human override' });
+  await modal.waitFor();
+  check('Approve opens the override dialog with "assign resources" chosen', (await modal.locator('select').first().inputValue()) === 'ASSIGN_RESOURCES');
+  await page.keyboard.press('Escape');
+  await modal.waitFor({ state: 'hidden' });
+}
+await page.getByRole('button', { name: 'All incidents' }).press('Enter');
+await page.waitForTimeout(300);
+check(
+  'going back to the list returns keyboard focus to the same incident',
+  await row(target.incident_id).first().evaluate((element) => element === document.activeElement),
+);
+
+// Reporting opens the new case, so the reporter sees what was decided.
+await page.getByRole('button', { name: 'Report incident' }).click();
+const reportDialog = page.getByRole('dialog', { name: 'Report an incident' });
+await reportDialog.waitFor();
+await reportDialog.getByRole('button', { name: 'Send report' }).click();
+await reportDialog.waitFor({ state: 'hidden', timeout: 10000 });
+const toast = page.getByRole('status').filter({ hasText: /Report sent/ });
+await toast.waitFor({ timeout: 10000 });
+const reportedId = (await toast.innerText()).match(/inc-\d+/)?.[0];
+await page.locator('.side .title-row').filter({ hasText: reportedId }).waitFor({ timeout: 10000 });
+check('sending a report opens the new case', true, reportedId);
+await page.getByRole('button', { name: 'All incidents' }).click();
 
 // --- City Ops
-await page.locator('.app-sidebar').hover();
 await page.getByRole('button',{name:'3D City',exact:true}).click();
 await page.getByRole('button',{name:'City tools',exact:true}).click();
 await page.getByTestId('ops-view-root').waitFor({ timeout: 20000 });
@@ -246,8 +299,10 @@ await page.screenshot({ path: `${OUT}/06-after-override.png` });
 await page.getByTestId('ops-bell').click();
 
 // --- Trust & Audit
-await page.locator('.app-sidebar').hover();
-await page.locator('.app-sidebar').getByRole('button', { name: /Decision History/i }).click();
+await nav('Decision History');
+await page.getByText('Inspect a recorded lifecycle').waitFor();
+check('Decision History opens the decision explorer', true);
+await nav('Trust & Audit');
 await page.getByText('AI Governance & Assurance').waitFor();
 check('Trust & Audit opens its evidence-based governance overview', true);
 await page.getByRole('button', { name: /Policy evidence/i }).click();
@@ -264,39 +319,171 @@ await page.getByText(/CHAIN INTACT/).waitFor({ timeout: 8000 });
 check('Verify chain reports CHAIN INTACT', true);
 await page.screenshot({ path: `${OUT}/07-audit.png` });
 
-// --- What-If isolated run and disabled backend scenario
-await page.locator('.app-sidebar').hover();
-await page.locator('.app-sidebar').getByRole('button',{name:'Command Center',exact:true}).click();
-// Menus must not float over later dialogs: Escape closes them, "More" also closes on an outside
-// click, and the Director survives a map click because "Place incident" needs one while it is open.
-const openMenus = (sel) => page.locator(`details${sel}[open]`).count();
-await page.locator('.feed-tools summary').click();
-check('More menu opens', (await openMenus('.feed-tools')) === 1);
+// --- the header menu must not float over later dialogs: Escape or a click outside closes it
+await nav('City Operations');
+const openMenus = () => page.locator('details.header-runtime-details[open]').count();
+await page.locator('.header-runtime-details > summary').click();
+check('the AI services menu opens', (await openMenus()) === 1);
 await page.keyboard.press('Escape');
-check('Escape closes the More menu', (await openMenus('.feed-tools')) === 0);
-await page.locator('.feed-tools summary').click();
+check('Escape closes the AI services menu', (await openMenus()) === 0);
+await page.locator('.header-runtime-details > summary').click();
 await page.locator('.command-signal').click();
-check('a click outside closes the More menu', (await openMenus('.feed-tools')) === 0);
-await page.locator('details.operations-tools:not(.feed-tools) > summary').click();
-await page.locator('.leaflet-container').click({ position: { x: 300, y: 200 } });
-check('the Simulation Director stays open after a map click', (await openMenus('.operations-tools:not(.feed-tools)')) === 1);
-await page.keyboard.press('Escape');
-check('Escape closes the Simulation Director', (await openMenus('.operations-tools')) === 0);
-await page.locator('.feed-tools summary').click();
-await page.locator('.feed-tools').getByRole('button', { name: /What-if Simulation/i }).click();
-await page.waitForTimeout(800);
-check('What-if labels the guided stages', (await page.getByText('STAGE 1').count()) > 0 && (await page.getByText('Stage 2 · Run simulation').count()) > 0);
-check('unimplemented road-closure scenario remains disabled', await page.locator('.scenario-option.reserved button').isDisabled());
-await page.getByRole('button', { name: /Stage 2 · Run simulation/i }).click();
-await page.getByText('Simulation results').waitFor({ timeout: 20000 });
-await page.getByText('Show simulation safeguards').click();
-check('What-if result is returned without claiming performance metrics', (await page.getByText('Response performance').count()) === 1 && (await page.getByText('Not returned').count()) === 1);
+check('a click outside closes the AI services menu', (await openMenus()) === 0);
+
+// --- Settings holds the simulation controls, and the browser's Back button returns to the last page
+await nav('Settings');
+await page.getByRole('heading', { name: 'Policy position' }).waitFor();
+check('Settings shows the travel, policy and feed controls', (await page.locator('.settings .panel-h h2').count()) >= 3);
+await page.goBack();
+await page.locator('[data-active-tab="operations"]').waitFor();
+check('Back returns to City Operations', true);
 
 // --- back to Dashboard
-await page.locator('.app-sidebar').hover();
-await page.locator('.app-sidebar').getByRole('button', { name: /Command Center/i }).click();
+await nav('Dashboard');
 await page.waitForTimeout(1500);
+check('the activity list shows the override', (await page.locator('.activity').getByText(target.incident_id).count()) > 0);
 await page.screenshot({ path: `${OUT}/08-command-after.png` });
+
+// --- a form or a record that is open must stay on its incident while the snapshot changes
+const heldCase = async (incident_type, zone) => {
+  const reported = await post('/api/simulation/incident', { incident_type, zone, severity: 'moderate', multi_report: true });
+  return reported.body.incident_id;
+};
+const lastDecision = async (id) => (await api('/api/decisions')).body.decisions.findLast((d) => d.incident_id === id);
+const openCase = async (id) => {
+  await nav('City Operations');
+  const back = page.getByRole('button', { name: 'All incidents' });
+  if (await back.count()) await back.click();
+  await row(id).first().click({ timeout: 10000 });
+  await now.waitFor();
+};
+const form = page.getByRole('dialog', { name: 'Apply human override' });
+const typedReason = 'E2E: this reason belongs to one incident only.';
+const openForm = async (id) => {
+  await openCase(id);
+  await now.getByRole('button', { name: 'Change decision' }).click();
+  await form.waitFor();
+  await form.locator('textarea:visible').fill(typedReason);
+};
+const formState = async (id) => ({
+  sameIncident: (await form.innerText()).includes(id),
+  reasonKept: (await form.locator('textarea:visible').inputValue()) === typedReason,
+  blocked: await form.getByRole('button', { name: /Authorize & Sign Override/ }).isDisabled(),
+});
+const allTrue = (state) => Object.values(state).every(Boolean);
+
+const superseded = await heldCase('flood', 'west');
+await openForm(superseded);
+const newer = await post('/api/overrides', {
+  operator_id: 'op-e2e-02',
+  decision_id: (await lastDecision(superseded)).decision_id,
+  override_type: 'CHANGE_PRIORITY',
+  new_priority: 'HIGH',
+  reason: 'E2E: a second operator changed the priority.',
+  impact_ack: true,
+  context_code: 'OTHER',
+  break_glass: true,
+});
+check('a second operator can sign a decision', newer.status === 200, JSON.stringify(newer.body).slice(0, 160));
+await form.getByRole('alert').filter({ hasText: 'newer decision' }).waitFor({ timeout: 10000 }).catch(() => {});
+const afterNewer = await formState(superseded);
+check('an override form is blocked when a newer decision exists', allTrue(afterNewer), JSON.stringify(afterNewer));
+await page.keyboard.press('Escape');
+await form.waitFor({ state: 'hidden' });
+
+const closing = await heldCase('fire', 'south');
+await openForm(closing);
+await post(`/api/incidents/${closing}/resolve`, { operator_id: 'op-e2e-02', reason: 'E2E: closed by a second operator.' });
+await form.getByRole('alert').filter({ hasText: 'closed while' }).waitFor({ timeout: 10000 }).catch(() => {});
+const afterClose = await formState(closing);
+check('an override form stays on its incident and is blocked when that closes', allTrue(afterClose), JSON.stringify(afterClose));
+await page.screenshot({ path: `${OUT}/09-override-blocked.png` });
+await page.keyboard.press('Escape');
+await form.waitFor({ state: 'hidden' });
+check('the closed case stays open on the page', (await now.locator('h3').innerText()) === 'Closed');
+
+await page.locator('.side summary').filter({ hasText: 'Audit records' }).click();
+await page.getByRole('button', { name: 'Open decision record' }).click();
+await page.getByText('Inspect a recorded lifecycle').waitFor();
+await page.waitForTimeout(4000); // more than two snapshots
+const recordShown = await page.locator('.gov-explorer-select select').first().evaluate((element) => element.selectedOptions[0].textContent);
+check('the decision record of a closed incident stays on that incident', recordShown.includes(closing), recordShown);
+
+// The same must hold when a signature given on the record page is what closes the incident.
+const dismissed = await heldCase('accident', 'north');
+await openCase(dismissed);
+await page.locator('.side summary').filter({ hasText: 'Audit records' }).click();
+await page.getByRole('button', { name: 'Open decision record' }).click();
+await page.getByText('Inspect a recorded lifecycle').waitFor();
+await page.getByRole('button', { name: 'Open existing human override flow' }).click();
+await form.waitFor();
+await form.locator('select').first().selectOption('DISMISS_INCIDENT');
+await form.locator('select').filter({ hasText: 'Policy gap' }).selectOption('EXTERNAL_CONTEXT');
+await form.locator('textarea:visible').fill('E2E: the caller said it was a mistake.');
+await page.waitForTimeout(800); // the risk tier arrives from the backend and can ask for more
+const reasonCode = form.locator('select').filter({ hasText: 'SCENE_REPORT' });
+if (await reasonCode.count()) await reasonCode.selectOption('OTHER');
+for (const box of await form.locator('input[type=checkbox]:visible').all()) await box.check();
+let release;
+const answer = new Promise((resolve) => (release = resolve));
+await page.route('**/api/overrides', async (route) => {
+  await answer;
+  await route.continue();
+});
+await form.getByRole('button', { name: /Authorize & Sign Override/ }).click();
+await form.getByText('Recording...').waitFor();
+check(
+  'the form cannot be closed while a signature is being recorded',
+  (await form.getByRole('button', { name: 'Cancel' }).isDisabled()) &&
+    (await form.getByRole('button', { name: 'Close override dialog' }).isDisabled()),
+);
+release();
+await form.waitFor({ state: 'hidden', timeout: 10000 });
+await page.unroute('**/api/overrides');
+await page.waitForTimeout(4000); // more than two snapshots
+const afterDismiss = await page.locator('.gov-explorer-select select').first().evaluate((element) => element.selectedOptions[0].textContent);
+const dismissedNow = (await (await page.request.get(WEB + '/api/dashboard')).json()).incidents.incidents.find((item) => item.incident_id === dismissed);
+check(
+  'a record stays in view after it was dismissed on the record page',
+  dismissedNow?.lifecycle === 'resolved' && afterDismiss.includes(dismissed),
+  `${dismissedNow?.lifecycle} | ${afterDismiss}`,
+);
+
+// --- the report form keeps its text while a place is chosen, and gives the focus back
+await openCase(superseded);
+await page.getByRole('button', { name: 'All incidents' }).click();
+const reportButton = page.getByRole('button', { name: 'Report incident' });
+await reportButton.click();
+await reportDialog.waitFor();
+await reportDialog.getByLabel('Note (optional)').fill('E2E: two people outside the shop.');
+await reportDialog.getByRole('button', { name: 'Choose on the map' }).click();
+await reportDialog.waitFor({ state: 'hidden' });
+await page.getByRole('button', { name: 'Cancel placement' }).waitFor();
+await page.locator('.leaflet-container').click({ position: { x: 330, y: 250 } });
+await reportDialog.waitFor({ timeout: 5000 });
+check(
+  'choosing a place on the map keeps the text of the report',
+  (await reportDialog.getByLabel('Note (optional)').inputValue()) === 'E2E: two people outside the shop.' &&
+    (await reportDialog.locator('.picked-point').count()) === 1,
+);
+await reportDialog.getByRole('button', { name: 'Cancel' }).click();
+await reportDialog.waitFor({ state: 'hidden' });
+await reportButton.click();
+await reportDialog.waitFor();
+check('a cancelled report leaves no text behind', (await reportDialog.getByLabel('Note (optional)').inputValue()) === '');
+await reportDialog.getByRole('button', { name: 'Cancel' }).click();
+await reportDialog.waitFor({ state: 'hidden' });
+check('Cancel gives the keyboard focus back to the report button', await reportButton.evaluate((element) => element === document.activeElement));
+
+// Colour is not the only sign of an incident on the map, and the legend explains every letter.
+const legendLetters = await page.locator('.legend .sign').allInnerTexts();
+const markerLetters = await page.locator('.leaflet-marker-icon [title^="inc-"]').allInnerTexts();
+check(
+  'every incident on the map has a letter that the legend explains',
+  markerLetters.length > 0 && markerLetters.every((letter) => legendLetters.includes(letter)),
+  `map ${markerLetters.join(' ')} | legend ${legendLetters.join(' ')}`,
+);
+await page.screenshot({ path: `${OUT}/10-legend.png` });
 
 check('no console errors', consoleErrors.length === 0, consoleErrors.slice(0, 5).join(' | '));
 check('no HTTP 429 during run', !statuses.has(429), JSON.stringify([...statuses]));

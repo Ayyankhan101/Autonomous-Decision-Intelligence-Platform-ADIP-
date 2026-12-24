@@ -17,8 +17,12 @@ import type {
 } from '../types/api';
 
 interface OverrideModalProps {
-  decision: DecisionRecord;
-  isOpen: boolean;
+  /** The decision this form was opened for. It must not follow the selection. Null while closed. */
+  decision: DecisionRecord | null;
+  /** The action chosen before the dialog opened. The operator can still change it. */
+  initialType?: OverrideType;
+  /** Why the form can no longer be signed. The text stays, so that the operator can copy it. */
+  blocked?: string | null;
   onClose: () => void;
   onSuccess: () => void;
 }
@@ -34,12 +38,14 @@ const CONTEXT_CODE_LABELS: Record<OverrideContextCode, string> = {
 
 export const OverrideModal: React.FC<OverrideModalProps> = ({
   decision,
-  isOpen,
+  initialType = 'CHANGE_PRIORITY',
+  blocked = null,
   onClose,
   onSuccess,
 }) => {
+  const decisionId = decision?.decision_id ?? null;
   const [operatorId, setOperatorId] = useState('op-dispatcher-07');
-  const [overrideType, setOverrideType] = useState<OverrideType>('CHANGE_PRIORITY');
+  const [overrideType, setOverrideType] = useState<OverrideType>(initialType);
   const [newPriority, setNewPriority] = useState<Priority>('CRITICAL');
   const [reason, setReason] = useState('');
   const [basis, setBasis] = useState('');
@@ -52,11 +58,11 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
 
   // enhancement 4: live risk preview — read-only dry run before submit
   useEffect(() => {
-    if (!isOpen) return;
+    if (!decisionId) return;
     let stale = false;
     api
       .impactPreview({
-        decision_id: decision.decision_id,
+        decision_id: decisionId,
         override_type: overrideType,
         new_priority: overrideType === 'CHANGE_PRIORITY' ? newPriority : null,
       })
@@ -69,7 +75,7 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
     return () => {
       stale = true;
     };
-  }, [isOpen, decision.decision_id, overrideType, newPriority]);
+  }, [decisionId, overrideType, newPriority]);
 
   const tier = impact?.tier ?? null;
   // reset acknowledgments when the risk tier changes (render-phase adjustment)
@@ -80,35 +86,38 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
     setContextCode('');
     setBreakGlass(false);
   }
-  // clear entered payload on close so a reopened modal can never resubmit it
-  const [prevOpen, setPrevOpen] = useState(isOpen);
-  if (prevOpen !== isOpen) {
-    setPrevOpen(isOpen);
-    if (!isOpen) {
-      setReason('');
-      setBasis('');
-      setImpactAck(false);
-      setContextCode('');
-      setBreakGlass(false);
-      setErrorMsg(null);
-    }
+  // clear the entered payload when the form closes or changes its decision, so that it can never be
+  // submitted for another one
+  const [prevDecisionId, setPrevDecisionId] = useState(decisionId);
+  if (prevDecisionId !== decisionId) {
+    setPrevDecisionId(decisionId);
+    setOverrideType(initialType);
+    setNewPriority('CRITICAL');
+    setReason('');
+    setBasis('');
+    setImpact(null);
+    setImpactAck(false);
+    setContextCode('');
+    setBreakGlass(false);
+    setErrorMsg(null);
   }
 
   // Escape closes the dialog like the resolve dialog does, but never while a signed override is in
   // flight. This hook must stay above the early return below so the hook count never changes.
   useEffect(() => {
-    if (!isOpen) return;
+    if (!decisionId) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !isSubmitting) onClose();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [isOpen, isSubmitting, onClose]);
+  }, [decisionId, isSubmitting, onClose]);
 
-  if (!isOpen) return null;
+  if (!decision) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (blocked) return;
     if (!operatorId.trim()) {
       setErrorMsg('Operator ID is required');
       return;
@@ -180,8 +189,9 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
         >
         <button
           onClick={onClose}
+          disabled={isSubmitting}
           aria-label="Close override dialog"
-          className="absolute top-4 right-4 text-slate-400 hover:text-white transition-colors"
+          className="absolute top-4 right-4 text-slate-400 hover:text-white transition-colors disabled:cursor-not-allowed disabled:opacity-50"
         >
           <X className="w-5 h-5" />
         </button>
@@ -194,7 +204,7 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
           <div>
             <h3 className="text-sm font-bold text-white flex items-center gap-2">
               Apply Human Override
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-950 text-blue-300 border border-blue-800/40">
+              <span className="text-xs font-mono px-1.5 py-0.5 rounded bg-blue-950 text-blue-300 border border-blue-800/40">
                 Zero-trust friction
               </span>
             </h3>
@@ -214,7 +224,7 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
         <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
           {/* Operator ID */}
           <div>
-            <label className="text-[11px] font-semibold text-slate-300 block mb-1">
+            <label className="text-xs font-semibold text-slate-300 block mb-1">
               Operator Identifier <span className="text-red-400">*</span>
             </label>
             <input
@@ -225,7 +235,7 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
               placeholder="e.g. op-commander-01"
               className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 font-mono focus:border-blue-500 focus:outline-none"
             />
-            <span className="text-[10px] text-slate-500 mt-0.5 block">
+            <span className="text-xs text-slate-500 mt-0.5 block">
               Operator ID must be a non-empty string. System reserves &apos;system&apos;.
             </span>
           </div>
@@ -233,7 +243,7 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
           {/* Override Type */}
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="text-[11px] font-semibold text-slate-300 block mb-1">
+              <label className="text-xs font-semibold text-slate-300 block mb-1">
                 Override Action <span className="text-red-400">*</span>
               </label>
               <select
@@ -254,8 +264,8 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
               </select>
             </div>
 
-            <div>
-              <label className="text-[11px] font-semibold text-slate-300 block mb-1">
+            {overrideType === 'CHANGE_PRIORITY' && <div>
+              <label className="text-xs font-semibold text-slate-300 block mb-1">
                 New Governed Priority
               </label>
               <select
@@ -268,12 +278,12 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
                 <option value="MEDIUM">MEDIUM</option>
                 <option value="LOW">LOW</option>
               </select>
-            </div>
+            </div>}
           </div>
 
           {/* Override Basis (enhancement 3: clause attribution) */}
           <div>
-            <label className="text-[11px] font-semibold text-slate-300 block mb-1">
+            <label className="text-xs font-semibold text-slate-300 block mb-1">
               Override Basis <span className="text-red-400">*</span>
             </label>
             <select
@@ -291,7 +301,7 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
               <option value="POLICY_GAP">Policy gap / incomplete policy</option>
               <option value="EXTERNAL_CONTEXT">External context not in policy</option>
             </select>
-            <span className="text-[10px] text-slate-500 mt-0.5 block">
+            <span className="text-xs text-slate-500 mt-0.5 block">
               Cited clause and reason code are written to the immutable audit log.
             </span>
           </div>
@@ -318,7 +328,7 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
                   />
                 )}
                 <span
-                  className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border uppercase tracking-wide ${
+                  className={`text-xs font-mono font-bold px-1.5 py-0.5 rounded border uppercase tracking-wide ${
                     impact.tier === 'BREAK_GLASS'
                       ? 'bg-red-900/80 text-red-300 border-red-500/60'
                       : impact.tier === 'HIGH'
@@ -330,7 +340,7 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
                 </span>
               </div>
               <p
-                className={`text-[11px] font-mono leading-snug ${
+                className={`text-xs font-mono leading-snug ${
                   impact.tier === 'BREAK_GLASS'
                     ? 'text-red-200'
                     : impact.tier === 'HIGH'
@@ -343,7 +353,7 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
 
               {impact.requires_context_code && (
                 <div>
-                  <label className="text-[11px] font-semibold text-amber-300 block mb-1">
+                  <label className="text-xs font-semibold text-amber-300 block mb-1">
                     External Context Code <span className="text-red-400">*</span>
                   </label>
                   <select
@@ -364,7 +374,7 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
               )}
 
               {impact.requires_ack && (
-                <label className="flex items-start gap-2 text-[11px] font-mono cursor-pointer">
+                <label className="flex items-start gap-2 text-xs font-mono cursor-pointer">
                   <input
                     type="checkbox"
                     checked={impactAck}
@@ -379,7 +389,7 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
               )}
 
               {impact.requires_break_glass && (
-                <label className="flex items-start gap-2 text-[11px] font-mono cursor-pointer">
+                <label className="flex items-start gap-2 text-xs font-mono cursor-pointer">
                   <input
                     type="checkbox"
                     checked={breakGlass}
@@ -397,7 +407,7 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
 
           {/* Justification Reason */}
           <div>
-            <label className="text-[11px] font-semibold text-slate-300 block mb-1">
+            <label className="text-xs font-semibold text-slate-300 block mb-1">
               Structured Justification & Rationale <span className="text-red-400">*</span>
             </label>
             <textarea
@@ -407,31 +417,39 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder="Provide verifiable situational context justifying this human override (e.g., on-scene report confirms hazmat leak)..."
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-slate-200 focus:border-blue-500 focus:outline-none placeholder:text-slate-600"
+              className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-slate-200 focus:border-blue-500 focus:outline-none placeholder:text-slate-400"
             />
-            <span className="text-[10px] text-slate-500 mt-0.5 block">
+            <span className="text-xs text-slate-500 mt-0.5 block">
               Written permanently to the immutable audit log with cryptographic entry hash.
             </span>
           </div>
 
           {/* Automated Context Baseline */}
-          <div className="bg-slate-950/60 p-2.5 rounded-lg border border-slate-800 text-[11px] font-mono text-slate-400">
+          <div className="bg-slate-950/60 p-2.5 rounded-lg border border-slate-800 text-xs font-mono text-slate-400">
             Current automated baseline: <strong className="text-slate-200">{decision.priority}</strong> ({decision.state}) • Laya proposed: <strong className="text-cyan-300">{decision.laya?.suggested_priority || 'N/A'}</strong>
           </div>
+
+          {blocked && !isSubmitting && (
+            <p role="alert" className="flex items-start gap-2 rounded-lg border border-amber-500/50 bg-amber-950/60 p-2.5 text-xs text-amber-200">
+              <AlertTriangle className="w-4 h-4 shrink-0 text-amber-400" aria-hidden />
+              {blocked}
+            </p>
+          )}
 
           {/* Modal Actions */}
           <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-800">
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-1.5 rounded-lg text-slate-300 hover:bg-slate-800 border border-slate-700 transition-colors"
+              disabled={isSubmitting}
+              className="px-3.5 py-1.5 rounded-lg text-slate-300 hover:bg-slate-800 border border-slate-700 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
-              disabled={isSubmitting}
-              className="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold transition-all shadow-md shadow-blue-900/40 flex items-center gap-1.5"
+              disabled={isSubmitting || !!blocked}
+              className="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold transition-all shadow-md shadow-blue-900/40 flex items-center gap-1.5 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <UserCheck className="w-4 h-4" />
               <span>{isSubmitting ? 'Recording...' : 'Authorize & Sign Override'}</span>

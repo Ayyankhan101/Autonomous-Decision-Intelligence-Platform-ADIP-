@@ -11,24 +11,21 @@ try {
   assert.equal(resetSession.status(),200);
   await page.goto(`${base}/dashboard?mode=operations`, { waitUntil: 'networkidle' });
   await page.locator('[data-active-tab="operations"]').waitFor();
-  const guide = page.getByRole('button', { name: 'Hide guide' });
-  if (await guide.isVisible()) await guide.click();
-  const operations = () => page.locator('.app-sidebar').getByRole('button', { name: /Command Center/i }).click();
-  await operations();
-  await page.getByText('Simulation Director', {exact:true}).click();
-  await page.getByRole('button', { name: 'Report Test Incident' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Report Test Incident' });
+  const settings = () => page.locator('.app-sidebar').getByRole('button', { name: /^Settings/ }).click();
+  await page.getByRole('button', { name: 'Report incident' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Report an incident' });
   await dialog.waitFor();
   const reject = route => route.fulfill({ status: 503, contentType: 'application/json', body: '{"detail":"test outage"}' });
   await page.route('**/api/simulation/incident', reject);
-  await dialog.getByRole('button', { name: 'Submit Report' }).click();
+  await dialog.getByRole('button', { name: 'Send report' }).click();
   await page.getByText(/test outage/i).first().waitFor();
   assert.equal(await dialog.isVisible(), true);
   await page.unroute('**/api/simulation/incident', reject);
   const responsePromise = page.waitForResponse(r => r.url().endsWith('/api/simulation/incident') && r.request().method() === 'POST');
-  await dialog.getByRole('button', { name: 'Submit Report' }).click();
+  await dialog.getByRole('button', { name: 'Send report' }).click();
   assert.equal((await responsePromise).status(), 200);
   await dialog.waitFor({ state: 'hidden' });
+  await settings();
   const state = async () => (await page.request.get(`${base}/api/state`)).json();
   if (!(await state()).running) {
     await page.getByRole('button', { name: /^(Start|Resume) Simulation$/ }).click();
@@ -65,15 +62,16 @@ try {
       retrieved_at: new Date(now - 3_600_000).toISOString(), stale_at: new Date(now - 3_000_000).toISOString(), stale: true }],
   } }));
   await page.reload({ waitUntil: 'networkidle' });
-  await operations();
+  await settings();
   const feedDetails = page.locator('.feed-tools');
-  await feedDetails.locator('summary').click();
   await feedDetails.getByText('GDELT · unavailable', { exact: true }).waitFor();
   await feedDetails.getByText('ReliefWeb · not configured', { exact: true }).waitFor();
   await feedDetails.getByText('Stale · cached', { exact: true }).waitFor();
   await feedDetails.getByText('Unverified news lead: regional report', { exact: true }).waitFor();
-  await page.locator('.incidents-panel').waitFor();
-  assert.equal(await page.locator('.incidents-panel').getByText(/regional report/i).count(), 0);
+  // A feed is context only, so its headline never shows up among the incidents.
+  await page.locator('.app-sidebar').getByRole('button', { name: /^City Operations/ }).click();
+  await page.locator('.side-tabs').waitFor();
+  assert.equal(await page.locator('.side').getByText(/regional report/i).count(), 0);
   console.log('JevCity feed context, stale cache, and unconfigured provider: passed');
 } finally {
   await browser.close();

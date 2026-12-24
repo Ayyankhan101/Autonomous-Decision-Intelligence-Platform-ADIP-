@@ -125,7 +125,7 @@ export const AuditTrail: React.FC<AuditTrailProps> = ({ entries, newIds }) => {
               placeholder="Search audit entries..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="bg-slate-950 border border-slate-800 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-200 placeholder:text-slate-600 focus:border-amber-500 focus:outline-none w-56 font-mono"
+              className="bg-slate-950 border border-slate-800 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-200 placeholder:text-slate-400 focus:border-amber-500 focus:outline-none w-56 font-mono"
             />
           </div>
         </div>

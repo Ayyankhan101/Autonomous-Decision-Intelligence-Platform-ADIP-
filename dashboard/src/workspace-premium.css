@@ -60,81 +60,11 @@
 .app-frame .dashboard-overview :is(.overview-panels, .city-summary) {
   margin-top: 20px;
 }
-.app-frame .surface-panel.overview-panel {
-  background: transparent;
-  border: 0;
-  border-top: 1px solid var(--work-line);
-  border-radius: 0;
-  box-shadow: none;
-}
-.app-frame .twin-command .operations-tools[open] {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  width: min(590px, 100%);
-  z-index: 780;
-  background: #111928;
-  max-height: min(68dvh, 660px);
-  border: 1px solid var(--work-line);
-  box-shadow: 0 22px 60px #000a;
-}
-.app-frame .twin-command {
-  position: relative;
-  z-index: 600;
-  gap: 8px;
-  margin: 0 0 12px;
-}
 .app-frame:is([data-active-tab='operations'], [data-active-tab='cityops']) {
   --map-height: clamp(425px, calc(100dvh - 185px), 1100px);
 }
-.app-frame .monitoring-grid {
-  gap: 0;
-}
 .app-frame .monitoring-grid:not(.map-only) {
   grid-template-columns: minmax(0, 1fr) minmax(305px, 29%);
-}
-.app-frame .map-panel {
-  border-radius: 14px 0 0 14px;
-  overflow: hidden;
-  border-color: var(--work-line);
-  box-shadow: none;
-}
-.app-frame .twin-side {
-  gap: 0;
-  background: #0c1320;
-  border-radius: 0 14px 14px 0;
-  border: 1px solid var(--work-line);
-  border-left: 0;
-}
-.app-frame .twin-side .surface-panel {
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-}
-.workspace-context-switch {
-  display: flex;
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  justify-content: space-between;
-  background: #0c1320;
-  border-bottom: 1px solid var(--work-line);
-  padding: 6px 14px;
-}
-.workspace-context-switch button {
-  padding: 8px 10px;
-  color: var(--work-muted);
-  font-weight: 650;
-  font-size: 14px;
-}
-.workspace-context-switch button[aria-pressed='true'] {
-  color: var(--work-accent);
-  border-bottom: 2px solid var(--work-accent);
-}
-.workspace-context-switch span {
-  margin-left: 6px;
-  font-size: 11px;
 }
 .workspace-fleet {
   padding: 14px;
@@ -214,36 +144,8 @@
   accent-color: #22d3ee;
   height: 6px;
 }
-.app-frame .twin-side .execution-status {
-  padding: 8px 10px;
-  background: #111e30;
-  border-inline-start: 2px solid #22d3ee;
-}
-.app-frame .twin-side .monitoring-grid {
-  min-width: 0;
-}
-.app-frame .workbench-intro {
-  padding: 8px 0 20px;
-}
-.app-frame .workbench-intro p {
-  color: var(--work-muted);
-  margin-top: 8px;
-}
 .app-frame .trust-audit-page .event-rail {
   margin-bottom: 14px;
-}
-.app-frame .sandbox-results .decision-compare-grid {
-  border-block: 1px solid var(--work-line);
-}
-.app-frame .decision-compare-grid .decision-summary-card {
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-.app-frame .sandbox-results .allocation-lab {
-  border: 0;
-  border-left: 3px solid var(--work-accent);
-  background: #101827;
 }
 .app-frame .event-rail {
   border: 0;
@@ -373,15 +275,6 @@
 @media (max-width: 900px) {
   .app-frame .monitoring-grid:not(.map-only) {
     grid-template-columns: 1fr;
-  }
-  .app-frame .map-panel,
-  .app-frame .twin-side {
-    border-radius: 12px;
-    border: 1px solid var(--work-line);
-  }
-  .app-frame .twin-side {
-    height: auto;
-    max-height: 480px;
   }
   .app-frame .guided .guide-stage {
     height: auto;

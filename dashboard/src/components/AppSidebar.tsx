@@ -1,33 +1,34 @@
 import { useRef, useState } from 'react';
 import type React from 'react';
-import { Activity, LayoutDashboard, MapPinned, Pin, PinOff, ShieldCheck, X } from 'lucide-react';
-import type { DashboardMode } from '../types/dashboard';
-
-export type DashboardTab = 'flow' | 'command' | 'operations' | 'cityops' | 'whatif' | 'audit';
+import { Activity, Box, History, LayoutDashboard, MapPinned, Pin, PinOff, Presentation, Settings, ShieldCheck, X } from 'lucide-react';
+import { PAGES, type DashboardTab } from '../lib/views';
 
 interface AppSidebarProps {
   activeTab: DashboardTab;
-  mode: DashboardMode;
   setActiveTab: (tab: DashboardTab) => void;
+  /** Open cases that wait for a person. Shown on every page, also when the sidebar is a rail. */
+  waiting: number;
   pinned: boolean;
   onTogglePinned: () => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
 }
 
-const NAV_ITEMS: { id: DashboardTab; label: string; description: string; icon: typeof LayoutDashboard }[] = [
-  { id: 'operations', label: 'Command Center', description: 'City, incidents and fleet', icon: MapPinned },
-  { id: 'flow', label: 'Presenter', description: 'Guided simulation', icon: Activity },
-  { id: 'audit', label: 'Decision History', description: 'Oversight and audit', icon: ShieldCheck },
+const NAV_ITEMS: { id: DashboardTab; icon: typeof LayoutDashboard }[] = [
+  { id: 'dashboard', icon: LayoutDashboard },
+  { id: 'operations', icon: MapPinned },
+  { id: 'cityops', icon: Box },
+  { id: 'flow', icon: Presentation },
+  { id: 'history', icon: History },
+  { id: 'audit', icon: ShieldCheck },
+  { id: 'settings', icon: Settings },
 ];
 
-export const AppSidebar: React.FC<AppSidebarProps> = ({ activeTab, setActiveTab, pinned, onTogglePinned, mobileOpen, onCloseMobile }) => {
+export const AppSidebar: React.FC<AppSidebarProps> = ({ activeTab, setActiveTab, waiting, pinned, onTogglePinned, mobileOpen, onCloseMobile }) => {
   const [pointerInside, setPointerInside] = useState(false);
   const [focusWithin, setFocusWithin] = useState(false);
   const pointerInteraction = useRef(false);
   const expanded = pinned || pointerInside || focusWithin || mobileOpen;
-  const visibleItems = NAV_ITEMS;
-  const current = activeTab==='cityops'||activeTab==='whatif'||activeTab==='command'?'operations':activeTab;
 
   const handleMouseEnter = () => {
     if (window.matchMedia('(min-width: 901px)').matches) setPointerInside(true);
@@ -54,31 +55,31 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ activeTab, setActiveTab,
         <div className="sidebar-top">
           <div className="sidebar-brand">
             <div className="brand-mark"><Activity size={20} /></div>
-            {expanded && <div className="brand-copy"><strong>JevCity</strong><span>Autonomous Decision Intelligence Platform</span></div>}
+            {expanded && <div className="brand-copy"><strong>JevCity</strong><span>Decision platform (ADIP)</span></div>}
             <button className="sidebar-mobile-close" type="button" onClick={onCloseMobile} aria-label="Close navigation"><X size={18} /></button>
           </div>
-          <button className="collapse-button" type="button" onClick={(event) => { if (event.detail > 0) setFocusWithin(false); onTogglePinned(); }} aria-label={pinned ? 'Unpin sidebar' : 'Pin sidebar open'} aria-pressed={pinned} title={pinned ? 'Unpin sidebar' : 'Pin sidebar open'}>
-            {pinned ? <PinOff size={17} /> : <Pin size={17} />}
-            {expanded && <span>{pinned ? 'Unpin sidebar' : 'Pin sidebar open'}</span>}
-          </button>
         </div>
         <div className="sidebar-middle">
-          {expanded && <div className="nav-section-label">WORKSPACE</div>}
           <nav className="sidebar-nav" aria-label="Main navigation">
-            {visibleItems.map(({ id, label, description, icon: Icon }) => (
-              <button key={id} type="button" className={`nav-item ${current === id ? 'active' : ''}`} onClick={(event) => { if (event.detail > 0) setFocusWithin(false); setActiveTab(id); onCloseMobile(); }} aria-current={current === id ? 'page' : undefined} aria-label={label} title={expanded ? undefined : label}>
-                <Icon size={19} strokeWidth={1.8} />
-                {expanded && <span className="nav-copy"><strong>{label}</strong><small>{description}</small></span>}
-                {!expanded && <span className="nav-tooltip">{label}</span>}
-              </button>
-            ))}
+            {NAV_ITEMS.map(({ id, icon: Icon }) => {
+              const { name, hint } = PAGES[id];
+              const count = id === 'operations' && waiting > 0 ? waiting : 0;
+              return (
+                <button key={id} type="button" className={`nav-item ${activeTab === id ? 'active' : ''}`} onClick={(event) => { if (event.detail > 0) setFocusWithin(false); setActiveTab(id); onCloseMobile(); }} aria-current={activeTab === id ? 'page' : undefined} aria-label={count ? `${name}, ${count} waiting for a person` : name} title={expanded ? undefined : name}>
+                  <Icon size={19} strokeWidth={1.8} aria-hidden />
+                  {expanded && <span className="nav-copy"><strong>{name}</strong><small>{hint}</small></span>}
+                  {count > 0 && <span className="nav-count" title={`${count} waiting for a person`}>{count}</span>}
+                  {!expanded && <span className="nav-tooltip">{name}</span>}
+                </button>
+              );
+            })}
           </nav>
         </div>
         <div className="sidebar-bottom">
-          <div className="platform-badge" role="status" aria-label="ADIP operations workspace active">
-            <span className="platform-dot" />
-            {expanded && <div><strong>ADIP platform</strong><small>Operations workspace</small></div>}
-          </div>
+          <button className="collapse-button" type="button" onClick={(event) => { if (event.detail > 0) setFocusWithin(false); onTogglePinned(); }} aria-label={pinned ? 'Unpin sidebar' : 'Pin sidebar open'} aria-pressed={pinned} title={pinned ? 'Unpin sidebar' : 'Pin sidebar open'}>
+            {pinned ? <PinOff size={17} aria-hidden /> : <Pin size={17} aria-hidden />}
+            {expanded && <span>{pinned ? 'Unpin sidebar' : 'Pin sidebar open'}</span>}
+          </button>
         </div>
       </aside>
     </>

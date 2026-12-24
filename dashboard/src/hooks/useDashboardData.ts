@@ -49,16 +49,30 @@ export function useDashboardData(pollIntervalMs = 1500) {
   const lastFeedsAtRef = useRef(0);
   const pausedUntilRef = useRef(0);
 
+  // The automatic selection leaves an incident when it closes. An incident whose record a person
+  // opened stays selected, until that person selects something else.
+  const reading = useRef<string | null>(null);
+
   // A report can finish while a poll containing the previous session is still
   // in flight. Match its decision as well as its ID before handing selection back.
   const pendingReport = useRef<{ id: string; decisionId?: string; until: number } | null>(null);
   const selectReportedIncident = useCallback((id: string, decisionId?: string) => {
+    reading.current = null;
     pendingReport.current = { id, decisionId, until: Date.now() + 15000 };
     setSelectedIncidentId(id);
   }, []);
   const selectIncident = useCallback((id: string | null) => {
     pendingReport.current = null;
+    reading.current = null;
     setSelectedIncidentId(id);
+  }, []);
+  const readIncident = useCallback((id: string) => {
+    pendingReport.current = null;
+    reading.current = id;
+    setSelectedIncidentId(id);
+  }, []);
+  const stopReading = useCallback(() => {
+    reading.current = null;
   }, []);
 
   const fetchAll = useCallback(async () => {
@@ -149,7 +163,8 @@ export function useDashboardData(pollIntervalMs = 1500) {
         }
       } else {
         pendingReport.current = null;
-        setSelectedIncidentId(previous => chooseDefaultIncidentId(incsRes, previous));
+        const readingId = reading.current;
+        setSelectedIncidentId(previous => chooseDefaultIncidentId(incsRes, previous, readingId));
       }
     } catch (err: unknown) {
       if (mySeq !== seqRef.current) return;
@@ -228,6 +243,8 @@ export function useDashboardData(pollIntervalMs = 1500) {
     selectedIncidentId,
     setSelectedIncidentId:selectIncident,
     selectReportedIncident,
+    readIncident,
+    stopReading,
     selectedIncident,
     selectedDecision,
     isConnected,

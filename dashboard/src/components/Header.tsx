@@ -2,8 +2,7 @@ import type React from 'react';
 import { useEffect, useState } from 'react';
 import { Brain, ChevronDown, Clock3, Menu, Pause, RefreshCw, Wifi, WifiOff } from 'lucide-react';
 import type { StatePayload } from '../types/api';
-import type { DashboardTab } from './AppSidebar';
-import type { DashboardMode } from '../types/dashboard';
+import { PAGES, type DashboardTab } from '../lib/views';
 
 interface HeaderProps {
   state: StatePayload | null;
@@ -14,18 +13,7 @@ interface HeaderProps {
   onTogglePlayPause: () => void;
   lastUpdatedAt?: number | null;
   onMenuClick: () => void;
-  mode: DashboardMode;
-  onModeChange: (mode: DashboardMode) => void;
 }
-
-const PAGE: Record<DashboardTab, { title: string; description: string }> = {
-  flow: { title: 'Decision Flow', description: 'Follow the evidence behind one incident.' },
-  command: { title: 'Dashboard', description: 'A clear view of incidents, response resources and items needing attention.' },
-  operations: { title: 'Command Center', description: 'Monitor the live map, select an incident and review its response.' },
-  cityops: { title: 'Command Center', description: 'Explore the city digital twin and its live operational activity.' },
-  whatif: { title: 'What-if Simulation', description: 'Test a response scenario without changing live operations.' },
-  audit: { title: 'Decision History', description: 'Review decision evidence, oversight and audit history.' },
-};
 
 export const Header: React.FC<HeaderProps> = ({ state, isConnected, isRefreshing, activeTab, onRefresh, onTogglePlayPause, lastUpdatedAt, onMenuClick }) => {
   const [now, setNow] = useState(() => Date.now());
@@ -48,9 +36,8 @@ export const Header: React.FC<HeaderProps> = ({ state, isConnected, isRefreshing
     <header className="app-header">
       <button className="header-menu" type="button" aria-label="Open navigation" onClick={onMenuClick}><Menu size={20} /></button>
       <div className="header-page">
-        <div className="header-eyebrow">JevCity / Operations</div>
-        <h1>{PAGE[activeTab].title}</h1>
-        <p>{PAGE[activeTab].description}</p>
+        <h1>{PAGES[activeTab].name}</h1>
+        <p>{PAGES[activeTab].question}</p>
       </div>
       <div className="header-actions">
         <div className={`header-pill ${isConnected ? 'is-good' : 'is-bad'}`} title={isConnected ? 'Backend connected' : 'Backend unreachable'}>

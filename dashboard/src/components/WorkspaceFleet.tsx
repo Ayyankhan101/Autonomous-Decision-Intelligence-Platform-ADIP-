@@ -8,8 +8,9 @@ import {
   LocateFixed,
 } from 'lucide-react';
 import type { ExecutionUnit, Resource } from '../types/api';
+import { followUnit } from './ops/followUnit';
 import { useOpsStore } from './ops/opsStore';
-import { entityPos, RESOURCE_TYPE_LABEL } from './ops/opsData';
+import { RESOURCE_TYPE_LABEL } from './ops/opsData';
 import { useTravel } from './ops/journeys';
 
 const icons = {
@@ -55,23 +56,7 @@ export function WorkspaceFleet({
     })
     .filter((item) => filter === 'All units' || item.category === filter);
   function focus(resource: Resource) {
-    const store = useOpsStore.getState();
-    const point =
-      travel?.journeys.get(resource.resource_id)?.point ??
-      entityPos(
-        resource.lat,
-        resource.lon,
-        resource.zone,
-        resource.resource_id,
-        0.006,
-      );
-    store.select({ kind: 'resource', id: resource.resource_id });
-    useOpsStore.setState({
-      focusPoint: point,
-      zoom: 3300,
-      zoneFocus: null,
-      following: resource.resource_id,
-    });
+    followUnit(resource, travel?.journeys.get(resource.resource_id)?.point);
     onFollow();
   }
   return (

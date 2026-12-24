@@ -131,7 +131,7 @@ export const ResolveIncidentModal: React.FC<ResolveIncidentModalProps> = ({
           Resolving closes this incident and releases its assigned units back to available.
           Your operator ID and reason are recorded in the audit log.
         </p>
-        <div className="mb-4 bg-slate-950/60 p-2.5 rounded-lg border border-slate-800 text-[11px] font-mono text-slate-400">
+        <div className="mb-4 bg-slate-950/60 p-2.5 rounded-lg border border-slate-800 text-xs font-mono text-slate-400">
           Units currently assigned:{' '}
           <strong className="text-slate-200">{assigned.length ? assigned.join(', ') : 'none'}</strong>
         </div>
@@ -150,7 +150,7 @@ export const ResolveIncidentModal: React.FC<ResolveIncidentModalProps> = ({
           <div>
             <label
               htmlFor="resolve-operator-id"
-              className="text-[11px] font-semibold text-slate-300 block mb-1"
+              className="text-xs font-semibold text-slate-300 block mb-1"
             >
               Operator Identifier <span className="text-red-400">*</span>
             </label>
@@ -169,7 +169,7 @@ export const ResolveIncidentModal: React.FC<ResolveIncidentModalProps> = ({
           <div>
             <label
               htmlFor="resolve-reason"
-              className="text-[11px] font-semibold text-slate-300 block mb-1"
+              className="text-xs font-semibold text-slate-300 block mb-1"
             >
               Reason for resolving <span className="text-red-400">*</span>
             </label>
@@ -182,7 +182,7 @@ export const ResolveIncidentModal: React.FC<ResolveIncidentModalProps> = ({
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder="e.g. Units confirmed on scene and the situation is under control."
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-slate-200 focus:border-blue-500 focus:outline-none placeholder:text-slate-600"
+              className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-slate-200 focus:border-blue-500 focus:outline-none placeholder:text-slate-400"
             />
           </div>
 
