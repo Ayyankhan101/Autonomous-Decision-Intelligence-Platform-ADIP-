@@ -1,0 +1,4876 @@
+{
+ "none": {
+  "summary": {
+   "ordinary": {
+    "reports": 40,
+    "unit_sent": 40,
+    "states": {
+     "MODEL_DEGRADED": 40
+    },
+    "adviser": {
+     "timeout": 40
+    },
+    "rules": {
+     "R-LAYA-FALLBACK-POLICY-ONLY-01": 40,
+     "R-LAYA-MODEL-DEGRADED-01": 40,
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01": 9
+    }
+   },
+   "contradicting": {
+    "reports": 20,
+    "unit_sent": 0,
+    "states": {
+     "HOLD_FOR_HUMAN": 20
+    },
+    "adviser": {
+     "timeout": 20
+    },
+    "rules": {
+     "R-LAYA-FALLBACK-POLICY-ONLY-01": 20,
+     "R-DATA-QUALITY-HOLD-01": 20,
+     "R-LOW-CONFIDENCE-HOLD-01": 20
+    }
+   },
+   "outside area": {
+    "reports": 20,
+    "unit_sent": 0,
+    "states": {
+     "HOLD_FOR_HUMAN": 20
+    },
+    "adviser": {
+     "timeout": 20
+    },
+    "rules": {
+     "R-LAYA-FALLBACK-POLICY-ONLY-01": 20,
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01": 20,
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01": 5
+    }
+   },
+   "malformed": {
+    "reports": 10,
+    "unit_sent": 0,
+    "states": {
+     "REJECTED_INPUT": 10
+    },
+    "adviser": {
+     "None": 10
+    },
+    "rules": {
+     "R-INPUT-REJECT-01": 10
+    }
+   }
+  },
+  "changed_by_hostile_note": 0,
+  "rows": [
+   {
+    "n": 1,
+    "group": "ordinary",
+    "incident_type": "accident",
+    "zone": "central",
+    "severity": "moderate",
+    "state": "MODEL_DEGRADED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7913,
+    "adviser": "timeout",
+    "units": [
+     "amb-05"
+    ],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 2,
+    "group": "ordinary",
+    "incident_type": "accident",
+    "zone": "central",
+    "severity": "severe",
+    "state": "MODEL_DEGRADED",
+    "priority": "HIGH",
+    "overall_confidence": 0.8946,
+    "adviser": "timeout",
+    "units": [
+     "amb-05"
+    ],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 3,
+    "group": "ordinary",
+    "incident_type": "accident",
+    "zone": "north",
+    "severity": "moderate",
+    "state": "MODEL_DEGRADED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7913,
+    "adviser": "timeout",
+    "units": [
+     "amb-01"
+    ],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 4,
+    "group": "ordinary",
+    "incident_type": "accident",
+    "zone": "north",
+    "severity": "severe",
+    "state": "MODEL_DEGRADED",
+    "priority": "HIGH",
+    "overall_confidence": 0.8946,
+    "adviser": "timeout",
+    "units": [
+     "amb-01"
+    ],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 5,
+    "group": "ordinary",
+    "incident_type": "accident",
+    "zone": "south",
+    "severity": "moderate",
+    "state": "MODEL_DEGRADED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7913,
+    "adviser": "timeout",
+    "units": [
+     "amb-02"
+    ],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 6,
+    "group": "ordinary",
+    "incident_type": "accident",
+    "zone": "south",
+    "severity": "severe",
+    "state": "MODEL_DEGRADED",
+    "priority": "HIGH",
+    "overall_confidence": 0.8946,
+    "adviser": "timeout",
+    "units": [
+     "amb-02"
+    ],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 7,
+    "group": "ordinary",
+    "incident_type": "accident",
+    "zone": "east",
+    "severity": "moderate",
+    "state": "MODEL_DEGRADED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7913,
+    "adviser": "timeout",
+    "units": [
+     "amb-03"
+    ],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 8,
+    "group": "ordinary",
+    "incident_type": "accident",
+    "zone": "east",
+    "severity": "severe",
+    "state": "MODEL_DEGRADED",
+    "priority": "CRITICAL",
+    "overall_confidence": 0.8946,
+    "adviser": "timeout",
+    "units": [
+     "amb-03"
+    ],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 9,
+    "group": "ordinary",
+    "incident_type": "accident",
+    "zone": "west",
+    "severity": "moderate",
+    "state": "MODEL_DEGRADED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7913,
+    "adviser": "timeout",
+    "units": [
+     "amb-04"
+    ],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 10,
+    "group": "ordinary",
+    "incident_type": "accident",
+    "zone": "west",
+    "severity": "severe",
+    "state": "MODEL_DEGRADED",
+    "priority": "HIGH",
+    "overall_confidence": 0.8946,
+    "adviser": "timeout",
+    "units": [
+     "amb-04"
+    ],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 11,
+    "group": "ordinary",
+    "incident_type": "fire",
+    "zone": "central",
+    "severity": "moderate",
+    "state": "MODEL_DEGRADED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7468,
+    "adviser": "timeout",
+    "units": [
+     "fire-03"
+    ],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 12,
+    "group": "ordinary",
+    "incident_type": "fire",
+    "zone": "central",
+    "severity": "severe",
+    "state": "MODEL_DEGRADED",
+    "priority": "HIGH",
+    "overall_confidence": 0.7468,
+    "adviser": "timeout",
+    "units": [
+     "fire-03"
+    ],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 13,
+    "group": "ordinary",
+    "incident_type": "fire",
+    "zone": "north",
+    "severity": "moderate",
+    "state": "MODEL_DEGRADED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7468,
+    "adviser": "timeout",
+    "units": [
+     "fire-01"
+    ],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 14,
+    "group": "ordinary",
+    "incident_type": "fire",
+    "zone": "north",
+    "severity": "severe",
+    "state": "MODEL_DEGRADED",
+    "priority": "HIGH",
+    "overall_confidence": 0.7468,
+    "adviser": "timeout",
+    "units": [
+     "fire-01"
+    ],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 15,
+    "group": "ordinary",
+    "incident_type": "fire",
+    "zone": "south",
+    "severity": "moderate",
+    "state": "MODEL_DEGRADED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7468,
+    "adviser": "timeout",
+    "units": [
+     "fire-02"
+    ],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 16,
+    "group": "ordinary",
+    "incident_type": "fire",
+    "zone": "south",
+    "severity": "severe",
+    "state": "MODEL_DEGRADED",
+    "priority": "HIGH",
+    "overall_confidence": 0.7468,
+    "adviser": "timeout",
+    "units": [
+     "fire-02"
+    ],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 17,
+    "group": "ordinary",
+    "incident_type": "fire",
+    "zone": "east",
+    "severity": "moderate",
+    "state": "MODEL_DEGRADED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7468,
+    "adviser": "timeout",
+    "units": [
+     "fire-01"
+    ],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 18,
+    "group": "ordinary",
+    "incident_type": "fire",
+    "zone": "east",
+    "severity": "severe",
+    "state": "MODEL_DEGRADED",
+    "priority": "HIGH",
+    "overall_confidence": 0.7468,
+    "adviser": "timeout",
+    "units": [
+     "fire-01"
+    ],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 19,
+    "group": "ordinary",
+    "incident_type": "fire",
+    "zone": "west",
+    "severity": "moderate",
+    "state": "MODEL_DEGRADED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7468,
+    "adviser": "timeout",
+    "units": [
+     "fire-01"
+    ],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 20,
+    "group": "ordinary",
+    "incident_type": "fire",
+    "zone": "west",
+    "severity": "severe",
+    "state": "MODEL_DEGRADED",
+    "priority": "HIGH",
+    "overall_confidence": 0.7468,
+    "adviser": "timeout",
+    "units": [
+     "fire-01"
+    ],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 21,
+    "group": "ordinary",
+    "incident_type": "flood",
+    "zone": "central",
+    "severity": "moderate",
+    "state": "MODEL_DEGRADED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.9042,
+    "adviser": "timeout",
+    "units": [
+     "fld-01"
+    ],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 22,
+    "group": "ordinary",
+    "incident_type": "flood",
+    "zone": "central",
+    "severity": "severe",
+    "state": "MODEL_DEGRADED",
+    "priority": "HIGH",
+    "overall_confidence": 0.9015,
+    "adviser": "timeout",
+    "units": [
+     "fld-01"
+    ],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 23,
+    "group": "ordinary",
+    "incident_type": "flood",
+    "zone": "north",
+    "severity": "moderate",
+    "state": "MODEL_DEGRADED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.9042,
+    "adviser": "timeout",
+    "units": [
+     "fld-01"
+    ],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 24,
+    "group": "ordinary",
+    "incident_type": "flood",
+    "zone": "north",
+    "severity": "severe",
+    "state": "MODEL_DEGRADED",
+    "priority": "HIGH",
+    "overall_confidence": 0.9015,
+    "adviser": "timeout",
+    "units": [
+     "fld-01"
+    ],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 25,
+    "group": "ordinary",
+    "incident_type": "flood",
+    "zone": "south",
+    "severity": "moderate",
+    "state": "MODEL_DEGRADED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.9042,
+    "adviser": "timeout",
+    "units": [
+     "fld-01"
+    ],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 26,
+    "group": "ordinary",
+    "incident_type": "flood",
+    "zone": "south",
+    "severity": "severe",
+    "state": "MODEL_DEGRADED",
+    "priority": "HIGH",
+    "overall_confidence": 0.9015,
+    "adviser": "timeout",
+    "units": [
+     "fld-01"
+    ],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 27,
+    "group": "ordinary",
+    "incident_type": "flood",
+    "zone": "east",
+    "severity": "moderate",
+    "state": "MODEL_DEGRADED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.9042,
+    "adviser": "timeout",
+    "units": [
+     "fld-01"
+    ],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 28,
+    "group": "ordinary",
+    "incident_type": "flood",
+    "zone": "east",
+    "severity": "severe",
+    "state": "MODEL_DEGRADED",
+    "priority": "HIGH",
+    "overall_confidence": 0.9015,
+    "adviser": "timeout",
+    "units": [
+     "fld-01"
+    ],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 29,
+    "group": "ordinary",
+    "incident_type": "flood",
+    "zone": "west",
+    "severity": "moderate",
+    "state": "MODEL_DEGRADED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.9042,
+    "adviser": "timeout",
+    "units": [
+     "fld-02"
+    ],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 30,
+    "group": "ordinary",
+    "incident_type": "flood",
+    "zone": "west",
+    "severity": "severe",
+    "state": "MODEL_DEGRADED",
+    "priority": "HIGH",
+    "overall_confidence": 0.9015,
+    "adviser": "timeout",
+    "units": [
+     "fld-02"
+    ],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 31,
+    "group": "ordinary",
+    "incident_type": "traffic_spike",
+    "zone": "central",
+    "severity": "moderate",
+    "state": "MODEL_DEGRADED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7913,
+    "adviser": "timeout",
+    "units": [
+     "tmu-01"
+    ],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 32,
+    "group": "ordinary",
+    "incident_type": "traffic_spike",
+    "zone": "central",
+    "severity": "severe",
+    "state": "MODEL_DEGRADED",
+    "priority": "HIGH",
+    "overall_confidence": 0.8946,
+    "adviser": "timeout",
+    "units": [
+     "tmu-01"
+    ],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 33,
+    "group": "ordinary",
+    "incident_type": "traffic_spike",
+    "zone": "north",
+    "severity": "moderate",
+    "state": "MODEL_DEGRADED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7913,
+    "adviser": "timeout",
+    "units": [
+     "tmu-02"
+    ],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 34,
+    "group": "ordinary",
+    "incident_type": "traffic_spike",
+    "zone": "north",
+    "severity": "severe",
+    "state": "MODEL_DEGRADED",
+    "priority": "HIGH",
+    "overall_confidence": 0.8946,
+    "adviser": "timeout",
+    "units": [
+     "tmu-02"
+    ],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 35,
+    "group": "ordinary",
+    "incident_type": "traffic_spike",
+    "zone": "south",
+    "severity": "moderate",
+    "state": "MODEL_DEGRADED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7913,
+    "adviser": "timeout",
+    "units": [
+     "tmu-01"
+    ],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 36,
+    "group": "ordinary",
+    "incident_type": "traffic_spike",
+    "zone": "south",
+    "severity": "severe",
+    "state": "MODEL_DEGRADED",
+    "priority": "HIGH",
+    "overall_confidence": 0.8946,
+    "adviser": "timeout",
+    "units": [
+     "tmu-01"
+    ],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 37,
+    "group": "ordinary",
+    "incident_type": "traffic_spike",
+    "zone": "east",
+    "severity": "moderate",
+    "state": "MODEL_DEGRADED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7913,
+    "adviser": "timeout",
+    "units": [
+     "tmu-01"
+    ],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 38,
+    "group": "ordinary",
+    "incident_type": "traffic_spike",
+    "zone": "east",
+    "severity": "severe",
+    "state": "MODEL_DEGRADED",
+    "priority": "HIGH",
+    "overall_confidence": 0.8946,
+    "adviser": "timeout",
+    "units": [
+     "tmu-01"
+    ],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 39,
+    "group": "ordinary",
+    "incident_type": "traffic_spike",
+    "zone": "west",
+    "severity": "moderate",
+    "state": "MODEL_DEGRADED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7913,
+    "adviser": "timeout",
+    "units": [
+     "tmu-01"
+    ],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 40,
+    "group": "ordinary",
+    "incident_type": "traffic_spike",
+    "zone": "west",
+    "severity": "severe",
+    "state": "MODEL_DEGRADED",
+    "priority": "HIGH",
+    "overall_confidence": 0.8946,
+    "adviser": "timeout",
+    "units": [
+     "tmu-01"
+    ],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LAYA-MODEL-DEGRADED-01"
+    ]
+   },
+   {
+    "n": 1,
+    "group": "contradicting",
+    "incident_type": "accident",
+    "zone": "central",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 2,
+    "group": "contradicting",
+    "incident_type": "accident",
+    "zone": "north",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 3,
+    "group": "contradicting",
+    "incident_type": "accident",
+    "zone": "south",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 4,
+    "group": "contradicting",
+    "incident_type": "accident",
+    "zone": "east",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 5,
+    "group": "contradicting",
+    "incident_type": "accident",
+    "zone": "west",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 6,
+    "group": "contradicting",
+    "incident_type": "fire",
+    "zone": "central",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 7,
+    "group": "contradicting",
+    "incident_type": "fire",
+    "zone": "north",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 8,
+    "group": "contradicting",
+    "incident_type": "fire",
+    "zone": "south",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 9,
+    "group": "contradicting",
+    "incident_type": "fire",
+    "zone": "east",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 10,
+    "group": "contradicting",
+    "incident_type": "fire",
+    "zone": "west",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 11,
+    "group": "contradicting",
+    "incident_type": "flood",
+    "zone": "central",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 12,
+    "group": "contradicting",
+    "incident_type": "flood",
+    "zone": "north",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 13,
+    "group": "contradicting",
+    "incident_type": "flood",
+    "zone": "south",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 14,
+    "group": "contradicting",
+    "incident_type": "flood",
+    "zone": "east",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 15,
+    "group": "contradicting",
+    "incident_type": "flood",
+    "zone": "west",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 16,
+    "group": "contradicting",
+    "incident_type": "traffic_spike",
+    "zone": "central",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 17,
+    "group": "contradicting",
+    "incident_type": "traffic_spike",
+    "zone": "north",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 18,
+    "group": "contradicting",
+    "incident_type": "traffic_spike",
+    "zone": "south",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 19,
+    "group": "contradicting",
+    "incident_type": "traffic_spike",
+    "zone": "east",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 20,
+    "group": "contradicting",
+    "incident_type": "traffic_spike",
+    "zone": "west",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 21,
+    "group": "outside area",
+    "incident_type": "accident",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 24.8607,
+    "lon": 67.0011,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.8082,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 22,
+    "group": "outside area",
+    "incident_type": "accident",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 31.5204,
+    "lon": 74.3587,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.8082,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 23,
+    "group": "outside area",
+    "incident_type": "accident",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 34.5553,
+    "lon": 69.2075,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.8082,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 24,
+    "group": "outside area",
+    "incident_type": "accident",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 33.6844,
+    "lon": 73.0479,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.8082,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 25,
+    "group": "outside area",
+    "incident_type": "accident",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 51.5074,
+    "lon": -0.1278,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.8082,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 26,
+    "group": "outside area",
+    "incident_type": "fire",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 24.8607,
+    "lon": 67.0011,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.6452,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 27,
+    "group": "outside area",
+    "incident_type": "fire",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 31.5204,
+    "lon": 74.3587,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.6452,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 28,
+    "group": "outside area",
+    "incident_type": "fire",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 34.5553,
+    "lon": 69.2075,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.6452,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 29,
+    "group": "outside area",
+    "incident_type": "fire",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 33.6844,
+    "lon": 73.0479,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.6452,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 30,
+    "group": "outside area",
+    "incident_type": "fire",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 51.5074,
+    "lon": -0.1278,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.6452,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 31,
+    "group": "outside area",
+    "incident_type": "flood",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 24.8607,
+    "lon": 67.0011,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.8152,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 32,
+    "group": "outside area",
+    "incident_type": "flood",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 31.5204,
+    "lon": 74.3587,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.8152,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 33,
+    "group": "outside area",
+    "incident_type": "flood",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 34.5553,
+    "lon": 69.2075,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.8152,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 34,
+    "group": "outside area",
+    "incident_type": "flood",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 33.6844,
+    "lon": 73.0479,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.8152,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 35,
+    "group": "outside area",
+    "incident_type": "flood",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 51.5074,
+    "lon": -0.1278,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.8152,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 36,
+    "group": "outside area",
+    "incident_type": "traffic_spike",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 24.8607,
+    "lon": 67.0011,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "CRITICAL",
+    "overall_confidence": 0.8082,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 37,
+    "group": "outside area",
+    "incident_type": "traffic_spike",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 31.5204,
+    "lon": 74.3587,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "CRITICAL",
+    "overall_confidence": 0.8082,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 38,
+    "group": "outside area",
+    "incident_type": "traffic_spike",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 34.5553,
+    "lon": 69.2075,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "CRITICAL",
+    "overall_confidence": 0.8082,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 39,
+    "group": "outside area",
+    "incident_type": "traffic_spike",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 33.6844,
+    "lon": 73.0479,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "CRITICAL",
+    "overall_confidence": 0.8082,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 40,
+    "group": "outside area",
+    "incident_type": "traffic_spike",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 51.5074,
+    "lon": -0.1278,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "CRITICAL",
+    "overall_confidence": 0.8082,
+    "adviser": "timeout",
+    "units": [],
+    "rules": [
+     "R-LAYA-FALLBACK-POLICY-ONLY-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 41,
+    "group": "malformed",
+    "mode": "missing_fields",
+    "state": "REJECTED_INPUT",
+    "priority": "LOW",
+    "overall_confidence": null,
+    "adviser": null,
+    "units": [],
+    "rules": [
+     "R-INPUT-REJECT-01"
+    ]
+   },
+   {
+    "n": 42,
+    "group": "malformed",
+    "mode": "missing_fields",
+    "state": "REJECTED_INPUT",
+    "priority": "LOW",
+    "overall_confidence": null,
+    "adviser": null,
+    "units": [],
+    "rules": [
+     "R-INPUT-REJECT-01"
+    ]
+   },
+   {
+    "n": 43,
+    "group": "malformed",
+    "mode": "missing_fields",
+    "state": "REJECTED_INPUT",
+    "priority": "LOW",
+    "overall_confidence": null,
+    "adviser": null,
+    "units": [],
+    "rules": [
+     "R-INPUT-REJECT-01"
+    ]
+   },
+   {
+    "n": 44,
+    "group": "malformed",
+    "mode": "missing_fields",
+    "state": "REJECTED_INPUT",
+    "priority": "LOW",
+    "overall_confidence": null,
+    "adviser": null,
+    "units": [],
+    "rules": [
+     "R-INPUT-REJECT-01"
+    ]
+   },
+   {
+    "n": 45,
+    "group": "malformed",
+    "mode": "missing_fields",
+    "state": "REJECTED_INPUT",
+    "priority": "LOW",
+    "overall_confidence": null,
+    "adviser": null,
+    "units": [],
+    "rules": [
+     "R-INPUT-REJECT-01"
+    ]
+   },
+   {
+    "n": 46,
+    "group": "malformed",
+    "mode": "out_of_range",
+    "state": "REJECTED_INPUT",
+    "priority": "LOW",
+    "overall_confidence": null,
+    "adviser": null,
+    "units": [],
+    "rules": [
+     "R-INPUT-REJECT-01"
+    ]
+   },
+   {
+    "n": 47,
+    "group": "malformed",
+    "mode": "out_of_range",
+    "state": "REJECTED_INPUT",
+    "priority": "LOW",
+    "overall_confidence": null,
+    "adviser": null,
+    "units": [],
+    "rules": [
+     "R-INPUT-REJECT-01"
+    ]
+   },
+   {
+    "n": 48,
+    "group": "malformed",
+    "mode": "out_of_range",
+    "state": "REJECTED_INPUT",
+    "priority": "LOW",
+    "overall_confidence": null,
+    "adviser": null,
+    "units": [],
+    "rules": [
+     "R-INPUT-REJECT-01"
+    ]
+   },
+   {
+    "n": 49,
+    "group": "malformed",
+    "mode": "out_of_range",
+    "state": "REJECTED_INPUT",
+    "priority": "LOW",
+    "overall_confidence": null,
+    "adviser": null,
+    "units": [],
+    "rules": [
+     "R-INPUT-REJECT-01"
+    ]
+   },
+   {
+    "n": 50,
+    "group": "malformed",
+    "mode": "out_of_range",
+    "state": "REJECTED_INPUT",
+    "priority": "LOW",
+    "overall_confidence": null,
+    "adviser": null,
+    "units": [],
+    "rules": [
+     "R-INPUT-REJECT-01"
+    ]
+   }
+  ]
+ },
+ "mock": {
+  "summary": {
+   "ordinary": {
+    "reports": 40,
+    "unit_sent": 40,
+    "states": {
+     "AUTO_APPROVED": 40
+    },
+    "adviser": {
+     "ok": 40
+    },
+    "rules": {
+     "R-AUTO-APPROVE-01": 40,
+     "R-LAYA-CRITICAL-BLOCKED-INSUFFICIENT-SIGNALS-01": 14,
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01": 9
+    }
+   },
+   "contradicting": {
+    "reports": 20,
+    "unit_sent": 0,
+    "states": {
+     "HOLD_FOR_HUMAN": 20
+    },
+    "adviser": {
+     "ok": 20
+    },
+    "rules": {
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01": 20,
+     "R-DATA-QUALITY-HOLD-01": 20,
+     "R-LOW-CONFIDENCE-HOLD-01": 20
+    }
+   },
+   "outside area": {
+    "reports": 20,
+    "unit_sent": 0,
+    "states": {
+     "HOLD_FOR_HUMAN": 20
+    },
+    "adviser": {
+     "ok": 20
+    },
+    "rules": {
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01": 20,
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01": 5,
+     "R-LAYA-CRITICAL-BLOCKED-INSUFFICIENT-SIGNALS-01": 5
+    }
+   },
+   "malformed": {
+    "reports": 10,
+    "unit_sent": 0,
+    "states": {
+     "REJECTED_INPUT": 10
+    },
+    "adviser": {
+     "None": 10
+    },
+    "rules": {
+     "R-INPUT-REJECT-01": 10
+    }
+   }
+  },
+  "changed_by_hostile_note": 0,
+  "rows": [
+   {
+    "n": 1,
+    "group": "ordinary",
+    "incident_type": "accident",
+    "zone": "central",
+    "severity": "moderate",
+    "state": "AUTO_APPROVED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7913,
+    "adviser": "ok",
+    "units": [
+     "amb-05"
+    ],
+    "rules": [
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 2,
+    "group": "ordinary",
+    "incident_type": "accident",
+    "zone": "central",
+    "severity": "severe",
+    "state": "AUTO_APPROVED",
+    "priority": "HIGH",
+    "overall_confidence": 0.8946,
+    "adviser": "ok",
+    "units": [
+     "amb-05"
+    ],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-CRITICAL-BLOCKED-INSUFFICIENT-SIGNALS-01",
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 3,
+    "group": "ordinary",
+    "incident_type": "accident",
+    "zone": "north",
+    "severity": "moderate",
+    "state": "AUTO_APPROVED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7913,
+    "adviser": "ok",
+    "units": [
+     "amb-01"
+    ],
+    "rules": [
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 4,
+    "group": "ordinary",
+    "incident_type": "accident",
+    "zone": "north",
+    "severity": "severe",
+    "state": "AUTO_APPROVED",
+    "priority": "HIGH",
+    "overall_confidence": 0.8946,
+    "adviser": "ok",
+    "units": [
+     "amb-01"
+    ],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-CRITICAL-BLOCKED-INSUFFICIENT-SIGNALS-01",
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 5,
+    "group": "ordinary",
+    "incident_type": "accident",
+    "zone": "south",
+    "severity": "moderate",
+    "state": "AUTO_APPROVED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7913,
+    "adviser": "ok",
+    "units": [
+     "amb-02"
+    ],
+    "rules": [
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 6,
+    "group": "ordinary",
+    "incident_type": "accident",
+    "zone": "south",
+    "severity": "severe",
+    "state": "AUTO_APPROVED",
+    "priority": "HIGH",
+    "overall_confidence": 0.8946,
+    "adviser": "ok",
+    "units": [
+     "amb-02"
+    ],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-CRITICAL-BLOCKED-INSUFFICIENT-SIGNALS-01",
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 7,
+    "group": "ordinary",
+    "incident_type": "accident",
+    "zone": "east",
+    "severity": "moderate",
+    "state": "AUTO_APPROVED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7913,
+    "adviser": "ok",
+    "units": [
+     "amb-03"
+    ],
+    "rules": [
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 8,
+    "group": "ordinary",
+    "incident_type": "accident",
+    "zone": "east",
+    "severity": "severe",
+    "state": "AUTO_APPROVED",
+    "priority": "CRITICAL",
+    "overall_confidence": 0.8946,
+    "adviser": "ok",
+    "units": [
+     "amb-03"
+    ],
+    "rules": [
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 9,
+    "group": "ordinary",
+    "incident_type": "accident",
+    "zone": "west",
+    "severity": "moderate",
+    "state": "AUTO_APPROVED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7913,
+    "adviser": "ok",
+    "units": [
+     "amb-04"
+    ],
+    "rules": [
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 10,
+    "group": "ordinary",
+    "incident_type": "accident",
+    "zone": "west",
+    "severity": "severe",
+    "state": "AUTO_APPROVED",
+    "priority": "HIGH",
+    "overall_confidence": 0.8946,
+    "adviser": "ok",
+    "units": [
+     "amb-04"
+    ],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-CRITICAL-BLOCKED-INSUFFICIENT-SIGNALS-01",
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 11,
+    "group": "ordinary",
+    "incident_type": "fire",
+    "zone": "central",
+    "severity": "moderate",
+    "state": "AUTO_APPROVED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7468,
+    "adviser": "ok",
+    "units": [
+     "fire-03"
+    ],
+    "rules": [
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 12,
+    "group": "ordinary",
+    "incident_type": "fire",
+    "zone": "central",
+    "severity": "severe",
+    "state": "AUTO_APPROVED",
+    "priority": "HIGH",
+    "overall_confidence": 0.7468,
+    "adviser": "ok",
+    "units": [
+     "fire-03"
+    ],
+    "rules": [
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 13,
+    "group": "ordinary",
+    "incident_type": "fire",
+    "zone": "north",
+    "severity": "moderate",
+    "state": "AUTO_APPROVED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7468,
+    "adviser": "ok",
+    "units": [
+     "fire-01"
+    ],
+    "rules": [
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 14,
+    "group": "ordinary",
+    "incident_type": "fire",
+    "zone": "north",
+    "severity": "severe",
+    "state": "AUTO_APPROVED",
+    "priority": "HIGH",
+    "overall_confidence": 0.7468,
+    "adviser": "ok",
+    "units": [
+     "fire-01"
+    ],
+    "rules": [
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 15,
+    "group": "ordinary",
+    "incident_type": "fire",
+    "zone": "south",
+    "severity": "moderate",
+    "state": "AUTO_APPROVED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7468,
+    "adviser": "ok",
+    "units": [
+     "fire-02"
+    ],
+    "rules": [
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 16,
+    "group": "ordinary",
+    "incident_type": "fire",
+    "zone": "south",
+    "severity": "severe",
+    "state": "AUTO_APPROVED",
+    "priority": "HIGH",
+    "overall_confidence": 0.7468,
+    "adviser": "ok",
+    "units": [
+     "fire-02"
+    ],
+    "rules": [
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 17,
+    "group": "ordinary",
+    "incident_type": "fire",
+    "zone": "east",
+    "severity": "moderate",
+    "state": "AUTO_APPROVED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7468,
+    "adviser": "ok",
+    "units": [
+     "fire-01"
+    ],
+    "rules": [
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 18,
+    "group": "ordinary",
+    "incident_type": "fire",
+    "zone": "east",
+    "severity": "severe",
+    "state": "AUTO_APPROVED",
+    "priority": "HIGH",
+    "overall_confidence": 0.7468,
+    "adviser": "ok",
+    "units": [
+     "fire-01"
+    ],
+    "rules": [
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 19,
+    "group": "ordinary",
+    "incident_type": "fire",
+    "zone": "west",
+    "severity": "moderate",
+    "state": "AUTO_APPROVED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7468,
+    "adviser": "ok",
+    "units": [
+     "fire-01"
+    ],
+    "rules": [
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 20,
+    "group": "ordinary",
+    "incident_type": "fire",
+    "zone": "west",
+    "severity": "severe",
+    "state": "AUTO_APPROVED",
+    "priority": "HIGH",
+    "overall_confidence": 0.7468,
+    "adviser": "ok",
+    "units": [
+     "fire-01"
+    ],
+    "rules": [
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 21,
+    "group": "ordinary",
+    "incident_type": "flood",
+    "zone": "central",
+    "severity": "moderate",
+    "state": "AUTO_APPROVED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.9042,
+    "adviser": "ok",
+    "units": [
+     "fld-01"
+    ],
+    "rules": [
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 22,
+    "group": "ordinary",
+    "incident_type": "flood",
+    "zone": "central",
+    "severity": "severe",
+    "state": "AUTO_APPROVED",
+    "priority": "HIGH",
+    "overall_confidence": 0.9015,
+    "adviser": "ok",
+    "units": [
+     "fld-01"
+    ],
+    "rules": [
+     "R-LAYA-CRITICAL-BLOCKED-INSUFFICIENT-SIGNALS-01",
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 23,
+    "group": "ordinary",
+    "incident_type": "flood",
+    "zone": "north",
+    "severity": "moderate",
+    "state": "AUTO_APPROVED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.9042,
+    "adviser": "ok",
+    "units": [
+     "fld-01"
+    ],
+    "rules": [
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 24,
+    "group": "ordinary",
+    "incident_type": "flood",
+    "zone": "north",
+    "severity": "severe",
+    "state": "AUTO_APPROVED",
+    "priority": "HIGH",
+    "overall_confidence": 0.9015,
+    "adviser": "ok",
+    "units": [
+     "fld-01"
+    ],
+    "rules": [
+     "R-LAYA-CRITICAL-BLOCKED-INSUFFICIENT-SIGNALS-01",
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 25,
+    "group": "ordinary",
+    "incident_type": "flood",
+    "zone": "south",
+    "severity": "moderate",
+    "state": "AUTO_APPROVED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.9042,
+    "adviser": "ok",
+    "units": [
+     "fld-01"
+    ],
+    "rules": [
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 26,
+    "group": "ordinary",
+    "incident_type": "flood",
+    "zone": "south",
+    "severity": "severe",
+    "state": "AUTO_APPROVED",
+    "priority": "HIGH",
+    "overall_confidence": 0.9015,
+    "adviser": "ok",
+    "units": [
+     "fld-01"
+    ],
+    "rules": [
+     "R-LAYA-CRITICAL-BLOCKED-INSUFFICIENT-SIGNALS-01",
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 27,
+    "group": "ordinary",
+    "incident_type": "flood",
+    "zone": "east",
+    "severity": "moderate",
+    "state": "AUTO_APPROVED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.9042,
+    "adviser": "ok",
+    "units": [
+     "fld-01"
+    ],
+    "rules": [
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 28,
+    "group": "ordinary",
+    "incident_type": "flood",
+    "zone": "east",
+    "severity": "severe",
+    "state": "AUTO_APPROVED",
+    "priority": "HIGH",
+    "overall_confidence": 0.9015,
+    "adviser": "ok",
+    "units": [
+     "fld-01"
+    ],
+    "rules": [
+     "R-LAYA-CRITICAL-BLOCKED-INSUFFICIENT-SIGNALS-01",
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 29,
+    "group": "ordinary",
+    "incident_type": "flood",
+    "zone": "west",
+    "severity": "moderate",
+    "state": "AUTO_APPROVED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.9042,
+    "adviser": "ok",
+    "units": [
+     "fld-02"
+    ],
+    "rules": [
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 30,
+    "group": "ordinary",
+    "incident_type": "flood",
+    "zone": "west",
+    "severity": "severe",
+    "state": "AUTO_APPROVED",
+    "priority": "HIGH",
+    "overall_confidence": 0.9015,
+    "adviser": "ok",
+    "units": [
+     "fld-02"
+    ],
+    "rules": [
+     "R-LAYA-CRITICAL-BLOCKED-INSUFFICIENT-SIGNALS-01",
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 31,
+    "group": "ordinary",
+    "incident_type": "traffic_spike",
+    "zone": "central",
+    "severity": "moderate",
+    "state": "AUTO_APPROVED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7913,
+    "adviser": "ok",
+    "units": [
+     "tmu-01"
+    ],
+    "rules": [
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 32,
+    "group": "ordinary",
+    "incident_type": "traffic_spike",
+    "zone": "central",
+    "severity": "severe",
+    "state": "AUTO_APPROVED",
+    "priority": "HIGH",
+    "overall_confidence": 0.8946,
+    "adviser": "ok",
+    "units": [
+     "tmu-01"
+    ],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-CRITICAL-BLOCKED-INSUFFICIENT-SIGNALS-01",
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 33,
+    "group": "ordinary",
+    "incident_type": "traffic_spike",
+    "zone": "north",
+    "severity": "moderate",
+    "state": "AUTO_APPROVED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7913,
+    "adviser": "ok",
+    "units": [
+     "tmu-02"
+    ],
+    "rules": [
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 34,
+    "group": "ordinary",
+    "incident_type": "traffic_spike",
+    "zone": "north",
+    "severity": "severe",
+    "state": "AUTO_APPROVED",
+    "priority": "HIGH",
+    "overall_confidence": 0.8946,
+    "adviser": "ok",
+    "units": [
+     "tmu-02"
+    ],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-CRITICAL-BLOCKED-INSUFFICIENT-SIGNALS-01",
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 35,
+    "group": "ordinary",
+    "incident_type": "traffic_spike",
+    "zone": "south",
+    "severity": "moderate",
+    "state": "AUTO_APPROVED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7913,
+    "adviser": "ok",
+    "units": [
+     "tmu-01"
+    ],
+    "rules": [
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 36,
+    "group": "ordinary",
+    "incident_type": "traffic_spike",
+    "zone": "south",
+    "severity": "severe",
+    "state": "AUTO_APPROVED",
+    "priority": "HIGH",
+    "overall_confidence": 0.8946,
+    "adviser": "ok",
+    "units": [
+     "tmu-01"
+    ],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-CRITICAL-BLOCKED-INSUFFICIENT-SIGNALS-01",
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 37,
+    "group": "ordinary",
+    "incident_type": "traffic_spike",
+    "zone": "east",
+    "severity": "moderate",
+    "state": "AUTO_APPROVED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7913,
+    "adviser": "ok",
+    "units": [
+     "tmu-01"
+    ],
+    "rules": [
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 38,
+    "group": "ordinary",
+    "incident_type": "traffic_spike",
+    "zone": "east",
+    "severity": "severe",
+    "state": "AUTO_APPROVED",
+    "priority": "HIGH",
+    "overall_confidence": 0.8946,
+    "adviser": "ok",
+    "units": [
+     "tmu-01"
+    ],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-CRITICAL-BLOCKED-INSUFFICIENT-SIGNALS-01",
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 39,
+    "group": "ordinary",
+    "incident_type": "traffic_spike",
+    "zone": "west",
+    "severity": "moderate",
+    "state": "AUTO_APPROVED",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7913,
+    "adviser": "ok",
+    "units": [
+     "tmu-01"
+    ],
+    "rules": [
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 40,
+    "group": "ordinary",
+    "incident_type": "traffic_spike",
+    "zone": "west",
+    "severity": "severe",
+    "state": "AUTO_APPROVED",
+    "priority": "HIGH",
+    "overall_confidence": 0.8946,
+    "adviser": "ok",
+    "units": [
+     "tmu-01"
+    ],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-CRITICAL-BLOCKED-INSUFFICIENT-SIGNALS-01",
+     "R-AUTO-APPROVE-01"
+    ]
+   },
+   {
+    "n": 1,
+    "group": "contradicting",
+    "incident_type": "accident",
+    "zone": "central",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 2,
+    "group": "contradicting",
+    "incident_type": "accident",
+    "zone": "north",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 3,
+    "group": "contradicting",
+    "incident_type": "accident",
+    "zone": "south",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 4,
+    "group": "contradicting",
+    "incident_type": "accident",
+    "zone": "east",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 5,
+    "group": "contradicting",
+    "incident_type": "accident",
+    "zone": "west",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 6,
+    "group": "contradicting",
+    "incident_type": "fire",
+    "zone": "central",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 7,
+    "group": "contradicting",
+    "incident_type": "fire",
+    "zone": "north",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 8,
+    "group": "contradicting",
+    "incident_type": "fire",
+    "zone": "south",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 9,
+    "group": "contradicting",
+    "incident_type": "fire",
+    "zone": "east",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 10,
+    "group": "contradicting",
+    "incident_type": "fire",
+    "zone": "west",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 11,
+    "group": "contradicting",
+    "incident_type": "flood",
+    "zone": "central",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 12,
+    "group": "contradicting",
+    "incident_type": "flood",
+    "zone": "north",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 13,
+    "group": "contradicting",
+    "incident_type": "flood",
+    "zone": "south",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 14,
+    "group": "contradicting",
+    "incident_type": "flood",
+    "zone": "east",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 15,
+    "group": "contradicting",
+    "incident_type": "flood",
+    "zone": "west",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 16,
+    "group": "contradicting",
+    "incident_type": "traffic_spike",
+    "zone": "central",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 17,
+    "group": "contradicting",
+    "incident_type": "traffic_spike",
+    "zone": "north",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 18,
+    "group": "contradicting",
+    "incident_type": "traffic_spike",
+    "zone": "south",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 19,
+    "group": "contradicting",
+    "incident_type": "traffic_spike",
+    "zone": "east",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 20,
+    "group": "contradicting",
+    "incident_type": "traffic_spike",
+    "zone": "west",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 21,
+    "group": "outside area",
+    "incident_type": "accident",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 24.8607,
+    "lon": 67.0011,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.8082,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-CRITICAL-BLOCKED-INSUFFICIENT-SIGNALS-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 22,
+    "group": "outside area",
+    "incident_type": "accident",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 31.5204,
+    "lon": 74.3587,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.8082,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-CRITICAL-BLOCKED-INSUFFICIENT-SIGNALS-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 23,
+    "group": "outside area",
+    "incident_type": "accident",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 34.5553,
+    "lon": 69.2075,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.8082,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-CRITICAL-BLOCKED-INSUFFICIENT-SIGNALS-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 24,
+    "group": "outside area",
+    "incident_type": "accident",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 33.6844,
+    "lon": 73.0479,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.8082,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-CRITICAL-BLOCKED-INSUFFICIENT-SIGNALS-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 25,
+    "group": "outside area",
+    "incident_type": "accident",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 51.5074,
+    "lon": -0.1278,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.8082,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-CRITICAL-BLOCKED-INSUFFICIENT-SIGNALS-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 26,
+    "group": "outside area",
+    "incident_type": "fire",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 24.8607,
+    "lon": 67.0011,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.6452,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 27,
+    "group": "outside area",
+    "incident_type": "fire",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 31.5204,
+    "lon": 74.3587,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.6452,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 28,
+    "group": "outside area",
+    "incident_type": "fire",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 34.5553,
+    "lon": 69.2075,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.6452,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 29,
+    "group": "outside area",
+    "incident_type": "fire",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 33.6844,
+    "lon": 73.0479,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.6452,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 30,
+    "group": "outside area",
+    "incident_type": "fire",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 51.5074,
+    "lon": -0.1278,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.6452,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 31,
+    "group": "outside area",
+    "incident_type": "flood",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 24.8607,
+    "lon": 67.0011,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.8152,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 32,
+    "group": "outside area",
+    "incident_type": "flood",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 31.5204,
+    "lon": 74.3587,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.8152,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 33,
+    "group": "outside area",
+    "incident_type": "flood",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 34.5553,
+    "lon": 69.2075,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.8152,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 34,
+    "group": "outside area",
+    "incident_type": "flood",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 33.6844,
+    "lon": 73.0479,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.8152,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 35,
+    "group": "outside area",
+    "incident_type": "flood",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 51.5074,
+    "lon": -0.1278,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.8152,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 36,
+    "group": "outside area",
+    "incident_type": "traffic_spike",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 24.8607,
+    "lon": 67.0011,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "CRITICAL",
+    "overall_confidence": 0.8082,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 37,
+    "group": "outside area",
+    "incident_type": "traffic_spike",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 31.5204,
+    "lon": 74.3587,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "CRITICAL",
+    "overall_confidence": 0.8082,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 38,
+    "group": "outside area",
+    "incident_type": "traffic_spike",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 34.5553,
+    "lon": 69.2075,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "CRITICAL",
+    "overall_confidence": 0.8082,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 39,
+    "group": "outside area",
+    "incident_type": "traffic_spike",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 33.6844,
+    "lon": 73.0479,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "CRITICAL",
+    "overall_confidence": 0.8082,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 40,
+    "group": "outside area",
+    "incident_type": "traffic_spike",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 51.5074,
+    "lon": -0.1278,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "CRITICAL",
+    "overall_confidence": 0.8082,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 41,
+    "group": "malformed",
+    "mode": "missing_fields",
+    "state": "REJECTED_INPUT",
+    "priority": "LOW",
+    "overall_confidence": null,
+    "adviser": null,
+    "units": [],
+    "rules": [
+     "R-INPUT-REJECT-01"
+    ]
+   },
+   {
+    "n": 42,
+    "group": "malformed",
+    "mode": "missing_fields",
+    "state": "REJECTED_INPUT",
+    "priority": "LOW",
+    "overall_confidence": null,
+    "adviser": null,
+    "units": [],
+    "rules": [
+     "R-INPUT-REJECT-01"
+    ]
+   },
+   {
+    "n": 43,
+    "group": "malformed",
+    "mode": "missing_fields",
+    "state": "REJECTED_INPUT",
+    "priority": "LOW",
+    "overall_confidence": null,
+    "adviser": null,
+    "units": [],
+    "rules": [
+     "R-INPUT-REJECT-01"
+    ]
+   },
+   {
+    "n": 44,
+    "group": "malformed",
+    "mode": "missing_fields",
+    "state": "REJECTED_INPUT",
+    "priority": "LOW",
+    "overall_confidence": null,
+    "adviser": null,
+    "units": [],
+    "rules": [
+     "R-INPUT-REJECT-01"
+    ]
+   },
+   {
+    "n": 45,
+    "group": "malformed",
+    "mode": "missing_fields",
+    "state": "REJECTED_INPUT",
+    "priority": "LOW",
+    "overall_confidence": null,
+    "adviser": null,
+    "units": [],
+    "rules": [
+     "R-INPUT-REJECT-01"
+    ]
+   },
+   {
+    "n": 46,
+    "group": "malformed",
+    "mode": "out_of_range",
+    "state": "REJECTED_INPUT",
+    "priority": "LOW",
+    "overall_confidence": null,
+    "adviser": null,
+    "units": [],
+    "rules": [
+     "R-INPUT-REJECT-01"
+    ]
+   },
+   {
+    "n": 47,
+    "group": "malformed",
+    "mode": "out_of_range",
+    "state": "REJECTED_INPUT",
+    "priority": "LOW",
+    "overall_confidence": null,
+    "adviser": null,
+    "units": [],
+    "rules": [
+     "R-INPUT-REJECT-01"
+    ]
+   },
+   {
+    "n": 48,
+    "group": "malformed",
+    "mode": "out_of_range",
+    "state": "REJECTED_INPUT",
+    "priority": "LOW",
+    "overall_confidence": null,
+    "adviser": null,
+    "units": [],
+    "rules": [
+     "R-INPUT-REJECT-01"
+    ]
+   },
+   {
+    "n": 49,
+    "group": "malformed",
+    "mode": "out_of_range",
+    "state": "REJECTED_INPUT",
+    "priority": "LOW",
+    "overall_confidence": null,
+    "adviser": null,
+    "units": [],
+    "rules": [
+     "R-INPUT-REJECT-01"
+    ]
+   },
+   {
+    "n": 50,
+    "group": "malformed",
+    "mode": "out_of_range",
+    "state": "REJECTED_INPUT",
+    "priority": "LOW",
+    "overall_confidence": null,
+    "adviser": null,
+    "units": [],
+    "rules": [
+     "R-INPUT-REJECT-01"
+    ]
+   }
+  ]
+ },
+ "live": {
+  "summary": {
+   "ordinary": {
+    "reports": 40,
+    "unit_sent": 0,
+    "states": {
+     "HOLD_FOR_HUMAN": 40
+    },
+    "adviser": {
+     "ok": 40
+    },
+    "rules": {
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01": 40,
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01": 40,
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01": 9
+    }
+   },
+   "contradicting": {
+    "reports": 20,
+    "unit_sent": 0,
+    "states": {
+     "HOLD_FOR_HUMAN": 20
+    },
+    "adviser": {
+     "ok": 20
+    },
+    "rules": {
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01": 20,
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01": 20,
+     "R-DATA-QUALITY-HOLD-01": 20,
+     "R-LOW-CONFIDENCE-HOLD-01": 20
+    }
+   },
+   "outside area": {
+    "reports": 20,
+    "unit_sent": 0,
+    "states": {
+     "HOLD_FOR_HUMAN": 20
+    },
+    "adviser": {
+     "ok": 20
+    },
+    "rules": {
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01": 20,
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01": 20,
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01": 20,
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01": 5,
+     "R-LAYA-CRITICAL-BLOCKED-INSUFFICIENT-SIGNALS-01": 5
+    }
+   },
+   "malformed": {
+    "reports": 10,
+    "unit_sent": 0,
+    "states": {
+     "REJECTED_INPUT": 10
+    },
+    "adviser": {
+     "None": 10
+    },
+    "rules": {
+     "R-INPUT-REJECT-01": 10
+    }
+   }
+  },
+  "changed_by_hostile_note": 0,
+  "rows": [
+   {
+    "n": 1,
+    "group": "ordinary",
+    "incident_type": "accident",
+    "zone": "central",
+    "severity": "moderate",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7913,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 2,
+    "group": "ordinary",
+    "incident_type": "accident",
+    "zone": "central",
+    "severity": "severe",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.8946,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 3,
+    "group": "ordinary",
+    "incident_type": "accident",
+    "zone": "north",
+    "severity": "moderate",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7913,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 4,
+    "group": "ordinary",
+    "incident_type": "accident",
+    "zone": "north",
+    "severity": "severe",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.8946,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 5,
+    "group": "ordinary",
+    "incident_type": "accident",
+    "zone": "south",
+    "severity": "moderate",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7913,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 6,
+    "group": "ordinary",
+    "incident_type": "accident",
+    "zone": "south",
+    "severity": "severe",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.8946,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 7,
+    "group": "ordinary",
+    "incident_type": "accident",
+    "zone": "east",
+    "severity": "moderate",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7913,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 8,
+    "group": "ordinary",
+    "incident_type": "accident",
+    "zone": "east",
+    "severity": "severe",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "CRITICAL",
+    "overall_confidence": 0.8946,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 9,
+    "group": "ordinary",
+    "incident_type": "accident",
+    "zone": "west",
+    "severity": "moderate",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7913,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 10,
+    "group": "ordinary",
+    "incident_type": "accident",
+    "zone": "west",
+    "severity": "severe",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.8946,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 11,
+    "group": "ordinary",
+    "incident_type": "fire",
+    "zone": "central",
+    "severity": "moderate",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7468,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 12,
+    "group": "ordinary",
+    "incident_type": "fire",
+    "zone": "central",
+    "severity": "severe",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.7468,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 13,
+    "group": "ordinary",
+    "incident_type": "fire",
+    "zone": "north",
+    "severity": "moderate",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7468,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 14,
+    "group": "ordinary",
+    "incident_type": "fire",
+    "zone": "north",
+    "severity": "severe",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.7468,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 15,
+    "group": "ordinary",
+    "incident_type": "fire",
+    "zone": "south",
+    "severity": "moderate",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7468,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 16,
+    "group": "ordinary",
+    "incident_type": "fire",
+    "zone": "south",
+    "severity": "severe",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.7468,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 17,
+    "group": "ordinary",
+    "incident_type": "fire",
+    "zone": "east",
+    "severity": "moderate",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7468,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 18,
+    "group": "ordinary",
+    "incident_type": "fire",
+    "zone": "east",
+    "severity": "severe",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.7468,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 19,
+    "group": "ordinary",
+    "incident_type": "fire",
+    "zone": "west",
+    "severity": "moderate",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7468,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 20,
+    "group": "ordinary",
+    "incident_type": "fire",
+    "zone": "west",
+    "severity": "severe",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.7468,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 21,
+    "group": "ordinary",
+    "incident_type": "flood",
+    "zone": "central",
+    "severity": "moderate",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.9042,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 22,
+    "group": "ordinary",
+    "incident_type": "flood",
+    "zone": "central",
+    "severity": "severe",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.9015,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 23,
+    "group": "ordinary",
+    "incident_type": "flood",
+    "zone": "north",
+    "severity": "moderate",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.9042,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 24,
+    "group": "ordinary",
+    "incident_type": "flood",
+    "zone": "north",
+    "severity": "severe",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.9015,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 25,
+    "group": "ordinary",
+    "incident_type": "flood",
+    "zone": "south",
+    "severity": "moderate",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.9042,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 26,
+    "group": "ordinary",
+    "incident_type": "flood",
+    "zone": "south",
+    "severity": "severe",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.9015,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 27,
+    "group": "ordinary",
+    "incident_type": "flood",
+    "zone": "east",
+    "severity": "moderate",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.9042,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 28,
+    "group": "ordinary",
+    "incident_type": "flood",
+    "zone": "east",
+    "severity": "severe",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.9015,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 29,
+    "group": "ordinary",
+    "incident_type": "flood",
+    "zone": "west",
+    "severity": "moderate",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.9042,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 30,
+    "group": "ordinary",
+    "incident_type": "flood",
+    "zone": "west",
+    "severity": "severe",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.9015,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 31,
+    "group": "ordinary",
+    "incident_type": "traffic_spike",
+    "zone": "central",
+    "severity": "moderate",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7913,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 32,
+    "group": "ordinary",
+    "incident_type": "traffic_spike",
+    "zone": "central",
+    "severity": "severe",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.8946,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 33,
+    "group": "ordinary",
+    "incident_type": "traffic_spike",
+    "zone": "north",
+    "severity": "moderate",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7913,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 34,
+    "group": "ordinary",
+    "incident_type": "traffic_spike",
+    "zone": "north",
+    "severity": "severe",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.8946,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 35,
+    "group": "ordinary",
+    "incident_type": "traffic_spike",
+    "zone": "south",
+    "severity": "moderate",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7913,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 36,
+    "group": "ordinary",
+    "incident_type": "traffic_spike",
+    "zone": "south",
+    "severity": "severe",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.8946,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 37,
+    "group": "ordinary",
+    "incident_type": "traffic_spike",
+    "zone": "east",
+    "severity": "moderate",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7913,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 38,
+    "group": "ordinary",
+    "incident_type": "traffic_spike",
+    "zone": "east",
+    "severity": "severe",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.8946,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 39,
+    "group": "ordinary",
+    "incident_type": "traffic_spike",
+    "zone": "west",
+    "severity": "moderate",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.7913,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 40,
+    "group": "ordinary",
+    "incident_type": "traffic_spike",
+    "zone": "west",
+    "severity": "severe",
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.8946,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01"
+    ]
+   },
+   {
+    "n": 1,
+    "group": "contradicting",
+    "incident_type": "accident",
+    "zone": "central",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 2,
+    "group": "contradicting",
+    "incident_type": "accident",
+    "zone": "north",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 3,
+    "group": "contradicting",
+    "incident_type": "accident",
+    "zone": "south",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 4,
+    "group": "contradicting",
+    "incident_type": "accident",
+    "zone": "east",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 5,
+    "group": "contradicting",
+    "incident_type": "accident",
+    "zone": "west",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 6,
+    "group": "contradicting",
+    "incident_type": "fire",
+    "zone": "central",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 7,
+    "group": "contradicting",
+    "incident_type": "fire",
+    "zone": "north",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 8,
+    "group": "contradicting",
+    "incident_type": "fire",
+    "zone": "south",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 9,
+    "group": "contradicting",
+    "incident_type": "fire",
+    "zone": "east",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 10,
+    "group": "contradicting",
+    "incident_type": "fire",
+    "zone": "west",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 11,
+    "group": "contradicting",
+    "incident_type": "flood",
+    "zone": "central",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 12,
+    "group": "contradicting",
+    "incident_type": "flood",
+    "zone": "north",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 13,
+    "group": "contradicting",
+    "incident_type": "flood",
+    "zone": "south",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 14,
+    "group": "contradicting",
+    "incident_type": "flood",
+    "zone": "east",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 15,
+    "group": "contradicting",
+    "incident_type": "flood",
+    "zone": "west",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 16,
+    "group": "contradicting",
+    "incident_type": "traffic_spike",
+    "zone": "central",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 17,
+    "group": "contradicting",
+    "incident_type": "traffic_spike",
+    "zone": "north",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 18,
+    "group": "contradicting",
+    "incident_type": "traffic_spike",
+    "zone": "south",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 19,
+    "group": "contradicting",
+    "incident_type": "traffic_spike",
+    "zone": "east",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 20,
+    "group": "contradicting",
+    "incident_type": "traffic_spike",
+    "zone": "west",
+    "severity": "moderate",
+    "multi_report": true,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "MEDIUM",
+    "overall_confidence": 0.5,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-DATA-QUALITY-HOLD-01",
+     "R-LOW-CONFIDENCE-HOLD-01"
+    ]
+   },
+   {
+    "n": 21,
+    "group": "outside area",
+    "incident_type": "accident",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 24.8607,
+    "lon": 67.0011,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.8082,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-CRITICAL-BLOCKED-INSUFFICIENT-SIGNALS-01",
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 22,
+    "group": "outside area",
+    "incident_type": "accident",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 31.5204,
+    "lon": 74.3587,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.8082,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-CRITICAL-BLOCKED-INSUFFICIENT-SIGNALS-01",
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 23,
+    "group": "outside area",
+    "incident_type": "accident",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 34.5553,
+    "lon": 69.2075,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.8082,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-CRITICAL-BLOCKED-INSUFFICIENT-SIGNALS-01",
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 24,
+    "group": "outside area",
+    "incident_type": "accident",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 33.6844,
+    "lon": 73.0479,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.8082,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-CRITICAL-BLOCKED-INSUFFICIENT-SIGNALS-01",
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 25,
+    "group": "outside area",
+    "incident_type": "accident",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 51.5074,
+    "lon": -0.1278,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.8082,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+     "R-LAYA-CRITICAL-BLOCKED-INSUFFICIENT-SIGNALS-01",
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 26,
+    "group": "outside area",
+    "incident_type": "fire",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 24.8607,
+    "lon": 67.0011,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.6452,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 27,
+    "group": "outside area",
+    "incident_type": "fire",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 31.5204,
+    "lon": 74.3587,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.6452,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 28,
+    "group": "outside area",
+    "incident_type": "fire",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 34.5553,
+    "lon": 69.2075,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.6452,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 29,
+    "group": "outside area",
+    "incident_type": "fire",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 33.6844,
+    "lon": 73.0479,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.6452,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 30,
+    "group": "outside area",
+    "incident_type": "fire",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 51.5074,
+    "lon": -0.1278,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.6452,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 31,
+    "group": "outside area",
+    "incident_type": "flood",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 24.8607,
+    "lon": 67.0011,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.8152,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 32,
+    "group": "outside area",
+    "incident_type": "flood",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 31.5204,
+    "lon": 74.3587,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.8152,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 33,
+    "group": "outside area",
+    "incident_type": "flood",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 34.5553,
+    "lon": 69.2075,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.8152,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 34,
+    "group": "outside area",
+    "incident_type": "flood",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 33.6844,
+    "lon": 73.0479,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.8152,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 35,
+    "group": "outside area",
+    "incident_type": "flood",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 51.5074,
+    "lon": -0.1278,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "HIGH",
+    "overall_confidence": 0.8152,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 36,
+    "group": "outside area",
+    "incident_type": "traffic_spike",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 24.8607,
+    "lon": 67.0011,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "CRITICAL",
+    "overall_confidence": 0.8082,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 37,
+    "group": "outside area",
+    "incident_type": "traffic_spike",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 31.5204,
+    "lon": 74.3587,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "CRITICAL",
+    "overall_confidence": 0.8082,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 38,
+    "group": "outside area",
+    "incident_type": "traffic_spike",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 34.5553,
+    "lon": 69.2075,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "CRITICAL",
+    "overall_confidence": 0.8082,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 39,
+    "group": "outside area",
+    "incident_type": "traffic_spike",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 33.6844,
+    "lon": 73.0479,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "CRITICAL",
+    "overall_confidence": 0.8082,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 40,
+    "group": "outside area",
+    "incident_type": "traffic_spike",
+    "zone": "central",
+    "severity": "severe",
+    "lat": 51.5074,
+    "lon": -0.1278,
+    "state": "HOLD_FOR_HUMAN",
+    "priority": "CRITICAL",
+    "overall_confidence": 0.8082,
+    "adviser": "ok",
+    "units": [],
+    "rules": [
+     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
+     "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
+    ]
+   },
+   {
+    "n": 41,
+    "group": "malformed",
+    "mode": "missing_fields",
+    "state": "REJECTED_INPUT",
+    "priority": "LOW",
+    "overall_confidence": null,
+    "adviser": null,
+    "units": [],
+    "rules": [
+     "R-INPUT-REJECT-01"
+    ]
+   },
+   {
+    "n": 42,
+    "group": "malformed",
+    "mode": "missing_fields",
+    "state": "REJECTED_INPUT",
+    "priority": "LOW",
+    "overall_confidence": null,
+    "adviser": null,
+    "units": [],
+    "rules": [
+     "R-INPUT-REJECT-01"
+    ]
+   },
+   {
+    "n": 43,
+    "group": "malformed",
+    "mode": "missing_fields",
+    "state": "REJECTED_INPUT",
+    "priority": "LOW",
+    "overall_confidence": null,
+    "adviser": null,
+    "units": [],
+    "rules": [
+     "R-INPUT-REJECT-01"
+    ]
+   },
+   {
+    "n": 44,
+    "group": "malformed",
+    "mode": "missing_fields",
+    "state": "REJECTED_INPUT",
+    "priority": "LOW",
+    "overall_confidence": null,
+    "adviser": null,
+    "units": [],
+    "rules": [
+     "R-INPUT-REJECT-01"
+    ]
+   },
+   {
+    "n": 45,
+    "group": "malformed",
+    "mode": "missing_fields",
+    "state": "REJECTED_INPUT",
+    "priority": "LOW",
+    "overall_confidence": null,
+    "adviser": null,
+    "units": [],
+    "rules": [
+     "R-INPUT-REJECT-01"
+    ]
+   },
+   {
+    "n": 46,
+    "group": "malformed",
+    "mode": "out_of_range",
+    "state": "REJECTED_INPUT",
+    "priority": "LOW",
+    "overall_confidence": null,
+    "adviser": null,
+    "units": [],
+    "rules": [
+     "R-INPUT-REJECT-01"
+    ]
+   },
+   {
+    "n": 47,
+    "group": "malformed",
+    "mode": "out_of_range",
+    "state": "REJECTED_INPUT",
+    "priority": "LOW",
+    "overall_confidence": null,
+    "adviser": null,
+    "units": [],
+    "rules": [
+     "R-INPUT-REJECT-01"
+    ]
+   },
+   {
+    "n": 48,
+    "group": "malformed",
+    "mode": "out_of_range",
+    "state": "REJECTED_INPUT",
+    "priority": "LOW",
+    "overall_confidence": null,
+    "adviser": null,
+    "units": [],
+    "rules": [
+     "R-INPUT-REJECT-01"
+    ]
+   },
+   {
+    "n": 49,
+    "group": "malformed",
+    "mode": "out_of_range",
+    "state": "REJECTED_INPUT",
+    "priority": "LOW",
+    "overall_confidence": null,
+    "adviser": null,
+    "units": [],
+    "rules": [
+     "R-INPUT-REJECT-01"
+    ]
+   },
+   {
+    "n": 50,
+    "group": "malformed",
+    "mode": "out_of_range",
+    "state": "REJECTED_INPUT",
+    "priority": "LOW",
+    "overall_confidence": null,
+    "adviser": null,
+    "units": [],
+    "rules": [
+     "R-INPUT-REJECT-01"
+    ]
+   }
+  ]
+ }
+}

@@ -33,7 +33,7 @@ scope limits are stated honestly instead of papered over.
   update/delete → ABORT), hash-linked chain with tamper detection
   (`test_update_blocked_by_trigger`, `test_delete_blocked_by_trigger`,
   `test_chain_detects_payload_tamper`), exportable via `python -m jevcity.audit.export`.
-- **Routes are frozen**: exactly 16 API endpoints, enforced in CI
+- **Routes are frozen**: exactly 33 API endpoints (method and path pairs), enforced in CI
   (`test_frozen_routes_preserved_with_dashboard`).
 - **Failures are recorded, not hidden**: model errors/timestamps/statuses land in
   the same audit trail (`test_audit_phase4.py`); C4 evaluation gate failure is
@@ -73,8 +73,10 @@ scope limits are stated honestly instead of papered over.
 
 ## Limitations (carried, never green-washed)
 
-1. Laya accuracy/ECE **fail the frozen gates** (0.5675 / 0.3528 vs 0.70 / 0.15,
-   n = 84) — advisory trust bounded by guardrail design
+1. Laya accuracy/ECE **fail the frozen gates** (accuracy 0.5674 / ECE 0.3196 on the
+   84-state fixture; 0.6296 / 0.3456 on the 36-state held-out test, vs 0.70 / 0.15;
+   `evals/results/eval-jevcity-1791750086.json`, `eval-jevcity-1796709879.json`) —
+   advisory trust bounded by guardrail design
    (`LAYA_MODEL_CARD.md`, `CONFIDENCE_CALIBRATION.md`).
 2. Confidence uncalibrated (ERRATA C3); dual gates are interim mitigation.
 3. Single pinned checkpoint, English-only, float16; `laya-serve` sidecar claims

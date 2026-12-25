@@ -1,0 +1,9 @@
+# What the demo needs at run time, at the versions of uv.lock. The local Laya model, the vision
+# model and the research packages are left out: the public demo uses mock answers.
+fastapi==0.141.1
+starlette==1.7.0
+pydantic==2.14.4
+httpx==0.29.0
+scikit-learn==1.9.1
+numpy==2.5.3
+scipy==1.18.1

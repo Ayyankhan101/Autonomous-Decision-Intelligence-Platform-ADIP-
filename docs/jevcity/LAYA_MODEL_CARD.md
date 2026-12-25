@@ -75,7 +75,7 @@ Latency (M1 Pro, `benchmarks/results/latency-AppleM1Pro-*.json`): 61.6–93.6 ms
    is the interim control.
 2. Measured accuracy below the frozen gate — advisory trust must stay bounded;
    guardrail rules, not Laya, carry the safety case.
-3. `needs_human_review` accuracy is weak (0.2857) — its suggestion is treated as one
+3. `needs_human_review` accuracy is weak (0.3333) — its suggestion is treated as one
    input to policy holds, never as a sole authority either way.
 4. Trained/fine-tuned upstream on synthetic decision tasks; JevCity incident states
    are themselves synthetic (seeded simulator). No real-city validation.

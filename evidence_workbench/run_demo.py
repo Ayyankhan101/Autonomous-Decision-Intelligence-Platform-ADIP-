@@ -14,7 +14,9 @@ import sys
 import time
 
 HERE = Path(__file__).resolve().parent
-RECORDING = 'sim-session-v1.jsonl'
+# Derived Peshawar replay (geography.RECORDING; a test keeps them equal). The legacy v1 file has
+# London coordinates, so the service-area guardrail holds every one of its reports.
+RECORDING = 'sim-session-peshawar-v5.jsonl'
 
 
 def sha(path):
@@ -80,8 +82,7 @@ def collect(client, engine, root, mode, *, recording=RECORDING):
     # Include actual injected raw event records, including deliberately invalid rows.
     raw_events = json.loads(json.dumps(engine.simulation.raw_events, default=str))
     event_ids = [r.get('event_id') for r in raw_events]
-    if recording != RECORDING:
-        check('Unique replay and injection event IDs', None not in event_ids and len(event_ids) == len(set(event_ids)), f'{len(event_ids)} raw reports')
+    check('Unique replay and injection event IDs', None not in event_ids and len(event_ids) == len(set(event_ids)), f'{len(event_ids)} raw reports')
     evpath = root / 'evals/results/calibration-jevcity-20261208.json'
     mlpath = root / 'datasets/jevcity/ml/dataset.jsonl'
     evaluation = None

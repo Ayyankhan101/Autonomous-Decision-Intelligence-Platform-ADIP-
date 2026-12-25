@@ -1,0 +1,29 @@
+% Title page of the final report. Built with XeLaTeX by build.sh and placed in front of the paper.
+\documentclass[11pt,a4paper]{article}
+\input{../meta.tex}
+\usepackage{../jevdoc}
+\usepackage[left=2.6cm,right=2.6cm,top=2.4cm,bottom=2.2cm,headheight=0pt,headsep=0pt]{geometry}
+\pagestyle{empty}
+\begin{document}
+{\head\bfseries\Large\color{navy}\university}\par\vspace{2pt}
+{\head\large\color{muted}\department}\par\vspace{10pt}
+{\color{navy}\rule{\linewidth}{2pt}}
+\vspace*{4.2cm}
+
+{\head\bfseries\small\color{accent}\addfontfeature{LetterSpace=9}FINAL REPORT}\par\vspace{8pt}
+{\head\bfseries\fontsize{34}{40}\selectfont\color{navy}JevCity\par}\vspace{2pt}
+{\head\fontsize{22}{28}\selectfont\color{navy}An Experimental Project\par}\vspace{14pt}
+{\Large\itshape\color{muted}Laya proposes, policy decides: a deterministic guardrail for human-overseen incident triage\par}
+
+\vfill
+{\renewcommand{\arraystretch}{1.7}\setlength{\tabcolsep}{0pt}
+\begin{tabular}{@{}p{0.28\linewidth}p{0.72\linewidth}@{}}
+\midrule
+\metal{Submitted by} & {\large\authorone}\newline{\large\authortwo}\\\midrule
+\metal{Submitted to} & \instructor\\\midrule
+\metal{Course} & \coursename\\\midrule
+\metal{Date} & 27 December 2026\\\midrule
+\metal{Format} & IEEE conference paper, 8 pages, 35 references\\
+\midrule
+\end{tabular}}
+\end{document}
