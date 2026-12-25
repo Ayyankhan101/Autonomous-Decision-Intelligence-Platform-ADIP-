@@ -329,7 +329,7 @@ describe('the overview', () => {
   });
 
   it('gives no verdict on fairness, grey in every state', () => {
-    expect(line('fairness')).toMatchObject({ tone: 'grey', word: 'Not enough data', figure: 'most 4 of 30' });
+    expect(line('fairness')).toMatchObject({ tone: 'grey', word: 'Not enough data', figure: '0 of 2 zones' });
     const enough = { data: analytics({ fairness: [{ zone: 'north', cases: 40, held: 2, responses: 31, mean_response_s: 80, enough_data: true }] }), error: null };
     expect(line('fairness', ok, enough)).toMatchObject({ tone: 'grey', word: 'Counts only' });
     expect(line('fairness', ok, enough).text).toContain('gives no verdict');
@@ -343,7 +343,7 @@ describe('fairness by zone', () => {
     const view = fairnessRows(analytics({ fairness_minimum: 20 }));
     expect(view.need).toBe(20);
     expect(view.rows[1]).toMatchObject({ zone: 'south', cases: 4, held: 2, responses: 4, enough: false });
-    expect(view.mostResponses).toBe(4);
+    expect(view.zonesReady).toBe(0);
     expect(view.allEnough).toBe(false);
     expect(JSON.stringify(view)).not.toMatch(/percent|%|gap|ratio/);
   });
@@ -353,7 +353,7 @@ describe('fairness by zone', () => {
       { zone: 'north' as const, cases: 40, held: 1, responses: 31, mean_response_s: 5, enough_data: true },
       { zone: 'south' as const, cases: 9, held: 1, responses: 9, mean_response_s: 5, enough_data: false },
     ];
-    expect(fairnessRows(analytics({ fairness: rows })).allEnough).toBe(false);
+    expect(fairnessRows(analytics({ fairness: rows }))).toMatchObject({ allEnough: false, zonesReady: 1 });
     expect(fairnessRows(analytics({ fairness: [rows[0]] })).allEnough).toBe(true);
     expect(fairnessRows(analytics({ fairness: [] })).allEnough).toBe(false);
   });

@@ -10,7 +10,7 @@ export function RouteControls() {
     if (!active.length) return null;
     return (
       <details className="route-note">
-        <summary>Simulated fleet · {active.length} {active.length === 1 ? 'unit' : 'units'}</summary>
+        <summary>Simulated units at work · {active.length}</summary>
         <div>
           {active.map((unit) => (
             <p key={unit.resource_id}>

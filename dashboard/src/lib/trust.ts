@@ -171,7 +171,7 @@ export function fairnessRows(analytics: AnalyticsResponse) {
   return {
     rows,
     need: analytics.fairness_minimum,
-    mostResponses: Math.max(0, ...rows.map((row) => row.responses)),
+    zonesReady: rows.filter((row) => row.enough).length,
     allEnough: rows.length > 0 && rows.every((row) => row.enough),
   };
 }
@@ -244,10 +244,10 @@ export function overviewLines(chain: Source<ChainResponse>, analytics: Source<An
   lines.push({
     id: 'fairness',
     title: 'Fairness between zones',
-    figure: `most ${fair.mostResponses} of ${fair.need}`,
+    figure: `${fair.zonesReady} of ${plural(fair.rows.length, 'zone')}`,
     text: fair.allEnough
       ? 'Every zone has enough cases where a unit arrived to look at. This page shows counts only and gives no verdict.'
-      : `A comparison needs at least ${fair.need} cases where a unit arrived in each zone. The zone with the most has ${fair.mostResponses}.`,
+      : `A comparison needs at least ${fair.need} cases where a unit arrived in each zone. ${fair.zonesReady} of ${plural(fair.rows.length, 'zone')} ${fair.zonesReady === 1 ? 'has' : 'have'} that many.`,
     tone: 'grey',
     word: fair.allEnough ? 'Counts only' : 'Not enough data',
     link: { tab: 'fairness', label: 'See the counts' },
