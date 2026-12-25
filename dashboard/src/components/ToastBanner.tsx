@@ -21,7 +21,7 @@ export const ToastBanner: React.FC<ToastBannerProps> = ({ message, onDismiss }) 
       <button
         onClick={onDismiss}
         aria-label="Dismiss"
-        className="text-slate-400 hover:text-white"
+        className="text-slate-400 hover:text-bright"
       >
         ×
       </button>

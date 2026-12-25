@@ -98,11 +98,11 @@ export function chipClasses(theme: 'light' | 'dark', tone: Tone): string {
   return `${CHIP_TONES[theme][tone]} inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-mono uppercase tracking-wide`;
 }
 
-import { useOpsStore } from './opsStore';
+import { useTheme } from '../../lib/theme';
 
 /** Subscribe to the active theme's HUD classes (moved here so opsUi.tsx
  * stays components-only for fast refresh). */
 export function useCls() {
-  const themeName = useOpsStore((s) => s.themeName);
+  const themeName = useTheme();
   return THEMES[themeName].cls;
 }

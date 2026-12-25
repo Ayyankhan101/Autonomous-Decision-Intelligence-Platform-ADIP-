@@ -2,10 +2,10 @@
    Colours of the panels follow the product pages; the scene itself is daylight. Text is 12 px or more. */
 
 .city-scene {
-  position: absolute; inset: 0; overflow: hidden; isolation: isolate; background: #a9c3d6; color: #d3e0f3;
+  position: absolute; inset: 0; overflow: hidden; isolation: isolate; background: #a9c3d6; color: light-dark(#2b3c56, #d3e0f3);
   font-family: var(--font-sans, 'Manrope', system-ui, sans-serif);
 }
-.city-scene :focus-visible { outline: 2px solid #81eaf4; outline-offset: 2px; }
+.city-scene :focus-visible { outline: 2px solid light-dark(#07676f, #81eaf4); outline-offset: 2px; }
 .city-scene .city-canvas { position: absolute; inset: 0; }
 .city-scene .city-canvas canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 .city-scene .city-canvas canvas:focus-visible { outline-offset: -3px; }
@@ -44,55 +44,55 @@
 .city-scene .city-tools {
   position: absolute; left: 14px; top: 14px; z-index: 5; display: flex; flex-direction: column; width: 238px;
   max-width: calc(100% - 28px); max-height: calc(100% - 28px); overflow: hidden;
-  border: 1px solid var(--line2, #354867); border-radius: 12px; background: #0c1524;
+  border: 1px solid var(--line2, light-dark(#b0bed2, #354867)); border-radius: 12px; background: light-dark(#ffffff, #0c1524);
 }
 .city-scene .tools-bar { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding-right: 4px; }
 .city-scene .tools-h { display: flex; flex: 1; align-items: center; gap: 7px; min-height: 40px; padding: 0 12px; font-size: 13px; font-weight: 700; color: inherit; cursor: pointer; text-align: left; }
 .city-scene .tools-zoom { display: flex; gap: 2px; }
 .city-scene .tools-zoom button {
-  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; color: #d3e0f3; cursor: pointer;
+  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; color: light-dark(#12203a, #d3e0f3); cursor: pointer;
 }
-.city-scene .tools-zoom button:hover, .city-scene .tools-zoom button[aria-pressed='true'] { background: #17243a; }
-.city-scene .tools-note { margin: 0; padding: 4px 12px 8px; color: #fcd34d; font-size: 12px; line-height: 1.4; }
+.city-scene .tools-zoom button:hover, .city-scene .tools-zoom button[aria-pressed='true'] { background: light-dark(#e8eef7, #17243a); }
+.city-scene .tools-note { margin: 0; padding: 4px 12px 8px; color: light-dark(#6e5805, #fcd34d); font-size: 12px; line-height: 1.4; }
 .city-scene .tools-b { display: grid; gap: 11px; padding: 2px 12px 12px; overflow: auto; font-size: 13px; }
 .city-scene .tools-row { display: flex; gap: 6px; }
 .city-scene .city-btn {
-  flex: 1; min-height: 34px; padding: 0 10px; border: 1px solid var(--line2, #354867); border-radius: 8px;
-  background: #101c30; color: #d3e0f3; font-size: 13px; font-weight: 600; cursor: pointer;
+  flex: 1; min-height: 34px; padding: 0 10px; border: 1px solid var(--line2, light-dark(#b0bed2, #354867)); border-radius: 8px;
+  background: light-dark(#ffffff, #101c30); color: light-dark(#12203a, #d3e0f3); font-size: 13px; font-weight: 600; cursor: pointer;
 }
-.city-scene .city-btn:hover { background: #17243a; }
+.city-scene .city-btn:hover { background: light-dark(#e8eef7, #17243a); }
 .city-scene fieldset { display: grid; gap: 4px; min-width: 0; margin: 0; padding: 0; border: 0; }
-.city-scene legend { margin-bottom: 5px; padding: 0; color: #a2b2c9; font-size: 12px; }
+.city-scene legend { margin-bottom: 5px; padding: 0; color: light-dark(#485a74, #a2b2c9); font-size: 12px; }
 .city-scene .tools-b label { display: flex; align-items: center; gap: 8px; min-height: 28px; cursor: pointer; }
 .city-scene .tools-b label input { accent-color: #38bdf8; }
-.city-scene .tools-b fieldset p { color: #a2b2c9; font-size: 12px; }
+.city-scene .tools-b fieldset p { color: light-dark(#485a74, #a2b2c9); font-size: 12px; }
 .city-scene .pick {
   display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 4px 8px; border-radius: 7px;
-  color: #d3e0f3; font-size: 13px; text-align: left; cursor: pointer;
+  color: light-dark(#12203a, #d3e0f3); font-size: 13px; text-align: left; cursor: pointer;
 }
-.city-scene .pick:hover { background: #17243a; }
-.city-scene .pick[aria-pressed='true'] { background: #1b3a5e; }
-.city-scene .pick small { display: block; color: #a2b2c9; font-size: 12px; }
+.city-scene .pick:hover { background: light-dark(#e8eef7, #17243a); }
+.city-scene .pick[aria-pressed='true'] { background: light-dark(#e1eefe, #1b3a5e); }
+.city-scene .pick small { display: block; color: light-dark(#485a74, #a2b2c9); font-size: 12px; }
 .city-scene .tools-quality { flex-direction: column; align-items: stretch !important; gap: 4px !important; }
-.city-scene .tools-quality span { color: #a2b2c9; font-size: 12px; }
+.city-scene .tools-quality span { color: light-dark(#485a74, #a2b2c9); font-size: 12px; }
 .city-scene .tools-quality select {
-  min-height: 34px; padding: 4px 8px; border: 1px solid var(--line2, #354867); border-radius: 8px;
-  background: #0b1423; color: #f1f5f9; font-size: 13px;
+  min-height: 34px; padding: 4px 8px; border: 1px solid var(--line2, light-dark(#b0bed2, #354867)); border-radius: 8px;
+  background: light-dark(#ffffff, #0b1423); color: light-dark(#12203a, #f1f5f9); font-size: 13px;
 }
 
 /* While the scene is built, and when it is not available. */
 .city-scene .city-building {
   position: absolute; left: 50%; top: 50%; z-index: 4; display: grid; gap: 4px; justify-items: center; padding: 16px 24px;
-  border: 1px solid var(--line2, #354867); border-radius: 12px; background: #0c1524; text-align: center; transform: translate(-50%, -50%);
+  border: 1px solid var(--line2, light-dark(#b0bed2, #354867)); border-radius: 12px; background: light-dark(#ffffff, #0c1524); text-align: center; transform: translate(-50%, -50%);
 }
-.city-scene .city-building span { color: #a2b2c9; font-size: 13px; }
+.city-scene .city-building span { color: light-dark(#485a74, #a2b2c9); font-size: 13px; }
 
 /* The note under the scene. */
 .city-note {
-  flex: none; margin: 0; padding: 6px 12px; border-top: 1px solid #1d2b43; background: #0d1728; color: #c3d1e3;
+  flex: none; margin: 0; padding: 6px 12px; border-top: 1px solid light-dark(#b0bed2, #1d2b43); background: light-dark(#ffffff, #0d1728); color: light-dark(#2b3c56, #c3d1e3);
   font-size: 12px; line-height: 1.45;
 }
-.city-note a { color: #67daee; text-underline-offset: 2px; }
+.city-note a { color: light-dark(#036774, #67daee); text-underline-offset: 2px; }
 
 @media (max-width: 720px) {
   .city-scene .city-tools { width: 214px; }

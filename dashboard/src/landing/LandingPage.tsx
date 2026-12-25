@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { ArrowDown, ArrowUpRight, Layers, MapPin, Menu, Pause, Play, X } from 'lucide-react';
+import { ThemeButton } from '../components/ThemeButton';
 import { CityNetworkVisual } from './CityNetworkVisual';
 import { DecisionLab } from './DecisionLab';
 import { Architecture, Capabilities, Responsibility } from './Platform';
@@ -88,6 +89,7 @@ function Navigation() {
           ))}
           <Launch />
         </nav>
+        <ThemeButton className="jc-theme" />
       </div>
     </header>
   );

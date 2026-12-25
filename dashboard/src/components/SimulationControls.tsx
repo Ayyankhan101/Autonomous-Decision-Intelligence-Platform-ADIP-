@@ -284,7 +284,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
                   type="number"
                   value={sSeed}
                   onChange={(e) => setSSeed(Number(e.target.value))}
-                  className="w-12 bg-transparent text-white focus:outline-none"
+                  className="w-12 bg-transparent text-bright focus:outline-none"
                   title="Session Seed"
                 />
                 <span className="text-slate-600">/</span>
@@ -293,7 +293,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
                   type="number"
                   value={rSeed}
                   onChange={(e) => setRSeed(Number(e.target.value))}
-                  className="w-12 bg-transparent text-white focus:outline-none"
+                  className="w-12 bg-transparent text-bright focus:outline-none"
                   title="Scenario Seed"
                 />
               </div>

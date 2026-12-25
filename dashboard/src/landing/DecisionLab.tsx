@@ -102,8 +102,8 @@ export function ZoneMap({ scenario = 0, mini = false }: { scenario?: number; min
                 <text
                   y="-28"
                   textAnchor="middle"
-                  fill="white"
-                  stroke="#0b1120"
+                  fill="var(--color-bright)"
+                  stroke="var(--sign-halo)"
                   strokeWidth="5"
                   paintOrder="stroke"
                   fontSize="16"

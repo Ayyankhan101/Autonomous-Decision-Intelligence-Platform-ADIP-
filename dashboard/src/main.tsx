@@ -4,7 +4,9 @@ import './index.css'
 import './components/DecisionFlow.css'
 import './components/FlowDesignMockups.css'
 import App from './App.tsx'
+import { followTheme } from './lib/theme'
 
+followTheme()
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />

@@ -233,7 +233,7 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-800/80 pb-3">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-base font-bold font-mono text-white">
+            <span className="text-base font-bold font-mono text-bright">
               {incident.incident_id}
             </span>
             <span className="px-2 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wider bg-slate-800 text-slate-300 border border-slate-700">
@@ -444,7 +444,7 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
             </h5>
             <p className="text-slate-300 mt-0.5">
               Deterministic policy finalized priority to{' '}
-              <strong className="text-white font-mono">{policyPriority}</strong>, modifying Laya&apos;s
+              <strong className="text-bright font-mono">{policyPriority}</strong>, modifying Laya&apos;s
               suggested priority of{' '}
               <strong className="text-amber-300 font-mono">{laya?.suggested_priority}</strong>. Deterministic policy has final authority.
             </p>

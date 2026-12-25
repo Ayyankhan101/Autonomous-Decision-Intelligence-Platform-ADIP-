@@ -53,7 +53,7 @@ check('backend produced a HOLD/ESCALATION decision', holds.length > 0, holds.map
 const target = holds[0];
 
 const browser = await chromium.launch({ headless: true });
-const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
+const page = await browser.newPage({ viewport: { width: 1500, height: 950 }, colorScheme: 'dark' });
 const consoleErrors = [];
 const statuses = new Map();
 page.on('console', (m) => {
@@ -103,6 +103,9 @@ await page.waitForTimeout(1500);
 const overflow3d = await overflow();
 check('the 3D view fits 1366x768 without a page scroll', overflow3d <= 0, `${overflow3d}px over`);
 check('the frame around the 3D view is dark', (await page.locator('.ops-view-shell.dark').count()) === 1);
+await page.getByRole('button', { name: 'Use light mode' }).click();
+check('light mode reaches the page and the 3D frame', (await page.locator('html[data-theme=light]').count()) === 1 && (await page.locator('.ops-view-shell.dark').count()) === 0);
+await page.getByRole('button', { name: 'Use dark mode' }).click();
 await page.getByRole('button', { name: '2D Map', exact: true }).click();
 await page.waitForTimeout(800);
 await page.setViewportSize({ width: 1500, height: 950 });

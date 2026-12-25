@@ -8,6 +8,7 @@
 import { Component, Fragment, type ReactNode } from 'react';
 import { CityView } from '../city/CityView';
 import { noteParts } from '../city/note';
+import { useTheme } from '../../lib/theme';
 import { readTab, tabUrl } from '../../lib/views';
 import type { OpsSnapshot } from './opsData';
 import { useOpsStore } from './opsStore';
@@ -78,7 +79,7 @@ class OpsErrorBoundary extends Component<{ children: ReactNode }, { error: Error
 }
 
 export function OpsView({ presenting,onManualCamera,snapshot, isConnected, onOverride, onOpenInCommand, caseId, zone }: OpsViewProps) {
-  const themeName = useOpsStore((s) => s.themeName); // always 'dark'
+  const themeName = useTheme();
   const cls = THEMES[themeName].cls;
 
   // nothing has ever been polled and the API is down: say so, draw nothing

@@ -6,7 +6,7 @@ import type React from 'react';
 import { useId } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { chipClasses, useCls, type Tone } from './opsTheme';
-import { useOpsStore } from './opsStore';
+import { useTheme } from '../../lib/theme';
 
 export function OpsCard({
   className = '',
@@ -39,7 +39,7 @@ export function Chip({
   children: React.ReactNode;
   testid?: string;
 }) {
-  const themeName = useOpsStore((s) => s.themeName);
+  const themeName = useTheme();
   return (
     <span data-testid={testid} className={`${chipClasses(themeName, tone)} ${className}`}>
       {children}

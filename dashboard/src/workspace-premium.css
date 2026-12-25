@@ -1,13 +1,13 @@
 /* Workspace-only tokens derived from the landing page. */
 .app-frame {
-  --work-bg: #060910;
-  --work-raised: #101827;
-  --work-line: #94baff26;
-  --work-muted: #a2b2c9;
-  --work-accent: #81eaf4;
+  --work-bg: light-dark(#f3f6fb, #060910);
+  --work-raised: light-dark(#ffffff, #101827);
+  --work-line: light-dark(rgba(28, 72, 130, .18), #94baff26);
+  --work-muted: light-dark(#485a74, #a2b2c9);
+  --work-accent: light-dark(#07676f, #81eaf4);
   --work-primary: #6568e8;
   background: var(--work-bg);
-  color: #f1f5f9;
+  color: light-dark(#12203a, #f1f5f9);
   font-family: Manrope, Inter, system-ui, sans-serif;
 }
 .app-frame :is(button, select, summary):focus-visible {
@@ -15,7 +15,7 @@
   outline-offset: 2px;
 }
 .app-frame :is(.app-sidebar, .app-header) {
-  background: #090e18;
+  background: light-dark(#f3f6fb, #090e18);
   border-color: var(--work-line);
 }
 .app-frame :is(.overview-heading h2, .workbench-intro h2) {
@@ -32,7 +32,7 @@
   isolation: isolate;
   overflow: hidden;
   border-radius: 18px;
-  background: #101827;
+  background: light-dark(#ffffff, #101827);
 }
 .overview-map-caption {
   position: absolute;
@@ -41,7 +41,7 @@
   pointer-events: none;
   display: grid;
   gap: 5px;
-  background: #060a13e8;
+  background: light-dark(rgba(255, 255, 255, .91), #060a13e8);
   padding: 14px 19px;
   border-radius: 9px;
 }
@@ -82,7 +82,7 @@
   padding: 7px;
   border: 1px solid var(--work-line);
   border-radius: 6px;
-  color: #f1f5f9;
+  color: light-dark(#12203a, #f1f5f9);
 }
 .workspace-fleet ul {
   list-style: none;
@@ -104,7 +104,7 @@
   font-size: 13px;
 }
 .fleet-unit[aria-pressed='true'] {
-  background: #15273c;
+  background: light-dark(#e8eef7, #15273c);
   border-radius: 6px;
 }
 .fleet-unit small,
@@ -120,10 +120,10 @@
   font-size: 11px;
 }
 [data-fleet-status='Available'] .fleet-unit em {
-  color: #8be7c1;
+  color: light-dark(#076b4e, #8be7c1);
 }
 [data-fleet-status='Unavailable'] .fleet-unit em {
-  color: #f5c578;
+  color: light-dark(#785302, #f5c578);
 }
 .fleet-unit-footer {
   display: flex;

@@ -1,7 +1,7 @@
 /**
  * City Ops view-state store (UI-only): selection, filters, camera intent.
  * Backend data comes from the polled App bundle, never from here.
- * A 'jevcity-ops-theme' value left in localStorage by the removed light toggle is ignored.
+ * A 'jevcity-ops-theme' value left in localStorage by an earlier version is ignored; the app's own choice is in `lib/theme.ts`.
  * `zoom` keeps the scale of the old orthographic scene (larger = closer). The 3D city turns it into a
  * camera distance (`city/camera.ts`), so the Presenter, the map and the case panel keep writing the same numbers.
  */
@@ -59,8 +59,6 @@ interface OpsState {
   /** Shows the route of the selected incident like any other, on both maps. */
   quietRoutes:boolean;
   resetIndex:number;
-  /** City Ops is dark only. The light theme and its toggle were removed so every panel shares one theme. */
-  themeName: 'dark';
 
   selection: Selection | null;
   select: (sel: Selection | null) => void;
@@ -103,7 +101,7 @@ interface OpsState {
 }
 
 export const useOpsStore = create<OpsState>((set, get) => ({
-  themeName: 'dark',quality:'high',qualityChosen:false,qualityLowered:false,drawCrawl:false,following:null,quietRoutes:false,resetIndex:0,
+  quality:'high',qualityChosen:false,qualityLowered:false,drawCrawl:false,following:null,quietRoutes:false,resetIndex:0,
 
   selection: null,
   select: (sel) => set({ selection: sel,following:null }),

@@ -198,7 +198,7 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
           onClick={onClose}
           disabled={isSubmitting}
           aria-label="Close override dialog"
-          className="absolute top-4 right-4 text-slate-400 hover:text-white transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+          className="absolute top-4 right-4 text-slate-400 hover:text-bright transition-colors disabled:cursor-not-allowed disabled:opacity-50"
         >
           <X className="w-5 h-5" />
         </button>
@@ -209,7 +209,7 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
             <Lock className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-white flex items-center gap-2">
+            <h3 className="text-sm font-bold text-bright flex items-center gap-2">
               Apply Human Override
               <span className="text-xs font-mono px-1.5 py-0.5 rounded bg-blue-950 text-blue-300 border border-blue-800/40">
                 Zero-trust friction
