@@ -4,6 +4,7 @@ import { signInProblem, type SignInProblem } from '../../lib/roles';
 import { duration } from '../../lib/time';
 import { accessApi } from '../../services/history';
 import type { Access } from '../../types/history';
+import { ThemeButton } from '../ThemeButton';
 import './shell.css';
 
 interface SignInProps {
@@ -65,6 +66,7 @@ export function SignIn({ notice, onSignedIn }: SignInProps) {
 
   return (
     <main className="px sh-signin" id="app-main">
+      <ThemeButton />
       <form className="sh-card" aria-labelledby="sh-signin-title" onSubmit={(event) => void submit(event)}>
         <div className="sh-brand">
           <span className="sh-mark" aria-hidden>

@@ -157,8 +157,8 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
 
   const zoneFill = (zoneId: Zone): { color: string; fillColor: string; weight: number; fillOpacity: number } => {
     const count = incidentByZone.get(zoneId) ?? 0;
-    const fillColor = count >= 3 ? '#7f1d1d' : count === 2 ? '#78350f' : count === 1 ? '#164e63' : '#1e293b';
-    return { color: '#334155', fillColor, weight: 1.2, fillOpacity: 0.45 };
+    const fillColor = `var(--map-zone-${Math.min(count, 3)})`;
+    return { color: 'var(--map-line)', fillColor, weight: 1.2, fillOpacity: 0.45 };
   };
 
   return (
@@ -169,7 +169,7 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
       minZoom={11}
       maxZoom={16}
       className="h-full w-full rounded-lg z-0"
-      style={{ background: '#0b0f19' }}
+      style={{ background: 'var(--map-ground)' }}
       attributionControl
       zoomControl
     >
@@ -190,7 +190,7 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
             className: '',
             iconSize: [140, 32],
             iconAnchor: [70, 16],
-            html: `<div style="text-align:center;pointer-events:none;color:#cbd5e1;text-shadow:0 1px 3px #000;"><div style="font:600 12px 'Manrope',sans-serif;">${z.name}</div><div style="font:400 12px 'Manrope',sans-serif;">${incidentByZone.has(z.id) ? `${incidentByZone.get(z.id)} open` : ''}</div></div>`,
+            html: `<div style="text-align:center;pointer-events:none;color:var(--map-label);text-shadow:0 1px 3px var(--map-halo);"><div style="font:600 12px 'Manrope',sans-serif;">${z.name}</div><div style="font:400 12px 'Manrope',sans-serif;">${incidentByZone.has(z.id) ? `${incidentByZone.get(z.id)} open` : ''}</div></div>`,
           })}
         />
       ))}

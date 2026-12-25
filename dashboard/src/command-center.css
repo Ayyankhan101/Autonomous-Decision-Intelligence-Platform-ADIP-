@@ -5,11 +5,11 @@
 }
 .app-frame .command-signal {
   font-size: 13px;
-  color: #9bb6d1;
+  color: light-dark(#485a74, #9bb6d1);
   margin-inline: 8px auto;
 }
 .app-frame .app-sidebar .nav-item[aria-current='page'] {
-  color: #a8f0fc;
+  color: light-dark(#0b6772, #a8f0fc);
 }
 @media (prefers-reduced-motion: reduce) {
   .app-frame .app-sidebar {

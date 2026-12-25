@@ -136,7 +136,7 @@ export function OpsMinimap({ snapshot }: { snapshot: OpsSnapshot }) {
               height={0.56}
               rx={0.08}
               fill={RESOURCE_STATUS_META[r.status].color}
-              stroke={selected ? '#00e5ff' : 'none'}
+              stroke={selected ? 'var(--map-pick)' : 'none'}
               strokeWidth={selected ? 0.16 : 0}
               onClick={() => select({ kind: 'resource', id: r.resource_id })}
               className="cursor-pointer"
@@ -157,7 +157,7 @@ export function OpsMinimap({ snapshot }: { snapshot: OpsSnapshot }) {
               cy={p.z}
               r={selected ? 0.5 : 0.34}
               fill={latest.has(i.incident_id)?PRIORITY_META[latest.get(i.incident_id)!.priority].color:'#94a3b8'}
-              stroke={selected ? '#00e5ff' : i.lifecycle === 'resolved' ? 'rgba(100,116,139,0.7)' : 'none'}
+              stroke={selected ? 'var(--map-pick)' : i.lifecycle === 'resolved' ? 'rgba(100,116,139,0.7)' : 'none'}
               strokeWidth={0.12}
               opacity={i.lifecycle === 'resolved' ? 0.55 : 1}
               onClick={() => select({ kind: 'incident', id: i.incident_id })}

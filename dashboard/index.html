@@ -5,6 +5,18 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#070b16" />
+    <script>
+      // The colours before the first paint: the saved choice, else what the system uses. `src/lib/theme.ts` does the rest.
+      (function () {
+        var saved = null;
+        try {
+          saved = localStorage.getItem('jevcity-theme');
+        } catch (e) {}
+        var light = saved === 'light' || (saved !== 'dark' && matchMedia('(prefers-color-scheme: light)').matches);
+        document.documentElement.dataset.theme = light ? 'light' : 'dark';
+        if (light) document.querySelector('meta[name="theme-color"]').content = '#f3f6fb';
+      })();
+    </script>
     <meta name="description" content="JevCity connects urban incident monitoring, decision intelligence, emergency resource coordination and verifiable operational records." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

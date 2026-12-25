@@ -4,21 +4,21 @@
 
   & .trust-body { display: grid; gap: 14px; min-width: 0; }
   & h3 { font-size: 14px; font-weight: 700; }
-  & .notice { max-width: 85ch; padding: 10px 12px; border-radius: 9px; background: #16305a; color: #dbe6f4; font-size: 13px; }
-  & .plain { display: grid; gap: 5px; padding-left: 18px; color: #d3deec; font-size: 13px; list-style: disc; max-width: 80ch; }
+  & .notice { max-width: 85ch; padding: 10px 12px; border-radius: 9px; background: light-dark(#e3eeff, #16305a); color: light-dark(#12203a, #dbe6f4); font-size: 13px; }
+  & .plain { display: grid; gap: 5px; padding-left: 18px; color: light-dark(#2b3c56, #d3deec); font-size: 13px; list-style: disc; max-width: 80ch; }
   & .cover { display: flex; align-items: center; gap: 8px; min-width: 150px; & progress { width: 90px; flex: none; } }
 
   /* what protects a decision */
   & .gov { display: grid;
     & li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px 16px; align-items: center; padding: 12px 0 12px 12px; border-top: 1px solid var(--line); border-left: 3px solid #64748b; }
     & li:first-child { border-top: 0; }
-    & li.s-green { border-left-color: #4ade80; } & li.s-blue { border-left-color: #60a5fa; } & li.s-amber { border-left-color: #fbbf24; }
-    & li.s-red { border-left-color: #f87171; background: rgba(127, 29, 29, .22); }
-    & .gov-main p { margin-top: 3px; max-width: 78ch; color: #d3deec; font-size: 13px; }
+    & li.s-green { border-left-color: light-dark(#056d35, #4ade80); } & li.s-blue { border-left-color: light-dark(#0f5aa8, #60a5fa); } & li.s-amber { border-left-color: light-dark(#745500, #fbbf24); }
+    & li.s-red { border-left-color: light-dark(#a4202c, #f87171); background: light-dark(rgba(254, 210, 205, .6), rgba(127, 29, 29, .22)); }
+    & .gov-main p { margin-top: 3px; max-width: 78ch; color: light-dark(#2b3c56, #d3deec); font-size: 13px; }
     & strong { font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
   }
   & .voices { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px;
-    & dt { font-weight: 700; } & dd { color: #d3deec; font-size: 13px; }
+    & dt { font-weight: 700; } & dd { color: light-dark(#2b3c56, #d3deec); font-size: 13px; }
   }
 
   /* the trace of one decision */
@@ -29,7 +29,7 @@
     & .trace-main { display: grid; gap: 5px; min-width: 0; }
     & h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
     &[aria-busy='true'] { opacity: .55; }
-    & .trace-main > p { max-width: 80ch; color: #dbe6f4; font-size: 13.5px; overflow-wrap: anywhere; }
+    & .trace-main > p { max-width: 80ch; color: light-dark(#12203a, #dbe6f4); font-size: 13.5px; overflow-wrap: anywhere; }
   }
   & .trace-meta { display: flex; flex-wrap: wrap; gap: 2px 18px; font-size: 12.5px;
     & div { display: flex; gap: 6px; } & dt { color: var(--soft); } & dd { overflow-wrap: anywhere; }
@@ -43,10 +43,10 @@
 
   /* the audit chain */
   & .verify { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border-radius: 10px;
-    & b { font-size: 14px; } & p { max-width: 85ch; color: #dbe6f4; font-size: 13px; }
+    & b { font-size: 14px; } & p { max-width: 85ch; color: light-dark(#12203a, #dbe6f4); font-size: 13px; }
     & .badge { border: 1px solid currentColor; }
   }
-  & .chain { & tr.bad > * { background: rgba(127, 29, 29, .22); } & td small { display: block; } & code { font-size: 12px; } }
+  & .chain { & tr.bad > * { background: light-dark(rgba(254, 210, 205, .6), rgba(127, 29, 29, .22)); } & td small { display: block; } & code { font-size: 12px; } }
   & .row-more { margin-top: 4px;
     & summary { min-height: 24px; color: var(--accent); font-size: 12.5px; cursor: pointer; }
     & dl { display: grid; gap: 4px; margin-top: 6px; font-size: 12.5px; max-width: 70ch; } & dt { color: var(--soft); } & dd { overflow-wrap: anywhere; }

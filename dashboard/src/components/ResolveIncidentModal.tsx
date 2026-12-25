@@ -117,7 +117,7 @@ export const ResolveIncidentModal: React.FC<ResolveIncidentModalProps> = ({
           onClick={onClose}
           disabled={isSubmitting}
           aria-label="Close"
-          className="absolute top-4 right-4 text-slate-400 hover:text-white transition-colors disabled:opacity-40"
+          className="absolute top-4 right-4 text-slate-400 hover:text-bright transition-colors disabled:opacity-40"
         >
           <X className="w-5 h-5" />
         </button>
@@ -127,7 +127,7 @@ export const ResolveIncidentModal: React.FC<ResolveIncidentModalProps> = ({
             <CheckCircle2 className="w-5 h-5" />
           </div>
           <div>
-            <h3 id="resolve-incident-title" className="text-sm font-bold text-white">
+            <h3 id="resolve-incident-title" className="text-sm font-bold text-bright">
               Resolve incident
             </h3>
             <p className="text-xs text-slate-400 font-mono">Incident: {incident.incident_id}</p>
