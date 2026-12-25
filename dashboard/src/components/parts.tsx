@@ -7,12 +7,15 @@ import {
   CircleDot,
   CircleMinus,
   CirclePause,
+  FileWarning,
   Flame,
   TrafficCone,
   Waves,
 } from 'lucide-react';
 import { CASE_STATUS_LABEL, type CaseStatus } from '../lib/cases';
-import type { IncidentType, Priority } from '../types/api';
+import { isUnreadable } from '../lib/reports';
+import type { IncidentRecord, IncidentType, Priority } from '../types/api';
+import { INCIDENT_TYPE_LABEL } from './ops/opsData';
 
 /** Shared building blocks for the product pages. Every colour comes with a word or an icon. */
 export type Tone = 'red' | 'amber' | 'green' | 'blue' | 'grey';
@@ -79,14 +82,24 @@ const TYPE_ICON: Record<IncidentType, typeof Car> = {
   flood: Waves,
   traffic_spike: TrafficCone,
 };
-export function TypeIcon({ type, priority }: { type: IncidentType; priority: Priority | null }) {
-  const Icon = TYPE_ICON[type];
+export function TypeIcon({ incident, priority }: { incident: IncidentRecord; priority: Priority | null }) {
+  const Icon = isUnreadable(incident) ? FileWarning : TYPE_ICON[incident.incident_type];
   return (
     <span className={'type-ic p-' + (priority ?? 'NONE')}>
       <Icon size={18} aria-hidden />
     </span>
   );
 }
+
+/** The type and zone of a case, or neither when its report could not be read. */
+export const CaseName = ({ incident }: { incident: IncidentRecord }) =>
+  isUnreadable(incident) ? (
+    <>Unreadable report</>
+  ) : (
+    <>
+      {INCIDENT_TYPE_LABEL[incident.incident_type]}, <span className="zone">{incident.zone}</span>
+    </>
+  );
 
 export const Panel = ({
   title,

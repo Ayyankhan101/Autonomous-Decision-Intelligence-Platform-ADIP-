@@ -1,6 +1,6 @@
 import type { AuditEntry, StatePayload } from '../types/api';
 import type { Case } from './cases';
-import { holdCauses, holdRules, typeName, unitName } from './explain';
+import { holdCauses, holdRules, typeName, unitName, whyStopped } from './explain';
 
 export interface Now {
   title: string;
@@ -58,7 +58,7 @@ export function whatNow(
     case 'rejected':
       return {
         title: 'The report was rejected',
-        text: 'It failed the input checks, so nothing was sent. Report the incident again if it is real, or close this one.',
+        text: `${reserved ? `A report of this case failed the input checks. ${reserved}` : 'It failed the input checks, so nothing was sent.'} Report the incident again if it is real, or close this one.`,
         tone: 'amber',
       };
     case 'no_unit':
@@ -75,12 +75,9 @@ export function whatNow(
       };
     case 'stuck': {
       const stopped = movement.filter((unit) => unit.phase === 'route_unavailable' || unit.phase === 'cancelled');
-      const noRoute = stopped.some((unit) => unit.phase === 'route_unavailable');
       return {
         title: `${stopped.map((unit) => unitName(unit.resource_id, unit.category)).join(', ')} ${stopped.length > 1 ? 'are' : 'is'} assigned but cannot move`,
-        text:
-          (noRoute ? 'The simulation found no road route to this place. ' : 'The simulated trip was stopped. ') +
-          'The case will not close by itself, so close it when the response is done.',
+        text: `${whyStopped(movement)} The case will not close by itself, so close it when the response is done.`,
         tone: 'amber',
       };
     }
@@ -111,7 +108,11 @@ export function whatNow(
       const override = decision?.override;
       // A simulated response also closes a case when it ends, and that leaves no audit record.
       const ended = state?.execution?.events.some(
-        (event) => event.incident_id === item.incident.incident_id && event.phase === 'resolved',
+        (event) =>
+          event.incident_id === item.incident.incident_id &&
+          event.phase === 'resolved' &&
+          // A replay can use the id of an older incident again, but never the id of its decisions.
+          item.history.some((record) => record.decision_id === event.decision_id),
       );
       let text = 'The record of who closed it is in the audit log.';
       if (closing) text = `${closing.actor}: ${closing.reason}`;

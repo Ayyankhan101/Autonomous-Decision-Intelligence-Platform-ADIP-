@@ -8,13 +8,14 @@ import {
   type Case,
   type CaseFilters,
 } from '../lib/cases';
+import { isUnreadable } from '../lib/reports';
 import { ago } from '../lib/time';
 import { INCIDENT_MARKS, UNIT_COLORS } from '../theme/colors';
 import type { OverrideType } from '../types/api';
 import { CasePanel } from './CasePanel';
 import { RouteControls } from './EventRail';
 import { INCIDENT_TYPE_LABEL, type OpsSnapshot } from './ops/opsData';
-import { Empty, PriorityBadge, StatusBadge, TypeIcon } from './parts';
+import { CaseName, Empty, PriorityBadge, StatusBadge, TypeIcon } from './parts';
 import { PeshawarMap, type MapPoint } from './PeshawarMap';
 import { WorkspaceFleet } from './WorkspaceFleet';
 
@@ -107,8 +108,11 @@ export function CityOperations(props: CityOperationsProps) {
   const ready = resources.filter((unit) => unit.status === 'available').length;
   const selected = cases.find((item) => item.incident.incident_id === caseId) ?? null;
   const live = state?.feed_mode === 'live';
-  // The map follows the zone filter, and always keeps the open case in sight.
-  const onMap = open.filter((item) => filters.zone === 'all' || item.incident.zone === filters.zone || item === selected);
+  // The map follows the zone filter, and always keeps the open case in sight. A report that could not
+  // be read has no place: the zone on its record is a filler value.
+  const onMap = open.filter(
+    (item) => !isUnreadable(item.incident) && (filters.zone === 'all' || item.incident.zone === filters.zone || item === selected),
+  );
 
   const panel = useRef<HTMLElement>(null);
   const shownId = selected?.incident.incident_id ?? null;
@@ -286,14 +290,14 @@ function CaseList({
           return (
             <li key={incident.incident_id}>
               <button type="button" data-case={incident.incident_id} onClick={() => onOpenCase(incident.incident_id)}>
-                <TypeIcon type={incident.incident_type} priority={item.priority} />
+                <TypeIcon incident={incident} priority={item.priority} />
                 <span className="q-main">
                   <b>
-                    {INCIDENT_TYPE_LABEL[incident.incident_type]}, <span className="zone">{incident.zone}</span>
+                    <CaseName incident={incident} />
                     {newIncidentIds.includes(incident.incident_id) && <em className="new">New</em>}
                   </b>
                   <small>
-                    {incident.incident_id} · {ago(incident.first_seen_simulated, clock)}
+                    {incident.incident_id} · {isUnreadable(incident) ? 'time not known' : ago(incident.first_seen_simulated, clock)}
                     {incident.report_count > 1 && ` · ${incident.report_count} reports`}
                     {reportsDisagree(item) && (incident.report_count > 1 ? ' disagree' : ' · reports disagree')}
                   </small>

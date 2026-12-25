@@ -265,6 +265,37 @@ export interface ValidationFinding {
   message: string;
 }
 
+/** One accepted report, from `GET /api/incidents/{incident_id}`. Its text is untrusted. */
+export interface IncidentReport {
+  event_id: string;
+  source_id: string;
+  incident_type: IncidentType;
+  simulated_time: string;
+  location: { zone: Zone; lat: number; lon: number; road_segment_id: string };
+  reported_attributes: {
+    severity?: 'minor' | 'moderate' | 'severe' | null;
+    vehicles_involved?: number | null;
+    injuries_reported?: number | null;
+    lanes_blocked?: number | null;
+    notes?: string | null;
+  };
+}
+
+export interface ValidationResult {
+  event_id: string;
+  validation_status: ValidationStatus;
+  hard_errors: ValidationFinding[];
+  soft_warnings: ValidationFinding[];
+}
+
+export interface IncidentDetail {
+  incident: IncidentRecord;
+  /** Accepted reports, oldest first. The models and Laya read the first one. */
+  reports: IncidentReport[];
+  /** One result for each received report, also the rejected ones. */
+  validations: ValidationResult[];
+}
+
 export interface VisionAttachment {
   image_id: string;
   facts: VisionFacts;

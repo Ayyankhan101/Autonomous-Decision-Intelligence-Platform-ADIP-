@@ -27,6 +27,8 @@ const base = {
     ],
   },
 };
+/** What the backend writes when the first report never reached the models. */
+const notRun = { laya: null, signals: { severity: { status: 'invalid_input' }, traffic: { status: 'invalid_input' }, data_quality: { reasons: [] } } };
 const held = { resource_id: 'fire-01', type: 'fire_truck', status: 'assigned', assigned_incident_id: 'a' } as Resource;
 const answers = (more: object = {}, resources: Resource[] = [held], inc: IncidentRecord = incident) => {
   const [item] = buildCases([inc], [{ ...base, ...more } as unknown as DecisionRecord], resources);
@@ -98,13 +100,24 @@ describe('explaining a recommendation', () => {
     expect(whyHold).toContain('Policy stopped the dispatch');
 
     const [what, why, basis] = answers(
-      { state: 'REJECTED_INPUT', priority: 'LOW', matched_rules: ['R-INPUT-REJECT-01'], laya: null, unit_review: null },
+      { state: 'REJECTED_INPUT', priority: 'LOW', matched_rules: ['R-INPUT-REJECT-01'], ...notRun, unit_review: null },
       [],
       closed,
     );
     expect(what).toContain('Do not act on this report');
     expect(why).toContain('failed the input checks');
     expect(basis).toContain('did not run');
+  });
+
+  it('does not say that the models did not run when they did', () => {
+    // A good report after a rejected one reaches the models, but the case stays rejected.
+    const [, , basis] = answers({ state: 'REJECTED_INPUT', priority: 'LOW', matched_rules: ['R-INPUT-REJECT-01'], unit_review: null }, []);
+    expect(basis).not.toContain('did not run');
+    expect(basis).toContain('did not use');
+  });
+
+  it('does not claim an approved response in the rule text, which Low priority also uses', () => {
+    expect(ruleText('R-AUTO-APPROVE-01')).toBe('No rule asked for a hold. Above Low priority, this allows a response.');
   });
 
   it('says that one of several types was enough when none was free', () => {
@@ -168,7 +181,7 @@ describe('explaining a recommendation', () => {
   });
 
   it('does not say the models failed when a rejected report never reached them', () => {
-    const [, why, basis] = answers({ state: 'REJECTED_INPUT', matched_rules: ['R-INPUT-REJECT-01'], laya: null, unit_review: null }, []);
+    const [, why, basis] = answers({ state: 'REJECTED_INPUT', matched_rules: ['R-INPUT-REJECT-01'], ...notRun, unit_review: null }, []);
     expect(why).toContain('failed the input checks');
     expect(basis).toContain('did not run');
   });
@@ -182,7 +195,7 @@ describe('explaining a recommendation', () => {
   });
 
   it('admits when a rule has no plain description', () => {
-    expect(ruleText('R-AUTO-APPROVE-01')).toContain('policy approved');
+    expect(ruleText('R-INPUT-REJECT-01')).toContain('failed validation');
     expect(ruleText('R-NEW-99')).toContain('No plain description yet');
   });
 });

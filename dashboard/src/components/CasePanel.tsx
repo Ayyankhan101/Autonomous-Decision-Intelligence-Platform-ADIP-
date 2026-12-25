@@ -1,17 +1,20 @@
 import { useEffect, useRef } from 'react';
 import { ArrowLeft, Box, CircleAlert, FileText } from 'lucide-react';
-import { disagreements, reportsDisagree, type Case } from '../lib/cases';
+import { useIncidentDetail, type LoadedDetail } from '../hooks/useIncidentDetail';
+import { assessedRecord, comparisonRecord, disagreements, reportsDisagree, type Case } from '../lib/cases';
 import { CONFIDENCE_GATE, explainCase, list, ruleText, typeName, unitName } from '../lib/explain';
 import { whatNow } from '../lib/now';
+import { isUnreadable, reportLines, reportedAt, warningText } from '../lib/reports';
+import { MODELS_READ, progressSummary, stagesOf } from '../lib/stages';
 import { outcome, words } from '../lib/story';
-import { ago, clockTime, distance, duration } from '../lib/time';
-import { timelineOf } from '../lib/timeline';
-import type { DecisionRecord, OverrideType } from '../types/api';
+import { clockTime, distance, duration } from '../lib/time';
+import type { AuditEntry, DecisionRecord, OverrideType } from '../types/api';
+import { DecisionStages } from './DecisionStages';
 import { IncidentInspector } from './IncidentInspector';
 import { followUnit } from './ops/followUnit';
 import { useTravel } from './ops/journeys';
-import { INCIDENT_TYPE_LABEL, type OpsSnapshot } from './ops/opsData';
-import { More, PriorityBadge, StatusBadge, TypeIcon } from './parts';
+import type { OpsSnapshot } from './ops/opsData';
+import { CaseName, More, PriorityBadge, StatusBadge, TypeIcon } from './parts';
 import { unitReviewView } from './unitReview';
 
 interface CasePanelProps {
@@ -30,16 +33,17 @@ const score = (value: number | null | undefined) => (value == null ? 'none' : va
 
 export function CasePanel(props: CasePanelProps) {
   const { item, snapshot, onBack, onOverride, onCloseIncident, onOpenRecord } = props;
-  const { incident, decision, units } = item;
-  const { state, decisions, auditEntries, resources } = snapshot;
+  const { incident, history, decision, units } = item;
+  const { state, auditEntries, resources } = snapshot;
   const id = incident.incident_id;
   const heading = useRef<HTMLHeadingElement>(null);
   // Opening a case replaces the list, so keyboard focus must follow it.
   useEffect(() => heading.current?.focus(), [id]);
 
-  const history = decisions.filter((record) => record.incident_id === id && !record.dry_run);
-  const audit = auditEntries.filter((entry) => entry.incident_id === id);
+  const audit = auditOf(item, auditEntries);
   const disagree = reportsDisagree(item);
+  const loaded = useIncidentDetail(item);
+  const stages = stagesOf(item, { execution: state?.execution, live: state?.feed_mode === 'live', audit, detail: loaded.detail });
 
   return (
     <>
@@ -48,13 +52,13 @@ export function CasePanel(props: CasePanelProps) {
           <ArrowLeft size={15} aria-hidden /> All incidents
         </button>
         <div className="title-row">
-          <TypeIcon type={incident.incident_type} priority={item.priority} />
+          <TypeIcon incident={incident} priority={item.priority} />
           <div>
             <h2 ref={heading} tabIndex={-1}>
-              {INCIDENT_TYPE_LABEL[incident.incident_type]}, <span className="zone">{incident.zone}</span>
+              <CaseName incident={incident} />
             </h2>
             <p>
-              {id} · reported {ago(incident.first_seen_simulated, state?.simulated_time)}
+              {id} · {reportedAt(incident, state?.simulated_time)}
             </p>
           </div>
         </div>
@@ -70,9 +74,12 @@ export function CasePanel(props: CasePanelProps) {
         <PeopleSteps history={history} audit={audit} />
         {disagree && (
           <More title="The reports" open>
-            <Report item={item} disagree />
+            <Reports item={item} loaded={loaded} disagree />
           </More>
         )}
+        <More title={`Progress, step by step: ${progressSummary(stages)}`}>
+          <DecisionStages stages={stages} />
+        </More>
         {decision && (
           <>
             <More title="Why this recommendation" open={!disagree}>
@@ -86,10 +93,10 @@ export function CasePanel(props: CasePanelProps) {
               </dl>
             </More>
             <More title="AI assessment and policy decision">
-              <Assessment policy={item.policy} latest={decision} layaMode={state?.laya_mode} />
+              <Assessment policy={item.policy} assessed={assessedRecord(item)} latest={decision} layaMode={state?.laya_mode} />
             </More>
             <More title="Units compared">
-              <UnitsCompared decision={decision} heldIds={units.map((unit) => unit.resource_id)} />
+              <UnitsCompared decision={comparisonRecord(item) ?? decision} heldIds={units.map((unit) => unit.resource_id)} />
             </More>
             <More title="Policy rules that applied">
               <ul className="rules">
@@ -107,22 +114,9 @@ export function CasePanel(props: CasePanelProps) {
             </More>
           </>
         )}
-        <More title="Progress, step by step">
-          <ol className="progress-list">
-            {timelineOf(snapshot)
-              .filter((event) => event.incidentId === id)
-              .map((event, index) => (
-                <li key={index}>
-                  <b>{event.title}</b>
-                  <time dateTime={event.time}>{clockTime(event.time)}</time>
-                  <small>{event.detail}</small>
-                </li>
-              ))}
-          </ol>
-        </More>
         {!disagree && (
-          <More title="The report">
-            <Report item={item} />
+          <More title={incident.report_count > 1 ? 'The reports' : 'The report'}>
+            <Reports item={item} loaded={loaded} disagree={false} />
           </More>
         )}
         <More title="Audit records">
@@ -161,16 +155,22 @@ export function CasePanel(props: CasePanelProps) {
   );
 }
 
+/** A replay can use the id of an older incident again, but never the id of its decisions. */
+const auditOf = ({ incident, history }: Case, entries: AuditEntry[]) =>
+  entries.filter(
+    (entry) =>
+      entry.incident_id === incident.incident_id &&
+      (!entry.decision_id || history.some((record) => record.decision_id === entry.decision_id)),
+  );
+
 const SEND: Partial<Record<Case['status'], string>> = {
   held: 'Approve and send a unit',
   no_dispatch: 'Send a unit anyway',
 };
 
 function NowBox({ item, snapshot, onOverride, onCloseIncident, onFollow }: CasePanelProps) {
-  const { status, movement, decision, incident } = item;
-  const closing = snapshot.auditEntries.find(
-    (entry) => entry.incident_id === incident.incident_id && entry.action === 'INCIDENT_RESOLVED',
-  );
+  const { status, movement, decision } = item;
+  const closing = auditOf(item, snapshot.auditEntries).find((entry) => entry.action === 'INCIDENT_RESOLVED');
   const now = whatNow(item, snapshot.state, closing);
   const waiting = status === 'held' || status === 'shortage' || status === 'no_unit' || status === 'no_dispatch';
   const responding = status === 'assigned' || status === 'travelling' || status === 'on_scene' || status === 'stuck';
@@ -234,7 +234,7 @@ function NowBox({ item, snapshot, onOverride, onCloseIncident, onFollow }: CaseP
 const DID: Record<OverrideType, string> = {
   CHANGE_PRIORITY: 'Changed the priority',
   ASSIGN_RESOURCES: 'Approved a response',
-  DISMISS_INCIDENT: 'Closed the case without dispatch',
+  DISMISS_INCIDENT: 'Dismissed the case',
   ESCALATE_TO_HUMAN: 'Passed the case to another person',
   MARK_DATA_UNTRUSTED: 'Marked the data as untrusted',
   OVERRIDE_AUTOMATION_HOLD: 'Lifted the hold. This does not send a unit',
@@ -270,17 +270,38 @@ function PeopleSteps({ history, audit }: { history: DecisionRecord[]; audit: Ops
  * The classifier, Laya and policy each keep their own words, so they are read from the record that
  * policy wrote. A signed override is a separate voice: its record copies theirs and changes the outcome.
  */
-function Assessment({ policy, latest, layaMode }: { policy: DecisionRecord | null; latest: DecisionRecord; layaMode?: string }) {
+function Assessment({
+  policy,
+  assessed,
+  latest,
+  layaMode,
+}: {
+  policy: DecisionRecord | null;
+  /** The newest record with answers of the models. */
+  assessed: DecisionRecord | null;
+  latest: DecisionRecord;
+  layaMode?: string;
+}) {
   const { override } = latest;
   return (
     <>
-      {policy?.state === 'REJECTED_INPUT' && (
-        <p>The input checks rejected this report, so the classifier, Laya and the confidence scores did not run.</p>
+      {policy && policy !== assessed && (
+        <p>
+          The input checks rejected {assessed ? 'the newest report' : 'this report'}, so the classifier, Laya and the confidence scores did
+          not run on it.
+          {assessed && ` The answers below are from the decision at ${clockTime(assessed.decision_time_simulated)}.`}
+        </p>
       )}
-      {policy && policy.state !== 'REJECTED_INPUT' && (
+      {assessed && (
         <>
-          <ThreeVoices decision={policy} layaMode={layaMode} />
-          <Confidence decision={policy} />
+          {assessed.state === 'REJECTED_INPUT' && (
+            <p>A report of this case failed the input checks, so policy did not use the answers below.</p>
+          )}
+          <ThreeVoices decision={assessed} layaMode={layaMode} />
+          <Confidence decision={assessed} />
+          <p className="soft">
+            {MODELS_READ} None of them reads the text of a note. A score is not a guarantee.
+          </p>
         </>
       )}
       {override && (
@@ -413,56 +434,106 @@ function UnitsCompared({ decision, heldIds }: { decision: DecisionRecord; heldId
   );
 }
 
-function Report({ item, disagree = false }: { item: Case; disagree?: boolean }) {
+/** Every accepted report with the lines that differ, so a person can compare them before deciding. */
+function Reports({ item, loaded, disagree }: { item: Case; loaded: LoadedDetail; disagree: boolean }) {
   const { incident } = item;
+  const { detail, error, retry } = loaded;
+  const verdict = disagree && (
+    <p className="verdict">
+      <CircleAlert size={15} aria-hidden /> The reports disagree about {list(disagreements(item))}. Neither is treated as false.
+    </p>
+  );
+  const problem = error && (
+    <div role="status">
+      <p className="err">{error}</p>
+      <button type="button" className="btn" onClick={retry}>
+        Try again
+      </button>
+    </div>
+  );
+  if (isUnreadable(incident)) {
+    const errors = detail?.validations.flatMap((result) => result.hard_errors) ?? [];
+    return (
+      <>
+        <p>The report could not be read, so it was not used. Its type, place and time are not shown here or on the map.</p>
+        <ul className="rules">
+          {errors.map(({ code, message }, index) => (
+            <li key={index}>
+              <p>{message}</p>
+              <code>{code}</code>
+            </li>
+          ))}
+        </ul>
+        {problem}
+      </>
+    );
+  }
+  if (!detail)
+    return (
+      <>
+        {verdict}
+        {problem || <p className="soft">Loading the reports…</p>}
+      </>
+    );
+  const lines = reportLines(detail.reports);
+  const differs = lines.some((report) => report.some((line) => line.mark === 'differs'));
+  const refused = detail.validations.filter((result) => result.hard_errors.length > 0).length;
   return (
     <>
-      {disagree && (
-        <p className="verdict">
-          <CircleAlert size={15} aria-hidden /> The reports disagree about {list(disagreements(item))}. Neither is treated as false.
-        </p>
+      {verdict}
+      <ol className="reports">
+        {detail.reports.map((report, index) => {
+          const { lat, lon } = report.location;
+          const warnings = detail.validations.find((result) => result.event_id === report.event_id)?.soft_warnings ?? [];
+          return (
+            <li key={report.event_id}>
+              <h4>
+                <span>
+                  {detail.reports.length > 1 && `${index + 1}. `}
+                  {report.source_id}
+                </span>
+                <time dateTime={report.simulated_time}>{clockTime(report.simulated_time)}</time>
+              </h4>
+              <dl className="facts-list">
+                {lines[index].map(({ label, value, mark }) => (
+                  <div key={label} className={mark ?? undefined}>
+                    <dt>{label}</dt>
+                    <dd>
+                      <span className={label === 'Zone' || label === 'Severity' ? 'zone' : undefined}>{value}</span>
+                      {mark && <small>{mark === 'conflict' ? 'The reports disagree' : 'Differs'}</small>}
+                    </dd>
+                  </div>
+                ))}
+                <div>
+                  <dt>Point on the map</dt>
+                  <dd>
+                    {lat.toFixed(3)}, {lon.toFixed(3)}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Note</dt>
+                  <dd>{report.reported_attributes.notes || 'None'}</dd>
+                </div>
+              </dl>
+              {warnings.map((finding) => (
+                <p key={finding.code} className="soft">
+                  Warning: {warningText(finding)}
+                </p>
+              ))}
+            </li>
+          );
+        })}
+      </ol>
+      {detail.reports.length === 1 && <p className="soft">One report. No second source confirms it.</p>}
+      {refused > 0 && (
+        <p className="soft">{refused === 1 ? '1 more report' : `${refused} more reports`} failed the input checks and {refused === 1 ? 'is' : 'are'} not shown.</p>
       )}
-      <dl className="facts-list">
-        <div>
-          <dt>Reports received</dt>
-          <dd>{incident.report_count}</dd>
-        </div>
-        <div>
-          <dt>Reported severity</dt>
-          <dd>{incident.severity_hint ? words(incident.severity_hint) : 'Not given'}</dd>
-        </div>
-        {/* The incident record says "valid" also when the checks raised a warning, so only a failure is shown. */}
-        {incident.validation_status === 'hard_rejected' && (
-          <div>
-            <dt>Input checks</dt>
-            <dd>Failed, so the report was not used</dd>
-          </div>
-        )}
-        <div>
-          <dt>Place on the map</dt>
-          <dd>
-            {incident.lat != null && incident.lon != null ? (
-              <>
-                {incident.lat.toFixed(3)}, {incident.lon.toFixed(3)}
-                <small>If nobody chose a point, this is an estimate near the centre of the zone. The record does not say which.</small>
-              </>
-            ) : (
-              'Not given. The map shows an estimate in the zone.'
-            )}
-          </dd>
-        </div>
-        <div>
-          <dt>Sources</dt>
-          <dd>{incident.source_ids.join(', ')}</dd>
-        </div>
-        <div>
-          <dt>Note</dt>
-          <dd>{incident.notes || 'None'}</dd>
-        </div>
-      </dl>
-      {incident.report_count > 1 && (
-        <p className="soft">The backend keeps the number of reports and their sources, not the text of each one.</p>
-      )}
+      {differs && <p className="soft">“Differs” marks a fact that the system does not compare, so it caused no hold.</p>}
+      <p className="soft">
+        {detail.reports.length > 1 && 'Of these reports, the classifier, the traffic model and Laya read the facts of the first one only. '}
+        If nobody chose a point, the point is an estimate near the centre of the zone, and the record does not say which.
+      </p>
+      {problem}
     </>
   );
 }

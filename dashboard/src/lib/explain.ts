@@ -1,6 +1,6 @@
-import type { DecisionRecord, ResourceType, UnitAssessment } from '../types/api';
+import type { DecisionRecord, ExecutionStage, ExecutionUnit, ResourceType, UnitAssessment } from '../types/api';
 import { RESOURCE_TYPE_LABEL } from '../components/ops/opsData';
-import { isHeld, reportsDisagree, type Case } from './cases';
+import { isHeld, modelsRan, reportsDisagree, type Case } from './cases';
 import { primaryReason } from './primaryReason';
 
 /** Lowest overall confidence at which policy may act without a person (`jevcity/decision_engine`). */
@@ -8,7 +8,7 @@ export const CONFIDENCE_GATE = 0.6;
 
 /** Plain wording for each policy rule. The rule id stays visible next to it. */
 const RULES: Record<string, string> = {
-  'R-AUTO-APPROVE-01': 'No rule asked for a hold, so policy approved a response.',
+  'R-AUTO-APPROVE-01': 'No rule asked for a hold. Above Low priority, this allows a response.',
   'R-CONTENTION-ESCALATE-01': 'A needed unit was not free. Policy escalates instead of claiming that it was sent.',
   'R-DATA-QUALITY-HOLD-01': 'The report data looks unusual or contradictory, so a person must check it.',
   'R-ECO-ELECTRIC-FIRST-01': 'The Eco policy is active. The free unit with the highest eco score is chosen.',
@@ -49,6 +49,15 @@ export const typeName = (type: ResourceType) => RESOURCE_TYPE_LABEL[type].toLowe
 export const unitName = (id: string, type: ResourceType) => `${RESOURCE_TYPE_LABEL[type]} ${id.toUpperCase()}`;
 export const list = (items: string[]) =>
   items.length < 2 ? items.join('') : items.slice(0, -1).join(', ') + ' and ' + items[items.length - 1];
+/** Why units that are assigned do not move. */
+export function whyStopped(movement: readonly ExecutionUnit[]): string {
+  const at = (phase: ExecutionStage) => movement.filter((unit) => unit.phase === phase).map((unit) => unitName(unit.resource_id, unit.category));
+  const noRoute = at('route_unavailable');
+  const cancelled = at('cancelled');
+  if (!cancelled.length) return 'The simulation found no road route to this place.';
+  if (!noRoute.length) return 'The simulated trip was stopped.';
+  return `The simulation found no road route for ${list(noRoute)}. The simulated trip of ${list(cancelled)} was stopped.`;
+}
 const unitsOf = (units: Pick<UnitAssessment, 'resource_id' | 'type'>[]) =>
   list(units.map((unit) => unitName(unit.resource_id, unit.type)));
 
@@ -153,7 +162,9 @@ export function explainCase(item: Case, layaMode?: string): Explanation[] {
       question: 'What is it based on?',
       answer:
         policy.state === 'REJECTED_INPUT'
-          ? 'Only the input checks. The models and Laya did not run on this report.'
+          ? modelsRan(policy)
+            ? 'Only the input checks. The models also ran, but policy did not use their answers.'
+            : 'Only the input checks. The models and Laya did not run on this report.'
           : `It used ${list(basis)}, then the fixed policy rules.`,
     },
     { question: 'What else was possible?', answer: alternatives },

@@ -40,6 +40,13 @@ describe('what happens now', () => {
     expect(shortage(['ambulance'], { units: [unit] })).toContain('FIRE-01 is still reserved, but not moving');
   });
 
+  it('does not say "nothing was sent" for a rejected report when a unit is still reserved', () => {
+    expect(now('rejected').text).toContain('nothing was sent');
+    const text = now('rejected', { units: [unit] }).text;
+    expect(text).toContain('Fire Truck FIRE-01 is still reserved, but not moving.');
+    expect(text).not.toContain('nothing was sent');
+  });
+
   it('does not say travel is off while it is on', () => {
     const on = { feed_mode: 'mock', running: true, execution: { enabled: true, events: [] } } as unknown as StatePayload;
     const item = { status: 'assigned', units: [unit], movement: [], decision: null } as unknown as Case;
@@ -64,13 +71,17 @@ describe('what happens now', () => {
     const stuck = now('stuck', { units: [unit], movement: [blocked] });
     expect(stuck.title).toBe('Fire Truck FIRE-01 is assigned but cannot move');
     expect(stuck.text).toContain('will not close by itself');
+    const halted = { resource_id: 'fire-02', category: 'fire_truck', phase: 'cancelled' };
+    expect(now('stuck', { movement: [blocked, halted] }).text).toContain(
+      'The simulation found no road route for Fire Truck FIRE-01. The simulated trip of Fire Truck FIRE-02 was stopped.',
+    );
   });
 
   describe('a closed case', () => {
     const incident = { incident_id: 'inc-1' };
     const closed = (more: object, events: object[] = [], closing?: AuditEntry) =>
       whatNow(
-        { status: 'closed', units: [], movement: [], decision: null, incident, ...more } as unknown as Case,
+        { status: 'closed', units: [], movement: [], decision: null, history: [{ decision_id: 'd1' }], incident, ...more } as unknown as Case,
         { feed_mode: 'mock', running: true, execution: { events } } as unknown as StatePayload,
         closing,
       ).text;
@@ -83,9 +94,13 @@ describe('what happens now', () => {
     });
 
     it('does not present an approval as the reason for closing', () => {
-      const text = closed({ decision: approved }, [{ incident_id: 'inc-1', phase: 'resolved' }]);
+      const text = closed({ decision: approved }, [{ incident_id: 'inc-1', decision_id: 'd1', phase: 'resolved' }]);
       expect(text).not.toContain('Caller confirmed.');
       expect(text).toContain('The simulated response ended');
+    });
+
+    it('does not take the end of an older case with the same id', () => {
+      expect(closed({}, [{ incident_id: 'inc-1', decision_id: 'd-old', phase: 'resolved' }])).not.toContain('closed by itself');
     });
 
     it('says when a unit is still on its way back', () => {

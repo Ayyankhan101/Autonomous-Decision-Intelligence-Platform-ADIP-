@@ -128,7 +128,7 @@ if (target.state === 'HOLD_FOR_HUMAN') {
 }
 // The first section is "The report" for one report and "The reports" for several.
 for (const name of ['The report', 'Why this recommendation', 'Full technical record']) {
-  check(`the case has the section "${name}"`, (await page.locator('.side summary').filter({ hasText: name }).count()) === 1);
+  check(`the case has the section "${name}"`, (await page.locator('.side details.more > summary').filter({ hasText: name }).count()) === 1);
 }
 const primaryBox = await now.getByRole('button').first().boundingBox();
 check('the main action is on screen', !!primaryBox && primaryBox.y + primaryBox.height <= 768);
@@ -448,6 +448,72 @@ check(
   dismissedNow?.lifecycle === 'resolved' && afterDismiss.includes(dismissed),
   `${dismissedNow?.lifecycle} | ${afterDismiss}`,
 );
+
+// --- the ten steps and the reports of one case
+const steps = page.locator('.side .stages > li');
+const openSection = async (name) => {
+  const section = page.locator('.side details.more').filter({ has: page.locator('summary', { hasText: name }) }).first();
+  if ((await section.getAttribute('open')) === null) await section.locator('summary').first().click();
+};
+const stepText = async (number) => (await steps.nth(number - 1).innerText()).replace(/\s+/g, ' ');
+
+const reviewed = await heldCase('accident', 'west');
+await openCase(reviewed);
+await openSection('Progress, step by step');
+check('a case shows ten steps', (await steps.count()) === 10);
+check('a held case waits at the human review', /^6\. Human review Needs attention/.test(await stepText(6)), await stepText(6));
+check('no unit is compared before a person approves', /Not started/.test(await stepText(7)), await stepText(7));
+const signed = await post('/api/overrides', {
+  operator_id: 'op-e2e',
+  decision_id: (await lastDecision(reviewed)).decision_id,
+  override_type: 'ASSIGN_RESOURCES',
+  reason: 'E2E: a person approves the response.',
+  impact_ack: true,
+  context_code: 'SCENE_REPORT',
+  break_glass: true,
+});
+check('a person can approve the held case', signed.status === 200, JSON.stringify(signed.body).slice(0, 160));
+await steps.nth(5).filter({ hasText: 'op-e2e approved a response' }).waitFor({ timeout: 10000 }).catch(() => {});
+check('the review step names the person who approved', (await stepText(6)).includes('op-e2e approved a response'), await stepText(6));
+check('the policy step still says that policy stopped it', (await stepText(5)).includes('Policy stopped automatic dispatch'), await stepText(5));
+
+// One of three reports has a written note, and two of them disagree.
+const disputed = await heldCase('accident', 'central');
+const noted = await post('/api/simulation/bad-data', { mode: 'adversarial_notes', target_incident_id: disputed });
+check('a third report with a note joins the case', noted.body?.incident_id === disputed, JSON.stringify(noted.body));
+await openCase(disputed);
+const reports = page.locator('.side .reports > li');
+await reports.nth(2).waitFor({ timeout: 10000 }).catch(() => {});
+check('every report of the case is shown', (await reports.count()) === 3, String(await reports.count()));
+check('the facts that conflict are marked with words', (await reports.locator('.conflict').filter({ hasText: 'The reports disagree' }).count()) > 0);
+check('only the report with the note has the note warning', (await reports.filter({ hasText: 'Warning: It has a written note' }).count()) === 1);
+await page.screenshot({ path: `${OUT}/10-reports.png` });
+
+const unreadable = (await post('/api/simulation/bad-data', { mode: 'out_of_range' })).body.incident_id;
+await openCase(unreadable);
+check('a rejected report gets no invented type, place or time', /Unreadable report[\s\S]*time not known/.test(await page.locator('.side .title-row').innerText()));
+check('a rejected report has no marker on the map', (await page.locator(`.leaflet-marker-icon [title^="${unreadable}"]`).count()) === 0);
+await openSection('Progress, step by step');
+check('the steps say that the models did not run', /AI assessment Skipped/.test(await stepText(4)), await stepText(4));
+
+// The reports load on their own. If that fails, the page says so and waits for a click.
+const errorsBefore = consoleErrors.length;
+let asked = 0;
+await page.route(/\/api\/incidents\/[^/?]+$/, (route) => {
+  asked += 1;
+  return route.abort();
+});
+await openCase(disputed);
+const loadError = page.locator('.side').getByText('The reports of this case could not be loaded.');
+await loadError.waitFor({ timeout: 10000 }).catch(() => {});
+await page.waitForTimeout(5000); // more than two snapshots
+check('a failed load of the reports is shown, and is not repeated without a click', (await loadError.count()) === 1 && asked === 1, `${asked} request(s)`);
+await page.unroute(/\/api\/incidents\/[^/?]+$/);
+await page.locator('.side').getByRole('button', { name: 'Try again' }).click();
+await reports.nth(2).waitFor({ timeout: 10000 }).catch(() => {});
+check('Try again loads the reports', (await reports.count()) === 3 && (await loadError.count()) === 0);
+// The browser logs the request that this test stopped on purpose.
+consoleErrors.splice(errorsBefore, consoleErrors.length, ...consoleErrors.slice(errorsBefore).filter((text) => !/ERR_FAILED/.test(text)));
 
 // --- the report form keeps its text while a place is chosen, and gives the focus back
 await openCase(superseded);

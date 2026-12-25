@@ -8,6 +8,7 @@ import type {
   Resource,
   Zone,
 } from '../types/api';
+import { isUnreadable } from './reports';
 import { isDeployed } from './unitAssignment';
 
 /**
@@ -43,6 +44,8 @@ export const CASE_STATUS_LABEL: Record<CaseStatus, string> = {
 
 export interface Case {
   incident: IncidentRecord;
+  /** Every live record of this case, oldest first. */
+  history: DecisionRecord[];
   /** The newest record. Overrides must name it, and it carries the current priority. */
   decision: DecisionRecord | null;
   /** The record that decides whether units may move. It differs from `decision` after a priority change. */
@@ -69,6 +72,29 @@ const MODEL_FAILURE_RULE ='R-MODEL-FAILURE-HOLD-01';
  */
 const rulingDecision = (history: readonly DecisionRecord[]) =>
   history.findLast((record) => record.override?.override_type !== 'CHANGE_PRIORITY') ?? null;
+
+/** A rejected report never reaches the models. A good report that follows it does, and is still rejected as a case. */
+export const modelsRan = (record: DecisionRecord) => record.signals.severity.status !== 'invalid_input' || record.laya != null;
+
+/** The newest answers of the models. After a rejected report they are in an earlier record than the newest. */
+export const assessedRecord = ({ history }: Case) => history.findLast((record) => !record.override && modelsRan(record)) ?? null;
+/** The newest record in which policy judged a usable report. */
+export const judgedRecord = ({ history }: Case) => history.findLast((record) => !record.override && record.state !== 'REJECTED_INPUT') ?? null;
+
+/**
+ * The record that compared units. Only policy and an assignment by a person do that; the other signed
+ * records copy the result or drop it. A later hold makes an older comparison void. For a rejected case
+ * the backend records an assignment with an empty comparison, because it compares nothing then.
+ */
+export function comparisonRecord(item: Case): DecisionRecord | null {
+  const { history } = item;
+  const found = history.findLastIndex(
+    ({ unit_review, override }) =>
+      unit_review && (!override || (override.override_type === 'ASSIGN_RESOURCES' && override.previous_state !== 'REJECTED_INPUT')),
+  );
+  const judged = judgedRecord(item);
+  return found >= 0 && judged && found >= history.indexOf(judged) ? history[found] : null;
+}
 
 export function isHeld(ruling: DecisionRecord): boolean {
   const type = ruling.override?.override_type;
@@ -134,6 +160,7 @@ export function buildCases(
     const status = statusOf(incident, history, units, movement);
     return {
       incident,
+      history,
       decision,
       ruling: rulingDecision(history),
       policy: history.findLast((record) => !record.override) ?? null,
@@ -167,8 +194,10 @@ const CONFLICT: Record<string, string> = {
   conflicting_road_segment: 'the road',
 };
 /** What the reports of one incident disagree about. Empty when the data-quality check found no conflict. */
-export const disagreements = (item: Case): string[] =>
-  (item.decision?.signals.data_quality.reasons ?? []).flatMap((reason) => CONFLICT[reason] ?? []);
+export const conflictsIn = (record: DecisionRecord | null): string[] =>
+  (record?.signals.data_quality.reasons ?? []).flatMap((reason) => CONFLICT[reason] ?? []);
+/** Read from the newest record that compared the reports. A rejected report leaves a newer record that did not. */
+export const disagreements = (item: Case): string[] => conflictsIn(assessedRecord(item));
 export const reportsDisagree = (item: Case) => disagreements(item).length > 0;
 
 export interface CaseFilters {
@@ -202,10 +231,12 @@ export function filterCases(cases: readonly Case[], filters: CaseFilters): Case[
       (item) =>
         (filters.priority === 'all' ||
           (filters.priority === 'top' ? isTopPriority(item) : item.priority === filters.priority)) &&
-        (filters.type === 'all' || item.incident.incident_type === filters.type) &&
-        (filters.zone === 'all' || item.incident.zone === filters.zone) &&
+        (filters.type === 'all' || (!isUnreadable(item.incident) && item.incident.incident_type === filters.type)) &&
+        (filters.zone === 'all' || (!isUnreadable(item.incident) && item.incident.zone === filters.zone)) &&
         (!text ||
-          [item.incident.incident_id, item.incident.incident_type, item.incident.zone, item.incident.notes]
+          (isUnreadable(item.incident)
+            ? [item.incident.incident_id, 'unreadable report']
+            : [item.incident.incident_id, item.incident.incident_type, item.incident.zone, item.incident.notes])
             .join(' ')
             .toLowerCase()
             .includes(text)),

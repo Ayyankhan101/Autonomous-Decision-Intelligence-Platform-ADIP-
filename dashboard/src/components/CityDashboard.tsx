@@ -23,12 +23,13 @@ import {
 } from '../lib/cases';
 import { whatNow } from '../lib/now';
 import { outcome } from '../lib/story';
-import { ago, clockTime, duration } from '../lib/time';
+import { reportedAt } from '../lib/reports';
+import { clockTime, duration } from '../lib/time';
 import type { DashboardTab } from '../lib/views';
 import type { AuditEntry, AuditVerifyResponse, DecisionState, FeedsResponse, StatePayload } from '../types/api';
-import { INCIDENT_TYPE_LABEL, type OpsSnapshot } from './ops/opsData';
+import type { OpsSnapshot } from './ops/opsData';
 import { sessionAudit } from '../lib/timeline';
-import { Empty, Panel, PriorityBadge, TypeIcon } from './parts';
+import { CaseName, Empty, Panel, PriorityBadge, TypeIcon } from './parts';
 
 interface CityDashboardProps {
   cases: Case[];
@@ -138,14 +139,14 @@ export function CityDashboard({ cases, snapshot, feeds, isConnected, onShow, onO
     const now = whatNow(item, state);
     return (
       <li key={incident.incident_id}>
-        <TypeIcon type={incident.incident_type} priority={item.priority} />
+        <TypeIcon incident={incident} priority={item.priority} />
         <div>
           <b>
-            {INCIDENT_TYPE_LABEL[incident.incident_type]}, <span className="zone">{incident.zone}</span>
+            <CaseName incident={incident} />
           </b>
           <p>{now.title}</p>
           <small>
-            {incident.incident_id} · reported {ago(incident.first_seen_simulated, state?.simulated_time)}
+            {incident.incident_id} · {reportedAt(incident, state?.simulated_time)}
           </small>
         </div>
         <PriorityBadge priority={item.priority} />

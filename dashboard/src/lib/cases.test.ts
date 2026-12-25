@@ -25,7 +25,7 @@ const decision = (id: string, state: DecisionRecord['state'], more: Partial<Deci
     dry_run: false,
     matched_rules: [],
     assigned_resource_ids: [],
-    signals: { data_quality: { reasons: [] } },
+    signals: { severity: { status: 'ok' }, data_quality: { reasons: [] } },
     ...more,
   }) as unknown as DecisionRecord;
 const unit = (id: string, incidentId: string | null, status: Resource['status'] = 'assigned') =>
@@ -105,6 +105,28 @@ describe('case order and filters', () => {
     expect(ids(filterCases(cases, { ...NO_FILTERS, priority: 'top' }))).toEqual(['top']);
     expect(ids(filterCases(cases, { ...NO_FILTERS, show: 'closed' }))).toEqual(['done']);
     expect(ids(filterCases(cases, { ...NO_FILTERS, show: 'all', zone: 'south' }))).toEqual(['held']);
+  });
+});
+
+describe('a report that could not be read', () => {
+  // The backend fills its record with a fixed type and zone: accident, north.
+  const cases = buildCases(
+    [incident('real', { incident_type: 'accident' }), incident('bad', { incident_type: 'accident', validation_status: 'hard_rejected', source_ids: [] })],
+    [decision('real', 'HOLD_FOR_HUMAN'), decision('bad', 'REJECTED_INPUT')],
+    [],
+  );
+  const ids = (filters: Partial<typeof NO_FILTERS>) => filterCases(cases, { ...NO_FILTERS, ...filters }).map((item) => item.incident.incident_id);
+
+  it('is not found by the filler type and zone on its record', () => {
+    expect(ids({ zone: 'north' })).toEqual(['real']);
+    expect(ids({ type: 'accident' })).toEqual(['real']);
+    expect(ids({ text: 'north' })).toEqual(['real']);
+  });
+
+  it('is still in the list, and is found by its ID and its name', () => {
+    expect(ids({})).toContain('bad');
+    expect(ids({ text: 'bad' })).toEqual(['bad']);
+    expect(ids({ text: 'unreadable' })).toEqual(['bad']);
   });
 });
 
@@ -219,7 +241,7 @@ describe('who has to act', () => {
 
   it('names what the reports disagree about', () => {
     const about = (...reasons: string[]) =>
-      disagreements(only([incident('a')], [decision('a', 'HOLD_FOR_HUMAN', { signals: { data_quality: { reasons } } } as never)], []));
+      disagreements(only([incident('a')], [decision('a', 'HOLD_FOR_HUMAN', { signals: { severity: { status: 'ok' }, data_quality: { reasons } } } as never)], []));
     expect(about('conflicting_injury_count', 'dq_model_score:0.00')).toEqual(['the injuries']);
     expect(about('contradictory_reports', 'conflicting_road_segment')).toEqual(['how serious it is', 'the road']);
     expect(about('dq_model_score:0.00')).toEqual([]);

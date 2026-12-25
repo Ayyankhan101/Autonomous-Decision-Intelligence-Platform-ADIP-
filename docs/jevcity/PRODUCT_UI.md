@@ -38,7 +38,7 @@ The data and honesty rules in [FOCUSED_DEMO_SCOPE.md](FOCUSED_DEMO_SCOPE.md) sti
 | Phase | Content | State |
 |---|---|---|
 | 1 | New navigation, Dashboard, City Operations with the case panel, Settings | Built |
-| 2 | Explainable AI workflow | Partly built: the case panel already explains each decision |
+| 2 | Explainable AI workflow: ten steps for each case, every report with the differing facts marked, which report the models read | Built |
 | 3 | Presenter | Not started. The existing page is in the new navigation |
 | 4 | Resource comparison and policy | Not started |
 | 5 | 3D city | Not started. The existing scene is in the new navigation |
@@ -53,6 +53,32 @@ The data and honesty rules in [FOCUSED_DEMO_SCOPE.md](FOCUSED_DEMO_SCOPE.md) sti
 
 The backend's what-if endpoint stays, because the Presenter's comparison scenario uses it.
 
+## The ten steps of a case
+
+The case panel in City Operations shows each case as ten steps. `STAGE_ORDER` in `dashboard/src/lib/stages.ts`
+is the only place that sets their order.
+
+1. Report received
+2. Input checks
+3. Reports compared
+4. AI assessment
+5. Policy rules
+6. Human review, or automatic approval
+7. Units compared
+8. Dispatch
+9. Response
+10. Outcome
+
+- The order follows the backend. The policy rules run first, and a hold stops the case before any unit is
+  compared. Units are compared only after an approval.
+- Each step has a status word, a sentence and its recorded time. A step that has evidence or a warning opens.
+  A step without a recorded time shows none.
+- One decision is one record with one time, so several steps can share a time. The panel says which.
+- A signed override never replaces the policy step. Policy keeps its own words, and the person is step 6.
+- The reports and the results of their checks come from `GET /api/incidents/{id}`. The page asks for them when
+  a case opens, gets a report or gets a decision. After a failure it does not retry by itself: a person clicks
+  "Try again".
+
 ## Known limits
 
 - A report without a point on the map gets a place near the centre of its zone, and the record does not say
@@ -61,7 +87,12 @@ The backend's what-if endpoint stays, because the Presenter's comparison scenari
   but cannot move". The report dialog says so when simulated travel is on. A point on a road avoids it.
 - A decision record does not say if Laya ran in mock mode or live. The case panel can only show the mode
   that is set now, and it says so. A field in the record would need a backend change.
-- The input checks can accept a report with a warning, for example when it has a written note. The incident
-  record then still says "valid", so the case panel shows only a failed check. The warning itself is only in
-  `GET /api/incidents/{id}`.
+- A report that could not be read has no usable type, place or time. The backend fills its incident with a
+  fixed type, zone and time. The Dashboard and City Operations never show those, and the 2D map has no marker for
+  it. The 3D view, the Presenter, Decision History, Trust & Audit and the "Full technical record" still show them.
+- The case panel names the report that the models read, but not every value. It leaves out the simulated
+  weather and traffic level of that report, and the shares of the zone and the type in the past incidents.
+- When a readable report joins a case that was rejected, the models run, but the case stays rejected.
+- `GET /api/incidents/{id}` returns the written note and the map point of every report. The dashboard shows
+  them. Without `ADIP_API_TOKEN` anyone who can reach the backend can read them, so use invented notes in a demo.
 - `route.mjs` was run against a stand-in router with fixed answers, not against a real OSRM server.
