@@ -364,23 +364,24 @@ def create_app(
 
     @app.get("/api/incidents/{incident_id}", response_model=IncidentResponse)
     def get_incident(incident_id: str) -> IncidentResponse:
-        incident = engine.simulation.incidents.get(incident_id)
-        if incident is None:
-            raise HTTPException(404, f"unknown incident {incident_id}")
-        history = _decisions_for(incident_id)
-        validation = next(
-            (
-                v
-                for v in engine.validation_by_event.values()
-                if v.incident_id == incident_id
-            ),
-            None,
-        )
-        return IncidentResponse(
-            incident=incident,
-            validation=validation,
-            latest_decision=history[-1] if history else None,
-        )
+        # The feed thread and the tick driver write to these collections, so read and copy
+        # them under the lock, as get_dashboard does.
+        with engine.lock:
+            incident = engine.simulation.incidents.get(incident_id)
+            if incident is None:
+                raise HTTPException(404, f"unknown incident {incident_id}")
+            history = _decisions_for(incident_id)
+            validations = engine.validations_for(incident_id)
+            return IncidentResponse(
+                incident=incident,
+                validation=validations[0] if validations else None,
+                latest_decision=history[-1] if history else None,
+                # the order the engine uses to pick the report that the models read
+                reports=sorted(
+                    engine.simulation.reports_for(incident_id), key=lambda e: e.simulated_time
+                ),
+                validations=validations,
+            ).model_copy(deep=True)
 
     @app.get("/api/incidents/{incident_id}/routes/{resource_id}", response_model=RoutePreview)
     def get_incident_route(incident_id: str, resource_id: str) -> RoutePreview:

@@ -164,3 +164,18 @@ a local OSRM router on OpenStreetMap data, and the local Laya model
 (`JEVCITY_LAYA_MODE=live`). It does not change the guardrail: the frozen Laya
 gates stay as they are, so live Laya holds incidents for a human, and an
 operator `ASSIGN_RESOURCES` override then dispatches a unit and returns a route.
+
+## Incident evidence contract (added 2026-12-25)
+
+A person who must decide needs to read what each report says. `GET /api/incidents/{incident_id}`
+therefore returns two more lists. The change only adds fields, and it only reads.
+
+- `reports`: every report that the input checks accepted, oldest first. The first one is the report that
+  the severity model, the traffic model and Laya read. The data-quality check compares all of them.
+- `validations`: one check result for each received report, including the reports that were rejected. A
+  rejected report has a result here and no entry in `reports`.
+- `incident`, `validation` (the first check result) and `latest_decision` keep their meaning.
+- `quality_hints` in a report marks test data for the simulation. A client must not show it. The check result
+  has the finding `injected_data` for such a report, and a client can show that one.
+- `notes` is free text from the reporter. It is untrusted. The text never reaches the models or Laya. The
+  data-quality check only counts that a report has a note, as the finding `free_text_notes_present`.

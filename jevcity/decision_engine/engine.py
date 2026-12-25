@@ -971,6 +971,10 @@ class JevCityEngine:
         # Re-seed from the audit so a new report never reuses an id already in the chain.
         self.simulation.seed_incident_counter(self.audit.max_incident_seq())
 
+    def validations_for(self, incident_id: str) -> list[ValidationResult]:
+        """Every check result for the reports of this incident, in the order received."""
+        return list(self._validation_by_incident.get(incident_id, []))
+
     def _validation_for(
         self, incident_id: str, reports: list[EventEnvelope]
     ) -> ValidationResult:

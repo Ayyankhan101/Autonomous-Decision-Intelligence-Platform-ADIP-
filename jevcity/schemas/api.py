@@ -25,6 +25,7 @@ from .enums import (
     WhatIfScenario,
     Zone,
 )
+from .event import EventEnvelope
 from .resources import IncidentRecord, Resource
 from .validation import ValidationResult
 
@@ -61,6 +62,14 @@ class IncidentResponse(BaseModel):
     incident: IncidentRecord
     validation: ValidationResult | None = None
     latest_decision: DecisionRecord | None = None
+    reports: list[EventEnvelope] = Field(
+        default_factory=list,
+        description="Accepted reports, oldest first. The models and Laya read the first one.",
+    )
+    validations: list[ValidationResult] = Field(
+        default_factory=list,
+        description="One check result for each received report, also the rejected ones.",
+    )
 
 
 class DecisionListResponse(BaseModel):
