@@ -1,8 +1,7 @@
 # Product interface plan
 
 The project owner approved a product mockup on 2026-12-24 and asked for its integration into the
-dashboard. The What-if page was dropped at the same time. The work is on the branch `feat/product-ui`,
-which starts from `frontend` (PR #68) at `d82e169`.
+dashboard. The What-if page was dropped at the same time. The work was built on the branch `feat/product-ui` and merged into `main`.
 
 This replaces the 2026-12-21 rule "no layout restyle" in [FRONTEND_RESUME.md](FRONTEND_RESUME.md).
 The data and honesty rules in [FOCUSED_DEMO_SCOPE.md](FOCUSED_DEMO_SCOPE.md) still apply.
@@ -47,17 +46,17 @@ Presenter has no header, so they are in its sidebar.
 |---|---|---|
 | 1 | New navigation, Dashboard, City Operations with the case panel, Settings | Built |
 | 2 | Explainable AI workflow: ten steps for each case, every report with the differing facts marked, which report the models read | Built |
-| 3 | Presenter: two simulated scenarios told step by step on the real decision engine, with a large 3D or 2D map | Built on feat/product-ui, not yet merged |
-| 4 | Resource comparison and policy: a table of the units compared for a decision, and the eight policy checks of a case | Built on feat/product-ui, not yet merged |
-| 5 | 3D city: a daytime scene with incident pins, unit marks and one View panel | Built on feat/product-ui, not yet merged |
+| 3 | Presenter: two simulated scenarios told step by step on the real decision engine, with a large 3D or 2D map | Built |
+| 4 | Resource comparison and policy: a table of the units compared for a decision, and the eight policy checks of a case | Built |
+| 5 | 3D city: a daytime scene with incident pins, unit marks and one View panel | Built |
 | 6 | What-if | Dropped by the owner |
-| 7 | Decision History: the stored decisions with filters, one record page for each, and export as CSV or JSON | Built on feat/product-ui, not yet merged |
-| 8 | Trust & Audit: what protects a decision, a trace of one decision, policy check counts, fairness counts, and the audit chain with a test on an edited copy | Built on feat/product-ui, not yet merged |
-| 9 | Analytics: the Reports tab of Decision History, with counts and simulated times | Built on feat/product-ui, not yet merged |
-| 10 | Accounts, permissions, notifications: sign-in (off by default), five roles, the bell, search and help | Built on feat/product-ui, not yet merged |
-| 11 | More backend integration: a history store and ten more routes (see [API.md](API.md)) | Built on feat/product-ui, not yet merged |
-| 12 | Security and performance: a permission for every route, a sign-in throttle, and a request limit of 180 a minute | Built on feat/product-ui, not yet merged |
-| 13 | Testing and deployment: backend and browser tests for the new parts, and the notes under "Deployment" | Built on feat/product-ui, not yet merged. The scripts that CI does not run are listed in `dashboard/e2e/README.md` |
+| 7 | Decision History: the stored decisions with filters, one record page for each, and export as CSV or JSON | Built |
+| 8 | Trust & Audit: what protects a decision, a trace of one decision, policy check counts, fairness counts, and the audit chain with a test on an edited copy | Built |
+| 9 | Analytics: the Reports tab of Decision History, with counts and simulated times | Built |
+| 10 | Accounts, permissions, notifications: sign-in (off by default), five roles, the bell, search and help | Built |
+| 11 | More backend integration: a history store and ten more routes (see [API.md](API.md)) | Built |
+| 12 | Security and performance: a permission for every route, a sign-in throttle, and a request limit of 180 a minute | Built |
+| 13 | Testing and deployment: backend and browser tests for the new parts, and the notes under "Deployment" | Built. The scripts that CI does not run are listed in `dashboard/e2e/README.md` |
 
 The backend's what-if endpoint stays, but no page uses it.
 

@@ -232,7 +232,7 @@ leave any residue (regression-tested by the residue assertions in
 rolled back from the live registry on completion. The Laya cache uses an isolated
 namespace (Inv 6/15).
 
-## Dashboard (Phase 5, and the product interface on `feat/product-ui`)
+## Dashboard (Phase 5, and the product interface)
 
 React + TypeScript + Vite + Tailwind app in `dashboard/`, built to `dashboard/dist` and
 served by the API at `/` (`StaticFiles` mount, skipped when `dist` is absent; `/api/*`
