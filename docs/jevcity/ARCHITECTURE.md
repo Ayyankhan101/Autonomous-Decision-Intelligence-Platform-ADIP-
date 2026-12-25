@@ -194,11 +194,13 @@ included — QA loop 2). The log is immutable by design: it survives an in-proce
 `/api/simulation/reset` (reset clears session state, not history) and is only
 recreated by a process restart (default `:memory:` store).
 
-**Operator identity:** `operator_id` = opaque non-empty string (no directory/authn in MVP);
-actor `system` is reserved for engine-emitted entries. **Read-only guarantee:** the only
-audit route is `GET /api/audit` (plus read-only `GET /api/audit/verify`) — no
-PUT/PATCH/DELETE route exists (16 plan-frozen routes unchanged + 14 additive = 30,
-ledger asserted in `tests/jevcity/test_audit_phase4.py`) and SQL triggers abort
+**Operator identity:** `operator_id` = opaque non-empty string. With sign-in off (the default) it
+is whatever the client sends. With `JEVCITY_LOGIN=1` the server writes the signed-in user name
+instead (see "Access layer" below). Actor `system` is reserved for engine-emitted entries, and
+the names `system` and `operator` cannot be given to an account. **Read-only guarantee:** the
+audit routes are `GET /api/audit`, `GET /api/audit/verify`, `GET /api/audit/chain` and
+`POST /api/audit/verify-copy`. None of them writes: the last one changes a copy in memory and
+only reads the stored records. No PUT/PATCH/DELETE route exists and SQL triggers abort
 mutations.
 
 **Laya metadata** on both `DECISION_EMITTED` and `OVERRIDE_APPLIED` entries: checkpoint,
@@ -212,7 +214,7 @@ field itself (`payload_hash()`), so adding schema fields never invalidates old r
 
 **Export:** `uv run python tools/export_audit.py [--db PATH] [--out FILE]` dumps JSONL
 read-only (`mode=ro`), refusing `:memory:` and failing non-zero on a broken chain
-(`jevcity/audit/export.py`). No new API endpoint beyond the 22-route ledger.
+(`jevcity/audit/export.py`). The CLI adds no API route.
 
 ## What-If
 
@@ -230,20 +232,27 @@ leave any residue (regression-tested by the residue assertions in
 rolled back from the live registry on completion. The Laya cache uses an isolated
 namespace (Inv 6/15).
 
-## Command Center dashboard (Phase 5)
+## Dashboard (Phase 5, and the product interface)
 
 React + TypeScript + Vite + Tailwind app in `dashboard/`, built to `dashboard/dist` and
 served by the API at `/` (`StaticFiles` mount, skipped when `dist` is absent; `/api/*`
-routes unaffected — the 16 frozen routes plus 14 additive are the full ledger). CORS middleware allows the Vite dev
+routes unaffected, see [`API.md`](API.md) for the list). CORS middleware allows the Vite dev
 origin (`:5173`/`:3000`, wildcard in dev). Data layer polls the combined `GET /api/dashboard`
 bundle (state, incidents, decisions, resources, audit) every **1.5 s** and `GET /api/feeds`
 every **30 s**; on HTTP 429 it honours `Retry-After` instead of flagging the API unreachable.
-That keeps a single dashboard at about 42 requests/minute, under the default 60/minute guard.
+That keeps a single dashboard at about 42 requests/minute. Decision History, Trust & Audit, search and
+the health check add their own requests, so the default guard is 180/minute per client (it was 60).
 
-**Views:** Command Center (5-zone map with severity-colored incident pins + fleet
-availability bars, incident inspector, simulation controls), What-If sandbox, audit trail.
+**Pages** (`PAGES` in `dashboard/src/lib/views.ts`, opened with `?view=`): Dashboard; City Operations
+(2D map of the 5 zones, incident and fleet lists, and the case panel); 3D City View; Presenter; Decision
+History (tabs Decisions and Reports); Trust & Audit (tabs Overview, Decision trace, Policy checks, Fairness,
+Audit chain); Settings (simulation and AI engines, simulated travel, policy position, outside feeds, system
+health, roles). Search, help, the notification bell and the account menu are in the header, and in the
+sidebar on the Presenter. The page-by-page plan is in [`PRODUCT_UI.md`](PRODUCT_UI.md). The What-If page, the
+fleet pool, the command drawer and the old Audit Trail and Governance pages are gone. The What-If routes remain.
+The code is in `dashboard/src/components/` (`history/`, `trust/`, `shell/`, `city/`, `ops/`) and `src/lib/`.
 
-**Inspector split:** upstream ML triad signals → Laya advisory card (suggested priority,
+**Inspector split** (now inside the case panel, under "Full technical record"): upstream ML triad signals → Laya advisory card (suggested priority,
 answer confidence, probability distribution bars, status `laya_*`, checkpoint, router @
 device, guardrail flag, latency, state hash) side-by-side with the deterministic policy
 card (governed priority, decision state, final decision source, matched rules, structured
@@ -253,14 +262,68 @@ mode; policy authority and audit are unaffected either way.
 
 **Required UI states:** backend unreachable (banner + header badge), simulation paused
 (header), model degraded (header `last_laya_status` badge + `MODEL_DEGRADED` state),
-audit write failed / server error (5xx classified in the API client), What-If sandbox
-expired (404 on stored-result re-fetch), contention alert (any `CONTENTION_ESCALATION`),
-bad-data hold (hard-rejected incidents / `REJECTED_INPUT` decisions).
+audit write failed / server error (5xx classified in the API client), contention alert
+(any `CONTENTION_ESCALATION`), bad-data hold (hard-rejected incidents / `REJECTED_INPUT`
+decisions), and with sign-in on, the sign-in page (the app stays closed until the backend has
+said who is signed in).
 
 **Override + audit in UI:** Override modal enforces non-empty `operator_id` + `reason`
-(Invariant 7), posts to the existing `POST /api/overrides`; audit tab renders actor,
-action, before/after, full Laya metadata block, and entry/previous hashes (client display
-only — chain validation itself is server-side: `validate_chain` / export CLI).
+(Invariant 7), posts to the existing `POST /api/overrides`; with sign-in on it shows the
+signed-in name instead of a field. The Audit chain tab of Trust & Audit lists records
+(actor, action, reason, the Laya metadata block, entry/previous hashes under "Details"). The
+hashes are checked by the server (`GET /api/audit/chain` recalculates them on every call), not
+by the browser.
+
+## History store and access layer (product interface)
+
+**History store** (`jevcity/history/`, routes in `jevcity/api/history_routes.py`). A convenience copy of
+the decisions for the pages Decision History and Trust & Audit. It is not the proof that records were not
+changed: that is the audit chain.
+
+- `recorder.py`: `HistoryRecorder` hooks `engine.on_record`, which the engine calls under its lock for every
+  decision record that is kept. What-If and dry runs never reach it. `capture()` copies decisions, trip steps
+  and case state into memory under the lock, and touches no file. `flush()` writes the queue to SQLite after the
+  lock is released, so a slow or locked file never holds up the clock or a request. The driver thread flushes
+  every tick (0.25 s), and every history read flushes first.
+- `store.py`: `HistoryStore`, one SQLite file in WAL mode. Tables `decisions`, `cases`, `trips` and `runs`. A
+  decision row is written once and never changed (triggers refuse UPDATE and DELETE). Whether a row is the newest
+  of its case, and whether the case ended, is worked out when it is read. The schema version is 2. A version 1 file
+  is migrated when it is first opened (a decision row gets the column `validations_seen`, the number of input
+  checks that existed when the decision was made). A file with a newer schema version is refused with a clear
+  message, not opened. Default path: the audit path with `-history` in the file name (`JEVCITY_HISTORY_PATH`
+  overrides it; `:memory:` when the audit is).
+- A run is a random id for the process plus the session number, which grows with each reset. Incident and
+  decision ids normally continue across runs, but they can repeat (an in-memory or replaced audit file, a replayed
+  recording), so a stored record is named `<run>.<decision id>`.
+- `checks.py` derives the eight policy checks from a stored record and its validations. It does not run policy
+  again. `analytics.py` makes the figures of `GET /api/analytics`. `chain.py` reads the audit chain for the
+  pages, using the one hash check of `jevcity/audit/log.py`.
+- The history also keeps the newest audit hash that each run saw. `GET /api/audit/chain` sets
+  `newest_seen_missing` when that hash is no longer in the audit file, and `GET /api/health` reports it. The hash
+  check alone cannot show that records at the end were removed, because the records that are left still chain
+  correctly. A row of the chain can have `entry_id` null when its stored id is damaged.
+- Failure is shown, not hidden. A write that fails keeps the rows in the queue (capped at 10,000 decisions and
+  10,000 trip steps, and drops are counted) and `GET /api/health` reports it. A read after a failed write answers
+  `503`. Rows still in memory are lost if the process dies before a flush.
+
+**Access layer** (`jevcity/api/access.py`). Off by default, and then the API is an open demo, or protected by
+`ADIP_API_TOKEN` alone. `JEVCITY_LOGIN=1` turns it on.
+
+- `ROUTES` maps each `(method, path)` under `/api` to "nothing" (the three sign-in routes), "signed in", or one
+  of six permissions. A route without a row is refused. A test walks the routes of the app and fails when one has
+  no row.
+- Two steps: a middleware step (`Access.refuse`) finds out who is asking, from the session cookie or the service
+  token, after the body cap and the request limit; a dependency on every route (`Access.authorize`) checks the
+  permission before the body is validated.
+- Five roles (Administrator, Manager, Operator, Reviewer, Auditor) map to six permissions (`report`, `decide`,
+  `resolve`, `policy`, `simulate`, `verify`). The roles table is also sent by `GET /api/auth/me`, so the pages
+  show what the server enforces.
+- Accounts and sessions are in a separate SQLite file (`JEVCITY_ACCOUNTS_PATH`, mode 0600), made on the command
+  line (`python -m jevcity.api.access`). Passwords are hashed with scrypt, and only the SHA-256 of a session token
+  is stored. Sessions last 12 hours and are read from the file on every request, so removing an account or
+  changing a password ends its sessions at once.
+- Failed sign-ins are counted in memory for each client address and user name. A write that uses the cookie must
+  come from the same origin. `Access.signer` puts the signed-in user name into the audit entry.
 
 ## Tests map (plan §6 gates)
 
@@ -282,6 +345,8 @@ only — chain validation itself is server-side: `validate_chain` / export CLI).
 | API contracts, override 422s | `tests/jevcity/test_api.py` |
 | Schema freeze | `tests/jevcity/test_schemas.py` |
 | Phase 5 dashboard: CORS, static mount, frozen routes with dashboard, sim/override/What-If/bad-data flows | `tests/jevcity/test_dashboard_phase5.py` |
+| Sign-in, roles, the `ROUTES` table, the accounts command | `tests/jevcity/test_access.py`, `tests/jevcity/test_access_api.py` |
+| History store, recorder, the eight policy checks, analytics and the history routes | `tests/jevcity/test_history_recorder.py`, `test_history_checks.py`, `test_history_analytics.py`, `test_history_api.py` (helpers in `history_scenarios.py`) |
 | `LayaBlock.distribution` plumbing on LIVE path | `tests/jevcity/test_laya_distribution.py` |
 | Fixture honesty (C4 gates + measured fail report) | `tests/jevcity/test_fixtures.py`, `tests/jevcity/test_eval_model.py` |
 | E1 trust scoring + Sybil flood | `tests/jevcity/test_trust.py` |

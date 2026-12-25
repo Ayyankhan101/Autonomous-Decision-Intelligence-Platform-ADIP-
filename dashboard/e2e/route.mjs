@@ -18,22 +18,26 @@ try {
     data: { incident_type: 'fire', zone: 'north', severity: 'severe', multi_report: false },
   });
   assert.equal(report.status(), 200);
-  assert.equal((await report.json()).incident_id, 'inc-00001');
+  // Ids continue across restarts (seeded from the audit log), so read the id instead of assuming inc-00001.
+  const incidentId = (await report.json()).incident_id;
+  assert.match(incidentId, /^inc-\d{5,}$/);
+  // Which fire truck is nearest depends on the road data, so read the assigned unit instead of assuming fire-01.
+  const reported = await (await page.request.get(`${base}/api/incidents/${incidentId}`)).json();
+  const unit = reported.latest_decision.assigned_resource_ids[0];
+  assert.ok(unit, 'the fire was assigned a unit');
   await page.goto(`${base}/dashboard?mode=operations`, { waitUntil: 'networkidle' });
-  await page.locator('[data-active-tab="command"]').waitFor();
-  const guide = page.getByRole('button', { name: 'Hide guide' });
-  if (await guide.isVisible()) await guide.click();
-  const incident = page.locator('.context-incident').filter({ hasText: 'inc-00001' });
-  await incident.click();
-  const panel = page.getByRole('status').filter({ hasText: 'Fastest estimated road routes' });
-  await panel.getByText(/fire-01:.*km.*estimated min/).waitFor({ timeout: 20000 });
-  const response = await (await page.request.get(`${base}/api/incidents/inc-00001/routes/fire-01`)).json();
+  await page.locator('[data-active-tab="operations"]').waitFor();
+  await page.locator('.queue button').filter({ hasText: incidentId }).click();
+  const panel = page.locator('.map-foot .route-note');
+  await panel.locator('summary').click();
+  await panel.getByText(new RegExp(`${unit} → ${incidentId}.*OSRM.*m.*s estimated`)).waitFor({ timeout: 20000 });
+  const response = await (await page.request.get(`${base}/api/incidents/${incidentId}/routes/${unit}`)).json();
   assert.equal(response.status, 'ok');
   assert.equal(response.geometry.type, 'LineString');
   assert.ok(response.geometry.coordinates.length > 2 && response.distance_m > 0 && response.duration_s > 0);
-  assert.ok(await page.locator('path[stroke="#22d3ee"]').count() > 0);
+  assert.ok(await page.locator('path[stroke="#0891b2"]').count() > 0);
   await page.getByRole('button', { name: 'Fit routes on map' }).click();
-  const refreshed = page.waitForResponse(r => r.url().endsWith('/api/incidents/inc-00001/routes/fire-01') && r.status() === 200);
+  const refreshed = page.waitForResponse(r => r.url().endsWith(`/api/incidents/${incidentId}/routes/${unit}`) && r.status() === 200);
   await page.getByRole('button', { name: 'Refresh routes' }).click();
   assert.equal((await (await refreshed).json()).status, 'ok');
   await page.waitForTimeout(1500); // Let Leaflet finish the fit animation before evidence capture.

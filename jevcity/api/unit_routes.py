@@ -54,7 +54,9 @@ def _snapshot(engine, incident_id, resource_id, mock):
     if inc is None:
         raise HTTPException(404, "Unknown incident")
     unit = sim.pool.get(resource_id)
-    if (unit is None or resource_id not in inc.assigned_resource_ids
+    if unit is None:
+        raise HTTPException(404, f"Unknown resource {resource_id}")
+    if (resource_id not in inc.assigned_resource_ids
             or unit.assigned_incident_id != incident_id
             or unit.status.value not in ("assigned", "busy")
             or inc.lifecycle.value == "resolved"):

@@ -1,0 +1,25 @@
+{
+  "additionalProperties": false,
+  "description": "POST /api/incidents/{incident_id}/resolve \u2014 close an incident and free its units.\n\nLike an override, the operator and reason are required (Invariant 7) and audited.",
+  "properties": {
+    "operator_id": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Operator Id",
+      "type": "string"
+    },
+    "reason": {
+      "description": "Audit reason; the released-unit note is appended to it (audit cap 2000).",
+      "maxLength": 1000,
+      "minLength": 1,
+      "title": "Reason",
+      "type": "string"
+    }
+  },
+  "required": [
+    "operator_id",
+    "reason"
+  ],
+  "title": "ResolveIncidentRequest",
+  "type": "object"
+}

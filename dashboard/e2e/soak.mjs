@@ -1,4 +1,4 @@
-// Rate-limit soak: the real dashboard polling the real API at the default 60 req/min guard.
+// Rate-limit soak: the real dashboard polling the real API at the default 180 req/min guard.
 //
 //   BASE      API/dashboard origin        (default http://127.0.0.1:8200)
 //   SOAK_MS   duration in ms              (default 330000 = 5.5 min)
@@ -29,7 +29,7 @@ page.on('response', (r) => {
   perMinute[m].byStatus[r.status()] = (perMinute[m].byStatus[r.status()] ?? 0) + 1;
   statuses.set(r.status(), (statuses.get(r.status()) ?? 0) + 1);
 });
-await page.goto(BASE + '/', { waitUntil: 'networkidle' });
+await page.goto(BASE + '/dashboard', { waitUntil: 'networkidle' });
 
 let unreachableSamples = 0;
 let samples = 0;
@@ -49,6 +49,6 @@ const result = {
 };
 fs.writeFileSync(path.join(OUT, 'soak.json'), JSON.stringify(result, null, 2));
 console.log(JSON.stringify(result));
-const ok = !statuses.has(429) && unreachableSamples === 0;
+const ok = (statuses.get(200) ?? 0) > 1 && !statuses.has(429) && unreachableSamples === 0;
 console.log(ok ? 'PASS: no 429, never unreachable' : 'FAIL: see statuses/unreachableSamples');
 process.exit(ok ? 0 : 1);

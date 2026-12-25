@@ -1,49 +1,40 @@
-import { Fragment, Suspense, lazy, useState, useMemo, useEffect, useRef } from 'react';
-import { useDashboardData } from './hooks/useDashboardData';
-import { Header } from './components/Header';
-import { AppSidebar, type DashboardTab } from './components/AppSidebar';
-import { KpiStrip } from './components/KpiStrip';
-import { FleetPool } from './components/FleetPool';
-import { ContextStrip } from './components/ContextStrip';
-import { MapLayer } from './components/MapLayer';
-import { IncidentInspector } from './components/IncidentInspector';
-import { SimulationControls } from './components/SimulationControls';
-import { PolicySandbox } from './components/PolicySandbox';
-import { OverrideModal } from './components/OverrideModal';
-import { AuditTrail } from './components/AuditTrail';
-import { GovernanceCenter } from './components/GovernanceCenter';
-import { DecisionFlow } from './components/DecisionFlow';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { AlertTriangle, ShieldAlert, WifiOff } from 'lucide-react';
+import { AppSidebar } from './components/AppSidebar';
+import { CityDashboard } from './components/CityDashboard';
+import { CityOperations, type SideView } from './components/CityOperations';
 import { FlowDesignMockups } from './components/FlowDesignMockups';
-import { WhatIfSandbox } from './components/WhatIfSandbox';
-import { AlertTriangle, Brain, ChevronDown, PanelRightClose, PanelRightOpen, ShieldAlert, WifiOff } from 'lucide-react';
-import { api } from './services/api';
-import { currentDecisions } from './lib/decisions';
-import { filterOpenIncidents } from './lib/incidents';
+import { Header } from './components/Header';
+import { OverrideModal } from './components/OverrideModal';
+import type { MapPoint } from './components/PeshawarMap';
+import { Presenter } from './components/Presenter';
+import { ReportDialog } from './components/ReportDialog';
+import { ResolveIncidentModal } from './components/ResolveIncidentModal';
+import { SettingsPage } from './components/SettingsPage';
+import { AccessGate } from './components/shell/AccessGate';
+import { HelpDialog } from './components/shell/HelpDialog';
+import { SearchDialog } from './components/shell/SearchDialog';
+import { ShellTools } from './components/shell/ShellTools';
+import { ToastBanner } from './components/ToastBanner';
+import { JourneyContext, useJourneys } from './components/ops/journeys';
+import { entityPos } from './components/ops/opsData';
+import { useOpsStore } from './components/ops/opsStore';
+import { useActionToast } from './hooks/useActionToast';
+import { useDashboardData } from './hooks/useDashboardData';
+import { useDismissOpenMenus } from './hooks/useDismissOpenMenus';
+import { openUrl } from './hooks/usePageParams';
 import { LandingPage } from './landing/LandingPage';
-import type { Resource, ResourceType } from './types/api';
-import type { DashboardMode } from './types/dashboard';
-
-const FLEET_CATEGORIES: { type: ResourceType; label: string }[] = [
-  { type: 'ambulance', label: 'Ambulance' },
-  { type: 'fire_truck', label: 'Fire Truck' },
-  { type: 'police_unit', label: 'Police Unit' },
-  { type: 'flood_response_unit', label: 'Flood Response' },
-  { type: 'traffic_management_unit', label: 'Traffic Units' },
-];
-
-function FleetReadiness({ resources }: { resources: Resource[] }) {
-  return <div className="fleet-readiness-list">
-    {FLEET_CATEGORIES.map(({ type, label }) => {
-      const units = resources.filter((resource) => resource.type === type);
-      const available = units.filter((resource) => resource.status === 'available').length;
-      const percent = units.length ? Math.round((available / units.length) * 100) : 0;
-      return <div className="fleet-readiness-row" key={type}>
-        <div><span>{label}</span><strong>{available}<small> / {units.length} · {percent}%</small></strong></div>
-        <div className="fleet-readiness-meter" role="progressbar" aria-label={`${label} availability`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}><i style={{ width: `${percent}%` }} /></div>
-      </div>;
-    })}
-  </div>;
-}
+import { NO_FILTERS, buildCases, type CaseFilters } from './lib/cases';
+import { overrideBlock } from './lib/overrideTarget';
+import { formatResolveSuccess } from './lib/resolveIncident';
+import { pageUrl, type Destination } from './lib/search';
+import { paramUrl, readTab, tabUrl, type DashboardTab } from './lib/views';
+import { api } from './services/api';
+import type { DecisionRecord, OverrideType } from './types/api';
+import './workspace.css';
+import './workspace-premium.css';
+import './command-center.css';
+import './product.css';
 
 const OpsView = lazy(() =>
   import('./components/ops/OpsView').then((m) => ({
@@ -51,14 +42,11 @@ const OpsView = lazy(() =>
   })),
 );
 
-const GUIDE_STEPS: { title: string; instruction: string; why: string; tab: DashboardTab; target: string }[] = [
-  { title: 'Check the system', instruction: 'Open Operations. Check that Backend says Connected, and look at the feed and AI modes.', why: 'Mock feeds and mock LayA advice are demonstrations; the trained severity model and policy still execute.', tab: 'command', target: '.system-status-section' },
-  { title: 'Get an incident', instruction: 'For a rehearsal, use Start Simulation (or Resume Simulation), then Report Test Incident, choose a type and zone, and submit. In live feed mode, inspect an existing report instead.', why: 'A test report is synthetic. A quiet live feed is valid; never invent a live event.', tab: 'command', target: '.controls-context' },
-  { title: 'Choose an incident', instruction: 'Select an incident in Open incidents or click its map marker. Check the reported time, source and validation.', why: 'The selected incident determines which backend decision and resource records are displayed.', tab: 'command', target: '.alerts-section' },
-  { title: 'Follow the decision', instruction: 'Open the decision walkthrough. Select your incident and click Next stage through detection, validation, AI advice, policy, response and audit.', why: 'LayA suggests; deterministic safety policy decides. A human-review outcome is valid and must not be bypassed.', tab: 'flow', target: '.flow-current-incident' },
-  { title: 'See the resource and route', instruction: 'Return to Operations. Select the same active incident. Look at the assigned units and the road-route panel on the map; use Refresh routes if needed.', why: 'A road preview requires an assigned unit and an approved routing provider. The shortest estimated time among returned alternatives is not live traffic or GPS.', tab: 'command', target: '.map-canvas' },
-  { title: 'Verify the decision record', instruction: 'Open Audit & Verification and click Verify chain. Inspect the recorded decision and its reasons.', why: 'The audit verifies recorded integrity, not real-world accuracy or a successful dispatch.', tab: 'audit', target: '' },
-];
+const HistoryPage = lazy(() => import('./components/history/HistoryPage').then((m) => ({ default: m.HistoryPage })));
+const TrustPage = lazy(() => import('./components/trust/TrustPage').then((m) => ({ default: m.TrustPage })));
+
+/** Pages that need their full width start with the sidebar as a rail. */
+const isWide = (tab: DashboardTab) => tab === 'flow' || tab === 'cityops';
 
 function DashboardApp() {
   const {
@@ -69,81 +57,140 @@ function DashboardApp() {
     auditEntries,
     selectedIncidentId,
     setSelectedIncidentId,
-    selectedIncident,
-    selectedDecision,
+    selectReportedIncident,
     isConnected,
     lastError,
     isRefreshing,
     newIds,
-    latencySeries,
-    lastUpdatedAt,
     feeds,
+    lastUpdatedAt,
     refresh,
   } = useDashboardData(1500);
 
-  const [activeTab, setActiveTab] = useState<DashboardTab>(() =>
-    new URLSearchParams(window.location.search).get('mode') === 'operations' ? 'command' : 'flow',
-  );
-  const mode: DashboardMode = activeTab === 'flow' ? 'presenter' : 'operations';
-  const handleModeChange = (nextMode: DashboardMode) => {
-    setActiveTab((currentTab) => nextMode === 'presenter' ? 'flow' : currentTab === 'flow' ? 'command' : currentTab);
-    const url = new URL(window.location.href);
-    if (nextMode === 'operations') url.searchParams.set('mode', 'operations');
-    else url.searchParams.delete('mode');
-    window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
-  };
-  const [guideOpen, setGuideOpen] = useState(true);
-  const [guideStep, setGuideStep] = useState(0);
-  const [guideTarget, setGuideTarget] = useState<string | null>(null);
-  const guide = GUIDE_STEPS[guideStep];
-  useEffect(() => {
-    if (!guideTarget) return;
-    const frame = window.requestAnimationFrame(() => {
-      document.querySelector(guideTarget)?.scrollIntoView({ block: 'nearest' });
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [guideTarget, activeTab]);
-  const showGuideLocation = () => {
-    handleModeChange(guide.tab === 'flow' ? 'presenter' : 'operations');
-    setActiveTab(guide.tab);
-    if (guide.tab === 'command') setContextSidebarCollapsed(false);
-    setGuideTarget(guide.target || null);
-  };
-  const [sidebarPinned, setSidebarPinned] = useState(false);
+  const [activeTab, setActiveTab] = useState<DashboardTab>(() => readTab(window.location.search));
+  const [pins, setPins] = useState({ normal: true, wide: false });
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [contextSidebarCollapsed, setContextSidebarCollapsed] = useState(false);
-  const [expandedDecisionId, setExpandedDecisionId] = useState<string | null>(null);
-  const [isOverrideModalOpen, setIsOverrideModalOpen] = useState(false);
+  // The hook always keeps one incident selected, so an open case needs its own state.
+  const [caseId, setCaseId] = useState<string | null>(null);
+  const [filters, setFilters] = useState<CaseFilters>(NO_FILTERS);
+  const [side, setSide] = useState<SideView>('incidents');
+  const [showCityTools, setShowCityTools] = useState(false);
+  const [picked, setPicked] = useState<MapPoint | null>(null);
+  // While a place is chosen on the map the report form is hidden, not discarded.
+  const [report, setReport] = useState<'closed' | 'open' | 'placing'>('closed');
+  // The form keeps the decision it was opened for. The selected incident can change by itself.
+  const [override, setOverride] = useState<{ decision: DecisionRecord; type?: OverrideType } | null>(null);
+  const [resolveTargetId, setResolveTargetId] = useState<string | null>(null);
   const [playPauseError, setPlayPauseError] = useState<string | null>(null);
-  const inspectorDetailsRef = useRef<HTMLDetailsElement>(null);
+  const [dialog, setDialog] = useState<'search' | 'help' | null>(null);
+  const { message: toast, show: showToast, dismiss: dismissToast } = useActionToast(8000);
+  useDismissOpenMenus();
 
+  /** Opens a page. On a page that already shows one record, this goes back to its start. */
+  const go = (tab: DashboardTab) => openUrl(tabUrl(window.location.href, tab));
   useEffect(() => {
-    if (selectedIncidentId && inspectorDetailsRef.current) inspectorDetailsRef.current.open = true;
-  }, [selectedIncidentId]);
+    const onBack = () => setActiveTab(readTab(window.location.search));
+    window.addEventListener('popstate', onBack);
+    return () => window.removeEventListener('popstate', onBack);
+  }, []);
 
-  // Close override modal when selected decision disappears (e.g. after reset)
-  // Derived during render instead of effect to avoid cascading renders
-  if (!selectedDecision && isOverrideModalOpen) {
-    setIsOverrideModalOpen(false);
-  }
+  // Close a dialog when its record leaves the snapshot (e.g. after a reset). Derived during
+  // render instead of in an effect to avoid cascading renders. The override form stays open and
+  // says why it cannot be signed, because it can hold a reason that the operator typed.
+  const resolveTarget = resolveTargetId
+    ? (incidents.find((incident) => incident.incident_id === resolveTargetId) ?? null)
+    : null;
+  if (resolveTargetId && !resolveTarget) setResolveTargetId(null);
 
   // Memoize snapshot so the City Ops scene doesn't re-derive every poll
   const snapshot = useMemo(
     () => ({ state, incidents, decisions, resources, auditEntries }),
     [state, incidents, decisions, resources, auditEntries],
   );
+  const cases = useMemo(
+    () => buildCases(incidents, decisions, resources, state?.execution),
+    [incidents, decisions, resources, state?.execution],
+  );
 
-  // banners reflect the CURRENT decision per incident (an override supersedes it)
-  const current = currentDecisions(decisions);
-  const openIncidents = filterOpenIncidents(incidents);
-  const contentionCount = current.filter((d) => d.state === 'CONTENTION_ESCALATION').length;
-  const badDataCount = new Set(
-    [
-      ...incidents.filter((i) => i.validation_status === 'hard_rejected').map((i) => i.incident_id),
-      ...current.filter((d) => d.state === 'REJECTED_INPUT').map((d) => d.incident_id),
-    ],
-  ).size;
-  const latestVisionStatus = [...incidents].reverse().find((incident) => incident.vision)?.vision?.facts.status ?? null;
+  // Changes when a record page has something new to load. The clock alone changes nothing there, and a
+  // backend that is back again can answer what failed before. The
+  // audit list holds a fixed number of entries, so its newest entry counts and not its length.
+  const mark = [isConnected, state?.execution?.session, state?.execution?.events.at(-1)?.sequence, decisions.length, decisions.at(-1)?.decision_id, auditEntries[0]?.entry_id, auditEntries.at(-1)?.entry_id].join();
+  const [seen, setSeen] = useState({ mark, version: 0 });
+  if (seen.mark !== mark) setSeen({ mark, version: seen.version + 1 });
+  const version = seen.version;
+
+  const spatial = activeTab !== 'history' && activeTab !== 'audit';
+  const travel = useJourneys(snapshot, spatial || !!state?.execution?.enabled, isConnected);
+
+  const selectIncident = (id: string) => {
+    setSelectedIncidentId(id);
+    useOpsStore.getState().select({ kind: 'incident', id });
+    const incident = incidents.find((item) => item.incident_id === id);
+    if (incident && (state?.feed_mode !== 'live' || (incident.lat != null && incident.lon != null))) {
+      const focusPoint = entityPos(incident.lat, incident.lon, incident.zone, id);
+      useOpsStore.setState({ focusPoint, zoom: 2200, zoneFocus: null, following: null });
+    }
+  };
+  const openCase = (id: string | null) => {
+    setCaseId(id);
+    if (!id) {
+      if (useOpsStore.getState().selection?.kind === 'incident') useOpsStore.getState().select(null);
+      return;
+    }
+    selectIncident(id);
+    if (activeTab !== 'operations' && activeTab !== 'cityops') go('operations');
+  };
+  const openRecord = (id: string) => openUrl(paramUrl(new URL(tabUrl(window.location.href, 'history'), window.location.href).href, { case: id }));
+  /** Where a notification or a search result leads. A live incident or unit needs the state of this app, a page only an address. */
+  const openDestination = (to: Destination) => {
+    // On a phone the Presenter's menu is a drawer that these choices came from. It must not stay over the page.
+    setMobileNavOpen(false);
+    if (to.kind === 'incident') return openCase(to.id);
+    if (to.kind === 'unit') {
+      setSide('fleet');
+      setCaseId(null);
+      useOpsStore.getState().select({ kind: 'resource', id: to.id });
+      return go('operations');
+    }
+    openUrl(pageUrl(window.location.href, to.tab, to.params));
+  };
+  const openOverride = (id: string, type?: OverrideType) => {
+    const decision = cases.find((item) => item.incident.incident_id === id)?.decision;
+    if (!decision) return;
+    // The Presenter points the camera itself.
+    if (activeTab !== 'flow') selectIncident(id);
+    setOverride({ decision, type });
+  };
+
+  useEffect(() => {
+    const store = useOpsStore.getState();
+    if (store.selection?.kind === 'resource' && !resources.some((r) => r.resource_id === store.selection?.id)) store.select(null);
+    if (!incidents.length && store.selection?.kind === 'incident') store.resetView();
+    if (store.selection?.kind === 'incident' && !incidents.some((i) => i.incident_id === store.selection?.id)) store.select(null);
+  }, [incidents, resources]);
+  // The 3D scene selects through the ops store. Keep it and the open case on the same incident.
+  useEffect(() => {
+    if (activeTab === 'flow') return;
+    const store = useOpsStore.getState();
+    if (caseId && store.selection?.kind !== 'resource' && store.selection?.id !== caseId) store.select({ kind: 'incident', id: caseId });
+    return useOpsStore.subscribe((next, prev) => {
+      if (next.selection === prev.selection) return;
+      if (next.selection?.kind === 'incident') {
+        if (next.selection.id !== selectedIncidentId) setSelectedIncidentId(next.selection.id);
+        setCaseId(next.selection.id);
+      }
+      // Deselecting in the scene closes the case. A case that has just been reported and is not in
+      // the snapshot yet stays open.
+      if (!next.selection && prev.selection?.kind === 'incident' && prev.selection.id === caseId && incidents.some((i) => i.incident_id === caseId)) setCaseId(null);
+      if (next.selection?.kind === 'resource') {
+        const incidentId = resources.find((unit) => unit.resource_id === next.selection?.id)?.assigned_incident_id;
+        if (incidentId && incidentId !== selectedIncidentId) setSelectedIncidentId(incidentId);
+      }
+    });
+  }, [activeTab, caseId, selectedIncidentId, setSelectedIncidentId, incidents, resources]);
+
+  const latestVisionStatus = incidents.findLast((incident) => incident.vision)?.vision?.facts.status ?? null;
 
   const handleTogglePlayPause = async () => {
     if (!state) return;
@@ -160,335 +207,269 @@ function DashboardApp() {
     }
   };
 
+  const presenter = activeTab === 'flow';
+  const wide = isWide(activeTab) ? 'wide' : 'normal';
+  const shell = (
+    <ShellTools
+      cases={cases}
+      resources={resources}
+      auditEntries={auditEntries}
+      state={state}
+      feeds={feeds}
+      isConnected={isConnected}
+      onSearch={() => {
+        setMobileNavOpen(false);
+        setDialog('search');
+      }}
+      onHelp={() => {
+        setMobileNavOpen(false);
+        setDialog('help');
+      }}
+      onOpenDestination={openDestination}
+    />
+  );
+
   return (
     <div className="app-frame min-h-screen bg-slate-950 text-slate-100 font-sans selection:bg-blue-500 selection:text-white" data-active-tab={activeTab}>
       <AppSidebar
         activeTab={activeTab}
-        mode={mode}
-        setActiveTab={setActiveTab}
-        pinned={sidebarPinned}
-        onTogglePinned={() => setSidebarPinned((value) => !value)}
+        setActiveTab={go}
+        waiting={cases.filter((item) => item.needsPerson).length}
+        pinned={pins[wide]}
+        onTogglePinned={() => setPins({ ...pins, [wide]: !pins[wide] })}
         mobileOpen={mobileNavOpen}
         onCloseMobile={() => setMobileNavOpen(false)}
+        tools={presenter ? shell : undefined}
       />
       <div className="app-content">
-      {/* Top Command Center Header */}
-      {activeTab !== 'flow' && <Header
-        state={state}
-        isConnected={isConnected}
-        isRefreshing={isRefreshing}
-        activeTab={activeTab}
-        mode={mode}
-        onModeChange={handleModeChange}
-        onRefresh={refresh}
-        onTogglePlayPause={handleTogglePlayPause}
-        lastUpdatedAt={lastUpdatedAt}
-        onMenuClick={() => setMobileNavOpen(true)}
-      />}
+        {!presenter && (
+          <Header
+            state={state}
+            isConnected={isConnected}
+            isRefreshing={isRefreshing}
+            activeTab={activeTab}
+            onRefresh={refresh}
+            onTogglePlayPause={handleTogglePlayPause}
+            lastUpdatedAt={lastUpdatedAt}
+            onMenuClick={() => setMobileNavOpen(true)}
+            tools={shell}
+          />
+        )}
 
-      {/* Connectivity Alert Banner */}
-      {!isConnected && activeTab !== 'command' && activeTab !== 'flow' && (
-        <div className="bg-red-950/90 border-b border-red-500/50 px-4 py-2 text-xs font-mono text-red-200 flex items-center justify-between shadow-lg">
-          <div className="flex items-center gap-2">
-            <WifiOff className="w-4 h-4 text-red-400 animate-pulse" />
+        {!isConnected && (
+          <div className="app-banner is-bad" role="alert">
+            <WifiOff size={16} aria-hidden />
             <span>
-              <strong>BACKEND UNREACHABLE:</strong> Failed to connect to JevCity API.
-              Ensure the backend server is running.
+              <strong>BACKEND UNREACHABLE:</strong> The figures below are the last ones received. Check that the JevCity
+              backend is running. {lastError && `(${lastError})`}
             </span>
           </div>
-          {lastError && <span className="text-[10px] text-red-400">({lastError})</span>}
-        </div>
-      )}
-
-      {/* Play/pause error feedback */}
-      {playPauseError && (
-        <div className="bg-amber-950/80 border-b border-amber-500/50 px-4 py-1.5 text-xs font-mono text-amber-200 flex items-center gap-2">
-          <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
-          <span>
-            <strong>SIM CONTROL:</strong> {playPauseError}
-          </span>
-        </div>
-      )}
-
-      {/* Audit Write Failed — append-only log rejected a write; trail may be incomplete */}
-      {activeTab !== 'command' && activeTab !== 'flow' && isConnected && state?.audit_write_failed && (
-        <div className="bg-red-950/90 border-b border-red-500/50 px-4 py-2 text-xs font-mono text-red-200 flex items-center gap-2 shadow-lg">
-          <ShieldAlert className="w-4 h-4 text-red-400 animate-pulse" />
-          <span>
-            <strong>AUDIT WRITE FAILED:</strong> the append-only audit log rejected a
-            write — decisions are live but the trail may be incomplete. Check disk
-            permissions and audit path.
-          </span>
-        </div>
-      )}
-
-      {/* Contention Alert */}
-      {activeTab !== 'command' && activeTab !== 'flow' && contentionCount > 0 && (
-        <div className="bg-amber-950/80 border-b border-amber-500/50 px-4 py-1.5 text-xs font-mono text-amber-200 flex items-center gap-2">
-          <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
-          <span>
-            <strong>CONTENTION ALERT:</strong> {contentionCount} incident
-            {contentionCount === 1 ? '' : 's'} escalated to CONTENTION_ESCALATION — resource pool
-            exhausted.
-          </span>
-        </div>
-      )}
-
-      {/* Bad-Data Hold */}
-      {activeTab !== 'command' && activeTab !== 'flow' && badDataCount > 0 && (
-        <div className="bg-rose-950/80 border-b border-rose-500/50 px-4 py-1.5 text-xs font-mono text-rose-200 flex items-center gap-2">
-          <ShieldAlert className="w-3.5 h-3.5 text-rose-400" />
-          <span>
-            <strong>BAD-DATA HOLD:</strong> {badDataCount} incident
-            {badDataCount === 1 ? '' : 's'} hard-rejected by ingestion validation — held for
-            human review, never acted on silently.
-          </span>
-        </div>
-      )}
-
-      <section aria-label="Dashboard walkthrough" data-testid="dashboard-guide" className="mx-4 my-2 rounded-lg border border-slate-700 bg-slate-900 p-3 text-sm">
-        {guideOpen ? <>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <strong>Start here · Step {guideStep + 1} of {GUIDE_STEPS.length}</strong>
-            <button type="button" className="rounded border border-slate-600 px-2 py-1" onClick={() => setGuideOpen(false)}>Hide guide</button>
+        )}
+        {!presenter && playPauseError && (
+          <div className="app-banner" role="alert">
+            <AlertTriangle size={16} aria-hidden />
+            <span>
+              <strong>SIM CONTROL:</strong> {playPauseError}
+            </span>
           </div>
-          <h2 className="mt-1 font-semibold text-cyan-200">{guide.title}</h2>
-          <p className="mt-1">{guide.instruction}</p>
-          <p className="mt-1 text-xs text-slate-400">Why: {guide.why}</p>
-          <p className="mt-1 text-xs text-slate-400">Backend: {!state && isConnected ? 'Checking connection' : isConnected ? 'Connected' : 'Not connected'} · Feeds: {state?.feed_mode ?? 'unknown'} · LayA: {state?.laya_mode ?? 'unknown'}</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <button type="button" className="rounded border border-slate-600 px-3 py-1 disabled:opacity-40" disabled={guideStep === 0} onClick={() => setGuideStep(n => n - 1)}>Guide back</button>
-            <button type="button" className="rounded border border-cyan-600 px-3 py-1" onClick={showGuideLocation}>Show me where</button>
-            <button type="button" className="rounded bg-cyan-800 px-3 py-1 text-white" onClick={() => guideStep === GUIDE_STEPS.length - 1 ? setGuideOpen(false) : setGuideStep(n => n + 1)}>{guideStep === GUIDE_STEPS.length - 1 ? 'Finish guide' : 'Next guide step'}</button>
-          </div>
-          <p className="mt-1 text-xs text-slate-400">Guide navigation never starts, approves or resets a response.</p>
-        </> : <button type="button" className="rounded border border-slate-600 px-3 py-1" onClick={() => { setGuideStep(0); setGuideOpen(true); }}>Open dashboard guide</button>}
-      </section>
-
-      {/* Main Content Area */}
-      <main className={`app-main flex-1 w-full space-y-4 ${activeTab === 'flow' ? 'decision-flow-main' : 'p-4 md:p-6 2xl:px-10'}`}>
-        {activeTab === 'flow' && <DecisionFlow
-          state={state}
-          incidents={incidents}
-          resources={resources}
-          auditEntries={auditEntries}
-          selectedIncident={selectedIncident}
-          selectedDecision={selectedDecision}
-          selectedIncidentId={selectedIncidentId}
-          setSelectedIncidentId={setSelectedIncidentId}
-          isConnected={isConnected}
-          lastUpdatedAt={lastUpdatedAt}
-          onModeChange={handleModeChange}
-          onOpenNavigation={() => setMobileNavOpen(true)}
-        />}
-
-        {activeTab === 'command' && (
-          <div className="command-dashboard">
-            <div className="context-toolbar">
-              <span>Operational workspace</span>
-              <button type="button" className="context-toggle-button" onClick={() => setContextSidebarCollapsed((collapsed) => !collapsed)} aria-expanded={!contextSidebarCollapsed} aria-controls="command-context-sidebar">
-                {contextSidebarCollapsed ? <PanelRightOpen size={16} /> : <PanelRightClose size={16} />}
-                {contextSidebarCollapsed ? 'Open context panel' : 'Collapse context panel'}
-              </button>
-            </div>
-            <KpiStrip state={state} incidents={incidents} decisions={decisions} resources={resources} latencySeries={latencySeries} />
-            <div className={`command-layout ${contextSidebarCollapsed ? 'context-collapsed' : ''}`}>
-              <section className="command-main-column" aria-label="City operations dashboard">
-                <MapLayer
-                  incidents={incidents}
-                  decisions={decisions}
-                  resources={resources}
-                  selectedIncidentId={selectedIncidentId}
-                  onSelectIncident={setSelectedIncidentId}
-                  newIncidentIds={newIds.incidents}
-                  hasSnapshot={state !== null}
-                  showIncidentQueue={false}
-                  showFleet={false}
-                />
-                <section className="surface-panel decision-activity">
-                  <div className="panel-heading">
-                    <div className="panel-title"><span className="panel-icon blue"><Brain size={17} /></span><div><h3>AI Decision Activity</h3><p>Recent decisions from the live decision record</p></div></div>
-                    <span className="panel-count">{decisions.length} records</span>
-                  </div>
-                  {decisions.length === 0 ? (
-                    <div className="decision-empty"><Brain size={22} /><strong>{state ? 'No decisions recorded yet' : 'Waiting for operational data'}</strong><span>{state ? 'AI-generated decisions will appear here as incidents are processed.' : 'Decision records will appear here when the backend snapshot arrives.'}</span></div>
-                  ) : (
-                    <div className="decision-table-scroll">
-                      <table className="decision-table">
-                        <thead><tr><th>Incident ID</th><th>Decision</th><th>Assigned Resource</th><th>Confidence</th><th>Decision Status</th><th>Timestamp</th></tr></thead>
-                        <tbody>{[...decisions].reverse().slice(0, 8).map((decision) => {
-                          const statusLabel = decision.state === 'HOLD_FOR_HUMAN' ? 'REVIEW' : decision.state === 'CONTENTION_ESCALATION' ? 'ESCALATE' : decision.state === 'AUTO_APPROVED' ? 'AUTO_DECIDE' : decision.state.replaceAll('_', ' ');
-                          const assigned = decision.assigned_resource_ids.map((id) => resources.find((resource) => resource.resource_id === id)?.resource_id ?? id);
-                          const expanded = expandedDecisionId === decision.decision_id;
-                          return <Fragment key={decision.decision_id}>
-                            <tr>
-                              <td><button type="button" className="decision-select-button" onClick={() => { setSelectedIncidentId(decision.incident_id); setExpandedDecisionId(expanded ? null : decision.decision_id); }} aria-expanded={expanded}>{decision.incident_id}<ChevronDown size={13} /></button></td>
-                              <td>{decision.priority} · {decision.recommended_resources.length ? decision.recommended_resources.map((resource) => resource.replaceAll('_', ' ')).join(', ') : 'No recommendation'}</td>
-                              <td>{assigned.length ? assigned.join(', ') : 'N/A'}</td>
-                              <td>{decision.overall_confidence != null ? `${Math.round(decision.overall_confidence * 100)}%` : 'N/A'}</td>
-                              <td><span className={`decision-state ${decision.state === 'AUTO_APPROVED' ? 'auto' : decision.state === 'HOLD_FOR_HUMAN' ? 'review' : decision.state === 'CONTENTION_ESCALATION' ? 'escalated' : ''}`}>{statusLabel}</span></td>
-                              <td><time>{new Date(decision.decision_time_simulated).toLocaleString('en-GB', { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'short' })} UTC</time></td>
-                            </tr>
-                            {expanded && <tr className="decision-detail-row"><td colSpan={6}><div><span>Decision ID: {decision.decision_id}</span><span>Final state: {statusLabel}</span><span>Recorded reasons: {decision.reasons.length ? decision.reasons.join(' · ') : 'N/A'}</span><button type="button" onClick={() => setSelectedIncidentId(decision.incident_id)}>Inspect incident</button></div></td></tr>}
-                          </Fragment>;
-                        })}</tbody>
-                      </table>
-                    </div>
-                  )}
-                </section>
-                <FleetPool resources={resources} />
-              </section>
-
-              <aside id="command-context-sidebar" className={`context-sidebar ${contextSidebarCollapsed ? 'is-collapsed' : ''}`} aria-label="Contextual operations panel" aria-hidden={contextSidebarCollapsed}>
-                <section className="context-section system-status-section">
-                  <div className="context-section-heading"><div><span className="section-kicker">OPERATIONS</span><h2>System Status</h2></div></div>
-                  <div className="system-status-grid">
-                    <div className={`system-status-item ${isConnected ? 'status-good' : 'status-critical'}`}><span>Backend</span><strong>{isConnected ? 'Connected' : 'Offline'}</strong></div>
-                    <div className={`system-status-item ${state?.last_laya_status === 'ok' ? 'status-good' : state?.last_laya_status === 'error' || state?.last_laya_status === 'unavailable' || state?.last_laya_status === 'invalid_response' ? 'status-critical' : state?.last_laya_status ? 'status-warning' : ''}`}><span>AI engine</span><strong>{state ? `${state.laya_mode} · ${state.last_laya_status ?? 'N/A'}` : 'N/A'}</strong></div>
-                    <div className={`system-status-item ${latestVisionStatus === 'ok' ? 'status-good' : latestVisionStatus === 'unavailable' || latestVisionStatus === 'invalid_response' ? 'status-critical' : latestVisionStatus ? 'status-warning' : ''}`}><span>Vision engine</span><strong>{state?.vision_mode ? `${state.vision_mode} · ${latestVisionStatus ?? 'N/A'}` : 'N/A'}</strong></div>
-                    <div className={`system-status-item ${state?.running ? 'status-good' : ''}`}><span>Simulation</span><strong>{state ? state.running ? 'Running' : 'Paused' : 'N/A'}</strong></div>
-                  </div>
-                </section>
-
-                <section className="context-section alerts-section">
-                  <div className="context-section-heading"><div><span className="section-kicker">LIVE OPERATIONS</span><h2>Active Incidents</h2></div><span className={`connection-indicator ${isConnected ? 'online' : 'offline'}`}><i />{isConnected ? 'Connected' : 'Offline'}</span></div>
-                  {(!isConnected || (state?.audit_write_failed ?? false) || contentionCount > 0 || badDataCount > 0) && <div className="context-alert-list">
-                    {!isConnected && <div className="context-alert critical"><WifiOff size={15} /><span><strong>Backend unreachable</strong><small>{lastError ?? 'API connection is unavailable'}</small></span></div>}
-                    {state?.audit_write_failed && <div className="context-alert critical"><ShieldAlert size={15} /><span><strong>Audit write failed</strong><small>Current trail may be incomplete</small></span></div>}
-                    {contentionCount > 0 && <div className="context-alert warning"><AlertTriangle size={15} /><span><strong>{contentionCount} contention escalation{contentionCount === 1 ? '' : 's'}</strong><small>Resource pool exhausted</small></span></div>}
-                    {badDataCount > 0 && <div className="context-alert warning"><ShieldAlert size={15} /><span><strong>{badDataCount} data-quality hold{badDataCount === 1 ? '' : 's'}</strong><small>Held for human review</small></span></div>}
-                  </div>}
-                  <div className="context-incident-list">
-                    <div className="context-subheading"><strong>Open incidents</strong><span>{openIncidents.length}</span></div>
-                    {openIncidents.length ? openIncidents.map((incident) => {
-                      const incidentDecision = current.find((decision) => decision.incident_id === incident.incident_id);
-                      const decisionStatus = incidentDecision?.state.replaceAll('_', ' ') ?? incident.lifecycle.replaceAll('_', ' ');
-                      const priority = incidentDecision?.priority ?? incident.severity_hint ?? 'N/A';
-                      const priorityTone = priority === 'CRITICAL' || priority === 'severe' ? 'critical' : priority === 'HIGH' ? 'high' : priority === 'MEDIUM' || priority === 'moderate' ? 'moderate' : priority === 'LOW' || priority === 'minor' ? 'low' : 'unknown';
-                      const reportedAt = new Date(incident.first_seen_simulated);
-                      const reportedLabel = Number.isNaN(reportedAt.getTime()) ? 'Reported time unavailable' : `${reportedAt.toLocaleString('en-GB', { timeZone: 'UTC', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })} UTC`;
-                      return <button type="button" key={incident.incident_id} aria-pressed={selectedIncidentId === incident.incident_id} className={`context-incident ${selectedIncidentId === incident.incident_id ? 'selected' : ''}`} onClick={() => setSelectedIncidentId(incident.incident_id)}>
-                      <span className={`incident-priority priority-${incident.severity_hint?.toLowerCase() ?? 'unknown'}`} />
-                      <span className="context-incident-copy"><strong>{incident.incident_id} <i className={`queue-priority priority-tone-${priorityTone}`}>{priority}</i></strong><small>{incident.incident_type.replaceAll('_', ' ')} · {incident.zone} · {decisionStatus}</small><small>{incident.validation_status.replaceAll('_', ' ')} · {reportedLabel} · {incident.report_count} report{incident.report_count === 1 ? '' : 's'} / {incident.source_ids.length} source{incident.source_ids.length === 1 ? '' : 's'}</small></span>
-                    </button>;
-                    }) : <div className="context-empty">{state ? 'No active incident notifications.' : 'Waiting for the incident feed.'}</div>}
-                  </div>
-                  <details className="context-feed-details"><summary>Global feed status</summary><p className="context-feed-note">External feeds are global context; the current API does not link them to this incident.</p><ContextStrip feeds={feeds} /></details>
-                </section>
-
-                <section className="context-section fleet-context-section">
-                  <div className="context-section-heading"><div><span className="section-kicker">RESOURCE READINESS</span><h2>Emergency Fleet</h2></div><span className="context-section-meta">{resources.length} units</span></div>
-                  <FleetReadiness resources={resources} />
-                </section>
-
-                <section className="context-section inspector-context">
-                  <div className="context-section-heading"><div><span className="section-kicker">DECISION TRACE</span><h2>Selected Incident</h2></div></div>
-                  {selectedIncident ? <div className="selected-incident-summary">
-                    <div className="selected-incident-title"><strong>{selectedIncident.incident_id}</strong><span>{(selectedIncident.severity_hint ?? selectedDecision?.priority ?? 'N/A').toString().replaceAll('_', ' ')}</span></div>
-                    <p>{selectedIncident.incident_type.replaceAll('_', ' ')} · {selectedIncident.zone} · {selectedIncident.lifecycle.replaceAll('_', ' ')}</p>
-                    <div className="selected-decision-grid">
-                      <div><span>AI recommendation</span><strong>{selectedDecision?.recommended_resources.length ? selectedDecision.recommended_resources.map((item) => item.replaceAll('_', ' ')).join(', ') : 'N/A'}</strong></div>
-                      <div><span>Confidence</span><strong>{selectedDecision?.overall_confidence != null ? `${(selectedDecision.overall_confidence * 100).toFixed(1)}%` : 'N/A'}</strong></div>
-                      <div><span>Deterministic policy</span><strong>{selectedDecision ? `${selectedDecision.policy_id} · ${selectedDecision.priority} · ${selectedDecision.state.replaceAll('_', ' ')}` : 'N/A'}</strong></div>
-                      <div><span>Human approval</span><strong>{selectedDecision ? selectedDecision.state === 'HOLD_FOR_HUMAN' ? 'Required' : 'Not required by current decision' : 'N/A'}</strong></div>
-                    </div>
-                  </div> : <div className="context-empty selected-empty">Select an incident from the map or queue to view its response details.</div>}
-                  <details ref={inspectorDetailsRef} className="full-decision-trace">
-                    <summary><span>Full decision trace and evidence</span><ChevronDown size={14} /></summary>
-                    <IncidentInspector incident={selectedIncident} decision={selectedDecision} resources={resources} auditEntries={auditEntries} onOpenOverrideModal={() => setIsOverrideModalOpen(true)} />
-                  </details>
-                </section>
-
-                <section className="context-section controls-context">
-                  <SimulationControls
-                    running={state?.running ?? false}
-                    sessionSeed={state?.session_seed ?? 42}
-                    scenarioSeed={state?.scenario_seed ?? 7}
-                    incidentCount={state?.incident_count ?? 0}
-                    decisionCount={state?.decision_count ?? 0}
-                    onRefresh={refresh}
-                    layaMode={state?.laya_mode ?? 'mock'}
-                    visionMode={state?.vision_mode ?? 'mock'}
-                    layaStatus={state?.last_laya_status}
-                    visionStatus={latestVisionStatus}
-                    isLive={state?.feed_mode === 'live'}
-                    isRefreshing={isRefreshing}
-                  />
-                  <details className="policy-settings-details"><summary>Policy configuration</summary><PolicySandbox position={state?.policy_position ?? 'RESPONSE_TIME'} objectiveWeights={state?.objective_weights} onRefresh={refresh} /></details>
-                </section>
-              </aside>
-            </div>
+        )}
+        {isConnected && state?.audit_write_failed && (
+          <div className="app-banner is-bad" role="alert">
+            <ShieldAlert size={16} aria-hidden />
+            <span>
+              <strong>AUDIT WRITE FAILED:</strong> The audit log rejected a write, so the trail may be incomplete. Check
+              the disk permissions and the audit path.
+            </span>
           </div>
         )}
 
-        {activeTab === 'whatif' && (
-          <WhatIfSandbox latestDecision={selectedDecision} decisions={decisions} resources={resources} />
-        )}
+        <JourneyContext.Provider value={travel}>
+          <main id="app-main" tabIndex={-1} className="app-main flex-1 w-full focus:outline-none">
+            {activeTab === 'dashboard' && (
+              <CityDashboard
+                cases={cases}
+                snapshot={snapshot}
+                feeds={feeds}
+                isConnected={isConnected}
+                onShow={(next, view = 'incidents') => {
+                  setFilters(next);
+                  setSide(view);
+                  setCaseId(null);
+                  useOpsStore.getState().select(null);
+                  go('operations');
+                }}
+                onOpenCase={openCase}
+                onGo={go}
+              />
+            )}
 
-        {activeTab === 'audit' && (
-          <>
-            <AuditTrail entries={auditEntries} newIds={newIds} />
-          </>
-        )}
+            {(activeTab === 'operations' || activeTab === 'cityops') && (
+              <CityOperations
+                cases={cases}
+                snapshot={snapshot}
+                city={
+                  activeTab === 'cityops' ? (
+                    <Suspense fallback={<p className="soft">Loading 3D city…</p>}>
+                      <OpsView
+                        presenting={!showCityTools}
+                        snapshot={snapshot}
+                        isConnected={isConnected}
+                        caseId={caseId}
+                        zone={filters.zone}
+                        onOverride={openOverride}
+                        onOpenInCommand={(kind, id) => {
+                          if (kind === 'incident') openCase(id);
+                          go('operations');
+                        }}
+                      />
+                    </Suspense>
+                  ) : undefined
+                }
+                cityTools={showCityTools}
+                onToggleCityTools={() => setShowCityTools(!showCityTools)}
+                filters={filters}
+                onFilters={setFilters}
+                side={side}
+                onSide={setSide}
+                caseId={caseId}
+                onOpenCase={openCase}
+                newIncidentIds={newIds.incidents}
+                point={picked}
+                onPick={(point) => {
+                  setPicked(point);
+                  setReport('open');
+                }}
+                placing={report === 'placing'}
+                onReport={() => setReport('open')}
+                onMapView={go}
+                onOverride={openOverride}
+                onCloseIncident={setResolveTargetId}
+                onOpenRecord={openRecord}
+              />
+            )}
 
-        {activeTab === 'governance' && (
-          <GovernanceCenter
-            incidents={incidents}
-            decisions={decisions}
-            resources={resources}
-            auditEntries={auditEntries}
-            selectedIncidentId={selectedIncidentId}
-            onSelectIncident={setSelectedIncidentId}
-            onOpenOverride={(incidentId) => {
-              setSelectedIncidentId(incidentId);
-              setIsOverrideModalOpen(true);
+            {presenter && (
+              <Presenter
+                cases={cases}
+                snapshot={snapshot}
+                isConnected={isConnected}
+                lastUpdatedAt={lastUpdatedAt}
+                refresh={refresh}
+                onOverride={openOverride}
+                onCloseIncident={setResolveTargetId}
+                onOpenRecord={openRecord}
+                onReset={() => {
+                  setPicked(null);
+                  setCaseId(null);
+                }}
+                onMenu={() => setMobileNavOpen(true)}
+              />
+            )}
+
+            {(activeTab === 'history' || activeTab === 'audit') && (
+              <Suspense fallback={<p className="soft page-loading">Loading the page…</p>}>
+                {activeTab === 'history' ? (
+                  <div className="trust-audit-page">
+                    <HistoryPage version={version} />
+                  </div>
+                ) : (
+                  <TrustPage version={version} />
+                )}
+              </Suspense>
+            )}
+
+            {activeTab === 'settings' && (
+              <SettingsPage
+                state={state}
+                feeds={feeds}
+                visionStatus={latestVisionStatus}
+                isConnected={isConnected}
+                isRefreshing={isRefreshing}
+                refresh={refresh}
+                onReset={() => {
+                  setPicked(null);
+                  setCaseId(null);
+                  useOpsStore.getState().select(null);
+                  useOpsStore.getState().resetView();
+                }}
+              />
+            )}
+          </main>
+        </JourneyContext.Provider>
+
+        {report !== 'closed' && (
+          <ReportDialog
+            open={report === 'open'}
+            point={picked}
+            travelOn={state?.execution?.enabled ?? false}
+            onChoosePoint={() => {
+              setReport('placing');
+              go('operations');
+            }}
+            onClearPoint={() => setPicked(null)}
+            onClose={() => {
+              setReport('closed');
+              setPicked(null);
+            }}
+            onReported={(id, decisionId) => {
+              setReport('closed');
+              setPicked(null);
+              setSide('incidents');
+              setCaseId(id);
+              selectReportedIncident(id, decisionId);
+              showToast(`Report sent. ${id} is open.`);
+              refresh();
             }}
           />
         )}
 
-        {activeTab === 'cityops' && (
-          <Suspense
-            fallback={
-              <div className="h-[calc(100vh-11rem)] min-h-[420px] flex items-center justify-center font-mono text-xs text-slate-500 tracking-widest">
-                LOADING CITY OPS…
-              </div>
-            }
-          >
-            <div className="h-[calc(100vh-11rem)] min-h-[520px]">
-              <OpsView
-                snapshot={snapshot}
-                isConnected={isConnected}
-                onOverride={(incidentId) => {
-                  // single, contract-correct override flow lives in OverrideModal
-                  setSelectedIncidentId(incidentId);
-                  setIsOverrideModalOpen(true);
-                }}
-                onOpenInCommand={(kind, id) => {
-                  if (kind === 'incident') setSelectedIncidentId(id);
-                  setActiveTab('command');
-                }}
-              />
-            </div>
-          </Suspense>
-        )}
-      </main>
-
-      {/* Human Override Modal */}
-      {selectedDecision && (
         <OverrideModal
-          decision={selectedDecision}
-          isOpen={isOverrideModalOpen}
-          onClose={() => setIsOverrideModalOpen(false)}
-          onSuccess={() => {
-            refresh();
-          }}
+          decision={override?.decision ?? null}
+          initialType={override?.type}
+          blocked={override && overrideBlock(override.decision, incidents, decisions)}
+          onClose={() => setOverride(null)}
+          onSuccess={refresh}
         />
-      )}
 
-      {/* Status bar — build/runtime meta, dim by design */}
-      {activeTab !== 'flow' && <footer className="border-t border-slate-900 bg-slate-950/90 px-4 md:px-6 2xl:px-10 py-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] font-mono text-slate-600">
-        <span className="ml-auto">JevCity · Research simulation</span>
-      </footer>}
+        <SearchDialog
+          open={dialog === 'search'}
+          onOpen={() => setDialog('search')}
+          onClose={() => setDialog(null)}
+          cases={cases}
+          resources={resources}
+          onOpenDestination={openDestination}
+        />
+        <HelpDialog open={dialog === 'help'} tab={activeTab} onClose={() => setDialog(null)} />
+
+        {resolveTarget && (
+          <ResolveIncidentModal
+            key={resolveTarget.incident_id}
+            incident={resolveTarget}
+            onClose={() => setResolveTargetId(null)}
+            onResolved={(result) => {
+              showToast(formatResolveSuccess(result));
+              refresh();
+            }}
+          />
+        )}
+
+        {toast && (
+          <div className="fixed bottom-4 right-4 z-[60] w-[min(28rem,calc(100vw-2rem))] rounded-lg bg-slate-950">
+            <ToastBanner message={toast} onDismiss={dismissToast} />
+          </div>
+        )}
+
+        {(activeTab === 'history' || activeTab === 'audit' || activeTab === 'settings') && (
+          <footer className="app-footer">
+            <span>ADIP v0.1.0</span>
+            <span>{window.location.host}</span>
+            {state && (
+              <span>
+                Seeds S:{state.session_seed} / R:{state.scenario_seed}
+              </span>
+            )}
+          </footer>
+        )}
       </div>
     </div>
   );
@@ -498,7 +479,11 @@ function DashboardApp() {
 export function App() {
   if (window.location.pathname === '/') return <LandingPage />;
   if (window.location.pathname === '/dashboard' && new URLSearchParams(window.location.search).has('mockups')) return <FlowDesignMockups />;
-  return <DashboardApp />;
+  return (
+    <AccessGate>
+      <DashboardApp />
+    </AccessGate>
+  );
 }
 
 export default App;

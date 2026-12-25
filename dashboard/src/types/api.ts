@@ -67,11 +67,6 @@ export type InjectionMode =
   | 'conflicting_reports'
   | 'adversarial_notes';
 
-export type WhatIfScenario =
-  | 'remove_one_ambulance'
-  | 'close_road'
-  | 'second_emergency';
-
 export type PolicyPosition = 'RESPONSE_TIME' | 'EQUITY' | 'ECO';
 
 export type LayaRunMode = 'mock' | 'cache' | 'live';
@@ -113,7 +108,36 @@ export interface PolicyPositionResponse {
   reoptimised: number;
 }
 
+export type ExecutionStage = 'assigned'|'dispatched'|'travelling'|'arrived'|'responding'|'resolved'|'returning'|'released'|'route_unavailable'|'cancelled'
+export interface ExecutionUnit {
+  resource_id:string
+  category:ResourceType
+  incident_id:string|null
+  decision_id:string|null
+  phase:ExecutionStage|ResourceStatus
+  station:[number,number]
+  position:[number,number]
+  heading:number|null
+  speed_mps:number
+  destination:[number,number]|null
+  route:[number,number][]
+  progress:number|null
+  remaining_m:number|null
+  eta_s:number|null
+}
+export interface ExecutionSnapshot {
+  session:number
+  updated_at:string
+  enabled:boolean
+  speed:number
+  speed_mps:number
+  response_seconds: Record<IncidentType,number>
+  units:ExecutionUnit[]
+  events:{sequence:number;time:string;incident_id:string;decision_id:string;resource_id:string;phase:ExecutionStage}[]
+}
+
 export interface StatePayload {
+  execution?:ExecutionSnapshot;
   simulated_time: string;
   running: boolean;
   session_seed: number;
@@ -158,6 +182,10 @@ export interface FeedAdvisory {
   stale_at?: string | null;
   stale?: boolean;
   title: string;
+  /** Always false: an advisory is context and never becomes an incident. */
+  incident_inferred?: false;
+  /** Source-stated coordinates or place (USGS, GDACS); null when the record carries none. */
+  location?: { lat?: number | null; lon?: number | null; place?: string | null } | null;
   url?: string | null;
   published?: string | null;
 }
@@ -179,6 +207,8 @@ export interface Resource {
   lat?: number | null;
   lon?: number | null;
   eco_score?: number | null;
+  /** Always "simulation": no live dispatch or vehicle-location feed is connected. */
+  availability_source?: 'simulation';
 }
 
 export interface IncidentRecord {
@@ -228,6 +258,37 @@ export interface ValidationFinding {
   severity: 'hard' | 'soft';
   code: string;
   message: string;
+}
+
+/** One accepted report, from `GET /api/incidents/{incident_id}`. Its text is untrusted. */
+export interface IncidentReport {
+  event_id: string;
+  source_id: string;
+  incident_type: IncidentType;
+  simulated_time: string;
+  location: { zone: Zone; lat: number; lon: number; road_segment_id: string };
+  reported_attributes: {
+    severity?: 'minor' | 'moderate' | 'severe' | null;
+    vehicles_involved?: number | null;
+    injuries_reported?: number | null;
+    lanes_blocked?: number | null;
+    notes?: string | null;
+  };
+}
+
+export interface ValidationResult {
+  event_id: string;
+  validation_status: ValidationStatus;
+  hard_errors: ValidationFinding[];
+  soft_warnings: ValidationFinding[];
+}
+
+export interface IncidentDetail {
+  incident: IncidentRecord;
+  /** Accepted reports, oldest first. The models and Laya read the first one. */
+  reports: IncidentReport[];
+  /** One result for each received report, also the rejected ones. */
+  validations: ValidationResult[];
 }
 
 export interface VisionAttachment {
@@ -317,6 +378,19 @@ export interface OverrideApplyResponse {
   override: OverrideRecord;
 }
 
+/** Body of `POST /api/incidents/{incident_id}/resolve`; both fields must be non-empty. */
+export interface ResolveIncidentRequest {
+  operator_id: string; // 1-120 chars
+  reason: string; // 1-1000 chars
+}
+
+/** 200 reply of the resolve route: the incident and the units released back to `available`. */
+export interface ResolveIncidentResponse {
+  incident_id: string;
+  lifecycle: 'resolved';
+  released_resource_ids: string[];
+}
+
 export type OverrideReasonCode = 'POLICY_CLAUSE' | 'POLICY_GAP' | 'EXTERNAL_CONTEXT';
 
 export type ImpactTier = 'LOW' | 'HIGH' | 'BREAK_GLASS';
@@ -383,6 +457,8 @@ export interface UnitReview {
   ranking?: 'road_time' | 'zone_then_id' | 'eco_score' | null;
   position_source?: 'simulation' | 'station_and_report' | null;
   fallback_reason?: string | null;
+  /** Set when an operator's assignment replaced Laya's recommended unit types with the policy table's. */
+  type_substitution?: string | null;
 }
 
 export interface DecisionRecord {
@@ -450,16 +526,6 @@ export interface AuditEntry {
   entry_hash: string;
 }
 
-export interface WhatIfResult {
-  sandbox_id: string;
-  scenario: WhatIfScenario;
-  dry_run: boolean;
-  laya_mode: string;
-  decision: DecisionRecord;
-  audit_written: boolean;
-  live_state_mutated: boolean;
-}
-
 export interface SimulationActionResponse {
   ok: boolean;
   incident_id?: string | null;
@@ -467,6 +533,7 @@ export interface SimulationActionResponse {
 }
 
 export interface DashboardResponse {
+  execution?:ExecutionSnapshot;
   state: StatePayload;
   incidents: { incidents: IncidentRecord[] };
   decisions: { decisions: DecisionRecord[] };

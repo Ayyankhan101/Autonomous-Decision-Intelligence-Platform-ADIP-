@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DecisionState, Priority } from '../types/api';
-import { DECISION_STATE_THEME, PRIORITY_COLOR, incidentColor } from './colors';
+import { DECISION_STATE_THEME, INCIDENT_MARKS, PRIORITY_COLOR, incidentMark } from './colors';
 
 const DECISION_STATES: DecisionState[] = [
   'AUTO_APPROVED',
@@ -34,18 +34,25 @@ describe('PRIORITY_COLOR', () => {
   });
 });
 
-describe('incidentColor', () => {
+describe('incidentMark', () => {
   it('uses the state colour for exceptional states', () => {
-    expect(incidentColor('LOW', 'HOLD_FOR_HUMAN')).toBe(DECISION_STATE_THEME.HOLD_FOR_HUMAN.color);
-    expect(incidentColor('CRITICAL', 'OVERRIDE_ACTIVE')).toBe(DECISION_STATE_THEME.OVERRIDE_ACTIVE.color);
+    expect(incidentMark('LOW', 'HOLD_FOR_HUMAN')?.color).toBe(DECISION_STATE_THEME.HOLD_FOR_HUMAN.color);
+    expect(incidentMark('CRITICAL', 'OVERRIDE_ACTIVE')?.color).toBe(DECISION_STATE_THEME.OVERRIDE_ACTIVE.color);
   });
 
   it('falls back to the priority colour when auto-approved or undecided', () => {
-    expect(incidentColor('HIGH', 'AUTO_APPROVED')).toBe(PRIORITY_COLOR.HIGH);
-    expect(incidentColor('CRITICAL')).toBe(PRIORITY_COLOR.CRITICAL);
+    expect(incidentMark('HIGH', 'AUTO_APPROVED')?.color).toBe(PRIORITY_COLOR.HIGH);
+    expect(incidentMark('CRITICAL')?.color).toBe(PRIORITY_COLOR.CRITICAL);
   });
 
-  it('returns a neutral colour when nothing is known', () => {
-    expect(incidentColor()).toMatch(/^#[0-9a-f]{6}$/i);
+  it('gives every marker its own letter, so the legend does not depend on colour', () => {
+    const letters = INCIDENT_MARKS.map((mark) => mark.letter);
+    expect(new Set(letters).size).toBe(letters.length);
+    for (const state of DECISION_STATES)
+      for (const priority of PRIORITIES) expect(INCIDENT_MARKS).toContain(incidentMark(priority, state));
+  });
+
+  it('gives no sign when nothing is known, so the map uses a neutral colour', () => {
+    expect(incidentMark()).toBeUndefined();
   });
 });

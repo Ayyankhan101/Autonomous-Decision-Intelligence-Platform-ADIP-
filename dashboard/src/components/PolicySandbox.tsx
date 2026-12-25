@@ -23,7 +23,7 @@ const POSITIONS: {
   {
     key: 'RESPONSE_TIME',
     label: 'Response Time',
-    description: 'Fastest arrival — baseline local-first allocation',
+    description: 'Shortest estimated road time — the default',
     icon: <Timer className="w-3.5 h-3.5" />,
     tone: 'sky',
     weights: { response_time: 1.0, equity: 0.0, emissions: 0.0 },
@@ -93,12 +93,12 @@ export const PolicySandbox: React.FC<PolicySandboxProps> = ({
           <span className="w-1.5 h-1.5 rounded-full bg-teal-400 animate-pulse" />
           <span>Policy Sandbox</span>
         </h3>
-        <span className="text-[10px] font-mono text-slate-500">
+        <span className="text-xs font-mono text-slate-500">
           Live: <span className="text-teal-300">{position}</span>
         </span>
       </div>
 
-      <p className="text-[10px] text-slate-500 leading-relaxed">
+      <p className="text-xs text-slate-500 leading-relaxed">
         Pre-registered objective weights. Switch applies to NEW decisions only unless you
         re-optimise active incidents.
       </p>
@@ -121,7 +121,7 @@ export const PolicySandbox: React.FC<PolicySandboxProps> = ({
                 {p.icon}
                 <span>{p.label}</span>
               </span>
-              <span className="text-[9px] font-mono uppercase tracking-wide opacity-80">
+              <span className="text-xs font-mono uppercase tracking-wide opacity-80">
                 {isLive ? 'live' : isActive ? 'selected' : ''}
               </span>
             </button>
@@ -131,17 +131,17 @@ export const PolicySandbox: React.FC<PolicySandboxProps> = ({
 
       <div className="border-t border-slate-800/80 pt-2.5 space-y-2">
         <div className="flex items-center justify-between">
-          <span className="text-[10px] uppercase tracking-wider text-slate-500 font-bold">
+          <span className="text-xs uppercase tracking-wider text-slate-500 font-bold">
             Objective weights
           </span>
-          <span className="text-[10px] font-mono text-slate-400">
+          <span className="text-xs font-mono text-slate-400">
             rt {weights.response_time?.toFixed(1) ?? '0.0'} · eq{' '}
             {weights.equity?.toFixed(1) ?? '0.0'} · em{' '}
             {weights.emissions?.toFixed(1) ?? '0.0'}
           </span>
         </div>
 
-        <label className="flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer">
+        <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
           <input
             type="checkbox"
             checked={reoptimise}

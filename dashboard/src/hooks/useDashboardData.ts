@@ -14,8 +14,8 @@ import type {
 } from '../types/api';
 
 const LATENCY_RING_MAX = 30;
-// Feeds refresh server-side every ~5 min; polling them every tick would push the
-// dashboard past the API guard's 60 req/min default (2 calls x 1.5 s = 80/min).
+// Feeds refresh server-side every ~5 min. Polling them every tick would double the requests of an
+// open dashboard for nothing, and the API guard counts every request.
 const FEEDS_POLL_MS = 30_000;
 
 export function useDashboardData(pollIntervalMs = 1500) {
@@ -49,28 +49,42 @@ export function useDashboardData(pollIntervalMs = 1500) {
   const lastFeedsAtRef = useRef(0);
   const pausedUntilRef = useRef(0);
 
-  const fetchAll = useCallback(async () => {
-    if (inFlightRef.current) return;
+  // A report can finish while a poll containing the previous session is still
+  // in flight. Match its decision as well as its ID before handing selection back.
+  const pendingReport = useRef<{ id: string; decisionId?: string; until: number } | null>(null);
+  const selectReportedIncident = useCallback((id: string, decisionId?: string) => {
+    pendingReport.current = { id, decisionId, until: Date.now() + 15000 };
+    setSelectedIncidentId(id);
+  }, []);
+  const selectIncident = useCallback((id: string | null) => {
+    pendingReport.current = null;
+    setSelectedIncidentId(id);
+  }, []);
+
+  /** `fresh` replaces a request in flight, which can still answer with the state from before a write. */
+  const fetchAll = useCallback(async (fresh = false) => {
+    if (inFlightRef.current && !fresh) return;
     if (Date.now() < pausedUntilRef.current) return; // honouring a 429 Retry-After
     inFlightRef.current = true;
     const mySeq = ++seqRef.current;
     try {
       const bundle = await api.getDashboard(50);
       if (mySeq !== seqRef.current) return;
+      const nextState = {...bundle.state, execution:bundle.execution};
       const incsRes = bundle.incidents.incidents;
       const decsRes = bundle.decisions.decisions;
       const resRes = bundle.resources.resources;
       const auditRes = bundle.audit.entries;
 
       const sig = {
-        state: JSON.stringify(bundle.state),
+        state: JSON.stringify(nextState),
         incidents: JSON.stringify(incsRes),
         decisions: JSON.stringify(decsRes),
         resources: JSON.stringify(resRes),
         audit: JSON.stringify(auditRes),
       };
       const prevSig = sigRef.current;
-      if (prevSig.state !== sig.state) setState(bundle.state);
+      if (prevSig.state !== sig.state) setState(nextState);
       if (prevSig.incidents !== sig.incidents) setIncidents(incsRes);
       if (prevSig.decisions !== sig.decisions) setDecisions(decsRes);
       if (prevSig.resources !== sig.resources) setResources(resRes);
@@ -79,20 +93,6 @@ export function useDashboardData(pollIntervalMs = 1500) {
       setIsConnected(true);
       setLastError(null);
       setLastUpdatedAt(Date.now());
-
-      // Feeds change on a minutes scale: poll them far slower than the dashboard bundle
-      if (Date.now() - lastFeedsAtRef.current >= FEEDS_POLL_MS) {
-        lastFeedsAtRef.current = Date.now();
-        try {
-          const feedsRes = await api.getFeeds();
-          if (mySeq === seqRef.current) setFeeds(feedsRes);
-        } catch (feedsErr: unknown) {
-          // non-fatal: keep last snapshot; still honour a throttle
-          if (feedsErr instanceof ThrottledError) {
-            pausedUntilRef.current = Date.now() + feedsErr.retryAfterMs;
-          }
-        }
-      }
 
       // NEW-row flash: set-diff against previous poll (skip first poll: no baseline)
       const prev = prevIdsRef.current;
@@ -127,7 +127,30 @@ export function useDashboardData(pollIntervalMs = 1500) {
         ]);
       }
 
-      setSelectedIncidentId((prevSel) => chooseDefaultIncidentId(incsRes, prevSel));
+      const pending = pendingReport.current;
+      if (pending && Date.now() < pending.until) {
+        if (incsRes.some(incident => incident.incident_id === pending.id) &&
+            (!pending.decisionId || decsRes.some(decision => decision.decision_id === pending.decisionId))) {
+          pendingReport.current = null;
+          setSelectedIncidentId(pending.id);
+        }
+      } else {
+        pendingReport.current = null;
+        setSelectedIncidentId(previous => chooseDefaultIncidentId(incsRes, previous));
+      }
+
+      // Feeds change on a minutes scale: poll them far slower than the dashboard bundle
+      if (Date.now() - lastFeedsAtRef.current >= FEEDS_POLL_MS) {
+        lastFeedsAtRef.current = Date.now();
+        try {
+          setFeeds(await api.getFeeds());
+        } catch (feedsErr: unknown) {
+          // non-fatal: keep last snapshot; still honour a throttle
+          if (feedsErr instanceof ThrottledError) {
+            pausedUntilRef.current = Date.now() + feedsErr.retryAfterMs;
+          }
+        }
+      }
     } catch (err: unknown) {
       if (mySeq !== seqRef.current) return;
       if (err instanceof ThrottledError) {
@@ -141,13 +164,13 @@ export function useDashboardData(pollIntervalMs = 1500) {
       setLastError(msg);
       setNewIds({ decisions: [], incidents: [], audit: [] });
     } finally {
-      inFlightRef.current = false;
+      if (mySeq === seqRef.current) inFlightRef.current = false;
     }
   }, []);
 
   const manualRefresh = useCallback(async () => {
     setIsRefreshing(true);
-    await fetchAll();
+    await fetchAll(true);
     setIsRefreshing(false);
   }, [fetchAll]);
 
@@ -203,7 +226,8 @@ export function useDashboardData(pollIntervalMs = 1500) {
     resources,
     auditEntries,
     selectedIncidentId,
-    setSelectedIncidentId,
+    setSelectedIncidentId:selectIncident,
+    selectReportedIncident,
     selectedIncident,
     selectedDecision,
     isConnected,

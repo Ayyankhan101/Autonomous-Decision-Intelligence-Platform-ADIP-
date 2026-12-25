@@ -1,3 +1,4 @@
+import {useTravel} from './journeys'
 /**
  * Bottom-center minimap (D.7): SVG TACMAP viewBox "-17 -17 34 34" — street
  * polylines, zone pads (click = focus, heat-colored when heatOn), unit
@@ -10,8 +11,8 @@ import {
   entityPos,
   PRIORITY_META,
   RESOURCE_STATUS_META,
-  decisionStateMeta,
-  zoneCentroidXZ,
+
+  projectLL,
 } from './opsData';
 import { useOpsStore } from './opsStore';
 import { PESHAWAR_ROADS, ROAD_WIDTH } from '../../data/peshawarRoads';
@@ -81,19 +82,8 @@ export function OpsMinimap({ snapshot }: { snapshot: OpsSnapshot }) {
   const open = zoneOpenCounts(snapshot.incidents);
   const latest = latestDecisionByIncident(snapshot.decisions);
 
-  const assignedEdges = snapshot.resources
-    .filter((r) => r.assigned_incident_id && r.status !== 'offline')
-    .map((r) => {
-      const inc = snapshot.incidents.find((i) => i.incident_id === r.assigned_incident_id);
-      if (!inc) return null;
-      const u = entityPos(r.lat, r.lon, r.zone, r.resource_id);
-      const p = entityPos(inc.lat, inc.lon, inc.zone, inc.incident_id);
-      const d = latest.get(inc.incident_id);
-      const color = d ? decisionStateMeta(d.state).color : '#f59e0b';
-      return { u, p, color, key: r.resource_id };
-    })
-    .filter(Boolean) as Array<{ u: { x: number; z: number }; p: { x: number; z: number }; color: string; key: string }>;
-
+  const travel=useTravel()
+  const located=(item:Resource|IncidentRecord)=>snapshot.state?.feed_mode!=='live'||(item.lat!=null&&item.lon!=null)
   return (
     <div
       className={`pointer-events-auto absolute bottom-3 left-1/2 z-20 -translate-x-1/2 rounded-lg border border-slate-300/60 bg-white/75 p-1 shadow-lg backdrop-blur dark:border-slate-600/70 dark:bg-slate-900/65`}
@@ -101,18 +91,23 @@ export function OpsMinimap({ snapshot }: { snapshot: OpsSnapshot }) {
     >
       <svg viewBox="-17 -17 34 34" className="h-24 w-24" role="img" aria-label="tacmap minimap">
         {/* zone pads */}
+        {/* click empty space = reset focus */}
+        <rect
+          x={-17}
+          y={-17}
+          width={34}
+          height={34}
+          fill="transparent"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) focusAt(0, 0);
+          }}
+        />
         {layers.zones && ZONE_GEO.map((g) => {
-          const c = zoneCentroidXZ(g.id);
+
           const dim = zoneFocus != null && zoneFocus !== g.id;
           const fill = heatOn ? heatColor(open[g.id] ?? 0) : dim ? 'rgba(148,163,184,0.25)' : 'rgba(148,163,184,0.45)';
           return (
-            <rect
-              key={g.id}
-              x={c.x - 5}
-              y={c.z - 5}
-              width={10}
-              height={10}
-              rx={0.6}
+            <polygon key={g.id} points={g.polygon.map(([lat,lon])=>projectLL(lat,lon).join(',')).join(' ')}
               fill={fill}
               stroke={dim ? 'rgba(148,163,184,0.4)' : 'rgba(100,116,139,0.8)'}
               strokeWidth={0.08}
@@ -120,32 +115,17 @@ export function OpsMinimap({ snapshot }: { snapshot: OpsSnapshot }) {
               className="cursor-pointer"
             >
               <title>{g.name}</title>
-            </rect>
+            </polygon>
           );
         })}
 
         {/* street polylines (static data: built once, never re-rendered) */}
         <MinimapRoads />
 
-        {/* assignment edges */}
-        {assignedEdges.map((e) => (
-          <line
-            key={`e${e.key}`}
-            x1={e.u.x}
-            y1={e.u.z}
-            x2={e.p.x}
-            y2={e.p.z}
-            stroke={e.color}
-            strokeWidth={0.09}
-            strokeDasharray="0.5 0.35"
-            opacity={0.85}
-            pointerEvents="none"
-          />
-        ))}
-
+        {layers.resources && [...(travel?.journeys.values()??[])].map(j=>j.track && <polyline key={j.id} fill="none" stroke="#0284c7" strokeWidth={.08} points={j.track.path.map(p=>p.x+','+p.z).join(' ')}/> )}
         {/* unit squares */}
-        {layers.resources && snapshot.resources.filter((r) => resourceTypes[r.type]).map((r: Resource) => {
-          const p = entityPos(r.lat, r.lon, r.zone, r.resource_id);
+        {layers.resources && snapshot.resources.filter((r) => located(r)&&resourceTypes[r.type]).map((r: Resource) => {
+          const p = travel?.journeys.get(r.resource_id)?.point ?? entityPos(r.lat,r.lon,r.zone,r.resource_id,.006);
           const selected = selection?.kind === 'resource' && selection.id === r.resource_id;
           return (
             <rect
@@ -167,7 +147,7 @@ export function OpsMinimap({ snapshot }: { snapshot: OpsSnapshot }) {
         })}
 
         {/* incident dots */}
-        {layers.incidents && snapshot.incidents.map((i) => {
+        {layers.incidents && snapshot.incidents.filter(located).map((i) => {
           const p = entityPos(i.lat, i.lon, i.zone, i.incident_id);
           const selected = selection?.kind === 'incident' && selection.id === i.incident_id;
           return (
@@ -176,7 +156,7 @@ export function OpsMinimap({ snapshot }: { snapshot: OpsSnapshot }) {
               cx={p.x}
               cy={p.z}
               r={selected ? 0.5 : 0.34}
-              fill={PRIORITY_META[(latest.get(i.incident_id)?.priority ?? 'MEDIUM')].color}
+              fill={latest.has(i.incident_id)?PRIORITY_META[latest.get(i.incident_id)!.priority].color:'#94a3b8'}
               stroke={selected ? '#00e5ff' : i.lifecycle === 'resolved' ? 'rgba(100,116,139,0.7)' : 'none'}
               strokeWidth={0.12}
               opacity={i.lifecycle === 'resolved' ? 0.55 : 1}
@@ -188,20 +168,9 @@ export function OpsMinimap({ snapshot }: { snapshot: OpsSnapshot }) {
           );
         })}
 
-        {/* click empty space = reset focus */}
-        <rect
-          x={-17}
-          y={-17}
-          width={34}
-          height={34}
-          fill="transparent"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) focusAt(0, 0);
-          }}
-        />
       </svg>
       <div className="px-1 pb-0.5 text-center font-mono text-[7px] uppercase tracking-widest text-slate-400">
-        TACMAP · {heatOn ? 'HEAT' : 'LIVE'}
+        TACMAP · {heatOn ? 'HEAT' : 'MAP'}
       </div>
     </div>
   );

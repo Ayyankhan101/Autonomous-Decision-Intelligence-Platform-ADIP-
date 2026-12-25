@@ -1,0 +1,78 @@
+/* The Presenter: a large map, one step of the story beside it, and the timeline with its controls below. */
+.px.present {
+  display: grid; grid-template-rows: minmax(0, 1fr) auto; height: 100%; min-height: 0;
+
+  & .p-main { display: grid; grid-template-columns: minmax(0, 1fr) 392px; min-height: 0; &.solo { grid-template-columns: minmax(0, 1fr); } }
+  & .p-view { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  & .p-top { display: flex; align-items: center; gap: 10px; padding: 8px 12px; }
+  & .p-menu { display: none; }
+  & .sim-tag { padding: 3px 10px; border: 1px solid #7a5f1c; border-radius: 8px; background: #3d2d0b; color: #ffd876; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+  & .p-clock { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; color: #d3deec; font-size: 13px; font-variant-numeric: tabular-nums; & span { color: var(--soft); } }
+  & .p-map { position: relative; flex: 1; min-height: 0; isolation: isolate; & > .ops-view-shell { min-height: 0 !important; height: 100%; border-radius: 0; } & > p { padding: 20px; } }
+  & .p-note { padding: 6px 12px; color: var(--soft); font-size: 12.5px; }
+
+  & .p-start { position: absolute; inset: 0; z-index: 600; display: grid; align-content: safe center; justify-items: center; gap: 10px; overflow: auto; padding: 24px; background: rgba(7, 12, 22, .8); text-align: center;
+    & h2 { font-size: 22px; font-weight: 700; } & > p { max-width: 56ch; color: #d3deec; }
+    & .field { width: min(320px, 100%); margin-top: 8px; & > span { color: #d3deec; } }
+  }
+  & .p-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 8px;
+    & button { display: grid; align-content: start; gap: 4px; width: 276px; padding: 16px; border: 1px solid var(--line2); border-radius: 14px; background: var(--card); text-align: left; cursor: pointer;
+      &:hover:not(:disabled) { background: var(--elev); border-color: #56729d; } &:disabled { opacity: .6; cursor: not-allowed; } &.on { border-color: var(--accent); }
+    }
+    & b { font-size: 15.5px; } & span { color: #c3d1e3; font-size: 13px; } & em { display: flex; align-items: center; gap: 6px; margin-top: 10px; color: var(--accent); font-size: 13px; font-style: normal; font-weight: 700; }
+  }
+
+  & .p-side { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-left: 1px solid var(--line); background: var(--panel);
+    & > header { display: grid; flex: none; gap: 4px; padding: 14px 18px 12px; border-bottom: 1px solid var(--line);
+      & > p:first-child { color: var(--soft); font-size: 12.5px; } & h2 { font-size: 20px; font-weight: 700; line-height: 1.25; }
+    }
+    & .lead { margin-top: 3px; color: #dbe6f4; font-size: 14.5px; }
+  }
+  & .p-body { position: relative; display: grid; flex: 1; gap: 12px; align-content: start; min-height: 0; overflow: auto; padding: 14px 18px 18px; font-size: 13.5px; &:focus-visible { outline-offset: -2px; } & > * { min-width: 0; } }
+  & .p-facts { display: grid; gap: 6px; padding: 9px 12px; border-radius: 10px; background: var(--elev); color: #dbe6f4; font-size: 13px; overflow-wrap: anywhere; }
+
+  & .p-bar { display: grid; gap: 8px; padding: 10px 18px 11px; border-top: 1px solid var(--line); background: #090e18; }
+  & .p-line { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
+    & li { position: relative; }
+    & li::before { content: ''; position: absolute; top: 9px; right: 50%; left: -50%; height: 2px; background: #26364f; } & li:first-child::before { display: none; }
+    & li:is(.c-done, .c-open)::before { background: #2f6fd6; }
+    & button { position: relative; display: grid; align-content: start; justify-items: center; gap: 2px; width: 100%; min-height: 54px; color: #d3deec; font-size: 13px; font-weight: 600; line-height: 1.3; cursor: pointer; &:disabled { cursor: default; } }
+    & i { display: grid; place-items: center; width: 20px; height: 20px; border: 3px solid #3a4d6c; border-radius: 50%; background: #090e18; color: #fff; }
+    & small { font-weight: 600; line-height: 1.2; }
+    & .c-done i { border-color: #2f6fd6; background: #2f6fd6; } & .c-open i { border-color: #2f6fd6; & b { width: 6px; height: 6px; border-radius: 50%; background: #fff; } }
+    & :is(.c-wait, .c-none) button { color: var(--soft); }
+    & .hold i { border-color: #fbbf24; } & .hold small { color: #fbbf24; }
+    & .here button { color: #fff; } & .here button > span:first-of-type { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 4px; } & .here i { box-shadow: 0 0 0 3px rgba(129, 234, 244, .45); }
+  }
+  & .p-ctl { display: flex; align-items: center; gap: 14px;
+    & .field { display: flex; flex: none; align-items: center; gap: 8px; } & select { width: auto; }
+    & .soft { flex: 1 1 0; min-width: 20ch; max-width: 40ch; font-size: 12.5px; line-height: 1.35; }
+  }
+  & .p-btns { display: flex; gap: 7px; margin-inline: auto; }
+  & .play { min-width: 94px; }
+  & .btn[aria-disabled='true'] { opacity: .55; cursor: not-allowed; }
+}
+:fullscreen .app-frame[data-active-tab='flow'] .app-sidebar { display: none; }
+
+@media (max-width: 1180px) {
+  .px.present .p-main:not(.solo) { grid-template-columns: minmax(0, 1fr) 340px; }
+  .px.present .p-ctl { flex-wrap: wrap; gap: 8px 14px; }
+}
+@media (max-width: 900px), (max-height: 559px) {
+  .px.present { height: auto; }
+  .px.present .p-main:not(.solo) { grid-template-columns: minmax(0, 1fr); }
+  .px.present .p-menu { display: grid; }
+  .px.present .p-top { flex-wrap: wrap; }
+  .px.present .p-map { flex: none; height: 46vh; min-height: 320px; }
+  .px.present .solo .p-map { height: 68vh; min-height: 460px; }
+  .px.present .p-side { border-top: 1px solid var(--line); border-left: 0; }
+  .px.present .p-bar { position: sticky; bottom: 0; z-index: 700; }
+}
+@media (max-width: 560px) {
+  .px.present .p-line button { font-size: 12px; }
+  .px.present .p-line button > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .px.present .p-line button { min-height: 36px; }
+  .px.present .p-line .here button > span:first-of-type { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: nowrap; }
+  .px.present .p-btns { flex-wrap: wrap; justify-content: center; }
+  .px.present .p-ctl > .soft { flex-basis: 100%; }
+}

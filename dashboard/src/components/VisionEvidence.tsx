@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Camera } from 'lucide-react';
+import { useCan } from '../hooks/useAccess';
+import { denyReason } from '../lib/roles';
 import { api } from '../services/api';
 import type { VisionAttachment } from '../types/api';
 
@@ -39,23 +41,26 @@ export const VisionEvidence: React.FC<Props> = ({ incidentId, vision }) => {
     }
   };
 
+  const mayReport = useCan('report');
+
   return (
     <div className="mt-3 border border-slate-700 rounded-lg p-3 bg-slate-900/60">
       <div className="flex items-center justify-between">
         <h4 className="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-slate-400">
           <Camera className="w-3.5 h-3.5" /> VISION EVIDENCE
         </h4>
-        <label className="cursor-pointer text-xs text-sky-400 hover:text-sky-300">
+        <label className={`text-xs ${mayReport ? 'cursor-pointer text-sky-400 hover:text-sky-300' : 'text-slate-400'}`}>
           {isUploading ? 'Analyzing…' : 'Attach evidence'}
           <input
             type="file"
             accept="image/png,image/jpeg,image/webp"
             className="hidden"
             onChange={handleFile}
-            disabled={isUploading}
+            disabled={isUploading || !mayReport}
           />
         </label>
       </div>
+      {!mayReport && <p className="mt-2 text-xs text-slate-400">{denyReason([], 'report')}</p>}
       {errorMsg && <p className="mt-2 text-xs text-red-400">{errorMsg}</p>}
       {vision ? (
         <div className="mt-2 flex gap-3">

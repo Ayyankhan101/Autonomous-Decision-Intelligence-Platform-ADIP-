@@ -1,3 +1,4 @@
+import {useTravel} from './journeys'
 /**
  * Floating entity inspector (D.7): header (icon, id, zone), chips
  * (lifecycle / priority / decision-state / validation), confidence progress
@@ -18,10 +19,13 @@ import {
   RESOURCE_STATUS_META,
   RESOURCE_TYPE_LABEL,
 } from './opsData';
+import { useCan } from '../../hooks/useAccess';
 import { latestDecisionByIncident } from '../../lib/decisions';
+import { canOverrideIncident } from '../../lib/resolveIncident';
 import { useOpsStore } from './opsStore';
 import { Chip, KVRow, OpsCard, ProgressBar } from './opsUi';
 import type { Tone } from './opsTheme';
+import { primaryReason } from '../../lib/primaryReason';
 
 function fmtClock(iso: string | null | undefined): string {
   if (!iso) return '—';
@@ -72,14 +76,29 @@ function Actions({
   onOpenCommand?: () => void;
   openLabel: string;
 }) {
+  const mayDecide = useCan('decide');
   const btn =
     'flex items-center gap-1 rounded border border-slate-300 px-2 py-1 font-mono text-[10px] uppercase tracking-wide text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800';
   return (
     <div className="flex items-center gap-1.5 px-3 pb-3 pt-2">
       {canOverride && onOverride && (
-        <button onClick={onOverride} data-testid="insp-override" className={`${btn} border-rose-300 text-rose-600 hover:bg-rose-50 dark:border-rose-500/50 dark:text-rose-300 dark:hover:bg-rose-500/10`}>
-          <ShieldAlert className="h-3 w-3" /> Override
-        </button>
+        <>
+          <button
+            onClick={onOverride}
+            data-testid="insp-override"
+            disabled={!mayDecide}
+            title={mayDecide ? undefined : 'Your role cannot do this'}
+            aria-describedby={mayDecide ? undefined : 'insp-override-why'}
+            className={`${btn} border-rose-300 text-rose-600 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-rose-500/50 dark:text-rose-300 dark:hover:bg-rose-500/10`}
+          >
+            <ShieldAlert className="h-3 w-3" /> Override
+          </button>
+          {!mayDecide && (
+            <span id="insp-override-why" className="sr-only">
+              Your role cannot do this
+            </span>
+          )}
+        </>
       )}
       {onCrosshair && (
         <button onClick={onCrosshair} className={btn} data-testid="insp-focus">
@@ -115,7 +134,9 @@ function IncidentInspector({
   const stage = lifecycleIndex(inc.lifecycle);
   const { x, z } = entityPos(inc.lat, inc.lon, inc.zone, inc.incident_id); // same placement as the scene
   const overridesAllowed =
-    !!latest && (latest.state === 'HOLD_FOR_HUMAN' || latest.state === 'CONTENTION_ESCALATION');
+    canOverrideIncident(inc) &&
+    !!latest &&
+    (latest.state === 'HOLD_FOR_HUMAN' || latest.state === 'CONTENTION_ESCALATION');
 
   return (
     <>
@@ -154,6 +175,8 @@ function IncidentInspector({
       )}
       <div className="mt-2">
         <KVRow label="type">{INCIDENT_TYPE_LABEL[inc.incident_type]}</KVRow>
+        <KVRow label="LAYA proposal">{latest?.laya?.recommended_resource_type?.replaceAll('_',' ')??'Unavailable'}</KVRow>
+        <KVRow label="assigned">{inc.assigned_resource_ids.join(', ')||'None recorded'}</KVRow>
         <KVRow label="details">{inc.notes ?? '—'}</KVRow>
         <KVRow label="detected">{fmtClock(inc.first_seen_simulated)}</KVRow>
         <KVRow label="last update">{fmtClock(inc.latest_simulated)}</KVRow>
@@ -162,7 +185,7 @@ function IncidentInspector({
         <KVRow label="matched">
           {latest?.matched_rules?.join(', ') || '—'}
         </KVRow>
-        <KVRow label="reasons">{latest?.reasons?.[0] ?? '—'}</KVRow>
+        <KVRow label="reasons">{(latest && primaryReason(latest)) ?? '—'}</KVRow>
         <KVRow label="scene x/z">{`${x.toFixed(1)} / ${z.toFixed(1)}`}</KVRow>
       </div>
       <Actions
@@ -202,7 +225,9 @@ function ResourceInspector({
   const assignedInc = res.assigned_incident_id
     ? incidents.find((i) => i.incident_id === res.assigned_incident_id)
     : null;
-  const { x, z } = entityPos(res.lat, res.lon, res.zone, res.resource_id); // mock units have no lat/lon
+  const trip=useTravel()?.journeys.get(res.resource_id)
+  const following=useOpsStore(s=>s.following===res.resource_id)
+  const {x,z}=trip?.point??entityPos(res.lat,res.lon,res.zone,res.resource_id,.006); // mock units have no lat/lon
 
   return (
     <>
@@ -216,6 +241,8 @@ function ResourceInspector({
       <div className="mt-2">
         <KVRow label="type">{RESOURCE_TYPE_LABEL[res.type]}</KVRow>
         <KVRow label="status">{meta.label}</KVRow>
+        {trip?.source==='Simulation'&&<KVRow label="simulation">{trip.reason?.replaceAll('_',' ')} {trip.duration!=null&&('· ETA '+trip.duration+'s')}</KVRow>}
+        {trip?.track && <button className="twin-button" aria-pressed={following} onClick={()=>{if(!following)useOpsStore.setState({focusPoint:{x,z},zoom:5200});useOpsStore.setState({following:following?null:res.resource_id})}}>{following?'Stop following':'Follow vehicle'} · {trip.progress==null?'preview only':Math.round(trip.progress*100)+'%'}</button>}
         <KVRow label="assigned">{res.assigned_incident_id ?? '—'}</KVRow>
         <KVRow label="assigned to">
           {assignedInc

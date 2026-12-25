@@ -199,7 +199,9 @@ def test_operator_assignment_does_not_borrow_allocator_reasons(client, engine):
     added = [r for r in override.assigned_resource_ids if r not in original.assigned_resource_ids]
     assert added, "scenario must add a unit"
     codes = _codes(override.unit_review)
-    assert [codes[rid] for rid in added] == ["operator_override"] * len(added)
+    # Manual assignment contract (FOCUSED_DEMO_SCOPE.md): an operator's assignment is
+    # ranked by the allocator, so the added unit carries the allocator's "selected" reason.
+    assert all(codes[rid].startswith("selected") for rid in added)
     assert _selected(override.unit_review) == override.assigned_resource_ids
     assert _codes(original.unit_review) != codes  # the original record is left as it was
 
@@ -242,9 +244,13 @@ def test_assigning_a_held_case_records_only_the_operator_choice(client, engine):
     override = _assign_override(engine, _held_decision(client, engine))
 
     assert override.assigned_resource_ids, "scenario must add a unit"
-    assert _codes(override.unit_review) == {
-        rid: "operator_override" for rid in override.assigned_resource_ids
-    }
+    # Manual assignment contract (FOCUSED_DEMO_SCOPE.md): the review is the allocator's,
+    # so it lists every unit of the type with why it was picked or not, not just the pick.
+    codes = _codes(override.unit_review)
+    selected = [rid for rid, code in codes.items() if code.startswith("selected")]
+    assert selected == override.assigned_resource_ids
+    assert set(codes) > set(selected)
+    assert "operator_override" not in codes.values()
 
 
 def test_route_reviewed_assignment_says_so(client, engine):

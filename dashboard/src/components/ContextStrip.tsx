@@ -76,7 +76,7 @@ export const ContextStrip: React.FC<ContextStripProps> = ({ feeds }) => {
           <span className="text-cyan-400">· {weather.precipitation_mm}mm</span>
         )}
         {weather?.flood_risk && (
-          <span className="px-1.5 py-0.5 bg-rose-500/20 text-rose-300 border border-rose-500/40 rounded text-[10px]">
+          <span className="px-1.5 py-0.5 bg-rose-500/20 text-rose-300 border border-rose-500/40 rounded text-xs">
             FLOOD RISK
           </span>
         )}

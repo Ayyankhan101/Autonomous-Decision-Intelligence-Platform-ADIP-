@@ -4,7 +4,7 @@
  * clock pill, alerts bell + popover, theme toggle, operator chip.
  */
 import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Bell, Boxes, Moon, Search, Sun, X } from 'lucide-react';
+import { AlertTriangle, Bell, Boxes, Search, X } from 'lucide-react';
 import type { OpsSnapshot } from './opsData';
 import { currentDecisions } from '../../lib/decisions';
 import { useOpsStore } from './opsStore';
@@ -16,8 +16,6 @@ export function OpsTopBar({ snapshot, live }: { snapshot: OpsSnapshot; live: boo
   const setSearch = useOpsStore((s) => s.setSearch);
   const zoneFocus = useOpsStore((s) => s.zoneFocus);
   const setZoneFocus = useOpsStore((s) => s.setZoneFocus);
-  const themeName = useOpsStore((s) => s.themeName);
-  const toggleTheme = useOpsStore((s) => s.toggleTheme);
   const inputRef = useRef<HTMLInputElement>(null);
   const [bellOpen, setBellOpen] = useState(false);
 
@@ -42,7 +40,16 @@ export function OpsTopBar({ snapshot, live }: { snapshot: OpsSnapshot; live: boo
     (d) => d.state === 'HOLD_FOR_HUMAN' || d.state === 'CONTENTION_ESCALATION',
   );
 
-  const mode = live ? 'LIVE' : 'STALE';
+  // "LIVE" alone would mislead: units, incidents and the clock are simulated even with live feeds.
+  // Say SIMULATION for the mock feed, LIVE FEEDS for the real ones, and nothing stronger when unknown.
+  const feedMode = snapshot.state?.feed_mode;
+  const mode = !live
+    ? 'STALE'
+    : feedMode === 'mock'
+      ? 'SIMULATION'
+      : feedMode === 'live'
+        ? 'LIVE FEEDS'
+        : 'CONNECTED';
   const clock = snapshot.state?.simulated_time ?? '';
   const hhmm = clock ? new Date(clock).toISOString().slice(11, 16) : '--:--';
 
@@ -101,12 +108,14 @@ export function OpsTopBar({ snapshot, live }: { snapshot: OpsSnapshot; live: boo
       <div
         data-testid="ops-mode-pill"
         className={`rounded-lg border px-3 py-2 font-mono text-[11px] uppercase tracking-widest shadow-lg backdrop-blur ${
-          mode === 'LIVE'
+          mode === 'LIVE FEEDS'
             ? 'border-emerald-400 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/50'
-            : 'border-amber-400 bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/50'
+            : mode === 'SIMULATION'
+              ? 'border-cyan-400 bg-cyan-50 text-cyan-700 dark:bg-cyan-500/15 dark:text-cyan-300 dark:border-cyan-500/50'
+              : 'border-amber-400 bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/50'
         }`}
       >
-        {mode} · {hhmm} sim
+        {mode} · {hhmm}{mode === 'SIMULATION' ? '' : ' sim'}
       </div>
 
       {/* alerts bell */}
@@ -147,24 +156,6 @@ export function OpsTopBar({ snapshot, live }: { snapshot: OpsSnapshot; live: boo
             )}
           </div>
         )}
-      </div>
-
-      {/* theme toggle */}
-      <IconBtn
-        icon={themeName === 'dark' ? Sun : Moon}
-        onClick={toggleTheme}
-        title="toggle theme"
-        testid="ops-theme-toggle"
-      />
-
-      {/* operator chip */}
-      <div className="flex items-center gap-2 rounded-lg border border-slate-300/70 bg-white/90 px-3 py-2 shadow-lg backdrop-blur dark:border-slate-700 dark:bg-slate-950/85">
-        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-blue-600 font-mono text-[9px] font-bold text-white dark:bg-cyan-500 dark:text-slate-950">
-          OC
-        </span>
-        <span className="hidden font-mono text-[10px] uppercase tracking-wide text-slate-600 md:inline dark:text-slate-300">
-          Ops Commander
-        </span>
       </div>
     </div>
   );

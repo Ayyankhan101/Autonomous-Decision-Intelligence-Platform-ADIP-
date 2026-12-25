@@ -84,14 +84,17 @@ def test_gdelt_cooldown_preserves_last_success(monkeypatch, value, delay):
         assert manager.health(feed.name).ok and not feed.advisories
 
 
-@pytest.mark.parametrize(("delay", "statuses", "payload", "exit_code"), [
-    ("5", [429, 200], {"articles": []}, 0),
-    ("5", [429, 200], {"error": "invalid"}, 1),
-    ("5", [429, 429], {}, 1),
-    ("31", [429], {}, 1),
-    ("5", [503], {}, 1),
+@pytest.mark.parametrize(("delay", "statuses", "payload", "exit_code", "status"), [
+    ("5", [429, 200], {"articles": []}, 0, "ok"),
+    ("5", [429, 200], {"error": "invalid"}, 1, "failed"),
+    # A GDELT rate limit on every attempt is recorded, not treated as a provider fault.
+    ("5", [429, 429], {}, 0, "rate_limited"),
+    ("31", [429], {}, 0, "rate_limited"),
+    # Anything else still fails the probe, including a 429 followed by a real error.
+    ("5", [503], {}, 1, "failed"),
+    ("5", [429, 503], {}, 1, "failed"),
 ])
-def test_gdelt_live_probe(monkeypatch, tmp_path, delay, statuses, payload, exit_code):
+def test_gdelt_live_probe(monkeypatch, tmp_path, delay, statuses, payload, exit_code, status):
     import json
     from tools import check_live_feeds as probe
 
@@ -115,7 +118,7 @@ def test_gdelt_live_probe(monkeypatch, tmp_path, delay, statuses, payload, exit_
     assert probe.main() == exit_code
     row = json.loads((tmp_path / "live-feed-report.json").read_text())["sources"][0]
     assert row["http_statuses"] == statuses
-    assert row["status"] == ("failed" if exit_code else "ok")
+    assert row["status"] == status
     assert requests == [100, 105][:len(statuses)]
 
 

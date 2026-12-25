@@ -5,6 +5,7 @@ from __future__ import annotations
 import random
 from datetime import datetime
 
+from jevcity.geo import ZONE_CENTROIDS
 from jevcity.schemas import (
     EventContext,
     EventEnvelope,
@@ -20,16 +21,6 @@ _WEATHER = ["clear", "rain", "snow", "fog"]
 _TRAFFIC = ["free_flow", "moderate", "high", "gridlock"]
 
 _SEVERITY_RANK = [SeverityHint.MINOR, SeverityHint.MODERATE, SeverityHint.SEVERE]
-
-# Zone centroids (mirror frontend peshawarZones.ts / resource_pool fleet zones).
-# Mock incidents jitter around these; live-mode feeds pass real lat/lon override.
-_ZONE_CENTROIDS: dict[Zone, tuple[float, float]] = {
-    Zone.CENTRAL: (34.007, 71.575),
-    Zone.NORTH: (34.036, 71.565),
-    Zone.SOUTH: (33.979, 71.565),
-    Zone.EAST: (34.010, 71.640),
-    Zone.WEST: (34.015, 71.495),
-}
 
 
 class EventGenerator:
@@ -68,7 +59,7 @@ class EventGenerator:
         if notes is not None:
             attributes.notes = notes
         # Default: zone centroid + jitter (mock mode). Live feeds pass real coords.
-        base_lat, base_lon = _ZONE_CENTROIDS.get(zone, (34.008, 71.578))
+        base_lat, base_lon = ZONE_CENTROIDS.get(zone, (34.008, 71.578))
         if lat is None:
             lat = round(base_lat + self.session_rng.uniform(-0.008, 0.008), 4)
         if lon is None:

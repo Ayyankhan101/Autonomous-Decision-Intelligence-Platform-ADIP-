@@ -1,5 +1,9 @@
 # Demo Acceptance Matrix (plan §6, 19 beats → 11 graded + 8 optional)
 
+For the current backend-first incident-response presentation, use
+[`FOCUSED_DEMO_SCOPE.md`](FOCUSED_DEMO_SCOPE.md). The beats below remain the
+broader historical demo matrix.
+
 Graded beats must pass for demo sign-off; optional beats are bonus/rehearsal-time.
 
 ## Graded (11)

@@ -104,3 +104,16 @@ def test_metrics_render_counters_and_histograms(client):
     assert "adip_decisions_total{" in body
     assert "adip_pipeline_ms_bucket" in body
     assert "adip_stage_ms" in body
+
+
+def test_decide_non_finite_json_number_is_422_not_500(client):
+    """`{"text": NaN}` parses, fails validation, and the 422 body echoes the input;
+    JSON encoding of NaN used to raise, turning the 422 into a 500."""
+    from serving import app as appmod
+
+    lenient = TestClient(appmod.app, raise_server_exceptions=False)
+    for body in ('{"text": NaN}', '{"text": "hello there", "image_ids": [Infinity]}'):
+        resp = lenient.post("/decide", content=body,
+                            headers={"content-type": "application/json"})
+        assert resp.status_code == 422, body
+        assert isinstance(resp.json()["detail"], list)

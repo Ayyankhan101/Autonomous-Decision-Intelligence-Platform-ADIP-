@@ -187,6 +187,11 @@ class UnitReview(BaseModel):
     fallback_reason: str | None = Field(
         default=None, description="Why road time was not used, when zone and ID ruled."
     )
+    type_substitution: str | None = Field(
+        default=None,
+        description="Set when an operator's assignment replaced Laya's recommended unit "
+        "types with the policy table's: what Laya recommended and what was used instead.",
+    )
 
 
 class DecisionRecord(BaseModel):

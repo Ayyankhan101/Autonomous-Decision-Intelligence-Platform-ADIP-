@@ -2,10 +2,6 @@ import type { IncidentRecord } from '../types/api';
 
 type IncidentSelection = Pick<IncidentRecord, 'incident_id' | 'lifecycle'>;
 
-export function filterOpenIncidents<T extends IncidentSelection>(incidents: T[]): T[] {
-  return incidents.filter((incident) => incident.lifecycle !== 'resolved');
-}
-
 export function chooseDefaultIncidentId(
   incidents: IncidentSelection[],
   selectedId: string | null,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chooseDefaultIncidentId, filterOpenIncidents } from './incidents';
+import { chooseDefaultIncidentId } from './incidents';
 
 const incidents = [
   { incident_id: 'old-open', lifecycle: 'active' },
@@ -26,15 +26,5 @@ describe('chooseDefaultIncidentId', () => {
 
   it('returns null when there are no incidents', () => {
     expect(chooseDefaultIncidentId([], null)).toBeNull();
-  });
-});
-
-describe('filterOpenIncidents', () => {
-  it('keeps active incidents and excludes resolved history', () => {
-    const records = [
-      { incident_id: 'active', lifecycle: 'active' },
-      { incident_id: 'closed', lifecycle: 'resolved' },
-    ] as const;
-    expect(filterOpenIncidents([...records]).map((incident) => incident.incident_id)).toEqual(['active']);
   });
 });

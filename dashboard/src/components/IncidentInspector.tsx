@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import {
   Activity,
   ArrowRight,
@@ -24,25 +24,41 @@ import type {
   Priority,
   Resource,
 } from '../types/api';
+import { useCan } from '../hooks/useAccess';
+import { canOverrideIncident, canResolveIncident, dispatchView } from '../lib/resolveIncident';
+import { NO_PERMISSION } from '../lib/trust';
 import { unitReviewView } from './unitReview';
 import { VisionEvidence } from './VisionEvidence';
+import { decidedPriority } from '../lib/cases';
 
 interface IncidentInspectorProps {
   incident: IncidentRecord | null;
   decision: DecisionRecord | null;
+  /** The record that policy itself made. After a signed override `decision` is the signed copy. */
+  policy?: DecisionRecord | null;
+  /** The priority that policy or a person decided. Null when the stored one is only a filler. */
+  priority: Priority | null;
   resources: Resource[];
   auditEntries?: AuditEntry[];
   onOpenOverrideModal: () => void;
+  onOpenResolveModal: () => void;
 }
 
 export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
   incident,
   decision,
+  policy = decision,
+  priority,
   resources,
   auditEntries = [],
   onOpenOverrideModal,
+  onOpenResolveModal,
 }) => {
   const [advisoryVisible, setAdvisoryVisible] = useState(true);
+  // A button that the role may not use stays visible and says why. The dialogs and the server refuse as well.
+  const mayDecide = useCan('decide');
+  const mayResolve = useCan('resolve');
+  const why = useId();
 
   if (!incident) {
     const pipeline = [
@@ -73,6 +89,7 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
   const assignedUnits = resources.filter((r) =>
     incident.assigned_resource_ids.includes(r.resource_id)
   );
+  const dispatch = dispatchView(incident, decision?.assigned_resource_ids ?? []);
   const relatedAudit = auditEntries.filter((entry) =>
     (decision && entry.decision_id === decision.decision_id) || entry.incident_id === incident.incident_id
   ).at(-1);
@@ -92,12 +109,12 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
         ? `${Math.floor(ageSec / 60)}m ${ageSec % 60}s`
         : `${Math.floor(ageSec / 3600)}h ${Math.floor((ageSec % 3600) / 60)}m`;
 
+  const policyPriority = decidedPriority(policy ? [policy] : []);
   const isDiverged =
     laya &&
     laya.suggested_priority &&
-    decision &&
-    decision.priority &&
-    laya.suggested_priority !== decision.priority;
+    policyPriority &&
+    laya.suggested_priority !== policyPriority;
 
   const reviewRequired = decision?.state === 'HOLD_FOR_HUMAN' || decision?.state === 'CONTENTION_ESCALATION';
   const reviewStatus = !decision
@@ -174,13 +191,13 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
         <section className="inspector-summary-card"><h4>Incident Information</h4><dl>
           <div><dt>Incident</dt><dd>{incident.incident_id}</dd></div>
           <div><dt>Type / zone</dt><dd>{incident.incident_type.replaceAll('_', ' ')} · {incident.zone}</dd></div>
-          <div><dt>Severity</dt><dd>{incident.severity_hint ?? decision?.priority ?? 'N/A'}</dd></div>
+          <div><dt>Severity</dt><dd>{incident.severity_hint ?? priority ?? 'N/A'}</dd></div>
           <div><dt>Status</dt><dd>{incident.lifecycle.replaceAll('_', ' ')}</dd></div>
           <div><dt>First seen</dt><dd>{new Date(incident.first_seen_simulated).toLocaleString('en-GB', { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'short' })} UTC</dd></div>
         </dl></section>
-        <section className="inspector-summary-card"><h4>AI Decision</h4><dl>
+        <section className="inspector-summary-card"><h4>Newest decision record</h4><dl>
           <div><dt>Outcome</dt><dd>{decision?.state.replaceAll('_', ' ') ?? 'N/A'}</dd></div>
-          <div><dt>Priority</dt><dd>{decision?.priority ?? 'N/A'}</dd></div>
+          <div><dt>Priority</dt><dd>{priority ?? 'Not set'}</dd></div>
           <div><dt>Assigned units</dt><dd>{assignedUnits.length ? assignedUnits.map((unit) => unit.resource_id).join(', ') : 'N/A'}</dd></div>
           <div><dt>Confidence</dt><dd>{decision?.overall_confidence != null ? `${(decision.overall_confidence * 100).toFixed(1)}%` : 'N/A'}</dd></div>
           <div><dt>Review</dt><dd>{decision?.state === 'HOLD_FOR_HUMAN' ? 'Human review required' : decision?.state === 'CONTENTION_ESCALATION' ? 'Escalated' : decision?.state === 'AUTO_APPROVED' ? 'Automatic' : decision?.state?.replaceAll('_', ' ') ?? 'N/A'}</dd></div>
@@ -188,7 +205,7 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
         <section className="inspector-summary-card"><h4>Audit Information</h4><dl>
           <div><dt>Audit record</dt><dd>{relatedAudit?.entry_id ?? 'N/A'}</dd></div>
           <div><dt>Recorded at</dt><dd>{relatedAudit ? new Date(relatedAudit.timestamp).toLocaleString('en-GB', { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'short' }) : 'N/A'}</dd></div>
-          <div><dt>Verification</dt><dd>{relatedAudit ? 'Chain verification is available in Audit & Verification' : 'No matching audit record in current feed'}</dd></div>
+          <div><dt>Verification</dt><dd>{relatedAudit ? 'Chain verification is available in Trust & Audit' : 'No matching audit record in current feed'}</dd></div>
           <div><dt>Entry hash</dt><dd className="hash-value" title={relatedAudit?.entry_hash}>{relatedAudit ? `${relatedAudit.entry_hash.slice(0, 14)}…` : 'N/A'}</dd></div>
         </dl></section>
       </div>
@@ -307,7 +324,7 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
             <strong className="text-cyan-200">Justification:</strong> &ldquo;{override.reason}&rdquo;
           </div>
           <div className="text-[11px] font-mono text-slate-400 flex items-center gap-2">
-            <span>Original automated state: <strong className="text-slate-200">{override.previous_state}</strong> ({override.previous_priority})</span>
+            <span>State before this override: <strong className="text-slate-200">{override.previous_state}</strong> ({override.previous_priority})</span>
           </div>
         </div>
       )}
@@ -427,7 +444,7 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
             </h5>
             <p className="text-slate-300 mt-0.5">
               Deterministic policy finalized priority to{' '}
-              <strong className="text-white font-mono">{decision?.priority}</strong>, modifying Laya&apos;s
+              <strong className="text-white font-mono">{policyPriority}</strong>, modifying Laya&apos;s
               suggested priority of{' '}
               <strong className="text-amber-300 font-mono">{laya?.suggested_priority}</strong>. Deterministic policy has final authority.
             </p>
@@ -602,16 +619,16 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
               </span>
             </div>
 
-            {decision ? (
+            {policy ? (
               <div className="space-y-2.5 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="text-slate-400">Governed Priority:</span>
                   <span
                     className={`font-mono font-bold px-2 py-0.5 rounded border text-xs ${getPriorityColor(
-                      decision.priority
+                      policyPriority
                     )}`}
                   >
-                    {decision.priority}
+                    {policyPriority ?? 'NOT SET'}
                   </span>
                 </div>
 
@@ -619,35 +636,35 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
                   <span className="text-slate-400">Decision State:</span>
                   <span
                     className={`font-mono font-bold px-2 py-0.5 rounded border text-xs ${getStateColor(
-                      decision.state
+                      policy.state
                     )}`}
                   >
-                    {decision.state}
+                    {policy.state}
                   </span>
                 </div>
 
                 <div className="flex items-center justify-between">
                   <span className="text-slate-400">Final Decision Source:</span>
                   <span className="font-mono text-slate-200">
-                    {laya?.final_decision_source ?? 'N/A — not exposed in this record'}
+                    {policy.laya?.final_decision_source ?? 'N/A — not exposed in this record'}
                   </span>
                 </div>
 
                 <div className="flex items-center justify-between">
                   <span className="text-slate-400">Overall confidence:</span>
                   <span className="font-mono font-bold text-emerald-400">
-                    {decision.overall_confidence !== null &&
-                    decision.overall_confidence !== undefined
-                      ? `${(decision.overall_confidence * 100).toFixed(1)}%`
+                    {policy.overall_confidence !== null &&
+                    policy.overall_confidence !== undefined
+                      ? `${(policy.overall_confidence * 100).toFixed(1)}%`
                       : 'N/A'}
                   </span>
                 </div>
                 <div className="flex items-center justify-between"><span className="text-slate-400">Minimum confidence threshold:</span><span className="font-mono text-slate-300">N/A — not exposed in this record</span></div>
-                <div className="flex items-center justify-between"><span className="text-slate-400">Guardrail:</span><span className="font-mono text-slate-300">{laya ? laya.guardrail_applied ? 'Applied' : 'Not applied' : 'N/A'}</span></div>
+                <div className="flex items-center justify-between"><span className="text-slate-400">Guardrail:</span><span className="font-mono text-slate-300">{policy.laya ? policy.laya.guardrail_applied ? 'Applied' : 'Not applied' : 'N/A'}</span></div>
 
                 <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono">
                   <span>Policy Version:</span>
-                  <span>{decision.policy_version}</span>
+                  <span>{policy.policy_version}</span>
                 </div>
               </div>
             ) : (
@@ -819,11 +836,19 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
       )}
 
       <section id="human-review" className={`human-review-section ${reviewRequired ? 'review-required' : ''}`}>
-        <div><div className="inspector-section-heading"><h4>Human Review &amp; Override</h4><span>{reviewStatus}</span></div>
-          <p>{decision ? `Policy outcome: ${decision.state.replaceAll('_', ' ')} · AI proposal: ${laya?.suggested_priority ?? 'N/A'} · governed priority: ${decision.priority}.` : 'A policy decision has not been recorded for this incident.'}</p>
+        <div><div className="inspector-section-heading"><h4 id="human-review-heading" tabIndex={-1}>Human Review &amp; Override</h4><span>{reviewStatus}</span></div>
+          <p>{decision ? `Policy outcome: ${(policy ?? decision).state.replaceAll('_', ' ')} · AI proposal: ${laya?.suggested_priority ?? 'N/A'} · policy priority: ${policyPriority ?? 'not set'}.` : 'A policy decision has not been recorded for this incident.'}</p>
           {override && <p className="human-review-record">Override by {override.operator_id}: {override.reason} · {new Date(override.timestamp).toLocaleString('en-GB', { timeZone: 'UTC' })} UTC</p>}
+          {!canOverrideIncident(incident) && <p>Resolved: overrides are closed.</p>}
+          {decision && canOverrideIncident(incident) && !mayDecide && <p id={`${why}-decide`}>{NO_PERMISSION.decide}</p>}
+          {canResolveIncident(incident) && !mayResolve && <p id={`${why}-resolve`}>{NO_PERMISSION.resolve}</p>}
         </div>
-        {decision && <button type="button" className="override-action" onClick={onOpenOverrideModal}><UserCheck size={16} />Open human override</button>}
+        <div className="flex flex-wrap items-center gap-2">
+          {decision && canOverrideIncident(incident) && <button type="button" className="override-action disabled:cursor-not-allowed disabled:opacity-50" onClick={onOpenOverrideModal} disabled={!mayDecide} title={mayDecide ? undefined : NO_PERMISSION.decide} aria-describedby={mayDecide ? undefined : `${why}-decide`}><UserCheck size={16} />Open human override</button>}
+          {canResolveIncident(incident)
+            ? <button type="button" className="override-action disabled:cursor-not-allowed disabled:opacity-50" onClick={onOpenResolveModal} disabled={!mayResolve} title={mayResolve ? undefined : NO_PERMISSION.resolve} aria-describedby={mayResolve ? undefined : `${why}-resolve`}><CheckCircle2 size={16} />Resolve incident</button>
+            : <span role="status" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-mono font-semibold bg-emerald-950/70 text-emerald-300 border border-emerald-800/50"><CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />Resolved</span>}
+        </div>
       </section>
 
       {/* Resource Allocation */}
@@ -831,29 +856,34 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
         <div className="bg-slate-950/70 border border-slate-800/80 rounded-lg p-3">
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
-              Resource Dispatch Assignments
+              {dispatch.heading}
             </span>
             <span className="text-[10px] font-mono text-slate-400">
-              Assigned: {decision.assigned_resource_ids.length}
+              {dispatch.countLabel}
             </span>
           </div>
 
           <div className="flex flex-wrap gap-2">
-            {decision.assigned_resource_ids.length > 0 ? (
-              decision.assigned_resource_ids.map((id) => (
+            {dispatch.ids.length > 0 ? (
+              dispatch.ids.map((id) => (
                 <span
                   key={id}
-                  className="px-2.5 py-1 rounded-md text-xs font-mono font-semibold bg-emerald-950/70 text-emerald-300 border border-emerald-800/50 flex items-center gap-1.5"
+                  className={`px-2.5 py-1 rounded-md text-xs font-mono font-semibold border flex items-center gap-1.5 ${
+                    dispatch.current
+                      ? 'bg-emerald-950/70 text-emerald-300 border-emerald-800/50'
+                      : 'bg-slate-900 text-slate-400 border-slate-700'
+                  }`}
                 >
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                  {dispatch.current && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />}
                   <span>{id}</span>
                 </span>
               ))
             ) : (
               <span className="text-xs text-slate-500 font-mono">
-                {decision.state === 'CONTENTION_ESCALATION'
-                  ? 'Contention Escalation: No resources available in pool'
-                  : 'No resources currently assigned to this incident'}
+                {dispatch.emptyText ??
+                  (decision.state === 'CONTENTION_ESCALATION'
+                    ? 'Contention Escalation: No resources available in pool'
+                    : 'No resources currently assigned to this incident')}
               </span>
             )}
           </div>
@@ -865,6 +895,11 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
               </p>
               {unitReview.note && <p className="mt-1 text-xs text-slate-500">{unitReview.note}</p>}
               {unitReview.basis && <p className="mt-1 text-[11px] text-slate-500">{unitReview.basis}</p>}
+              {unitReview.substitution && (
+                <p className="mt-1 text-[11px] text-amber-400" data-testid="type-substitution">
+                  Unit types changed: {unitReview.substitution}
+                </p>
+              )}
               {unitReview.shortages.map((shortage) => (
                 <p key={shortage} className="mt-1 text-xs font-semibold text-amber-400">{shortage}</p>
               ))}

@@ -1,16 +1,16 @@
 /**
  * Street routing for unit animation (D.4): merged junction snap, binary-heap
  * Dijkstra over a bidirectional weighted graph, cached results keyed on
- * 2-dp endpoints. Returns null on disconnected pairs (caller beelines).
+ * 2-dp endpoints. Returns null on disconnected pairs.
  */
-import { PESHAWAR_ROADS } from '../../data/peshawarRoads';
+import { streets } from '../../data/streets';
 
 export interface Pt {
   x: number;
   z: number;
 }
 
-const SNAP = 0.14;
+const SNAP = 0.001;
 
 export interface GraphEdge {
   to: number;
@@ -48,7 +48,7 @@ export function buildGraph(): Graph {
     idxOf.set(`${cx}:${cz}`, i);
     return i;
   };
-  for (const way of PESHAWAR_ROADS) {
+  for (const way of streets) {
     for (const [x, z] of way.pts) {
       const i = m(x, z);
       nodes[i].ids.add(way.id);
@@ -213,4 +213,61 @@ export function pointAlong(f: Finalized, d: number): { x: number; z: number; hea
     z: a.z + (b.z - a.z) * p,
     heading: Math.atan2(b.x - a.x, b.z - a.z),
   };
+}
+
+// Match each endpoint to an actual street segment. Follow adjacent segments
+// only. A sketch may not cover the last mile and is never dispatch guidance.
+type Snap={a:number;b:number;point:Pt;distance:number}
+function snaps(g:Graph,p:Pt){
+ const result:Snap[]=[]
+ for(let a=0;a<g.nodes.length;a++){
+  const u=g.nodes[a]
+  if(Math.abs(u.x-p.x)>3||Math.abs(u.z-p.z)>3)continue
+  for(const {to:b,w} of g.adj[a]){
+   if(a>=b)continue
+   const v=g.nodes[b],dx=v.x-u.x,dz=v.z-u.z
+   const t=Math.max(0,Math.min(1,((p.x-u.x)*dx+(p.z-u.z)*dz)/(w*w)))
+   const point={x:u.x+t*dx,z:u.z+t*dz}
+   const distance=Math.hypot(p.x-point.x,p.z-point.z)
+   if(distance<1.25)result.push({a,b,point,distance})
+  }
+ }
+ return result.sort((a,b)=>a.distance-b.distance)
+}
+export function nearbyStreet(point:Pt){
+ const g=buildGraph(),s=snaps(g,point)[0]
+ if(!s||s.distance>.15)return null
+ const a=g.nodes[s.a],b=g.nodes[s.b]
+ return {...s.point,heading:Math.atan2(b.x-a.x,b.z-a.z)}
+}
+export function streetPreview(from:Pt,to:Pt){
+ const g=buildGraph()
+ const starts=snaps(g,from),ends=snaps(g,to)
+ if(!starts.length||!ends.length)return null
+ const visited=new Set<number>()
+ // Find the closest pair on one connected component without inventing links.
+ let best=Infinity,pair:[Snap,Snap]|null=null
+ for(const start of starts){
+ if(start.distance>=best)break
+ if(visited.has(start.a))continue
+ const component=new Set<number>(),queue=[start.a]
+ while(queue.length){
+ const n=queue.pop()!
+ if(visited.has(n))continue
+ visited.add(n);component.add(n)
+ for(const e of g.adj[n])queue.push(e.to)
+ }
+ const end=ends.find(e=>component.has(e.a))
+ if(end&&start.distance+end.distance<best&&Math.hypot(start.point.x-end.point.x,start.point.z-end.point.z)>.001){
+ best=start.distance+end.distance;pair=[start,end]
+ }
+ }
+ if(!pair)return null
+ const [s,e]=pair
+ if(s.a===e.a&&s.b===e.b)return [s.point,e.point]
+ const middle=route(g,g.nodes[s.a],g.nodes[e.a])
+ if(!middle)return null
+ if(middle.length>1&&middle[1].x===g.nodes[s.b].x&&middle[1].z===g.nodes[s.b].z)middle.shift()
+ if(middle.length>1&&middle.at(-2)!.x===g.nodes[e.b].x&&middle.at(-2)!.z===g.nodes[e.b].z)middle.pop()
+ return [s.point,...middle,e.point]
 }

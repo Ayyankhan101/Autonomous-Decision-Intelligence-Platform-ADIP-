@@ -2,14 +2,16 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from .audit import AuditEntry
 from .decision import DecisionRecord, OverrideRecord
 from .enums import (
     FeedMode,
     ImpactTier,
+    IncidentLifecycle,
     IncidentType,
     InjectionMode,
     LayaMode,
@@ -23,6 +25,7 @@ from .enums import (
     WhatIfScenario,
     Zone,
 )
+from .event import EventEnvelope
 from .resources import IncidentRecord, Resource
 from .validation import ValidationResult
 
@@ -59,6 +62,14 @@ class IncidentResponse(BaseModel):
     incident: IncidentRecord
     validation: ValidationResult | None = None
     latest_decision: DecisionRecord | None = None
+    reports: list[EventEnvelope] = Field(
+        default_factory=list,
+        description="Accepted reports, oldest first. The models and Laya read the first one.",
+    )
+    validations: list[ValidationResult] = Field(
+        default_factory=list,
+        description="One check result for each received report, also the rejected ones.",
+    )
 
 
 class DecisionListResponse(BaseModel):
@@ -148,12 +159,32 @@ class WeatherSnapshot(BaseModel):
     flood_risk: bool = False
 
 
+class FeedLocation(BaseModel):
+    """Where a feed advisory happened, exactly as the source record states it. Filled only
+    from the source's own coordinates or place name; never geocoded or guessed."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    lat: float | None = Field(default=None, ge=-90, le=90)
+    lon: float | None = Field(default=None, ge=-180, le=180)
+    place: str | None = None
+
+
 class FeedAdvisory(BaseModel):
     """Public feed advisory — context only, never an incident."""
 
     model_config = ConfigDict(extra="forbid")
 
     title: str
+    incident_inferred: Literal[False] = Field(
+        default=False,
+        description="Always false: an advisory is context and never becomes an incident.",
+    )
+    location: FeedLocation | None = Field(
+        default=None,
+        description="Source-stated coordinates/place (USGS, GDACS); null when the source "
+        "record carries none.",
+    )
     url: str | None = None
     published: datetime | None = None
     source: str | None = None
@@ -208,7 +239,7 @@ class SimulationIncidentRequest(BaseModel):
     incident_type: IncidentType
     zone: Zone
     severity: SeverityHint = SeverityHint.MODERATE
-    source_id: str = "sensor-auto-01"
+    source_id: str = Field(default="sensor-auto-01", max_length=64)
     notes: str | None = Field(default=None, max_length=500)
     multi_report: bool = False
     lat: float | None = Field(
@@ -275,13 +306,45 @@ class OverrideRequest(BaseModel):
     operator_id: str = Field(min_length=1)
     decision_id: str = Field(min_length=1)
     override_type: OverrideType
-    reason: str = Field(min_length=1)
+    # 1000, not the audit entry's 2000: the audit reason also carries the route/release
+    # notes appended on top of this text, and an overlong reason must be a 422 for the
+    # client, not a 503 "audit write failed".
+    reason: str = Field(min_length=1, max_length=1000)
     new_priority: Priority | None = None
     cited_clause: str | None = Field(default=None, max_length=120)
     reason_code: OverrideReasonCode | None = None
     impact_ack: bool = False
     context_code: OverrideContextCode | None = None
     break_glass: bool = False
+
+
+class ResolveIncidentRequest(BaseModel):
+    """POST /api/incidents/{incident_id}/resolve — close an incident and free its units.
+
+    Like an override, the operator and reason are required (Invariant 7) and audited."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    # Trimmed before the length checks, so blank text (" ") is empty and 422s, and the audit
+    # never records a blank actor or a padded reason.
+    operator_id: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)
+    ]
+    reason: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)
+    ] = Field(
+        description="Audit reason; the released-unit note is appended to it (audit cap 2000).",
+    )
+
+
+class ResolveIncidentResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    incident_id: str
+    lifecycle: Literal[IncidentLifecycle.RESOLVED] = IncidentLifecycle.RESOLVED
+    released_resource_ids: list[str] = Field(
+        default_factory=list, description="Units returned to the pool by this resolution."
+    )
 
 
 class ImpactPreviewRequest(BaseModel):

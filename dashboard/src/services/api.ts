@@ -2,6 +2,7 @@ import type {
   AuditVerifyResponse,
   DashboardResponse,
   ImpactPreviewResponse,
+  IncidentDetail,
   IncidentType,
   InjectionMode,
   LayaModeResponse,
@@ -14,15 +15,16 @@ import type {
   PolicyPosition,
   PolicyPositionResponse,
   Priority,
+  ResolveIncidentRequest,
+  ResolveIncidentResponse,
   SimulationActionResponse,
   SybilFloodResponse,
   UploadResponse,
   VisionAttachResponse,
-  WhatIfResult,
-  WhatIfScenario,
   Zone,
   FeedsResponse,
 } from '../types/api';
+import { formatApiDetail } from '../lib/apiError';
 
 export interface RoutePreview {
   incident_id: string;
@@ -49,10 +51,14 @@ export class ThrottledError extends Error {
   }
 }
 
-async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
+/** Fired when the backend says that nobody is signed in. The shell then shows the sign-in page. */
+export const SIGN_IN_EVENT = 'jevcity:sign-in';
+
+export async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
+  const limit = AbortSignal.timeout(10_000);
   const res = await fetch(url, {
     ...options,
-    signal: options?.signal ?? AbortSignal.timeout(10_000),
+    signal: options?.signal ? AbortSignal.any([options.signal, limit]) : limit,
     headers: {
       'Content-Type': 'application/json',
       ...options?.headers,
@@ -66,10 +72,13 @@ async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
     let detail = res.statusText;
     try {
       const err = await res.json();
-      detail = err.detail || JSON.stringify(err);
+      detail = formatApiDetail(err.detail, JSON.stringify(err));
     } catch {
       // ignore json parse error
     }
+    // A wrong password is an answer to the form, not a session that ended. The question who is signed in is the
+    // check itself: its 401 (a server that only takes a token) must not start that check again.
+    if (res.status === 401 && url !== `${API_BASE}/auth/login` && url !== `${API_BASE}/auth/me`) globalThis.window?.dispatchEvent(new Event(SIGN_IN_EVENT));
     if (res.status >= 500) {
       throw new Error(`[${res.status}] server error: ${detail}`);
     }
@@ -85,7 +94,10 @@ export const api = {
   // --- Reads: the dashboard polls ONE bundle; the per-resource GET routes stay
   // server-side (frozen API surface) but have no client wrapper ---
   getDashboard: (auditLimit = 100): Promise<DashboardResponse> =>
-    fetchJson<DashboardResponse>(`${API_BASE}/dashboard?audit_limit=${auditLimit}`),
+    fetchJson<DashboardResponse>(`${API_BASE}/dashboard?audit_limit=${auditLimit}&include_execution=true`),
+
+  /** The reports and check results of one case. Load it when the case changes, not on every poll. */
+  getIncident: (incidentId: string) => fetchJson<IncidentDetail>(`${API_BASE}/incidents/${encodeURIComponent(incidentId)}`),
 
   getIncidentRoute: (incidentId: string, resourceId: string, signal: AbortSignal) =>
     fetchJson<RoutePreview>(`${API_BASE}/incidents/${encodeURIComponent(incidentId)}/routes/${encodeURIComponent(resourceId)}`, { signal }),
@@ -131,9 +143,16 @@ export const api = {
       method: 'POST',
     }),
 
-  resumeSimulation: (): Promise<SimulationActionResponse> =>
+  setExecutionSpeed: (speed:number) =>
+    fetchJson<import('../types/api').ExecutionSnapshot>(`${API_BASE}/simulation/execution`, {
+      method:'POST', body: JSON.stringify({speed}),
+    }),
+
+  /** `keepalive` lets the request finish while the page closes. */
+  resumeSimulation: (keepalive = false): Promise<SimulationActionResponse> =>
     fetchJson<SimulationActionResponse>(`${API_BASE}/simulation/resume`, {
       method: 'POST',
+      keepalive,
     }),
 
   resetSimulation: (session_seed = 42, scenario_seed = 7): Promise<SimulationActionResponse> =>
@@ -149,6 +168,8 @@ export const api = {
     source_id?: string;
     notes?: string;
     multi_report?: boolean;
+    lat?: number;
+    lon?: number;
   }): Promise<SimulationActionResponse> =>
     fetchJson<SimulationActionResponse>(`${API_BASE}/simulation/incident`, {
       method: 'POST',
@@ -159,6 +180,7 @@ export const api = {
         source_id: params.source_id ?? 'sensor-dashboard-01',
         notes: params.notes || null,
         multi_report: params.multi_report ?? false,
+        ...(params.lat != null && params.lon != null ? {lat:params.lat, lon:params.lon} : {}),
       }),
     }),
 
@@ -243,6 +265,19 @@ export const api = {
       }),
     }),
 
+  // --- Incident resolution (releases the incident's units) ---
+  resolveIncident: (
+    incidentId: string,
+    body: ResolveIncidentRequest,
+  ): Promise<ResolveIncidentResponse> =>
+    fetchJson<ResolveIncidentResponse>(
+      `${API_BASE}/incidents/${encodeURIComponent(incidentId)}/resolve`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ operator_id: body.operator_id, reason: body.reason }),
+      },
+    ),
+
   // --- Policy Sandbox (enhancement 2) ---
   policyPosition: (
     position: PolicyPosition,
@@ -268,17 +303,4 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ mode }),
     }),
-
-  // --- What-If ---
-  runWhatIf: (scenario: WhatIfScenario, session_seed?: number): Promise<WhatIfResult> =>
-    fetchJson<WhatIfResult>(`${API_BASE}/what-if/run`, {
-      method: 'POST',
-      body: JSON.stringify({
-        scenario,
-        session_seed: session_seed ?? null,
-      }),
-    }),
-
-  getWhatIfResult: (sandbox_id: string): Promise<WhatIfResult> =>
-    fetchJson<WhatIfResult>(`${API_BASE}/what-if/${sandbox_id}/result`),
 };

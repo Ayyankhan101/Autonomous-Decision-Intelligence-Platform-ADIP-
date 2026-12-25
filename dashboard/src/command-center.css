@@ -1,0 +1,18 @@
+/* One viewport and one contextual panel for both map renderers. */
+.app-frame:is([data-active-tab='operations'], [data-active-tab='cityops']) {
+  /* 216px = header, toolbar, timeline row and the 28px status footer plus 3px slack, so the page fits one screen */
+  --map-height: clamp(450px, calc(100dvh - 216px), 1050px);
+}
+.app-frame .command-signal {
+  font-size: 13px;
+  color: #9bb6d1;
+  margin-inline: 8px auto;
+}
+.app-frame .app-sidebar .nav-item[aria-current='page'] {
+  color: #a8f0fc;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-frame .app-sidebar {
+    transition: none;
+  }
+}

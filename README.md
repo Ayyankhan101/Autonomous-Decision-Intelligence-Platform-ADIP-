@@ -38,13 +38,15 @@ the same laya-mlx platform, per `JevCity_Implementation_Plan_Revised_v2_Laya.doc
   [`LAYA_FAILURE_MODES.md`](docs/jevcity/LAYA_FAILURE_MODES.md),
   [`PROFESSIONAL_PRACTICES.md`](docs/jevcity/PROFESSIONAL_PRACTICES.md),
   [`QA.md`](docs/jevcity/QA.md) (test-loop findings + known limitations).
-- API (port **8200**): `uvicorn jevcity.api.app:app --port 8200` — 30 endpoints
-  (16 plan-frozen + 11 additive) incl. simulation controls, overrides (actor+reason
+- API (port **8200**): `uvicorn jevcity.api.app:app --port 8200` — 43 endpoints
+  incl. simulation controls, overrides (actor+reason
   enforced, friction tiers), What-If (`dry_run`, zero live writes), vision
   evidence (upload/facts/attach/mode), and the combined `GET /api/dashboard` poll bundle.
-- Command Center dashboard (`dashboard/`, React + TS + Vite): map layer, incident inspector
-  with Laya advisory vs policy split, simulation/bad-data controls, override modal, audit
-  viewer, What-If sandbox. Built assets are served by the API at `/` (when `dashboard/dist`
+- Dashboard (`dashboard/`, React + TS + Vite), seven pages: Dashboard, City Operations (2D map,
+  incident list and a case panel with the Laya advisory vs policy split, override and close
+  dialogs), 3D City View, Presenter, Decision History (with a Reports tab), Trust & Audit (with
+  the audit chain) and Settings (simulation and bad-data controls, policy position, roles). The
+  What-If page was dropped; its routes remain. Built assets are served by the API at `/` (when `dashboard/dist`
   exists). Dev: `cd dashboard && pnpm install && pnpm dev` (proxies `/api` → `:8200`).
   Build: `pnpm build`. Lint: `pnpm lint` (oxlint).
 - Tests: `tests/jevcity/` — invariant property tests, audit append-only/hash-chain, adapter
@@ -65,7 +67,7 @@ flowchart TD
     FEAT["2 · FEATURES\nsimulated-time only"]:::stage
     ML["3 · ML TRIAD\nseverity · traffic · anomaly"]:::stage
     LAYA["4 · LAYA ADAPTER\nmock | cache | live · fail-closed"]:::stage
-    GUARD["5 · GUARDRAIL\nLaya proposes · policy decides\n16 invariants · 15 rules"]:::stage
+    GUARD["5 · GUARDRAIL\nLaya proposes · policy decides\n16 invariants · 16 rules"]:::stage
     ALLOC["6 · ALLOCATE\ngreedy · contention honest"]:::stage
     DEC["DECISION RECORD\n6 states · lineage (E3)"]:::decision
     AUDIT[("APPEND-ONLY AUDIT\nSHA-256 chain · sim clock\nGET /api/audit/verify")]:::store
@@ -74,8 +76,8 @@ flowchart TD
     OVR["OVERRIDE (E4)\nLOW | HIGH | BREAK_GLASS\nactor + reason · impact tiers"]:::decision
     WIF["WHAT-IF SANDBOX\ndry-run · isolated scope\nzero live writes"]:::decision
 
-    API["FastAPI :8200 · 30 routes"]:::infra
-    DASH["Command Center (React)\n1.5 s poll · UTC clocks"]:::infra
+    API["FastAPI :8200 · 43 routes"]:::infra
+    DASH["Dashboard (React)\n1.5 s poll · UTC clocks"]:::infra
 
     EVT --> VAL --> FEAT --> ML --> LAYA --> GUARD --> ALLOC --> DEC
     DEC --> AUDIT
@@ -373,7 +375,7 @@ uv run python benchmarks/latency_bench.py --batch-size 16 --repeats 50
 uv run python datasets/golden-set/validate.py --file datasets/golden-set/golden-v2.0.json --strict --expect 50
 
 uvicorn jevcity.api.app:app --port 8200              # JevCity API (serves dashboard/dist at /)
-cd dashboard && pnpm install && pnpm build           # Command Center dashboard → dashboard/dist
+cd dashboard && pnpm install && pnpm build           # dashboard → dashboard/dist
 pnpm --dir dashboard dev                             # dashboard dev server (proxies /api → :8200)
 ```
 

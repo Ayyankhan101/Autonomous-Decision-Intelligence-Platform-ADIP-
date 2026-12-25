@@ -28,7 +28,7 @@ export default defineConfig({
             },
             {
               name: 'vendor-three',
-              test: /node_modules[\\/](three|@react-three|three-stdlib|maath|camera-controls|suspend-react|its-fine|zustand)[\\/]/,
+              test: /node_modules[\\/](three|@react-three|three-stdlib|maath|camera-controls|suspend-react|its-fine)[\\/]/,
             },
             {
               name: 'vendor-leaflet',

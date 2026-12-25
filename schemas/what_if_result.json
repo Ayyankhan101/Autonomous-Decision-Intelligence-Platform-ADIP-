@@ -912,6 +912,19 @@
           "description": "Rule that ordered the free units; null if nothing was dispatched.",
           "title": "Ranking"
         },
+        "type_substitution": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Set when an operator's assignment replaced Laya's recommended unit types with the policy table's: what Laya recommended and what was used instead.",
+          "title": "Type Substitution"
+        },
         "unavailable_types": {
           "description": "Requested types with no available unit.",
           "items": {

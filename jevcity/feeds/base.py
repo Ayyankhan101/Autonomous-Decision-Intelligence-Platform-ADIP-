@@ -20,20 +20,31 @@ from typing import Protocol
 
 import httpx
 
-from jevcity.schemas import EventEnvelope, FeedAdvisory, FeedStatus
+from jevcity.geo import haversine_km as haversine_km  # re-exported for the feed pollers
+from jevcity.schemas import EventEnvelope, FeedAdvisory, FeedLocation, FeedStatus
 
 CIRCUIT_BREAKER_THRESHOLD = 3
 PROBE_INTERVAL_S = 300.0
 
 
-def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    """Great-circle distance in km, shared by the geo-filtering feeds."""
-    r = 6371.0
-    p1, p2 = math.radians(lat1), math.radians(lat2)
-    dp = p2 - p1
-    dl = math.radians(lon2 - lon1)
-    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
-    return 2 * r * math.asin(math.sqrt(a))
+def advisory_location(lat: object, lon: object, place: object) -> FeedLocation | None:
+    """A location built only from what the source record carries: finite in-range
+    coordinates and/or a non-empty place name. Anything else is dropped, not repaired,
+    so one malformed record can never fail a whole poll or smuggle in a guess."""
+    coords_ok = (
+        all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+            for v in (lat, lon))
+        and -90 <= lat <= 90  # type: ignore[operator]
+        and -180 <= lon <= 180  # type: ignore[operator]
+    )
+    name = place.strip() if isinstance(place, str) and place.strip() else None
+    if not coords_ok and name is None:
+        return None
+    return FeedLocation(
+        lat=lat if coords_ok else None,  # type: ignore[arg-type]
+        lon=lon if coords_ok else None,  # type: ignore[arg-type]
+        place=name,
+    )
 
 
 class FeedError(RuntimeError):

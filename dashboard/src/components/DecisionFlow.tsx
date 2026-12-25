@@ -1,7 +1,10 @@
+import { PeshawarMap } from './PeshawarMap';
+import { RouteControls } from './EventRail';
 import { useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, CircleAlert, Clock3, LocateFixed, Menu, Radio, ShieldCheck, Workflow } from 'lucide-react';
 import type { AuditEntry, DecisionRecord, IncidentRecord, Resource, StatePayload } from '../types/api';
 import type { DashboardMode } from '../types/dashboard';
+import { dispatchView } from '../lib/resolveIncident';
 import { ExperienceModeSwitch } from './ExperienceModeSwitch';
 
 const STEPS = [
@@ -14,6 +17,7 @@ const STEPS = [
 ] as const;
 
 type Props = {
+  decisions?: DecisionRecord[];
   state: StatePayload | null;
   incidents: IncidentRecord[];
   resources: Resource[];
@@ -58,15 +62,18 @@ function ConfidenceTrack({ name, value, color }: { name: string; value: number |
   </div>;
 }
 
-export function DecisionFlow({ state, incidents, resources, auditEntries, selectedIncident, selectedDecision, selectedIncidentId, setSelectedIncidentId, isConnected, lastUpdatedAt, onModeChange, onOpenNavigation, theme = 'default' }: Props) {
+export function DecisionFlow({ decisions,state, incidents, resources, auditEntries, selectedIncident, selectedDecision, selectedIncidentId, setSelectedIncidentId, isConnected, lastUpdatedAt, onModeChange, onOpenNavigation, theme = 'default' }: Props) {
   const [stage, setStage] = useState<{ incidentId: string | null; index: number }>({ incidentId: null, index: 0 });
   const step = stage.incidentId === selectedIncidentId ? stage.index : 0;
   const changeStep = (index: number) => setStage({ incidentId: selectedIncidentId, index });
+  const [showMap,setShowMap]=useState(false);
   const relatedAudit = auditEntries.filter((entry) => entry.incident_id === selectedIncident?.incident_id);
   const latestAudit = relatedAudit[0]; // API returns audit entries newest-first
-  const assignedIds = selectedDecision?.assigned_resource_ids.length
+  const recordedIds = selectedDecision?.assigned_resource_ids.length
     ? selectedDecision.assigned_resource_ids
     : selectedIncident?.assigned_resource_ids ?? [];
+  const dispatch = dispatchView(selectedIncident, recordedIds);
+  const assignedIds = dispatch.ids;
   const assigned = assignedIds.map((id) => resources.find((resource) => resource.resource_id === id)).filter((resource): resource is Resource => Boolean(resource));
   const status = selectedDecision?.state ?? 'No decision recorded';
   const updated = lastUpdatedAt == null ? 'Waiting for data' : `Data refreshed ${new Date(lastUpdatedAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
@@ -111,9 +118,9 @@ export function DecisionFlow({ state, incidents, resources, auditEntries, select
         </> : <div className="flow-visual-empty"><Clock3 size={22} /><span>Policy decision is pending.</span></div>;
       case 4:
         return <>
-          <div className="flow-response-status"><Radio size={24} /><div><strong>{selectedDecision?.override ? 'Human action recorded' : selectedDecision?.state === 'HOLD_FOR_HUMAN' || selectedDecision?.state === 'CONTENTION_ESCALATION' ? 'Human review required' : 'Response status'}</strong><span>{selectedDecision?.override?.operator_id ?? (assigned.length ? `${assigned.length} resource${assigned.length === 1 ? '' : 's'} assigned` : label(selectedIncident.lifecycle))}</span></div></div>
+          <div className="flow-response-status"><Radio size={24} /><div><strong>{selectedDecision?.override ? 'Human action recorded' : selectedDecision?.state === 'HOLD_FOR_HUMAN' || selectedDecision?.state === 'CONTENTION_ESCALATION' ? 'Human review required' : 'Response status'}</strong><span>{selectedDecision?.override?.operator_id ?? (dispatch.current && assigned.length ? `${assigned.length} resource${assigned.length === 1 ? '' : 's'} assigned` : label(selectedIncident.lifecycle))}</span></div></div>
           {selectedDecision?.override && <p className="flow-review-reason">{selectedDecision.override.reason}</p>}
-          <dl className="flow-detail-list"><Detail name="Assigned resources" value={assigned.length ? assigned.map((resource) => `${label(resource.type)} · ${resource.resource_id}`).join(', ') : assignedIds.length ? assignedIds.join(', ') : 'None recorded'} /><Detail name="Assigned incident state" value={label(selectedIncident.lifecycle)} /></dl>
+          <dl className="flow-detail-list"><Detail name={dispatch.current ? 'Assigned resources' : dispatch.heading} value={assigned.length ? assigned.map((resource) => `${label(resource.type)} · ${resource.resource_id}`).join(', ') : assignedIds.length ? assignedIds.join(', ') : 'None recorded'} /><Detail name="Assigned incident state" value={label(selectedIncident.lifecycle)} /></dl>
         </>;
       default:
         return latestAudit ? <>
@@ -140,6 +147,7 @@ export function DecisionFlow({ state, incidents, resources, auditEntries, select
         <span className="flow-mode-context" data-testid="flow-data-mode"><strong>SIMULATION</strong><small>{state ? state.feed_mode === 'live' ? 'External feeds live' : 'External feeds mock' : 'Feed mode unavailable'}</small></span>
         <span className={`flow-connection ${isConnected ? 'connected' : 'disconnected'}`} aria-label={isConnected ? 'Backend connected' : 'Backend offline'}><i /><span>{isConnected ? 'Backend connected' : 'Backend offline'}</span></span>
         <span className="flow-updated">{updated}</span>
+        {decisions && <button className="twin-button" aria-pressed={showMap} onClick={()=>setShowMap(!showMap)}>{showMap?'Hide map':'Present map'}</button>}
         <ExperienceModeSwitch mode="presenter" onChange={onModeChange} />
       </div>
     </div>
@@ -155,6 +163,7 @@ export function DecisionFlow({ state, incidents, resources, auditEntries, select
       </select></label>
     </div>
 
+    {showMap && decisions && <section className="presentation-map"><RouteControls/><div><PeshawarMap live={state?.feed_mode==='live'} incidents={incidents} resources={resources} decisions={decisions} selectedIncidentId={selectedIncidentId} onSelectIncident={setSelectedIncidentId}/></div></section>}
     {selectedIncident ? <>
       <div className="flow-current-incident">
         <div><span className="flow-eyebrow">CURRENT INCIDENT</span><h2>{label(selectedIncident.incident_type)} <span>·</span> {label(selectedIncident.zone)}</h2><p>{selectedIncident.incident_id} <span>·</span> {label(selectedIncident.severity_hint)} severity <span>·</span> {selectedIncident.report_count} report{selectedIncident.report_count === 1 ? '' : 's'} <span>·</span> {selectedIncident.source_ids.length} source{selectedIncident.source_ids.length === 1 ? '' : 's'}</p></div>

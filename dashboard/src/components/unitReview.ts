@@ -3,6 +3,8 @@ import type { DecisionRecord, UnitAssessment, UnitReview } from '../types/api';
 export interface UnitReviewView {
   note: string | null;
   basis: string | null;
+  /** Backend sentence: what Laya recommended and what the policy table used instead. */
+  substitution: string | null;
   units: UnitAssessment[];
   shortages: string[];
 }
@@ -32,11 +34,12 @@ export function unitReviewView(decision: DecisionRecord): UnitReviewView {
     const note = decision.state === 'HOLD_FOR_HUMAN'
       ? 'Not evaluated: awaiting human review.'
       : 'Unit selection was not evaluated for this decision.';
-    return { note, basis: null, units: [], shortages: [] };
+    return { note, basis: null, substitution: null, units: [], shortages: [] };
   }
   return {
     note: null,
     basis: rankingBasis(review),
+    substitution: review.type_substitution ?? null,
     units: [...review.units].sort((a, b) => Number(b.selected) - Number(a.selected)),
     shortages: review.unavailable_types.map((type) => `No ${type.replaceAll('_', ' ')} available`),
   };

@@ -433,3 +433,65 @@ def test_attach_image_unknown_incident_before_unknown_image(client):
     )
     assert r.status_code == 404
     assert r.json()["detail"] == "incident_id not found"
+
+
+def _inject(client, **body):
+    r = client.post(
+        "/api/simulation/incident",
+        json={"incident_type": "accident", "zone": "north", "severity": "severe", **body},
+    )
+    assert r.status_code == 200
+    return r.json()["incident_id"]
+
+
+def test_incident_detail_lists_every_report_oldest_first(client):
+    client.post("/api/simulation/start", json={"session_seed": 42, "scenario_seed": 7})
+    inc_id = _inject(client, multi_report=True)
+    _inject(client, incident_type="fire")  # another incident must not leak in
+    # reports can be stored out of order; the first one listed must be the one the models read
+    client.app.state.engine.simulation.events.reverse()
+
+    detail = client.get(f"/api/incidents/{inc_id}").json()
+
+    reports = detail["reports"]
+    assert [r["incident_id"] for r in reports] == [inc_id, inc_id]
+    assert [r["source_id"] for r in reports] == detail["incident"]["source_ids"]
+    times = [r["simulated_time"] for r in reports]
+    assert times == sorted(times)
+    assert times[0] == detail["incident"]["first_seen_simulated"]
+    # the disagreement a person has to settle is visible in the reports themselves
+    injuries = [r["reported_attributes"]["injuries_reported"] for r in reports]
+    assert injuries[0] != injuries[1]
+    assert [v["event_id"] for v in detail["validations"]] == [r["event_id"] for r in reports]
+
+
+def test_incident_detail_keeps_the_check_of_a_rejected_later_report(client):
+    client.post("/api/simulation/start", json={"session_seed": 42, "scenario_seed": 7})
+    inc_id = _inject(client)
+    r = client.post(
+        "/api/simulation/bad-data",
+        json={"mode": "out_of_range", "target_incident_id": inc_id},
+    )
+    assert r.status_code == 200
+
+    detail = client.get(f"/api/incidents/{inc_id}").json()
+
+    assert len(detail["reports"]) == 1
+    assert [v["validation_status"] for v in detail["validations"]] == ["valid", "hard_rejected"]
+    assert detail["validations"][1]["hard_errors"]
+    # the older field still holds the first result, so existing clients see no change
+    assert detail["validation"] == detail["validations"][0]
+
+
+def test_incident_detail_of_an_unreadable_report_has_no_reports(client):
+    client.post("/api/simulation/start", json={"session_seed": 42, "scenario_seed": 7})
+    r = client.post("/api/simulation/bad-data", json={"mode": "missing_fields"})
+    assert r.status_code == 200
+    inc_id = r.json()["incident_id"]
+
+    detail = client.get(f"/api/incidents/{inc_id}").json()
+
+    assert detail["reports"] == []
+    assert [v["validation_status"] for v in detail["validations"]] == ["hard_rejected"]
+    # nothing in the placeholder record came from the report
+    assert detail["incident"]["source_ids"] == []

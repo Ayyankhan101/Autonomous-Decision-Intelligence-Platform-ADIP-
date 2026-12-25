@@ -47,6 +47,13 @@
       "default": null,
       "title": "Assigned Incident Id"
     },
+    "availability_source": {
+      "const": "simulation",
+      "default": "simulation",
+      "description": "Where status/availability comes from. Always simulation: no live dispatch or vehicle-location feed is connected.",
+      "title": "Availability Source",
+      "type": "string"
+    },
     "eco_score": {
       "default": 0.0,
       "description": "Eco-optimisation fitness (1 = electric/zero-emission response vehicle, 0 = highest-emission). Used only when the policy position is ECO.",

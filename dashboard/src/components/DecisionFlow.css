@@ -1,4 +1,3 @@
-.decision-flow-main { padding: clamp(20px, 3vw, 40px); }
 .decision-flow { --flow-line: rgba(148, 163, 184, .18); width: min(100%, 1120px); margin: 0 auto; color: var(--app-text); }
 .flow-topbar { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 58px; border-bottom: 1px solid var(--flow-line); padding-bottom: 18px; }
 .flow-menu-button { display: none; }
@@ -105,7 +104,6 @@
 @keyframes flow-chart-enter { from { transform: scaleX(0); } }
 @keyframes flow-radar { from { transform: scale(.82); opacity: .75; } to { transform: scale(1.24); opacity: 0; } }
 @media (max-width: 760px) {
-  .decision-flow-main { padding: 16px; }
   .flow-menu-button { display: inline-grid; place-items: center; width: 40px; height: 40px; flex: 0 0 40px; border: 1px solid var(--app-border); border-radius: 8px; color: var(--app-text); background: var(--app-card); }
   .flow-topbar { justify-content: flex-start; gap: 12px; }
   .flow-brand { flex: 1 1 auto; }

@@ -33,6 +33,7 @@ class SimulationState:
     ) -> None:
         self._fleet_spec = fleet
         self._peshawar = peshawar
+        self._incident_floor = 0
         self.reset(config or SeedConfig())
 
     @property
@@ -40,11 +41,23 @@ class SimulationState:
         """True for the live-mode fleet, whose units carry station coordinates."""
         return self._peshawar
 
+    def seed_incident_counter(self, floor: int) -> None:
+        """Continue incident numbering after `floor` (the highest id already in the durable
+        audit), so a restart never reissues an id that names another incident."""
+        self._incident_floor = max(self._incident_floor, floor)
+        self.generator._incident_counter = max(self.generator._incident_counter, floor)
+
     def reset(self, config: SeedConfig | None = None) -> None:
         self.config = config or self.config
         self.session_rng, self.scenario_rng = build_rngs(self.config)
         self.clock = SimClock()
+        # Incident ids, like decision ids, stay monotonic across start/reset: the audit
+        # chain is kept, so a new session must not reissue ids it already holds.
+        previous = getattr(self, "generator", None)
+        if previous is not None:
+            self._incident_floor = max(self._incident_floor, previous._incident_counter)
         self.generator = EventGenerator(self.session_rng, self.scenario_rng)
+        self.generator._incident_counter = self._incident_floor
         if self._peshawar:
             self.pool = ResourcePool.peshawar()
         elif self._fleet_spec:

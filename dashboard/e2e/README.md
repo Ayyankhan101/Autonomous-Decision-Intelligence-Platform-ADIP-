@@ -27,9 +27,9 @@ Then, in another terminal:
 
 ```bash
 cd dashboard/e2e
-npm test            # functional.mjs: 21 checks, exit code 1 on any failure
+npm test            # functional.mjs: exit code 1 on any failure
 npm run test:report # report failure/success and pause, resume, refresh, reset
-npm run soak        # soak.mjs: 5.5 min at the default 60 req/min limit; fails on any 429
+npm run soak        # soak.mjs: 5.5 min at the default 180 req/min limit; fails on any 429
 ```
 
 Useful variables: `BASE` (default `http://127.0.0.1:8200`), `OUT` (screenshots and JSON,
@@ -55,15 +55,29 @@ fire to exercise the route for `fire-01`. The screenshot is saved in `OUT`
 (default `/tmp/adip-osrm`). The CI browser job runs this check when the
 `JEVCITY_OSRM_URL` Actions secret is configured.
 
+`npm run test:resolve` checks the "Resolve incident" flow against a disposable instance
+at `BASE`: report a fire, let the guardrail hold it (live Laya) or assign it, dispatch a
+unit as an operator if needed, resolve the incident in the dialog, then check the unit is
+available again, a second resolve returns 409 and the audit chain verifies. It reads the
+incident id from the API, so it works on an audit log that already holds incidents.
+
+CI runs `npm test`, `npm run test:report` and, with the OSRM secret, `npm run test:route`. The other scripts are run by
+hand with `node <name>.mjs` against a throwaway API. Set both `BASE` and `THROWAWAY_MOCK_BASE` to its address, because
+some scripts read only one of them. `access.mjs` also needs `ACCESS_USER` and `ACCESS_PASSWORD`. The scripts: `access.mjs` (sign-in and roles), `execution.mjs`,
+`guided.mjs` (the Presenter), `history.mjs` (Decision History), `trust.mjs` (Trust & Audit) and `resolve.mjs`.
+
 ## What `npm test` covers
 
-- Dashboard loads with no UNREACHABLE banner.
-- City Ops loads with a LIVE pill; wheel zoom reaches the store (cluster markers appear when
-  zoomed out and disappear when zoomed in); the `+`/`-` buttons change the view.
-- An override started from City Ops opens the global modal, and afterwards the API reports
+- The Dashboard loads with no UNREACHABLE banner and lists the case that waits for a person.
+- The Dashboard, City Operations and the 3D view fit 1366x768 without a page scroll.
+- City Operations: search, the case panel and its sections, the Approve button, keyboard focus on
+  the way back to the list, and a new report that opens its own case.
+- The 3D view: the status pill follows the backend's feed mode, and the mouse wheel and the `+`/`-`
+  buttons move the camera, also when the pointer rests on a pin.
+- An override started from the 3D view opens the global modal, and afterwards the API reports
   `OVERRIDE_ACTIVE` as the latest decision and the incident leaves the guardrail bell list.
-- The Audit tab renders one panel and *Verify chain* reports `CHAIN INTACT`.
-- What-If hides the reserved `close_road` scenario.
+- Decision History lists the decisions of the run, and *Open decision record* opens the record of that case.
+- Trust & Audit gives no fairness verdict on a small sample, and *Verify all records* reports that all records match.
 - No console errors, no HTTP 429, no 5xx.
 
 ## Rebuilding `report.pdf`

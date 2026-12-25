@@ -1,25 +1,32 @@
-# JevCity Command Center Dashboard
+# JevCity Dashboard
 
 React + TypeScript + Vite + Tailwind front end for the JevCity API (port 8200).
 
-## Views
+## Pages
 
-- **Command Center** — Leaflet map of the 5 Peshawar zones with priority-colored incident
-  pins, fleet availability bars, incident inspector (upstream ML triad signals, Laya
-  advisory vs deterministic policy split with divergence alert, matched rules, resource
-  assignments, vision evidence), simulation controls (start/pause/reset with seeds, inject
-  incident, inject bad data, second emergency), policy sandbox, and the human override
-  modal (operator + reason enforced, impact tier + acknowledgement for HIGH-tier overrides).
-- **What-If Sandbox** — counterfactual scenarios with `dry_run` / `audit_written=false` /
-  `live_state_mutated=false` badges, delta vs live baseline, stored-result re-fetch
-  (renders `SANDBOX EXPIRED` on 404).
-- **Audit Trail** — live `GET /api/audit` stream with actor/action/before-after, full
-  Laya metadata block, entry and previous hashes, and the hash-chain verifier.
-- **City Ops** — read-mostly 3D view (lazy-loaded) of the same polled data: OSM road
-  network, incident pins, unit markers, assignment routes, heat overlay. It has no actions
-  of its own: **Override** opens the Command Center's override modal, **Open in Command**
-  jumps to the inspector. Road geometry comes from OpenStreetMap (ODbL), see
-  [`../tools/README.md`](../tools/README.md).
+`?view=<page>` opens a page. The plan for each page is in
+[`../docs/jevcity/PRODUCT_UI.md`](../docs/jevcity/PRODUCT_UI.md).
+
+- **Dashboard** — five counts for the city, the cases that need attention, recent activity.
+- **City Operations** — Leaflet map of the 5 Peshawar zones with priority-colored incident
+  pins, the incident and fleet lists, and the case panel (upstream ML triad signals, Laya
+  advisory vs deterministic policy split, the policy checks, the units compared, vision
+  evidence, and the human override and close dialogs with impact tier + acknowledgement
+  for HIGH-tier overrides). The map can be switched to the 3D city.
+- **3D City View** — the daytime 3D city (lazy-loaded) of the same polled data: OSM road
+  network, incident pins, unit marks, assignment routes, and a View panel. It has no
+  actions of its own: **Override** opens the shared override dialog. Road geometry
+  comes from OpenStreetMap (ODbL), see [`../tools/README.md`](../tools/README.md).
+- **Presenter** — two simulated scenarios told step by step on the real decision engine.
+- **Decision History** — the stored decisions with filters and a record page (Decisions),
+  and counts and simulated times as charts (Reports).
+- **Trust & Audit** — Overview, Decision trace, Policy checks, Fairness (counts only) and
+  the Audit chain with the hash check and a test on an edited copy.
+- **Settings** — simulation controls (start/pause/reset with seeds, bad data, second
+  emergency), AI engine modes, policy position, system health and the table of roles.
+
+There is no What-If page (the routes remain). With `JEVCITY_LOGIN=1` the dashboard opens on
+a sign-in page.
 
 ## Run
 
@@ -34,12 +41,12 @@ pnpm test       # vitest (pure logic: routing, KPIs, theme, decision selection)
 
 The API mounts `dist/` at `/` when it exists (`StaticFiles`), so a plain
 `uvicorn jevcity.api.app:app --port 8200` serves the built dashboard with no extra
-process. The route set is frozen (30 routes, ledger in
-`tests/jevcity/test_audit_phase4.py::FROZEN_ROUTES`) — the mount never adds `/api/*` routes.
+process. The API has 43 routes; each one names its permission in
+`ROUTES` in `jevcity/api/access.py` — the mount never adds `/api/*` routes.
 
 The dashboard polls one `GET /api/dashboard` bundle every 1.5 s and `GET /api/feeds` every
 30 s; a `429` backs off by `Retry-After` instead of showing UNREACHABLE. It does not send a
-bearer token, so it needs an API without `ADIP_API_TOKEN` (see
+bearer token, so with `ADIP_API_TOKEN` alone it cannot load: use `JEVCITY_LOGIN=1` for sign-in (see
 [`../docs/jevcity/USER_GUIDE.md`](../docs/jevcity/USER_GUIDE.md)).
 
 Types in `src/types/api.ts` mirror `schemas/*.json` (additive-only contract).

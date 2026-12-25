@@ -1,4 +1,6 @@
 # ADIP / JevCity — continuation and verification handoff
+**Frontend branch (`frontend`, PR #68):** resume from [FRONTEND_RESUME.md](FRONTEND_RESUME.md). The snapshot below covers the backend and verification work, not the frontend finish.
+
 **Snapshot:** 15 December 2026. Recheck the PR head and acceptance results before merging.
 
 **Active worktree:** `/tmp/adip-pr71-codex`, branch `resume/pr71-verification`. Integration commit `9c5f1b4` includes `origin/main` at `49740b6`. The verified candidate SHA is recorded in the PR checks.
