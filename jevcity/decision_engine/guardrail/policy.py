@@ -49,7 +49,7 @@ from ..laya_adapter.adapter import (
 )
 from ..lineage import build_lineage
 from ..policy_position import UNDERSERVED_ZONES, equity_step_up, weights_for
-from .allocate import TravelEstimate, allocate_for_incident
+from .allocate import TravelEstimate, allocate_for_incident, operator_types
 from .confidence import (
     LAYA_ANSWER_CONFIDENCE_GATE,
     OVERALL_GATE,
@@ -271,7 +271,12 @@ def decide(ctx: DecisionContext) -> DecisionRecord:
         )
 
     # --- allocation ----------------------------------------------------
+    # Laya proposes a unit type; the policy table decides whether it suits the incident.
+    # A LOW priority sends no unit, so there is nothing to replace.
     recommended = [rec_resource] if rec_resource else []
+    substitution = None
+    if recommended and priority != Priority.LOW:
+        recommended, substitution = operator_types(ctx.incident.incident_type, recommended)
     allocation = allocate_for_incident(
         ctx.pool,
         incident_id=ctx.incident.incident_id,
@@ -282,6 +287,11 @@ def decide(ctx: DecisionContext) -> DecisionRecord:
         policy_position=ctx.policy_position,
         travel=ctx.travel,
     )
+    if substitution:
+        reasons.append(substitution)
+        allocation.review = allocation.review.model_copy(
+            update={"type_substitution": substitution}
+        )
     if ctx.policy_position == PolicyPosition.ECO:
         rules.append(R_ECO)
         reasons.append(

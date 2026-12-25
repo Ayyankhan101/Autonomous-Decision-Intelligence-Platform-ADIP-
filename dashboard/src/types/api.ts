@@ -457,7 +457,7 @@ export interface UnitReview {
   ranking?: 'road_time' | 'zone_then_id' | 'eco_score' | null;
   position_source?: 'simulation' | 'station_and_report' | null;
   fallback_reason?: string | null;
-  /** Set when an operator's assignment replaced Laya's recommended unit types with the policy table's. */
+  /** Set when Laya's recommended unit types did not suit the incident and the policy table's were used. */
   type_substitution?: string | null;
 }
 

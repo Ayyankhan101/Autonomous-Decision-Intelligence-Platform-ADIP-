@@ -189,8 +189,8 @@ class UnitReview(BaseModel):
     )
     type_substitution: str | None = Field(
         default=None,
-        description="Set when an operator's assignment replaced Laya's recommended unit "
-        "types with the policy table's: what Laya recommended and what was used instead.",
+        description="Set when Laya's recommended unit types did not suit the incident and "
+        "the policy table's were used: what Laya recommended and what was used instead.",
     )
 
 

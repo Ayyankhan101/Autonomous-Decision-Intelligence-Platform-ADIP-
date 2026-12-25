@@ -124,7 +124,8 @@ When an operator uses `ASSIGN_RESOURCES` on a held incident:
   not suit the incident (for example a traffic unit for a fire), the table's
   types are used instead, and the audit reason and unit review say that Laya's
   recommendation was replaced and why. Laya still proposes; the deterministic
-  table decides.
+  table decides. The automatic path applies the same check since 25 December
+  2026; before that it dispatched Laya's type as it stood.
 - Within each type, free units are ranked as the automatic path ranks them:
   estimated road time when a router is configured, otherwise zone then unit id,
   with the same fallbacks and the same "why picked or rejected" review. The
