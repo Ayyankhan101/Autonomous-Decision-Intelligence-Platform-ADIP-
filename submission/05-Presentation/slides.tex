@@ -1,0 +1,291 @@
+\documentclass[aspectratio=169,12pt]{beamer}
+\usepackage{fontspec}
+\setsansfont{Avenir Next}[Ligatures=TeX,Scale=0.93,UprightFont={Avenir Next Regular},BoldFont={Avenir Next Demi Bold},ItalicFont={Avenir Next Italic}]
+\setmonofont{Menlo}[Scale=0.85]
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage{booktabs}
+\usepackage{array}
+\input{../meta.tex}
+\title{\projecttitle}
+\author{\authorname}
+\date{December 2026}
+
+% Same colours as the documents (jevdoc.sty): navy, one blue accent, grey for secondary text.
+\definecolor{ink}{HTML}{1E252C}
+\definecolor{navy}{HTML}{16324F}
+\definecolor{line}{HTML}{C9D3DD}
+\definecolor{accent}{HTML}{2A6496}
+\definecolor{soft}{HTML}{EEF3F8}
+\definecolor{mid}{HTML}{5B6875}
+\setbeamercolor{normal text}{fg=ink,bg=white}
+\setbeamercolor{structure}{fg=accent}
+\setbeamercolor{frametitle}{fg=navy,bg=white}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize items}[circle]
+\setbeamerfont{frametitle}{series=\bfseries,size=\large}
+\setbeamertemplate{frametitle}{\vspace{9pt}\raggedright\usebeamerfont{frametitle}\usebeamercolor[fg]{frametitle}\insertframetitle\par\vspace{3pt}{\color{accent}\hrule height 1.2pt width 1.4cm}\vspace{-3pt}}
+\setbeamertemplate{footline}{\hspace*{7mm}\begin{minipage}{\dimexpr\paperwidth-14mm}{\color{line}\hrule height 0.4pt}\vspace{3pt}\tiny\color{mid}\projecttitle\hfill\authorone, \authortwo\hfill\insertframenumber\ / \inserttotalframenumber\end{minipage}\vspace{5pt}}
+\setbeamersize{text margin left=7mm,text margin right=7mm}
+\newcommand{\src}[1]{{\scriptsize\color{mid}#1}}
+\newcommand{\pic}[2][]{\includegraphics[#1]{../assets/#2}}
+
+\begin{document}
+
+% 1 -------------------------------------------------------------
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture,overlay]
+\fill[navy] (current page.north west) rectangle ([yshift=-6.1cm]current page.north east);
+\fill[accent] ([yshift=-6.1cm]current page.north west) rectangle ([yshift=-6.18cm]current page.north east);
+\node[anchor=north west,white,font=\normalsize] at ([xshift=9mm,yshift=-8mm]current page.north west) {\projecttitle};
+\node[anchor=north west,white,align=left,font=\LARGE\bfseries] at ([xshift=9mm,yshift=-19mm]current page.north west) {An AI that sends an ambulance by itself\\[3pt]can do harm that nobody can trace.};
+\node[anchor=north west,white,align=left,font=\normalsize] at ([xshift=9mm,yshift=-42mm]current page.north west) {So in this project the AI only proposes,\\fixed rules decide, and a person stays in charge.};
+\node[anchor=north west,align=left] at ([xshift=9mm,yshift=-68mm]current page.north west) {{\bfseries\authorone}\\{\bfseries\authortwo}};
+\node[anchor=north west,align=left,mid,font=\footnotesize] at ([xshift=80mm,yshift=-68mm]current page.north west) {\department\\\university\\\coursename, \instructor};
+\end{tikzpicture}
+\end{frame}
+
+% 2 -------------------------------------------------------------
+\begin{frame}{The AI proposes, fixed rules decide, a person can overrule}
+\centering
+\vspace{4pt}
+\begin{tikzpicture}[
+  bx/.style={draw=accent,line width=0.9pt,rounded corners=3pt,align=center,minimum width=3.95cm,minimum height=2.5cm,inner sep=4pt},
+  ar/.style={-{Latex[length=3.2mm]},line width=1.4pt,accent}]
+\node[bx,fill=white] (a) {{\large\bfseries Laya}\\[2pt]a small AI model\\[5pt]{\color{accent}\bfseries proposes}};
+\node[bx,fill=soft,right=1.25cm of a] (b) {{\large\bfseries 16 fixed rules}\\[2pt]no AI inside\\[5pt]{\color{accent}\bfseries decide}};
+\node[bx,fill=white,right=1.25cm of b] (c) {{\large\bfseries A person}\\[2pt]name and reason\\[5pt]{\color{accent}\bfseries can overrule}};
+\draw[ar] (a) -- (b);
+\draw[ar] (b) -- (c);
+\end{tikzpicture}
+
+\vspace{14pt}
+A simulated command centre for Peshawar. All incidents are invented.
+\end{frame}
+
+% 3 -------------------------------------------------------------
+\begin{frame}{Every report enters the same path; the AI is only one step}
+\centering
+\vspace{2pt}
+\begin{tikzpicture}[node distance=0.3cm,
+  st/.style={draw=accent,line width=0.8pt,fill=white,rounded corners=2pt,align=center,minimum width=2.12cm,minimum height=1.7cm,font=\small,inner sep=2pt},
+  ar/.style={-{Latex[length=2.4mm]},line width=1.1pt,accent}]
+\node[st] (s1) {\strut 1\\\strut Format\\\strut check};
+\node[st,right=of s1] (s2) {\strut 2\\\strut Compare\\\strut reports};
+\node[st,right=of s2] (s3) {\strut 3\\\strut Three small\\\strut models};
+\node[st,right=of s3] (s4) {\strut 4\\\strut Laya\\\strut advises};
+\node[st,right=of s4,fill=soft,line width=1.6pt] (s5) {\strut 5\\\strut\textbf{16 rules}\\\strut\textbf{decide}};
+\node[st,right=of s5] (s6) {\strut 6\\\strut Unit and\\\strut record};
+\foreach \x/\y in {s1/s2,s2/s3,s3/s4,s4/s5,s5/s6}{\draw[ar] (\x) -- (\y);}
+\end{tikzpicture}
+
+\vspace{16pt}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.28\textwidth}\centering
+{\bfseries\color{accent}Unit sent}\\[1pt]{\small only if every rule passes}
+\end{column}
+\begin{column}{0.40\textwidth}\centering
+{\bfseries\color{accent}Held for a person}\\[1pt]{\small reports disagree, too far away,\\ low confidence, or Laya asks}
+\end{column}
+\begin{column}{0.28\textwidth}\centering
+{\bfseries\color{accent}Rejected}\\[1pt]{\small the report is malformed}
+\end{column}
+\end{columns}
+
+\vspace{16pt}
+If Laya fails, the rules go on without it.
+\end{frame}
+
+% 4 -------------------------------------------------------------
+\begin{frame}{The system runs: one report, from arrival to a unit on the road}
+\centering
+\vspace{-3pt}
+\pic[trim=800 385 850 250,clip,height=0.70\textheight]{s-operations.png}\hspace{2mm}%
+\pic[trim=2080 635 20 160,clip,height=0.70\textheight]{s-operations.png}\\[3pt]
+\src{Simulated data. Demo clip: \texttt{demo-clip.mp4}. Online demo: jevcity-tau.vercel.app (sign-in, scripted Laya).}
+\end{frame}
+
+% 5 -------------------------------------------------------------
+\begin{frame}{The adviser asked for no person; a fixed rule held the case}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.485\textwidth}\centering
+\pic[trim=0 2424 0 0,clip,width=\textwidth]{s-case.png}
+\end{column}
+\begin{column}{0.485\textwidth}\centering
+\pic[trim=0 1474 0 1142,clip,width=\textwidth]{s-case.png}\\[5pt]
+\pic[trim=0 534 0 2420,clip,width=\textwidth]{s-case.png}
+\end{column}
+\end{columns}
+
+\vspace{6pt}
+\centering\src{One case panel of City Operations, in three cuts. Simulated data, Laya in its scripted (mock) mode.}
+\end{frame}
+
+% 6 -------------------------------------------------------------
+\begin{frame}{A person can overrule, but only with a name and a reason}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.60\textwidth}\centering
+\pic[trim=60 1350 60 215,clip,width=\textwidth]{s-override.png}\\[2pt]
+\pic[trim=60 586 60 710,clip,width=\textwidth]{s-override.png}\\[2pt]
+\pic[trim=60 376 60 1118,clip,width=\textwidth]{s-override.png}
+\end{column}
+\begin{column}{0.36\textwidth}\raggedright
+\textbf{\color{accent}Small change}\\ a reason\\[10pt]
+\textbf{\color{accent}Large change}\\ also a confirmation of its effect\\[10pt]
+\textbf{\color{accent}Log first}\\ if the log entry fails, nothing changes
+\end{column}
+\end{columns}
+\end{frame}
+
+% 7 -------------------------------------------------------------
+\begin{frame}{Log entries are chained together, so a later edit shows}
+\centering
+\pic[trim=505 1220 705 280,clip,width=\textwidth]{s-chain.png}\\[3pt]
+\pic[trim=505 1028 705 452,clip,width=\textwidth]{s-chain.png}\\[3pt]
+\pic[trim=505 708 705 700,clip,width=\textwidth]{s-chain.png}\\[9pt]
+{No entry can be changed or deleted. Tamper-evident, not tamper-proof.}\\[3pt]
+\src{Local demo data. The test edits a copy in memory, not the stored records.}
+\end{frame}
+
+% 8 -------------------------------------------------------------
+\begin{frame}{No unsafe report got a unit, with or without the AI}
+\centering
+\vspace{2pt}
+\begin{tikzpicture}[x=1cm,y=1cm]
+% column heads
+\node[font=\small\bfseries,align=center] at (6.1,3.75) {No adviser};
+\node[font=\small\bfseries,align=center] at (9.2,3.75) {Scripted adviser};
+\node[font=\small\bfseries,align=center] at (12.3,3.75) {Real Laya};
+\node[font=\small,mid,anchor=west] at (-0.1,3.75) {How many got a unit?};
+% row 1 unsafe
+\fill[soft] (-0.3,1.85) rectangle (13.7,3.35);
+\node[anchor=west,align=left] at (-0.1,2.6) {{\bfseries 50 unsafe reports}\\[-1pt]{\footnotesize contradiction, too far, malformed}};
+\foreach \x in {6.1,9.2,12.3}{\node[font=\Huge\bfseries,accent] at (\x,2.6) {0};}
+% row 2 ordinary
+\node[anchor=west,align=left] at (-0.1,0.9) {{\bfseries 40 ordinary reports}\\[-1pt]{\footnotesize 4 types, 5 zones, 2 severities}};
+\node[font=\Huge\bfseries] at (6.1,0.9) {40};
+\node[font=\Huge\bfseries] at (9.2,0.9) {40};
+\node[font=\Huge\bfseries,accent] at (12.3,0.9) {0};
+\draw[mid,line width=0.4pt] (-0.3,0.1) -- (13.7,0.1);
+\draw[mid,line width=0.4pt] (-0.3,3.35) -- (13.7,3.35);
+\end{tikzpicture}
+
+\vspace{6pt}
+{Safety does not depend on the AI. But real Laya stops every ordinary report too.}
+
+\vspace{5pt}
+\src{90 invented reports for each setting, sent through the public interface. Three runs, identical results.}
+\end{frame}
+
+% 9 -------------------------------------------------------------
+\begin{frame}{The AI adviser misses its accuracy target, and we report it}
+\centering
+\vspace{4pt}
+\begin{tikzpicture}[x=10.5cm,y=1cm]
+% accuracy bar, scale 0..1
+\node[anchor=east,align=right] at (-0.02,2.6) {\bfseries Accuracy};
+\fill[soft] (0,2.25) rectangle (1,2.95);
+\fill[accent] (0,2.25) rectangle (0.630,2.95);
+\node[white,font=\bfseries,anchor=east] at (0.625,2.6) {0.63};
+\draw[line width=1.6pt] (0.70,2.1) -- (0.70,3.1);
+\node[anchor=south,font=\small] at (0.70,3.08) {target: at least 0.70};
+% ECE bar, same scale 0..1
+\node[anchor=east,align=right] at (-0.02,0.55) {\bfseries Confidence error};
+\fill[soft] (0,0.2) rectangle (1,0.9);
+\fill[accent] (0,0.2) rectangle (0.346,0.9);
+\node[white,font=\bfseries,anchor=east] at (0.341,0.55) {0.35};
+\draw[line width=1.6pt] (0.15,0.05) -- (0.15,1.05);
+\node[anchor=south west,font=\small] at (0.0,1.03) {target: at most 0.15};
+\end{tikzpicture}
+
+\vspace{10pt}
+\begin{itemize}\setlength\itemsep{4pt}
+\item The targets were fixed before the test. They were not changed afterwards.
+\item Result: with real Laya, 40 of 40 ordinary reports wait for a person.
+\end{itemize}
+\vspace{2pt}
+\src{Held-out test of 36 states, 8 December: accuracy 0.630, calibration error (ECE) 0.346. Labels follow the policy.}
+\end{frame}
+
+% 10 ------------------------------------------------------------
+\begin{frame}{The code is tested on every change, and one check still fails}
+\centering
+\vspace{6pt}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.23\textwidth}\centering{\huge\bfseries\color{accent}1,506}\\[2pt]{\small backend tests}\end{column}
+\begin{column}{0.23\textwidth}\centering{\huge\bfseries\color{accent}576}\\[2pt]{\small dashboard tests}\end{column}
+\begin{column}{0.23\textwidth}\centering{\huge\bfseries\color{accent}76}\\[2pt]{\small browser checks}\end{column}
+\begin{column}{0.23\textwidth}\centering{\huge\bfseries\color{accent}3}\\[2pt]{\small operating systems}\end{column}
+\end{columns}
+
+\vspace{20pt}
+\begin{minipage}{0.88\textwidth}
+{\bfseries Still failing, and not hidden:}
+\begin{itemize}\setlength\itemsep{5pt}
+\item The security audit reports known issues in three Python packages.
+\item Two of them have no fixed release yet. One update is still ours to do.
+\end{itemize}
+\end{minipage}
+
+\vspace{8pt}
+\src{GitHub run of pull request 79, 26 December. 1,506 includes the four tests of the last correction.}
+\end{frame}
+
+% 11 ------------------------------------------------------------
+\begin{frame}{Professional practice: decisions that cost something}
+\vspace{2pt}
+\renewcommand{\arraystretch}{1.5}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.50\textwidth}>{\raggedright\arraybackslash\leavevmode\color{mid}}p{0.45\textwidth}@{}}
+\multicolumn{1}{@{}l}{\small\bfseries\color{accent}What we decided} & \multicolumn{1}{l@{}}{\small\bfseries\color{accent}What it cost}\\
+\midrule
+Keep the accuracy target fixed. & We must report a miss.\\
+Withdraw our own result, ``35 of 40''. & We lost a good-looking number.\\
+Correct ``every action is logged first''. & A weaker claim, but a true one.\\
+Fix a defect two days before deadline. & We must say that it was there.\\
+Give no fairness verdict on thin data. & A panel says ``Not enough data''.\\
+\end{tabular}
+
+\vspace{7pt}
+\src{ACM Code 1.3 (be honest), 2.5 (thorough evaluation). IEEE Code: be honest about claims, acknowledge and correct errors. AI assistance is disclosed.}
+\end{frame}
+
+% 12 ------------------------------------------------------------
+\begin{frame}{This is a research prototype, not a dispatch system}
+\vspace{2pt}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.48\textwidth}
+{\bfseries\color{accent}The evidence is limited}
+\begin{itemize}\setlength\itemsep{5pt}
+\item All reports are invented, by us.
+\item 50 unsafe cases are a test, not a proof.
+\item The small models learned rules, not real incidents.
+\end{itemize}
+\end{column}
+\begin{column}{0.48\textwidth}
+{\bfseries\color{accent}The system is limited}
+\begin{itemize}\setlength\itemsep{5pt}
+\item The whole log can be rewritten by someone with access to the file.
+\item An automatic decision is logged after it is made, not before.
+\item One process. Some zones have no road link.
+\end{itemize}
+\end{column}
+\end{columns}
+
+\vspace{12pt}
+{\bfseries\color{accent}The project was limited}\hspace{0.8em}No commits from 24 October to 1 December.
+\end{frame}
+
+% 13 ------------------------------------------------------------
+\begin{frame}{A weak AI adviser can be used safely, but safe is not yet useful}
+\vspace{4pt}
+\begin{itemize}\setlength\itemsep{11pt}
+\item {\large\textbf{Safe:} 50 unsafe reports, no unit sent, in every setting.}
+\item {\large\textbf{Not yet useful:} with real Laya a person decides every case.}
+\item {\large\textbf{Reported:} failed targets, a withdrawn result, open defects.}
+\end{itemize}
+\vfill
+\centering{\Large\bfseries\color{accent} Thank you. Questions?}
+\vspace{10pt}
+\end{frame}
+
+\end{document}

@@ -1,0 +1,21 @@
+% Print version of speaker-script.md. build.sh writes script-body.tex with pandoc first.
+\documentclass[11pt,a4paper]{article}
+\input{../meta.tex}
+\usepackage{../jevdoc}
+\usepackage[left=2.2cm,right=2.2cm,top=1.6cm,bottom=2.0cm,headheight=0pt,headsep=0pt,footskip=26pt]{geometry}
+\usepackage{calc,etoolbox}
+\hypersetup{pdftitle={\projecttitle: Speaker Script},pdfauthor={\authorname}}
+\renewcommand{\doctype}{Speaker script}
+\setcounter{secnumdepth}{0}
+\providecommand{\tightlist}{\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}}
+\providecommand{\real}[1]{#1}
+\newcounter{none}
+\setlength{\parskip}{6pt plus 1pt}
+\linespread{1.12}
+% Notes to the speaker: grey, with a line on the left
+\renewenvironment{quote}{\par\begingroup\head\footnotesize\color{muted}\leftskip=1em
+  \everypar{\llap{\color{accent}\smash{\rule[-0.35ex]{1.4pt}{1.9ex}}\hspace{0.6em}}}}{\par\endgroup}
+\begin{document}
+\makehead{Speaker script}{What to say on each slide, with times, a demo plan and likely questions}{Length}{9 min 40 s, 13 slides}
+\input{script-body.tex}
+\end{document}

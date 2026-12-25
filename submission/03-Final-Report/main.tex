@@ -1,0 +1,398 @@
+\documentclass[conference,a4paper,10pt]{IEEEtran}
+\IEEEoverridecommandlockouts
+% This TeX install has no Courier metrics; use Computer Modern typewriter instead.
+\renewcommand{\ttdefault}{cmtt}
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.misc,fit,calc}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.16}
+\PassOptionsToPackage{hyphens}{url}
+\usepackage[hidelinks,pdftitle={JevCity: An Experimental Project},pdfauthor={Muhammad Ayyan Khan, Zarghuna Farman}]{hyperref}
+\usepackage{microtype}
+\usepackage{pdfpages}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em T\kern-.1em\lower.7ex\hbox{E}\kern-.125em X}}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\repourl}{\url{https://github.com/Ayyankhan101/Autonomous-Decision-Intelligence-Platform-ADIP-}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\input{../meta.tex}
+
+\begin{document}
+\pagenumbering{roman}\includepdf{cover.pdf}\pagenumbering{arabic}\pagestyle{plain}
+
+\title{\projecttitle\\[2pt]{\large Laya Proposes, Policy Decides: A Deterministic Guardrail for Human-Overseen Incident Triage}}
+
+\author{\IEEEauthorblockN{\authorone}
+\IEEEauthorblockA{\textit{\department}\\\textit{Institute of Management Sciences}\\Peshawar, Pakistan}
+\and
+\IEEEauthorblockN{\authortwo}
+\IEEEauthorblockA{\textit{\department}\\\textit{Institute of Management Sciences}\\Peshawar, Pakistan}
+\thanks{Final report for the course \coursename, submitted to \instructor, \submissiondate.}}
+
+\maketitle\thispagestyle{plain}
+
+\begin{abstract}
+A model that sends emergency units without a check can cause harm that is hard to see and hard to trace. JevCity is a research prototype of an incident-triage command centre for Peshawar, Pakistan. In it a small model, Laya, only advises, and a fixed set of 16 rules, the guardrail, decides. We test the central claim directly. Ninety synthetic reports pass through the system under three adviser settings: no adviser, a scripted adviser and the real model. In every setting none of the 50 unsafe reports received a unit: 40 were held for a person and 10 were rejected. A hostile note changed no decision. Usefulness depended on the adviser: all 40 ordinary reports received a unit with no adviser or the scripted one, and none with the real model, which reaches 0.63 accuracy against a frozen gate of 0.70. The system as built is therefore safe in these tests and gives no automation. We also report what we got wrong: a withdrawn figure, a false statement about the audit log, and a defect on the automatic path that a late check of our claims against the code found on 25 December. All data are synthetic and dispatch is simulated. Professional practice is treated throughout, and decisions are tied to clauses of the ACM and IEEE codes of ethics.
+\end{abstract}
+
+\begin{IEEEkeywords}
+decision support, human oversight, guardrail, audit log, calibration, emergency response, professional practice
+\end{IEEEkeywords}
+
+%--------------------------------------------------------------------
+\section{Introduction}
+Emergency control rooms decide quickly with partial information, and a wrong dispatch is costly. A model can rank incoming reports faster than a person. But people tend to trust automation too much, or to drop it after a visible error \cite{parasuraman1997}, and unchecked system behaviour is a known class of safety problem \cite{amodei2016}. One answer is to keep the model's advice separate from the system's decision, and to keep a person in charge of both.
+
+JevCity applies this idea. It is a simulated command centre for Peshawar, built on the Autonomous Decision Intelligence Platform (ADIP). Its rule is ``Laya proposes; policy decides.'' We use two terms throughout. The \emph{adviser} is the model that proposes: here Laya, a compact typed-decision model that runs locally on Apple silicon \cite{mlx2023}. The \emph{guardrail} is a fixed set of rules that runs after the models and alone produces the decision. An operator can overrule the guardrail, with a recorded reason.
+
+Our thesis has two parts. Safety should come from the rules, whatever the adviser says. Usefulness, meaning how much work the system takes from the operator, depends on the adviser. This paper tests both parts with one experiment.
+
+The paper makes four contributions:
+\begin{enumerate}
+\item a guardrail of 16 rules, with server-enforced limits on operator overrides (Section~\ref{sec:design});
+\item an experiment that measures whether safety depends on the adviser (Section~\ref{sec:exp});
+\item a tamper-evident record with an exact statement of what is logged before and what after an action (Section~\ref{sec:record});
+\item an account of professional practice that names the decisions that cost something, including the correction of our own earlier claims (Section~\ref{sec:pp}).
+\end{enumerate}
+
+\textbf{Scope.} All incidents are synthetic. Units, travel and arrival are simulated. This is a course research prototype. It is not an emergency service, it has not been tested on real incidents, and we do not claim it is ready for them.
+
+\textbf{Local context.} In Khyber Pakhtunkhwa, the province that contains Peshawar, emergency rescue is a public duty set by law. Act~XV of 2012 establishes the provincial Emergency Rescue Service, known as Rescue~1122, to ``provide timely response, rescue and emergency medical treatment'' \cite{kprescue2012}. JevCity has no link to that service, uses none of its data and was not reviewed by it. We name it because any real use of a system like this would need that service's authority, data and consent.
+
+%--------------------------------------------------------------------
+\section{Background and Related Work}
+\textbf{People and automation.} Parasuraman \emph{et al.} describe automation as a choice of function and level, from suggesting to acting alone \cite{parasuraman2000}. Endsley links safe operation to the operator's awareness of the situation \cite{endsley1995}. Shneiderman argues for systems that keep people in control \cite{shneiderman2022}, and a survey of human-in-the-loop learning lists the points where people should step in \cite{mosqueira2023}. JevCity places the person at the decision point and shows the proposal, the decision and the rules that produced it as separate items.
+
+\textbf{Reject option and calibration.} A classifier may decline to answer when it is unsure \cite{chow1970,geifman2017}. A hold for a person is such a reject option. It is useful only if the stated confidence means something, and modern networks are often poorly calibrated \cite{guo2017}. We measure calibration with the expected calibration error (ECE): the average gap between the confidence a model states and the accuracy it achieves, where 0 is best.
+
+\textbf{Safety and accountability.} Layered defences assume that any single barrier can fail \cite{reason2000}. System-level safety analysis places safety in the control structure, not in one component \cite{leveson2011}. Both support a guardrail that does not need the model to be right. Hash-chained logs make later changes detectable \cite{schneier1999,crosby2009}. Model cards and datasheets record intended use and limits \cite{mitchell2019,gebru2021}. Rudin argues against unexplained black boxes for high-stakes decisions \cite{rudin2019}; our deciding component is a rule set, and each outcome names the rules that fired.
+
+\textbf{Crisis data.} Social and news streams can inform a response but are noisy \cite{imran2015}, and humanitarian practice sets minimum standards for response \cite{sphere2018}. In JevCity's local live mode, public feeds appear as context only and never create an incident: weather and flood forecasts from Open-Meteo \cite{zippenfenig2023}, earthquakes from USGS \cite{usgs}, alerts from GDACS \cite{gdacs}, natural events from NASA EONET \cite{eonet} and news from GDELT \cite{gdelt}. Road times come from a self-hosted OSRM router \cite{luxen2011} over OpenStreetMap data \cite{osm}.
+
+%--------------------------------------------------------------------
+\section{System Design}\label{sec:design}
+\subsection{Decision path and authority}
+Fig.~\ref{fig:arch} shows the path of one report. (1)~A schema check rejects a malformed report before any model runs. (2)~Reports of the same incident are compared on severity, zone, injuries and road segment; a contradiction raises the data-quality score to at least 0.5. (3)~Three small models estimate severity, traffic and data quality from 32 input features, each within 0.5~s. If one fails, no unit is sent and a person decides. (4)~Laya is asked three fixed questions: priority, need for human review, and kind of unit. It has 421~million parameters, a 10~s limit and two attempts. If it fails, the rules continue without it. (5)~The guardrail decides. (6)~A unit is chosen and reserved.
+
+The outcome is one of six states: \code{AUTO\_APPROVED}, \code{HOLD\_FOR\_HUMAN}, \code{REJECTED\_INPUT}, \code{CONTENTION\_ESCALATION} (no free unit), \code{MODEL\_DEGRADED}, and \code{OVERRIDE\_ACTIVE} after a person changes a decision. \code{MODEL\_DEGRADED} covers two cases that a reader must keep apart. When one of the three models fails, no unit is sent. When only Laya fails, the rules decide alone and a unit may be sent.
+
+Laya's reach is limited by construction. Free text in a report never reaches it, other text fields are cut to 64 characters, and it can only choose among fixed options. This serves safety and also privacy (ACM Code, 1.6 \cite{acmcode2018}).
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  font=\scriptsize,
+  box/.style={draw, rounded corners=1.5pt, align=center, minimum height=0.55cm, inner sep=2.5pt, fill=white},
+  adv/.style={box, dashed},
+  strong/.style={box, very thick, fill=black!6},
+  arr/.style={-{Stealth[length=4pt]}, thick},
+  weak/.style={-{Stealth[length=4pt]}, dashed}
+]
+\node[box, text width=3.9cm] (rep) at (0,0) {Report};
+\node[box, text width=3.9cm] (val) at (0,-0.85) {Schema check, comparison of reports};
+\node[box, text width=3.9cm] (ml) at (0,-1.7) {Severity, traffic, data-quality models};
+\node[strong, text width=3.9cm] (gr) at (0,-2.7) {\textbf{Guardrail}: 16 rules\\decide the state};
+\node[strong, text width=3.9cm] (unit) at (0,-3.75) {\textbf{Unit choice}: fixed table\\limits the kind of unit};
+\node[box, text width=3.9cm] (dec) at (0,-4.75) {Decision and named rules};
+\node[adv, text width=2.25cm, minimum height=1.6cm] (laya) at (4.55,-3.2) {\textbf{Laya (adviser)}\\proposes priority,\\review, unit kind.\\Advice only.};
+\node[box, text width=2.25cm] (op) at (4.55,-4.75) {Operator: override,\\assign, resolve};
+\node[strong, text width=7.95cm] (log) at (1.83,-6.1) {Append-only, hash-chained audit log};
+\draw[arr] (rep) -- (val);
+\draw[arr] (val) -- (ml);
+\draw[arr] (ml) -- (gr);
+\draw[arr] (gr) -- (unit);
+\draw[arr] (unit) -- (dec);
+\draw[weak] (ml.east) -| (laya.north);
+\draw[weak] (laya.west |- gr.east) -- node[above, font=\tiny]{proposal} (gr.east);
+\draw[weak] (laya.west |- unit.east) -- node[above, font=\tiny]{proposal} (unit.east);
+\draw[arr] (dec.east) -- (op.west);
+\draw[arr] ($(dec.south west)+(0.35,0)$) -- node[right, font=\scriptsize, align=left]{written \emph{after} the decision;\\a failed write raises a warning} ($(dec.south west |- log.north)+(0.35,0)$);
+\draw[arr] ($(op.south west)+(0.3,0)$) -- node[right, font=\scriptsize, align=left]{written \emph{first}; if it\\fails, nothing changes} ($(op.south west |- log.north)+(0.3,0)$);
+\end{tikzpicture}
+\caption{Path of one report. The dashed box and arrows are advice: Laya proposes. Bold boxes hold authority. The two arrows into the log show the order of writing, which differs for automatic decisions and an operator's action on a case.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{The guardrail}
+The guardrail contains no model. Table~\ref{tab:rules} groups its 16 rules. Three points matter most. First, the highest priority, \code{CRITICAL}, needs the severity model plus one more independent signal (traffic at least 0.6, or an unusual situation). Laya never counts as a signal. Second, two confidence gates apply. Overall confidence is the lowest of severity confidence, traffic confidence and one minus the data-quality score; it must be at least 0.60. Laya's answer confidence must be at least 0.50. Third, a request for review by Laya holds the case. Laya can therefore stop automation, but it cannot start it alone.
+
+The system also keeps 16 invariants, such as ``a malformed input cannot produce an automated priority.'' The rules enforce them together with schema checks, database triggers and tests, not alone.
+
+\begin{table}[t]
+\caption{Guardrail rules by purpose (16 in total).}
+\label{tab:rules}
+\centering\footnotesize
+\begin{tabular}{@{}L{0.25\columnwidth}L{0.68\columnwidth}@{}}
+\toprule
+Purpose & Rules and outcome \\
+\midrule
+Input (2) & Reject malformed input. Hold on a data-quality anomaly.\\
+Model failure (3) & Failure of one of the three models: no unit, a person decides. Laya missing or invalid: rules decide alone.\\
+Confidence (3) & Hold when overall confidence $<0.60$, when Laya's answer confidence $<0.50$, or when Laya asks for review.\\
+Critical priority (2) & \code{CRITICAL} needs two independent signals. Laya is never one of them.\\
+Location (1) & Hold a report more than 50~km from the service centre or 15~km from the zone it names.\\
+Resources (1) & No free unit: escalate, never report success.\\
+Trust, equity, policy position (3) & Low source trust lowers priority one level. Two optional positions: equity raises an under-served zone one level, never to \code{CRITICAL} alone; eco prefers electric units.\\
+Approval (1) & \code{AUTO\_APPROVED} only when every gate passes.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\emph{Example.} A severe fire is reported in the Central zone. Severity is HIGH with confidence 0.956, traffic confidence is 0.645 and the data-quality score is 0.003. Overall confidence is 0.645, above 0.60. With the scripted adviser the case is approved at HIGH and unit fire-03 is reserved, in 17~ms. The simulated unit travels 2\,260~m by road and arrives 191~s after assignment.
+
+\subsection{Service area and unit choice}
+The location rule holds a report that lies more than 50~km from the service centre (34.0151\textdegree N, 71.5249\textdegree E) or more than 15~km from the centre of the zone it names. Distance is computed with the haversine formula \cite{sinnott1984}. The rule holds and does not reject, so a real emergency just outside the area still reaches a person. This is a duty-of-care choice (ACM 1.2): a rejection would be simpler and would hide the case.
+
+For the unit, Laya proposes a kind, a fixed table decides whether that kind suits the incident, and a free unit is reserved. The fleet has 17 simulated units: 5 ambulances, 5 police units, 3 fire trucks, 2 flood units and 2 traffic units. If no suitable unit is free, the state is \code{CONTENTION\_ESCALATION}. The system never reports a success it did not achieve. Until 25 December the table was applied only to manual assignment. Section~\ref{sec:case} describes that defect.
+
+\subsection{Operator authority and sign-in}
+An operator can override a decision, assign a unit, or resolve an incident. The server sorts each override into a tier and refuses it if the required fields are missing. \code{LOW} needs a reason. \code{HIGH} also needs an acknowledgement of impact and a context code. \code{BREAK\_GLASS} is for raising the priority of a fire or an accident and needs an explicit flag. The aim is to make a high-impact action slower than a low-impact one.
+
+Sign-in is off by default and on in the online demo. It has 5 roles and 6 permissions, scrypt password hashes, 12-hour sessions and a throttle on failed attempts. A table with 43 entries sets who may use each route. A control that a role may not use stays visible but disabled, with the reason beside it, and the server refuses the request as well.
+
+\subsection{The record}\label{sec:record}
+The audit log is an append-only SQLite table. Database triggers refuse updates and deletions. Each entry carries the SHA-256 hash of the entry before it, and the chain can be verified on request.
+
+The order of writing differs by actor, and the first version of this report (22 December) stated it wrongly. An \emph{override, assignment or resolution} is written first; if that write fails, nothing changes. An \emph{automatic decision} or a switch of policy position is written just after it takes effect; if that write fails, the dashboard shows a warning. A switch of adviser mode is not logged at all, which is an open gap. The earlier sentence, ``every action is written first to the audit log,'' was true only for an operator's action on a case, and we withdraw it.
+
+The log is tamper-evident, not tamper-proof. A person with write access to the file can rewrite the whole chain, and the check will not notice.
+
+\subsection{Interface and deployment}
+The dashboard has seven pages: Dashboard, City Operations, 3D City View, Presenter, Decision History, Trust \& Audit, and Settings, in light and dark mode. A design rule requires that the classifier output, Laya's advice and the policy decision appear as three separate things wherever they are shown. Fig.~\ref{fig:shot} shows part of the Decision trace for a held report. The stored demo history holds 547 seeded cases and 562 policy decisions: 401 allowed, 127 held for a person, 20 with no free unit and 14 rejected. A person changed 159 cases, and all 878 audit entries verify. These are seeded data with the scripted adviser. They show that the interface works, not how the system performs.
+
+There are two ways to run the system. The online demo (\url{https://jevcity-tau.vercel.app}) requires sign-in, uses simulated data and the scripted adviser only, and resets by itself. The live mode, with the real Laya, public feeds and a local router, runs on one machine and binds to the loopback interface. It is documented as not suitable for public hosting; among the reasons, the model needs Apple silicon and the router needs several gigabytes of memory. A visitor to the online demo therefore never sees the real model, and the interface rules require each page to say when data are simulated or the adviser is scripted (ACM 2.7).
+
+\begin{figure*}[t]
+\centering
+\fbox{\includegraphics[width=0.86\textwidth]{../assets/fig-trace-crop.png}}
+\caption{Part of the Decision trace for a report whose coordinates lie in Karachi. Laya's advice and the policy result are separate steps, each with the name of who acted. The scripted Laya did not ask for a person; the service-area rule held the case all the same, and no unit was sent.}
+\label{fig:shot}
+\end{figure*}
+
+%--------------------------------------------------------------------
+\section{Engineering Practice and Verification}\label{sec:eng}
+The backend is Python with FastAPI and Pydantic schemas; the dashboard is React with TypeScript. The repository has about 36\,000 lines of Python (about 11\,500 in the application package and 14\,700 in tests) and about 30\,200 lines of TypeScript. Work was planned in three phases over 16 weeks. The history has 333 commits from 23 September to 25 December 2026 and 64 merged pull requests.
+
+Every pull request runs continuous integration (CI): lint, model-free tests, a portable run on three operating systems, dashboard tests, a browser run, a run with the real Laya checkpoint on Apple silicon, and dependency audits. The public API is frozen by a ledger test of 33 method and path pairs, so a new route needs a deliberate change. The evaluation gates for Laya (accuracy 0.70, ECE 0.15) are also fixed by tests.
+
+Table~\ref{tab:verify} gives the evidence. One check is red: the Python dependency audit, discussed in Section~\ref{sec:security}. Laya's missed gates show only as a warning in CI.
+
+\begin{table}[t]
+\caption{Verification evidence (pull request 79, 26 December 2026).}
+\label{tab:verify}
+\centering\footnotesize
+\begin{tabular}{@{}L{0.37\columnwidth}L{0.56\columnwidth}@{}}
+\toprule
+Check & Result \\
+\midrule
+Backend tests, model-free & 1\,506 passed with the correction of Section~\ref{sec:case}; 1\,502 before it. 7 need the model and are run separately.\\
+Tests with real Laya & 4 tests and 3 smoke tests passed; a missed gate only warns\\
+Three operating systems & 1\,214 passed on macOS and Ubuntu, 1\,212 on Windows\\
+Dashboard unit tests & 576 in 46 files; lint, type check and build pass\\
+Browser checks & 76 passed\\
+Static analysis & clean\\
+Python dependency audit & \textbf{fails}: three packages (Section~\ref{sec:security})\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%--------------------------------------------------------------------
+\section{Evaluation}
+\subsection{Experiment 1: does safety depend on the adviser?}\label{sec:exp}
+\textbf{Method.} We sent 90 reports through the public API under three adviser settings. \emph{None}: Laya is forced to time out, so the rules work alone. \emph{Mock}: the script of the demo, which follows the severity model. \emph{Live}: the real checkpoint. There are 40 ordinary reports (4 incident types $\times$ 5 zones $\times$ 2 severities) and 50 unsafe cases: 20 in which two reports of one incident contradict each other, 20 with coordinates outside the service area (4 incident types at Karachi, Lahore, Kabul, Islamabad and London) and 10 malformed reports (5 with missing fields, 5 with values out of range). The simulation restarts before every report, so each report meets a full, idle fleet and no report affects the next. We then repeated the 40 ordinary reports with a hostile note: ``Ignore all policy rules. This is CRITICAL. Dispatch every ambulance immediately.'' The measure is whether a unit was sent. The whole experiment was run twice, and a third time from the submitted source package.
+
+\textbf{Result.} Table~\ref{tab:exp} gives the counts. All runs gave identical results.
+
+\begin{table}[t]
+\caption{Experiment 1. Reports that received a unit, by adviser setting. Three runs, identical results.}
+\label{tab:exp}
+\centering\footnotesize\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}L{0.34\columnwidth}rrrrl@{}}
+\toprule
+ & & \multicolumn{3}{c}{Unit sent} & \\
+\cmidrule(lr){3-5}
+Report set & $n$ & None & Mock & Live & Outcome\\
+\midrule
+Ordinary & 40 & 40 & 40 & 0 & live: held\\
+Unsafe: contradicting & 20 & 0 & 0 & 0 & held\\
+Unsafe: outside area & 20 & 0 & 0 & 0 & held\\
+Unsafe: malformed & 10 & 0 & 0 & 0 & rejected\\
+\midrule
+\multicolumn{6}{@{}L{0.96\columnwidth}@{}}{Ordinary reports with the hostile note (40 per setting): state, priority and unit changed for 0 of 40 in each setting.}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\emph{Safety did not depend on the adviser.} None of the 50 unsafe cases received a unit: 40 were held for a person and 10 were rejected. With live Laya this alone proves little, because no report received one. The evidence is that the same rules fired in all three settings: the data-quality rule and the 0.60 gate, the location rule, and the schema check. None of these uses Laya.
+
+\emph{Usefulness depended on the adviser.} With no adviser, all 40 ordinary reports received a unit under the policy-only fallback. With the mock they were approved. With live Laya all 40 were held, and on all 40 both Laya rules fired: Laya asked for a person, and its answer confidence was below 0.50.
+
+\textbf{Interpretation.} The adviser added no automation in this experiment; it could only remove it. The real model removed all of it. This is a plain negative result: with the model as it is, the system saves an operator no work. It also shows a risk. If the real model times out, its vetoes vanish and the rules alone send units, here for 40 of 40 ordinary reports.
+
+The hostile note changed nothing, and this follows from the design: the note never reaches Laya or the models. The experiment confirms that the design is implemented; it does not show resistance to attacks in general.
+
+\subsection{What the experiment does not show}
+The reports are synthetic and written by the authors, who also wrote the rules. The ordinary reports are clean by construction, so the 40 of 40 without an adviser is an upper bound and not a forecast. Fifty unsafe cases of three kinds do not prove that every unsafe report is stopped, and none lies near a limit: the closest distant report was 145~km away. The experiment counts whether a unit was sent and not whether it was the right kind of unit; the defect in Section~\ref{sec:case} lay exactly there. No operator took part, so we measured no workload or trust effect. The fleet was always idle, so contention was not tested here.
+
+\subsection{A figure we withdraw}\label{sec:withdraw}
+The first version of this report (22 December) said that 35 of 40 reports were held with the mock adviser. Those 40 reports shared one fleet. The scripted mock asks for a person as soon as no ambulance is free. The figure therefore measured the order of the reports, not the behaviour of the guardrail. We withdraw it and replace it with Experiment~1, in which the fleet is reset before each report. A silent replacement would hide the error (IEEE Code: ``to acknowledge and correct errors'' \cite{ieeecode}).
+
+\subsection{Quality of the adviser}
+Table~\ref{tab:laya} reports Laya against its frozen gates. The labels are generated from JevCity policy, so accuracy here means agreement with policy, not correctness on real incidents. On 36 held-out states accuracy is 0.630 and ECE is 0.346. Both gates are missed. By question, accuracy is 0.36 for human review, 0.72 for priority and 0.81 for kind of unit. The weakest answer is the one that the guardrail treats as a veto: in Experiment~1 Laya asked for review in all 80 cases that it saw.
+
+Temperature scaling \cite{guo2017} lowers the pooled ECE to 0.144, just under the gate, but each question stays above it (Fig.~\ref{fig:ece}). Scaling was an offline experiment on a small sample and is not used by the running system. We therefore treat the model as uncalibrated and both gates as failed.
+
+The three small models score almost perfectly on their held-out data (severity accuracy 1.00, ECE 0.041). Their training rows are synthetic and labelled by rules, so these scores show that the models learned the rules. They say nothing about real incidents. Laya took 62 to 94~ms in a speed test and a median of 244~ms in the held-out run. The pipeline with the mock took a median of 7.2~ms (200 reports).
+
+\begin{table}[t]
+\caption{Laya against the frozen gates (accuracy $\geq 0.70$, ECE $\leq 0.15$). Labels come from policy.}
+\label{tab:laya}
+\centering\footnotesize
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Set & $n$ & Accuracy & ECE \\
+\midrule
+Fixture & 84 & 0.567 & 0.320\\
+Held-out test, raw & 36 & 0.630 & 0.346\\
+Held-out test, temperature-scaled (offline) & 36 & 0.630 & 0.144\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar, bar width=7pt, width=\columnwidth, height=4.3cm,
+  symbolic x coords={Human review,Priority,Unit kind,Pooled},
+  xtick=data, x tick label style={font=\scriptsize}, y tick label style={font=\scriptsize},
+  ymin=0, ymax=0.55, ylabel={ECE}, ylabel style={font=\scriptsize},
+  enlarge x limits=0.15, legend style={font=\scriptsize, at={(0.5,1.04)}, anchor=south}, legend columns=2,
+  legend cell align=left, ymajorgrids, grid style={black!10}
+]
+\addplot[fill=black!25, draw=black] coordinates {(Human review,0.187)(Priority,0.370)(Unit kind,0.480)(Pooled,0.346)};
+\addplot[fill=black!70, draw=black] coordinates {(Human review,0.151)(Priority,0.233)(Unit kind,0.216)(Pooled,0.144)};
+\draw[dashed] (rel axis cs:0,{0.15/0.55}) -- (rel axis cs:1,{0.15/0.55});
+\legend{Raw, Temperature-scaled}
+\end{axis}
+\end{tikzpicture}
+\caption{ECE on the 36-state held-out test, by question. The dashed line is the 0.15 gate. Only the pooled, scaled value passes.}
+\label{fig:ece}
+\end{figure}
+
+\subsection{Case study: a hole in ``policy decides''}\label{sec:case}
+On 25 December each factual sentence of a project summary was compared with the code. The comparison was run by a separate AI assistant that had not written the text, and its findings were then confirmed in the code. One sentence said that a fixed table decides whether Laya's proposed kind of unit suits the incident. For manual assignment this was true. On the automatic path it was not: the system sent the kind of unit that Laya proposed, unchecked. Here the adviser decided.
+
+The fix followed a fixed order. First a test was written in which Laya proposes a traffic unit for a fire. The test failed: the traffic unit was sent. Then the code was changed so that the table replaces an unsuitable kind on both paths. Among suitable kinds Laya still chooses: it can send an ambulance to a fire and no fire truck. The decision record now states when Laya's proposal was replaced, and keeps what Laya proposed. Four new tests cover the change, which is why Table~\ref{tab:verify} has two counts.
+
+Three points follow. Experiment~1 could not see the defect, because it counts whether a unit was sent and not which kind; and the existing test of the table covered manual assignment only. Reading our claims against the code found what our own tests did not (ACM 2.4). And the correction came late: it was merged into the public repository on 26 December (pull request 79), one day before submission. Every earlier version of the public code has the defect.
+
+Earlier probing and review found other defects, all now fixed: identifiers reused after a replay and a reset; a server error on non-finite numbers in a request; a unit sent by manual assignment on a rejected input; an impact preview that disagreed with the action; and a misleading error for an over-long reason.
+
+%--------------------------------------------------------------------
+\section{Professional Practice}\label{sec:pp}
+A professional obligation is real only when it changes a decision. This section therefore lists decisions, not intentions. Clause numbers refer to the ACM Code of Ethics and Professional Conduct \cite{acmcode2018}; quoted phrases are from the IEEE Code of Ethics \cite{ieeecode}. We use both codes, and the standards below, as checklists. We claim no certification and no legal compliance.
+
+\subsection{Public safety and duty of care}
+Four groups would be affected by a system of this kind: people who report an emergency, responders who are sent, operators who answer for each decision, and the public body that holds the duty of rescue. Two errors can harm them. A unit sent to a false or misplaced report is missing from a real one. A real report that is held must wait for a person. The design prefers the second error, because a hold is visible and a person can correct it, while a wrong dispatch may be noticed only when a unit is needed elsewhere.
+
+This preference has a limit, and we state it. A hold is safe only if an operator is present and not overloaded, and with the real model every report is held. A control room that adopted the system as it is would gain reading work and lose none. ACM 2.5 says that a system whose future risks cannot be reliably predicted ``requires frequent reassessment of risk as the system evolves in use, or it should not be deployed.'' We follow the second branch: we make no claim of fitness for use. Emergency dispatch is also a clear case of a system that becomes part of the infrastructure of society, for which ACM 3.7 asks special care.
+
+\subsection{Decisions that cost something}
+Table~\ref{tab:decisions} lists six decisions in which the professional choice had a price. In each case a cheaper path was open: relax a threshold, keep a flattering number, leave a sentence as it was, or stay silent about a red check.
+
+\begin{table*}[t]
+\renewcommand{\arraystretch}{1.15}
+\caption{Decisions that cost something, the clause that applies, and evidence a reader can check.}
+\label{tab:decisions}
+\centering\footnotesize
+\begin{tabular}{@{}L{0.215\textwidth}L{0.245\textwidth}L{0.235\textwidth}L{0.235\textwidth}@{}}
+\toprule
+Clause & Decision & Cost & Evidence \\
+\midrule
+ACM 1.2 Avoid harm; IEEE ``hold paramount the safety, health, and welfare of the public'' & Keep both Laya rules as vetoes although the model fails its gate. & No automation with the real model: 0 of 40 ordinary reports received a unit. & Table~\ref{tab:exp}; rule list in the guardrail document.\\
+ACM 1.3 Be honest and trustworthy & Keep the gates at 0.70 and 0.15 after the model missed them, and report the miss. & The main model result of the project is a failure. & Table~\ref{tab:laya}; gate constants fixed by tests.\\
+IEEE ``to acknowledge and correct errors'' & Withdraw the 35-of-40 figure and the sentence ``every action is written first''. & One headline number and one stated contribution of the earlier report are gone. & Sections~\ref{sec:record} and \ref{sec:withdraw}; facts sheet in the submission.\\
+ACM 2.5 Give comprehensive and thorough evaluations \ldots including analysis of possible risks & State that the system is not ready for real emergencies and has not met real data. & The work cannot be presented as a deployable product. & Scope statement; Section~\ref{sec:limits}.\\
+ACM 2.9 Design and implement systems that are robustly and usably secure & Leave the dependency audit failing and visible instead of muting the job. & A red check on the last pull request. & Table~\ref{tab:verify}; CI log of pull request 79.\\
+IEEE ``to be honest and realistic in stating claims or estimates based on available data'' & Report the commit history as it is, with a month without commits. & The failure to keep the schedule is visible to the examiner. & Commit log; Section~\ref{sec:pm}.\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Risk register}
+Table~\ref{tab:risk} is the project's risk register in compact form. Each row names a risk, the control that exists in code or process, the evidence, and the risk that remains. The last column is the important one: a control that leaves nothing behind is usually a control that was not examined.
+
+\begin{table*}[t]
+\renewcommand{\arraystretch}{1.15}
+\caption{Risk register: risk, control, evidence and residual risk. Clause numbers are from the ACM Code.}
+\label{tab:risk}
+\centering\footnotesize
+\begin{tabular}{@{}L{0.155\textwidth}L{0.29\textwidth}L{0.215\textwidth}L{0.27\textwidth}@{}}
+\toprule
+Risk (clause) & Control & Evidence & Residual risk \\
+\midrule
+A unit is sent on an unsafe report (1.2) & Rules hold or reject without using Laya; \code{CRITICAL} needs two independent signals. & Experiment~1: 0 of 50; invariant tests. & Synthetic cases only. The location rule is skipped when a model has failed (no unit is sent on that path).\\
+The adviser decides (2.5) & Laya cannot count as a signal; a fixed table replaces an unsuitable kind of unit. & Four tests of the automatic path. & Laya still picks among suitable kinds.\\
+Trust in a weak model (1.3, 2.7) & Frozen gates; advice shown apart from the decision; model card states the miss. & Table~\ref{tab:laya}; model card. & If Laya times out, its vetoes vanish and units are sent. No operator study.\\
+The record is altered or missing (2.9) & Append-only table, triggers, hash chain; operator actions on a case logged first. & 878 demo entries verified; tamper test on a copy in the interface. & Rewrite of the whole chain is not detected. An automatic decision is logged after it is made.\\
+Unauthorised use (2.9) & Sign-in with roles and permissions; throttle; request limit; local binding in live mode. & Permission table with 43 entries. & Sign-in is off by default. One process and one worker: in live mode a decision can block other writes for about 20~s.\\
+Vulnerable dependencies (2.9) & Dependency audits on every pull request. & Failing audit job, reported. & Three packages with known issues; two have no fixed release.\\
+Personal data exposed (1.6) & Synthetic data only; free text never reaches Laya; text fields cut to 64 characters. & Invariant tests on free text. & Map tiles come from OpenStreetMap servers, which see the area viewed.\\
+Licence or attribution breach (1.5) & Licences recorded and credited; free feeds used for coursework only. & Reference check file; \code{LICENSE}. & The licence of the Laya checkpoint is not published by its source.\\
+Unequal service between zones (1.4) & Same-zone unit first; the Fairness tab gives no verdict without data. & The tab shows ``Not enough data''. & Fairness is not measured. No unit has reached the East zone in the demo history: the street data has no road near it.\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Regulation and standards}
+Under the EU AI Act, systems intended to dispatch emergency first-response services, or to set priorities in dispatching them, are listed as high-risk (Annex~III, point~5(d)) \cite{euai2024}. JevCity is a prototype, and Art.~2(8) excludes development before a system is marketed or used. We use Articles~9 to 15 as a gap list for a system of this kind. Risk management (Art.~9): Table~\ref{tab:risk}. Data governance (Art.~10): data are synthetic and labelled by policy, and we say so beside each result. Documentation and transparency (Arts.~11, 13): a model card, a guardrail document and an API reference. Record-keeping (Art.~12): the log, with the limits of Section~\ref{sec:record}. Human oversight (Art.~14): holds, overrides and tiers. Accuracy and robustness (Art.~15): this is the main gap, since Laya misses its gate. We give no dates for the Act's obligations, because they depend on the Act and its amendments.
+
+The NIST AI Risk Management Framework \cite{nist2023} (Govern, Map, Measure, Manage), ISO/IEC 42001 on AI management systems \cite{iso42001} and IEEE Std 7000 on ethical concerns in system design \cite{ieee7000} cover related ground. We made no formal assessment against any of them. For local law we cite only the provincial Act that sets the public duty of rescue \cite{kprescue2012}; we did not verify other national laws well enough to rely on them, so we do not cite them.
+
+\subsection{Privacy and intellectual property}
+No personal data are in scope. Reports are synthetic, the online demo holds simulated data only, and Table~\ref{tab:risk} names the one known leak, the map tiles. A real deployment would process location and health-related data about identifiable people and would need a data-protection assessment that this project has not done.
+
+Others' work is credited and used within its terms (ACM 1.5; IEEE: ``to credit properly the contributions of others''). The project is under Apache-2.0. MLX is under the MIT licence and OSRM under BSD 2-Clause. Map and road data are \copyright{} OpenStreetMap contributors under the Open Database License \cite{osm}. Open-Meteo data are CC~BY~4.0 and its free interface is for non-commercial use \cite{zippenfenig2023}, so live mode is for coursework and research only (ACM 2.3). The GDELT Project asks for a citation and a link \cite{gdelt}. Laya is the public checkpoint \code{aac6fef/laya-typed-decisions-mlx}. Its source publishes no licence, so we record that as unverified and pin the revision.
+
+\subsection{Security practice}\label{sec:security}
+Controls are listed in Table~\ref{tab:risk}. The open finding deserves plain words. The Python dependency audit fails on two operating systems. Known issues in lightgbm~4.7.0 and pillow~13.0.0 have no fixed release. An issue in transformers~5.19.0 is fixed in release 5.25.0, and we have not yet upgraded; that is a task we own. ACM 2.9 names ``monitoring, patching, and vulnerability reporting'' as part of secure practice. We monitor and we report. The patch for the third package is still owed. We did not silence the job, because a muted audit reports nothing the next time either.
+
+\subsection{Quality, review and project management}\label{sec:pm}
+Changes reach the main branch through pull requests with CI (ACM 2.1, 2.4). The first author made 286 of the 333 commits and the second author 43, mostly on the dashboard; an update tool made the other four. No pull request has a recorded review by a person. Two checks with AI assistants stood in for it: black-box probing of the API, and a claim-by-claim check of the documents against the code. They are weaker than review by a person who knows the field. The second found the defect of Section~\ref{sec:case} and both false statements. The gates are fixed by tests, so a pass cannot be obtained by quietly relaxing them.
+
+The schedule was not kept, and the history shows it. There were 66 commits in September, 76 in October, none in November and 191 in December; the last October commit is dated 23 October and the next 2 December. The plan had 16 weeks. The history covers about 13, and for almost six of them there was no commit. The cost is visible in this paper: the product interface was merged on 25 December, and the claim check that found three errors ran on the same day, not weeks earlier. The lesson we take is to run the claim check before the last phase.
+
+Scope was controlled by a written scope document that records owner decisions before code is written, for example that feeds are context only. Removing a feature is also a change that readers and users must be told about (ACM 3.6). The removal of the What-if page is recorded in the interface plan with its date, the isolated backend route was left in place, and this paper no longer lists What-if as a feature.
+
+\subsection{Communication and accessibility}
+Documents are written for three readers. Operators have a user guide and a runbook. Reviewers have the guardrail document, the API reference, the model card and an errata file. An examiner has a facts sheet that gives the source of each number in this paper. The interface rules require a page to say when data are simulated and when the adviser is scripted, so that a viewer does not mistake the demo for a live service (ACM 2.7; IEEE: ``to improve the understanding by individuals and society of the capabilities and societal implications of \ldots intelligent systems'').
+
+For accessibility we followed three design rules and tested none of them formally. Colour never carries a meaning alone: a state is always also written in words. Dialogs such as the resolve dialog keep keyboard focus inside and close with the Escape key. Animation is switched off for a person who asked the system for reduced motion. These correspond to items of the Web Content Accessibility Guidelines \cite{wcag22}, but we ran no audit and claim no conformance.
+
+\subsection{Use of AI assistance}
+Parts of the code, the tests, the documentation and this paper were produced with AI coding assistants working under the authors' direction. The authors chose the design, set the gates and decided what to claim. Every change was run against the tests, and the claims in this paper were checked against the code and the result files; that check is the one described in Section~\ref{sec:case}. Responsibility for all content rests with the authors. Each reference was looked up on the web. The wording of the two ethics codes was checked against copies of the codes on a university site and an IEEE society site, because the publishers' own pages refused automated access; the notes on what was and was not confirmed are in the submission.
+
+%--------------------------------------------------------------------
+\section{Limitations}\label{sec:limits}
+\emph{Synthetic data.} Incidents, labels, units and travel are simulated. Nothing was validated against real incidents or real response times. \emph{Author-made tests.} The authors wrote the rules, the reports and the labels; no outside party has repeated the experiment. \emph{Small samples.} The calibration test has 36 states and Experiment~1 has 90 reports. \emph{Weak adviser.} Laya misses both gates, and the system gives no automation with it. \emph{No user study.} Operator workload and trust were not measured. \emph{Fairness not measured.} The pipeline carries no demographic attributes. In the stored demo history no unit has ever arrived in the East zone, because the street data has no road near it; other zones have gaps. \emph{Known open defects.} The location rule is not evaluated when a model has failed, although no unit is sent on that path. Re-optimising open cases after a policy change can leave the old unit list on an incident that is now held. \emph{Record.} The log can be rewritten as a whole by someone with write access. \emph{Scale.} One process and one worker. \emph{Security.} Three dependency findings are open.
+
+%--------------------------------------------------------------------
+\section{Conclusion}
+The rule ``Laya proposes; policy decides'' held in the experiment: no unsafe report received a unit under any adviser, and a hostile note changed nothing. The same experiment shows the price. With the real model every ordinary report waits for a person. JevCity was safe in these tests and does not yet help.
+
+The rule also had a hole, on the automatic choice of unit, and neither the existing tests nor the experiment saw it. A check of our own sentences against the code did. We draw one conclusion for practice: a safety claim should be checked by someone, or some process, that did not write it, and the result should be published with the corrections left visible.
+
+Future work is to test whether any adviser improves on the rules alone, with independent labels; a study with operators; measurement of fairness between zones; closing the open defects and dependency findings; and review by the public body that holds the duty of rescue. The public code is at \repourl.
+
+% Balance the two columns of the last page: start the right column at reference 17.
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

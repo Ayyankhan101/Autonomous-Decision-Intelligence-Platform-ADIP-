@@ -1,0 +1,132 @@
+\documentclass[10pt,a4paper]{article}
+\input{../meta.tex}
+\usepackage{../jevdoc}
+\usepackage[left=2.0cm,right=2.0cm,top=1.5cm,bottom=1.9cm,headheight=0pt,headsep=0pt,footskip=24pt]{geometry}
+\hypersetup{pdftitle={\projecttitle: Progress Report},pdfauthor={\authorname}}
+\renewcommand{\doctype}{Progress report}
+\newcommand{\st}[1]{\leavevmode{\head\bfseries\small\color{navy}#1}}
+\newcommand{\hend}{\\[1pt]\noalign{\vskip 2pt}}
+\definecolor{mid}{HTML}{5B6875}
+
+\begin{document}
+
+\makehead{Progress report}{Incident triage in which an AI model proposes and fixed rules decide}{Status on}{26 December 2026}
+
+\section{Status in short}
+{\renewcommand{\arraystretch}{1.15}\setlength{\tabcolsep}{0pt}%
+\newcommand{\kpi}[2]{\begin{minipage}[t]{0.235\linewidth}\centering{\head\bfseries\fontsize{17}{20}\selectfont\color{navy}#1}\\[1pt]{\head\scriptsize\color{muted}#2}\end{minipage}}%
+\colorbox{soft}{\begin{minipage}{\dimexpr\linewidth-2\fboxsep}\vspace{6pt}
+\kpi{4 of 5}{objectives met, 1 partly met}\hfill\kpi{0 of 50}{unsafe reports received a unit}\hfill\kpi{1,506}{backend tests pass}\hfill\kpi{1}{check still fails}\vspace{7pt}
+\end{minipage}}}\par\vspace{5pt}
+
+The system is built, tested and running. The main experiment gave the result that the project aimed for: no unit was sent to any of 50 unsafe reports, with or without the AI adviser. Four things did not go to plan, and this report states them: no work was committed for 39 days (24 October to 1 December); the AI adviser (Laya) misses its accuracy gate; one objective is only partly met; and one automatic check, the dependency audit, fails on the last code change (PR 79). Of the 5 objectives, 4 are met and 1 is partly met. All five deliverables exist in the submission folder. Rehearsal remains.
+
+\textbf{Verification on the final code.} 1,506 backend tests pass on PR 79; 7 more need the Laya checkpoint and pass on GitHub. The dashboard has 576 unit tests and 76 browser checks, and they pass. The backend also passes on macOS, Ubuntu and Windows. There the required job and all test jobs pass. \textbf{One check fails:} the Python dependency audit. The packages lightgbm and pillow have known issues without a fixed release; transformers has a fix that is not installed yet.
+
+\section{Plan against actual}
+Up to 25 December the project has 333 commits and 64 merged pull requests (PR). The chart shows the planned phases and the commits per calendar week.
+
+\vspace{2pt}
+\centerline{\begin{tikzpicture}[x=0.93cm,y=0.85cm,font=\head\footnotesize]
+% x: weeks from Monday 21 Sep 2026. y bars: commits/42 cm
+\fill[soft] (4.714,-0.05) rectangle (10.286,2.25);
+\node[font=\head\scriptsize,align=center] at (7.5,1.25) {No commits\\24 Oct -- 1 Dec (39 days)};
+% planned phases
+\fill[navy] (0.286,2.95) rectangle (4.286,2.6);
+\fill[accent] (4.286,2.95) rectangle (10.286,2.6);
+\fill[navy] (10.286,2.95) rectangle (15,2.6);
+\node[white,font=\head\scriptsize\bfseries] at (2.286,2.775) {Phase 0 (weeks 1--4)};
+\node[white,font=\head\scriptsize\bfseries] at (7.286,2.775) {Phase 1 (weeks 5--10)};
+\node[white,font=\head\scriptsize\bfseries] at (12.3,2.775) {Phase 2 (weeks 11--16)};
+\node[anchor=west,font=\head\scriptsize,accent] at (15.02,2.775) {to 12 Jan};
+\node[anchor=east,font=\head\scriptsize] at (0.2,2.775) {Plan};
+\node[anchor=east,font=\head\scriptsize,align=right] at (0.2,0.8) {Commits\\per week};
+% weekly commits
+\foreach \i/\n in {0/21,1/45,2/36,3/30,4/10,10/26,11/60,12/65,13/40}{
+  \fill[navy] (\i+0.12,0) rectangle (\i+0.88,\n/42);
+  \node[font=\head\scriptsize,anchor=south,inner sep=1.5pt] at (\i+0.5,\n/42) {\n};}
+\draw (0,0) -- (15,0);
+\draw[very thick] (14,-0.05) -- (14,3.05);
+\node[anchor=south,font=\head\scriptsize\bfseries] at (14,3.02) {Deadline 27 Dec};
+\foreach \x/\t in {0.286/23 Sep,1.43/1 Oct,5.86/1 Nov,10.14/1 Dec,14/27 Dec}{\draw (\x,0) -- (\x,-0.1); \node[anchor=north,font=\head\scriptsize] at (\x,-0.08) {\t};}
+\node[anchor=north,font=\head\scriptsize,mid] at (2.5,-0.5) {66 commits in September, 76 in October};
+\node[anchor=north,font=\head\scriptsize,mid] at (7.5,-0.5) {0 in November};
+\node[anchor=north,font=\head\scriptsize,mid] at (12.3,-0.5) {191 in December};
+\end{tikzpicture}}
+\vspace{1pt}
+
+{\small\begin{longtable}{L{2.45cm}L{2.35cm}L{7.95cm}L{2.5cm}}
+\hrow\hd{Phase} & \hd{Planned} & \hd{What happened (dates, merged pull requests)} & \hd{Result}\hend
+\endhead
+0: first version & 23 Sep -- 20 Oct & 23--26 Sep: decision pipeline, test set of 50 tickets, benchmarks; all 9 quality gates of the base platform passed on 26 Sep. & Core done in week~1\\
+\midrule
+2, first item: incident response (JevCity) & 2 Dec onwards & \emph{Started nine weeks early.} 28 Sep: JevCity begun. 30 Sep: Laya with guardrail (PR~6), override and audit log (PR~7). 8--13 Oct: dashboard, map and feeds (PR~8--42). 22--23 Oct: access token, lasting audit store, request limits (PR~45--47). & Core done by 23 Oct\\
+\midrule
+1: hardening & 21 Oct -- 1 Dec & Tests were already required on every pull request (PR~5, 30 Sep). The rest of this window is the gap: last commit 23 Oct, next commit 2 Dec. & Mostly lost. Not built: larger database, more languages\\
+\midrule
+2: extension & 2 Dec -- 12 Jan (deadline in week 14) & 3 Dec: clean-up and review fixes (PR~48, 60). 8 Dec: Laya evaluation (PR~67). 12 Dec: scope cut to one incident demo. 14--17 Dec: road routes, live feeds, unit choice by road time (PR~70--75). 25 Dec: service-area rule and live-mode hardening (PR~76), new interface, decision history and sign-in (PR~77), light and dark mode (PR~78). & Use case done. Not built: fine-tuning, packaging\\
+\midrule
+Close-out & 21 -- 27 Dec & 22 Dec: first versions of all documents. 25 Dec: a claim-by-claim check of our documents against the code, run with a separate AI assistant; the main experiment; one code correction; rewritten documents. & In progress\\
+\end{longtable}}
+
+\vspace{2pt}
+\textbf{The gap, stated plainly.} Between 24 October and 1 December nothing was committed. % AUTHOR: add one sentence with the reason for the gap here if you wish to give it.
+The effect: 191 of the 333 commits (57\%) fall in the last 24 days, and four pull requests, the new interface among them, were merged on 25 December, two days before the deadline. Late work got less testing time, and the defect in section~5 was found only on 25 December. The plan had a second fault from the start: it counts 16 weeks, but fewer than 14 were available before the deadline.
+
+\section{Changes to scope}
+\begin{itemize}
+\item \textbf{Cut on 12 December:} after the gap, the work was limited to one incident-response demo. Not built: the larger database, more languages, fine-tuning, packaging.
+\item \textbf{Dropped on 24 December:} the What-if page. Its backend route still exists, but no page uses it.
+\item \textbf{Added:} an interface of seven pages (Dashboard, City Operations, 3D City View, Presenter, Decision History, Trust \& Audit, Settings); sign-in with 5 roles; a stored decision history; a service-area rule (PR~76); and an online demo (\url{https://jevcity-tau.vercel.app}) that needs a sign-in and uses simulated data and a scripted (mock) Laya only.
+\item \textbf{Judgement:} the additions make the system easier to show and to check, but they used days that the open defects needed.
+\end{itemize}
+
+\section{Status of each objective from the proposal}
+{\small\begin{longtable}{L{2.6cm}L{2.2cm}L{10.9cm}}
+\hrow\hd{Objective} & \hd{Status} & \hd{Evidence}\hend
+\endhead
+O1 Guardrail & \st{Met} (for the tested set) & 16 named rules. Experiment of 25 December: 50 unsafe reports (20 contradictions, 20 outside the service area, 10 malformed) in three adviser settings (none, mock, real Laya): a unit was sent for 0, 0 and 0. In every setting 40 were held for a person and 10 rejected. A hostile note changed 0 of 40 decisions. Limit: synthetic reports made by the authors; 50 cases are no proof.\\
+\midrule
+O2 Accountability & \st{Partly met} & Met for actions on a case: an override or a close is written to the log first, and if the write fails nothing changes. Not met for automatic decisions and policy switches: they are written right after, and a failed write raises a warning on the dashboard. A switch of adviser mode is not logged. The chain check passes (878 entries in the demo history). The log shows later edits but cannot stop a rewrite of the whole file.\\
+\midrule
+O3 Honest evaluation & \st{Met}; Laya \st{misses} the gates & Gates: accuracy 0.70, ECE 0.15. Held-out test of 36 states: accuracy 0.630, ECE 0.346. Fixture of 84 states: 0.567 and 0.320. The gates were not changed. Consequence: with real Laya, all 40 ordinary reports were held for a person (0 units sent), against 40 with no adviser and 40 with the mock.\\
+\midrule
+O4 Free and local & \st{Met} & The live mode (real Laya, public feeds, own road router) runs on one local machine. It is documented as not suitable for public hosting.\\
+\midrule
+O5 Professional practice & \st{Met} & The mapping to the ethics codes and the EU AI Act, the model card and the list of limits are in the repository. No compliance is claimed. \code{FACTS.md} gives the source of every number.\\
+\end{longtable}}
+
+
+\section{Problems, and how they were handled}
+{\small\begin{longtable}{L{3.5cm}L{12.6cm}}
+\hrow\hd{Problem} & \hd{What was done}\hend
+\endhead
+Laya misses its accuracy gate & The gate stays. The rules carry the safety, and the experiment shows that safety does not depend on Laya. The cost is stated: real Laya adds no automation yet.\\
+\midrule
+A result in our own report was wrong & The 22 December report said ``35 of 40 held with the mock''. Those reports shared one fleet, so the figure measured the order of the reports. It is withdrawn. The new experiment restarts the simulation before every report and gave identical results in every run.\\
+\midrule
+A statement in our own report was wrong & ``Every action is written first to the audit log'' is true only for an operator's action on a case. All documents now say so (objective O2).\\
+\midrule
+Defect found on 25 December & The automatic path sent the kind of unit that Laya proposed without checking that it suits the incident. In a test, a traffic unit was sent to a fire. A failing test was written first, then the fix: a fixed table now replaces an unsuitable kind on both paths. Laya still chooses among suitable kinds. Four new tests. The correction was merged on 26 December (PR 79).\\
+\midrule
+Known and still open & If the real Laya times out, its holds vanish and the rules alone send units. The service-area rule is skipped when a model has failed (no unit is sent on that path). After a policy change an old unit list can stay on a held case. One process only. The East zone has no road link, so the Fairness tab says ``Not enough data'' and gives no verdict.\\
+\end{longtable}}
+
+\section{What was learned}
+\begin{itemize}
+\item \textbf{Check your own claims against the code.} One day of checking, run with a separate AI assistant, found a defect, a wrong result and a wrong sentence.
+\item \textbf{An experiment needs a clean start for every case.} Otherwise it measures the order of the cases.
+\item \textbf{Perfect scores are a warning.} The three small models score near 1.0 because their labels come from rules.
+\item \textbf{A plan needs dates, not only week numbers.} With dates, the two missing weeks would have been seen in September.
+\end{itemize}
+
+\section{What remains until 27 December}
+\begin{tabular}{@{}L{2.4cm}L{14.1cm}@{}}
+26 December & Rehearse the talk twice with a timer. Test the clip and the online demo on the presentation machine.\\
+27 December & Last reading of all five deliverables against \code{FACTS.md}. Build the source package. Submit before 11:59 PM.\\
+\end{tabular}
+
+\section{Professional practice in this period}
+\authorone\ made 286 of the 333 commits up to 25 December and \authortwo\ made 43, mostly on the dashboard; an update tool made the other 4. Changes are merged through pull requests with automatic tests; no pull request has a recorded review by a person. No test and no gate was weakened to get a pass. Wrong statements in our own documents were corrected in the open. No person outside the project has reviewed the work. Parts of the code and the documents were produced with AI assistance under the authors' direction; the authors answer for the content.
+
+\end{document}

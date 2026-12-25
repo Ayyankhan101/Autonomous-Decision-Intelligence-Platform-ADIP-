@@ -1,0 +1,67 @@
+\documentclass[10pt,a4paper]{article}
+\input{../meta.tex}
+\usepackage{../jevdoc}
+\usepackage[left=1.9cm,right=1.9cm,top=0.95cm,bottom=1.3cm,headheight=0pt,headsep=0pt,footskip=18pt]{geometry}
+\hypersetup{pdftitle={\projecttitle: Project Proposal},pdfauthor={\authorname}}
+\renewcommand{\doctype}{Project proposal}
+\setlength{\parskip}{2.5pt}
+\linespread{1.0}
+\renewcommand{\arraystretch}{1.14}
+
+\begin{document}
+\fontsize{9.3}{11.5}\selectfont
+\makehead{Project proposal}{Incident triage in which an AI model proposes, fixed rules decide and a person stays in charge}{Deadline}{27 December 2026}
+
+{\small\color{muted}\textbf{Note on the date.} Written on 25 December 2026, not at the start. It restates the plan the project followed: the phase plan in \code{BLUEPRINT.md}, the JevCity plan of 28 September and the evaluation gates of 30 September.}
+
+\section{Topic and problem}
+An emergency control room must decide fast which report gets a unit. If a machine-learning model decides alone, a wrong dispatch is hard to notice and nobody can say who was responsible. We chose this topic because it turns the themes of the course into engineering questions: who decides, what is recorded, and what is reported when a result is bad. The EU AI Act lists this kind of system as high-risk (Annex~III).
+
+The project builds and tests a small triage system for a simulated command centre in Peshawar. A small local model, Laya, gives advice on each report. Fixed rules, with no model inside them, approve the case, hold it for a person or reject it. An operator can overrule the result, with a name and a reason.
+
+\section{Objectives and measures}
+\begin{tabular}{L{2.6cm}L{7.75cm}L{5.55cm}}
+\hrow\hd{Objective} & \hd{What we will do} & \hd{How it is measured}\\[1pt]
+\noalign{\vskip 2pt}
+O1\; Guardrail & At least 16 policy invariants; no unit goes automatically to an unsafe report & A fixed set of unsafe reports, with and without the adviser: 0 units sent\\\midrule
+O2\; Accountability & Every decision and action goes into an append-only, hash-chained log before any state changes & Tests of the write order and of a failed write; the chain check passes\\\midrule
+O3\; Evaluation & Measure Laya against gates fixed first: accuracy at least 0.70, calibration error (ECE) at most 0.15 & The result is reported next to the gates, pass or fail\\\midrule
+O4\; Free and local & Run on one laptop with free software and public data & Live mode needs no paid service\\\midrule
+O5\; Practice & Map the controls to the ACM and IEEE codes of ethics and the EU AI Act; publish a model card and the limits & The documents exist, and every number can be traced to its source\\
+\end{tabular}
+
+\section{Scope and method}
+\textbf{In scope:} triage, override, unit assignment, audit log, dashboard, evaluation, documentation. \textbf{Out of scope:} real dispatch, real personal data, certification and production hosting. \textbf{Method:} Python with FastAPI, a React dashboard, Laya on Apple MLX, a SQLite audit log and a seeded simulator. All incidents are synthetic. Pull requests run automatic tests.
+
+\section{Timeline}
+\centerline{\begin{tikzpicture}[x=0.865cm,y=0.42cm,font=\head\footnotesize]
+\foreach \k in {0,...,16}{\draw[line,very thin] (\k,0.45) -- (\k,-4.2);}
+\foreach \k in {1,...,16}{\node[muted,font=\head\scriptsize] at (\k-0.5,0.85) {\k};}
+\node[anchor=east,muted,font=\head\scriptsize] at (-0.15,0.85) {Week};
+\fill[navy] (0,-0.08) rectangle (4,-0.82);
+\fill[navy] (4,-1.08) rectangle (10,-1.82);
+\fill[navy] (10,-2.08) rectangle (12.71,-2.82);
+\fill[soft] (12.71,-2.08) rectangle (16,-2.82);
+\draw[line] (12.71,-2.08) rectangle (16,-2.82);
+\fill[accent] (12.71,-3.08) rectangle (13.71,-3.82);
+\node[anchor=east] at (-0.15,-0.45) {Phase 0: first version};
+\node[anchor=east] at (-0.15,-1.45) {Phase 1: hardening};
+\node[anchor=east] at (-0.15,-2.45) {Phase 2: extension};
+\node[anchor=east] at (-0.15,-3.45) {Close-out};
+\node[white,font=\head\scriptsize] at (2,-0.45) {23 Sep -- 20 Oct};
+\node[white,font=\head\scriptsize] at (7,-1.45) {21 Oct -- 1 Dec};
+\node[white,font=\head\scriptsize] at (11.35,-2.45) {2 -- 20 Dec};
+\node[muted,font=\head\scriptsize] at (14.86,-2.45) {past deadline};
+\node[anchor=east,font=\head\scriptsize] at (12.62,-3.45) {21 -- 27 Dec};
+\draw[ink,line width=1.1pt] (13.71,0.45) -- (13.71,-4.2);
+\node[anchor=north,font=\head\bfseries\scriptsize] at (13.71,-4.15) {Deadline 27 Dec};
+\foreach \x/\t in {0/23 Sep,5.57/1 Nov,9.86/1 Dec}{\node[anchor=north,muted,font=\head\scriptsize] at (\x,-4.15) {\t};}
+\end{tikzpicture}}
+
+\textbf{Phase 0:} pipeline, audit log, tests, dashboard. \textbf{Phase 1:} tests on every pull request, larger database, more languages. \textbf{Phase 2:} incident response (JevCity), then fine-tuning and packaging. The deadline falls in week 14 of 16, so Phase 2 is limited to its first item.
+
+\section{Deliverables and risks}
+\textbf{Deliverables, all by 27 December 2026, 11:59 PM:} this proposal; a progress report; a final report in IEEE format; source code with tests; a 10-minute presentation with a recorded demo.
+
+\textbf{Main risks:} \emph{the model misses its gates}: safety rests on the rules and a miss is reported; \emph{the plan is longer than the semester}: scope is cut before quality; \emph{misuse}: synthetic data only, never for real dispatch. \textbf{Commitments:} no test or gate is weakened to get a pass, sources are checked before they are cited, and the use of AI assistance is disclosed.
+\end{document}
