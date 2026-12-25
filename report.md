@@ -81,9 +81,9 @@ The shipped router in the current slice is confidence-only (no margin/entropy co
 
 ### 2.4 JevCity Reference Implementation
 
-To demonstrate end-to-end operability, the repository includes a **JevCity** incident-response slice: a seeded simulation (SimClock epoch 2026-09-27T10:00Z, seeds 42/7) that routes synthetic incident tickets through the same Laya → guardrail → allocate pipeline. The guardrail enforces 16 invariants across 15 rules (e.g., "CRITICAL incidents require ≥2 independent signal sources before auto-dispatch"), and every decision is recorded in an append-only, SHA-256-chained audit log. The What-If sandbox (`POST /api/what-if/run`) replays a scenario against a copy of the live state without side effects, and `POST /api/simulation/laya-mode` toggles between live-Laya and stubbed modes for deterministic testing.
+To demonstrate end-to-end operability, the repository includes a **JevCity** incident-response slice: a seeded simulation (SimClock epoch 2026-09-27T10:00Z, seeds 42/7) that routes synthetic incident tickets through the same Laya → guardrail → allocate pipeline. The guardrail enforces 16 invariants across 16 rules (e.g., "CRITICAL incidents require ≥2 independent signal sources before auto-dispatch"), and every decision is recorded in an append-only, SHA-256-chained audit log. The What-If sandbox (`POST /api/what-if/run`) replays a scenario against a copy of the live state without side effects, and `POST /api/simulation/laya-mode` toggles between live-Laya and stubbed modes for deterministic testing.
 
-Live data feeds (Open-Meteo weather, USGS seismic, GDACS disaster, ReliefWeb humanitarian) are wired but gated behind environment flags; the default simulation runs offline.
+Live data feeds (key-free: Open-Meteo weather and flood forecast, USGS seismic, GDACS disaster alerts, NASA EONET events and GDELT news; ReliefWeb additionally needs an approved application name) are selected with `JEVCITY_FEED_MODE=live`; the default simulation runs offline. Feeds are context-only advisories and never create incidents: an incident starts from an operator report. Unit availability and dispatch remain simulated. A report whose coordinates lie more than 15 km from the zone it names, or beyond the service radius from Peshawar, is held for a human by its own guardrail rule.
 
 ### 2.5 Deployment and Serving
 
