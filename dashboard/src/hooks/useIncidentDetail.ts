@@ -7,7 +7,7 @@ import type { IncidentDetail } from '../types/api';
 export interface LoadedDetail {
   /** Null until every report of this case is loaded. */
   detail: IncidentDetail | null;
-  /** Why the last request failed. Nothing is repeated without a click, to stay within the request limit. */
+  /** Why loading failed. After two more tries nothing is repeated without a click, to stay within the request limit. */
   error: string | null;
   retry: () => void;
 }
@@ -19,6 +19,8 @@ interface Answer {
   newest: string | undefined;
   error: string | null;
 }
+
+const RETRY_MS = 1500;
 
 const reason = (failure: unknown) => {
   if (failure instanceof ThrottledError) return `The backend is busy. Try again in ${Math.ceil(failure.retryAfterMs / 1000)} seconds.`;
@@ -35,13 +37,20 @@ export function useIncidentDetail({ incident, history, decision }: Case): Loaded
   useEffect(() => {
     // An answer for a case that is no longer open must not replace the one on screen.
     let wanted = true;
-    api.getIncident(id).then(
-      (detail) => wanted && setAnswer({ id, detail, newest, error: null }),
-      (failure: unknown) =>
-        wanted && setAnswer((last) => ({ ...(last?.id === id ? last : { id, detail: null, newest }), error: reason(failure) })),
-    );
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const load = (more: number) =>
+      api.getIncident(id).then(
+        (detail) => wanted && setAnswer({ id, detail, newest, error: null }),
+        (failure: unknown) => {
+          if (!wanted) return;
+          if (more > 0 && !(failure instanceof ThrottledError)) timer = setTimeout(() => void load(more - 1), RETRY_MS);
+          else setAnswer((last) => ({ ...(last?.id === id ? last : { id, detail: null, newest }), error: reason(failure) }));
+        },
+      );
+    void load(2);
     return () => {
       wanted = false;
+      clearTimeout(timer);
     };
   }, [id, reports, newest, attempt]);
 

@@ -88,6 +88,9 @@ Done:
   - Resolved incident is partly reachable: Decision History, Decision explorer, shows "Resolved: overrides are
     closed" and no override button, and `resolve.mjs` asserts the sentence. It does NOT show the released units, the
     reason or the audit entry (`GovernanceCenter.tsx` does not use `dispatchView`). That part is still open.
+    Later, on `feat/product-ui`: `GovernanceCenter.tsx` and the Decision explorer are removed. The record page of
+    Decision History and the decision trace of Trust & Audit replace them, and the page called Command Center here
+    is City Operations (see [PRODUCT_UI.md](PRODUCT_UI.md)).
   - Status pill: SIMULATION in mock mode, LIVE FEEDS in live mode (units and clock stay simulated), CONNECTED when
     unknown. Map titles say "City monitoring" and the minimap tag says MAP, not LIVE.
   - Dialogs: the override and resolve dialogs now stack above the Command Center menus (`z-[1000]`; the menus sit

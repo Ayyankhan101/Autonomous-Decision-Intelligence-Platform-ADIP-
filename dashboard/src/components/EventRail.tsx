@@ -1,7 +1,5 @@
 import { describeUnit } from './ops/executionText';
-import { timelineOf } from '../lib/timeline';
 import { useTravel } from './ops/journeys';
-import type { OpsSnapshot } from './ops/opsData';
 export function RouteControls() {
   const travel = useTravel();
   if (!travel) return null;
@@ -75,50 +73,5 @@ export function RouteControls() {
         </div>
       </details>
     </div>
-  );
-}
-
-export function EventRail({
-  snapshot,
-  selected,
-  onSelect,
-}: {
-  snapshot: OpsSnapshot;
-  selected: string | null;
-  onSelect: (id: string) => void;
-}) {
-  const events = timelineOf(snapshot);
-  return (
-    <details className="event-rail">
-      <summary>
-        Simulation timeline · {events.length} records{' '}
-        <span>
-          {snapshot.state?.simulated_time?.slice(11, 19)} ·{' '}
-          {snapshot.state
-            ? snapshot.state.running
-              ? 'Running'
-              : 'Paused'
-            : 'Waiting'}
-        </span>
-      </summary>
-      <div className="event-track">
-        {!events.length && 'No incident or decision records in this session.'}
-        {events.map((e, n) => (
-          <button
-            key={n}
-            aria-pressed={selected === e.incidentId}
-            onClick={() => {
-              onSelect(e.incidentId);
-            }}
-          >
-            <time title={e.time}>
-              {e.time.slice(11, 19)} · {e.incidentId}
-            </time>
-            <strong>{e.title}</strong>
-            <small>{e.detail}</small>
-          </button>
-        ))}
-      </div>
-    </details>
   );
 }

@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Flame,
@@ -7,6 +7,8 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
+import { AccessContext, useCan } from '../hooks/useAccess';
+import { NO_PERMISSION, signer, withoutForbiddenPrefix } from '../lib/trust';
 import { api } from '../services/api';
 import type {
   DecisionRecord,
@@ -44,6 +46,11 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
   onSuccess,
 }) => {
   const decisionId = decision?.decision_id ?? null;
+  // The server refuses a signature from a role that cannot decide. This only says so before the click.
+  const mayDecide = useCan('decide');
+  const lock = blocked ?? (mayDecide ? null : NO_PERMISSION.decide);
+  // With sign-in on the server signs with the account, whatever the field says, so the field is not offered.
+  const signed = signer(useContext(AccessContext)?.access);
   const [operatorId, setOperatorId] = useState('op-dispatcher-07');
   const [overrideType, setOverrideType] = useState<OverrideType>(initialType);
   const [newPriority, setNewPriority] = useState<Priority>('CRITICAL');
@@ -117,8 +124,8 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (blocked) return;
-    if (!operatorId.trim()) {
+    if (lock) return;
+    if (!signed && !operatorId.trim()) {
       setErrorMsg('Operator ID is required');
       return;
     }
@@ -155,7 +162,7 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
 
     try {
       await api.applyOverride({
-        operator_id: operatorId.trim(),
+        operator_id: signed?.username ?? operatorId.trim(),
         decision_id: decision.decision_id,
         override_type: overrideType,
         reason: reason.trim(),
@@ -174,7 +181,7 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
       onSuccess();
       onClose();
     } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : String(err));
+      setErrorMsg(withoutForbiddenPrefix(err instanceof Error ? err.message : String(err)));
     } finally {
       setIsSubmitting(false);
     }
@@ -223,22 +230,28 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
 
         <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
           {/* Operator ID */}
-          <div>
-            <label className="text-xs font-semibold text-slate-300 block mb-1">
-              Operator Identifier <span className="text-red-400">*</span>
-            </label>
-            <input
-              type="text"
-              required
-              value={operatorId}
-              onChange={(e) => setOperatorId(e.target.value)}
-              placeholder="e.g. op-commander-01"
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 font-mono focus:border-blue-500 focus:outline-none"
-            />
-            <span className="text-xs text-slate-500 mt-0.5 block">
-              Operator ID must be a non-empty string. System reserves &apos;system&apos;.
-            </span>
-          </div>
+          {signed ? (
+            <p className="text-xs font-semibold text-slate-300">
+              Signed as <span className="font-mono text-slate-100">{signed.label}</span>
+            </p>
+          ) : (
+            <div>
+              <label className="text-xs font-semibold text-slate-300 block mb-1">
+                Operator Identifier <span className="text-red-400">*</span>
+              </label>
+              <input
+                type="text"
+                required
+                value={operatorId}
+                onChange={(e) => setOperatorId(e.target.value)}
+                placeholder="e.g. op-commander-01"
+                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 font-mono focus:border-blue-500 focus:outline-none"
+              />
+              <span className="text-xs text-slate-400 mt-0.5 block">
+                Operator ID must be a non-empty string. System reserves &apos;system&apos;.
+              </span>
+            </div>
+          )}
 
           {/* Override Type */}
           <div className="grid grid-cols-2 gap-2.5">
@@ -301,7 +314,7 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
               <option value="POLICY_GAP">Policy gap / incomplete policy</option>
               <option value="EXTERNAL_CONTEXT">External context not in policy</option>
             </select>
-            <span className="text-xs text-slate-500 mt-0.5 block">
+            <span className="text-xs text-slate-400 mt-0.5 block">
               Cited clause and reason code are written to the immutable audit log.
             </span>
           </div>
@@ -323,7 +336,7 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
                 ) : (
                   <AlertTriangle
                     className={`w-4 h-4 shrink-0 ${
-                      impact.tier === 'HIGH' ? 'text-amber-400' : 'text-slate-500'
+                      impact.tier === 'HIGH' ? 'text-amber-400' : 'text-slate-400'
                     }`}
                   />
                 )}
@@ -419,20 +432,20 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
               placeholder="Provide verifiable situational context justifying this human override (e.g., on-scene report confirms hazmat leak)..."
               className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-slate-200 focus:border-blue-500 focus:outline-none placeholder:text-slate-400"
             />
-            <span className="text-xs text-slate-500 mt-0.5 block">
+            <span className="text-xs text-slate-400 mt-0.5 block">
               Written permanently to the immutable audit log with cryptographic entry hash.
             </span>
           </div>
 
           {/* Automated Context Baseline */}
           <div className="bg-slate-950/60 p-2.5 rounded-lg border border-slate-800 text-xs font-mono text-slate-400">
-            Current automated baseline: <strong className="text-slate-200">{decision.priority}</strong> ({decision.state}) • Laya proposed: <strong className="text-cyan-300">{decision.laya?.suggested_priority || 'N/A'}</strong>
+            {decision.override ? 'Current record, signed by a person' : 'Current automated baseline'}: <strong className="text-slate-200">{decision.priority}</strong> ({decision.state}) • Laya proposed: <strong className="text-cyan-300">{decision.laya?.suggested_priority || 'N/A'}</strong>
           </div>
 
-          {blocked && !isSubmitting && (
+          {lock && !isSubmitting && (
             <p role="alert" className="flex items-start gap-2 rounded-lg border border-amber-500/50 bg-amber-950/60 p-2.5 text-xs text-amber-200">
               <AlertTriangle className="w-4 h-4 shrink-0 text-amber-400" aria-hidden />
-              {blocked}
+              {lock}
             </p>
           )}
 
@@ -448,7 +461,7 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
             </button>
             <button
               type="submit"
-              disabled={isSubmitting || !!blocked}
+              disabled={isSubmitting || !!lock}
               className="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold transition-all shadow-md shadow-blue-900/40 flex items-center gap-1.5 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <UserCheck className="w-4 h-4" />

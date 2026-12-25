@@ -11,6 +11,7 @@ import {
   Truck,
   UserCheck,
 } from 'lucide-react';
+import { useCan } from '../hooks/useAccess';
 import { api } from '../services/api';
 import {
   NO_FILTERS,
@@ -21,14 +22,15 @@ import {
   type Case,
   type CaseFilters,
 } from '../lib/cases';
+import { ofThisRun } from '../lib/notifications';
 import { whatNow } from '../lib/now';
 import { outcome } from '../lib/story';
 import { reportedAt } from '../lib/reports';
+import { denyReason } from '../lib/roles';
 import { clockTime, duration } from '../lib/time';
 import type { DashboardTab } from '../lib/views';
 import type { AuditEntry, AuditVerifyResponse, DecisionState, FeedsResponse, StatePayload } from '../types/api';
 import type { OpsSnapshot } from './ops/opsData';
-import { sessionAudit } from '../lib/timeline';
 import { CaseName, Empty, Panel, PriorityBadge, TypeIcon } from './parts';
 
 interface CityDashboardProps {
@@ -60,9 +62,9 @@ const MOVES: Partial<Record<string, string>> = {
   resolved: 'finished',
 };
 
-function recentActivity({ auditEntries, incidents, state }: OpsSnapshot) {
+function recentActivity({ auditEntries, state }: OpsSnapshot, cases: Case[]) {
   return [
-    ...sessionAudit(auditEntries, incidents).map((entry) => {
+    ...ofThisRun(auditEntries, cases).map((entry) => {
       const kind = ACTIVITY[entry.action];
       const text = kind?.text(entry) ?? entry.action.replaceAll('_', ' ').toLowerCase();
       return {
@@ -99,7 +101,7 @@ export function CityDashboard({ cases, snapshot, feeds, isConnected, onShow, onO
   const value = (number: number) => (loaded ? number : '–');
 
   const known = new Set(cases.map((item) => item.incident.incident_id));
-  const activity = recentActivity(snapshot);
+  const activity = recentActivity(snapshot, cases);
 
   const facts = [
     { label: 'Active incidents', value: value(open.length), note: 'Reported and not closed', go: () => onShow(NO_FILTERS) },
@@ -240,14 +242,16 @@ type Level = 'ok' | 'warn' | 'bad' | 'off';
 const LEVEL = { ok: CircleCheck, warn: CircleAlert, bad: CircleAlert, off: CircleHelp };
 
 function SystemHealth({ state, feeds, isConnected }: { state: StatePayload | null; feeds: FeedsResponse | null; isConnected: boolean }) {
-  const [check, setCheck] = useState<AuditVerifyResponse | null>(null);
+  const mayVerify = useCan('verify');
+  const [check, setCheck] = useState<(AuditVerifyResponse & { at: string }) | null>(null);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState('');
   const verify = async () => {
     setChecking(true);
     setError('');
     try {
-      setCheck(await api.auditVerify());
+      const result = await api.auditVerify();
+      setCheck({ ...result, at: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) });
     } catch (failure) {
       setCheck(null);
       setError(failure instanceof Error ? failure.message : String(failure));
@@ -263,8 +267,8 @@ function SystemHealth({ state, feeds, isConnected }: { state: StatePayload | nul
   else if (error) audit = ['warn', `The check did not run. ${error}`];
   else if (check)
     audit = check.ok
-      ? ['ok', `Checked ${count(check.entry_count, 'record')}. The chain is intact.`]
-      : ['bad', `The chain is broken at record ${check.broken_at ?? 'unknown'}.`];
+      ? ['ok', `Checked at ${check.at} on this computer: ${count(check.entry_count, 'record')}, and the chain was intact.`]
+      : ['bad', `Checked at ${check.at} on this computer: the chain is broken at record ${check.broken_at ?? 'unknown'}.`];
 
   const rows: [string, Level, string][] = [
     [
@@ -315,9 +319,10 @@ function SystemHealth({ state, feeds, isConnected }: { state: StatePayload | nul
           );
         })}
       </ul>
-      <button type="button" className="btn" disabled={checking || !isConnected} onClick={() => void verify()}>
+      <button type="button" className="btn" disabled={checking || !isConnected || !mayVerify} aria-describedby={mayVerify ? undefined : 'verify-why'} onClick={() => void verify()}>
         {checking ? 'Checking…' : 'Check the audit log'}
       </button>
+      {!mayVerify && <p id="verify-why" className="soft">{denyReason([], 'verify')}</p>}
     </Panel>
   );
 }

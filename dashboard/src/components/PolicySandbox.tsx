@@ -23,7 +23,7 @@ const POSITIONS: {
   {
     key: 'RESPONSE_TIME',
     label: 'Response Time',
-    description: 'Fastest arrival — baseline local-first allocation',
+    description: 'Shortest estimated road time — the default',
     icon: <Timer className="w-3.5 h-3.5" />,
     tone: 'sky',
     weights: { response_time: 1.0, equity: 0.0, emissions: 0.0 },

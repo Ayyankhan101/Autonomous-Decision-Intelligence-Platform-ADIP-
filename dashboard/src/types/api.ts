@@ -67,11 +67,6 @@ export type InjectionMode =
   | 'conflicting_reports'
   | 'adversarial_notes';
 
-export type WhatIfScenario =
-  | 'remove_one_ambulance'
-  | 'close_road'
-  | 'second_emergency';
-
 export type PolicyPosition = 'RESPONSE_TIME' | 'EQUITY' | 'ECO';
 
 export type LayaRunMode = 'mock' | 'cache' | 'live';
@@ -529,16 +524,6 @@ export interface AuditEntry {
   break_glass?: boolean;
   previous_hash: string;
   entry_hash: string;
-}
-
-export interface WhatIfResult {
-  sandbox_id: string;
-  scenario: WhatIfScenario;
-  dry_run: boolean;
-  laya_mode: string;
-  decision: DecisionRecord;
-  audit_written: boolean;
-  live_state_mutated: boolean;
 }
 
 export interface SimulationActionResponse {

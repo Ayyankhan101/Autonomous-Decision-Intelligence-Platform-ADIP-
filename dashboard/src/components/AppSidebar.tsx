@@ -12,6 +12,8 @@ interface AppSidebarProps {
   onTogglePinned: () => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
+  /** Search, help, notifications and the account, for a page that has no header (the Presenter). */
+  tools?: React.ReactNode;
 }
 
 const NAV_ITEMS: { id: DashboardTab; icon: typeof LayoutDashboard }[] = [
@@ -24,7 +26,7 @@ const NAV_ITEMS: { id: DashboardTab; icon: typeof LayoutDashboard }[] = [
   { id: 'settings', icon: Settings },
 ];
 
-export const AppSidebar: React.FC<AppSidebarProps> = ({ activeTab, setActiveTab, waiting, pinned, onTogglePinned, mobileOpen, onCloseMobile }) => {
+export const AppSidebar: React.FC<AppSidebarProps> = ({ activeTab, setActiveTab, waiting, pinned, onTogglePinned, mobileOpen, onCloseMobile, tools }) => {
   const [pointerInside, setPointerInside] = useState(false);
   const [focusWithin, setFocusWithin] = useState(false);
   const pointerInteraction = useRef(false);
@@ -76,6 +78,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ activeTab, setActiveTab,
           </nav>
         </div>
         <div className="sidebar-bottom">
+          {tools && <div className="sh-side-tools">{tools}</div>}
           <button className="collapse-button" type="button" onClick={(event) => { if (event.detail > 0) setFocusWithin(false); onTogglePinned(); }} aria-label={pinned ? 'Unpin sidebar' : 'Pin sidebar open'} aria-pressed={pinned} title={pinned ? 'Unpin sidebar' : 'Pin sidebar open'}>
             {pinned ? <PinOff size={17} aria-hidden /> : <Pin size={17} aria-hidden />}
             {expanded && <span>{pinned ? 'Unpin sidebar' : 'Pin sidebar open'}</span>}

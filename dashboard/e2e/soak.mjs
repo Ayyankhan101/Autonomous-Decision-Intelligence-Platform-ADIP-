@@ -1,4 +1,4 @@
-// Rate-limit soak: the real dashboard polling the real API at the default 60 req/min guard.
+// Rate-limit soak: the real dashboard polling the real API at the default 180 req/min guard.
 //
 //   BASE      API/dashboard origin        (default http://127.0.0.1:8200)
 //   SOAK_MS   duration in ms              (default 330000 = 5.5 min)

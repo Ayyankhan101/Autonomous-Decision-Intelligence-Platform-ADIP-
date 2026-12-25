@@ -141,3 +141,26 @@ export const More = ({ title, open = false, children }: { title: string; open?: 
     <div>{children}</div>
   </details>
 );
+
+/** The sections of a page. The address holds the open one, so a link and the Back button work. */
+export function Tabs<T extends string>({ label, items, value, onChange }: { label: string; items: [T, string][]; value: T; onChange: (value: T) => void }) {
+  return (
+    <nav className="tabs" aria-label={label}>
+      {items.map(([id, name]) => (
+        <button key={id} type="button" aria-current={id === value ? 'page' : undefined} onClick={() => onChange(id)}>
+          {name}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+/** A request that failed: what happened, and one way to try again. */
+export const LoadProblem = ({ error, retry }: { error: string; retry: () => void }) => (
+  <div className="load-problem" role="alert">
+    <p>{error}</p>
+    <button type="button" className="btn" onClick={retry}>
+      Try again
+    </button>
+  </div>
+);

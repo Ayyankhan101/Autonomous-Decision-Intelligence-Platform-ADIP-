@@ -1,21 +1,26 @@
-import { useEffect, useRef } from 'react';
-import { ArrowLeft, Box, CircleAlert, FileText } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { ArrowLeft, Box, ChevronRight, CircleAlert, FileText } from 'lucide-react';
+import { useCan } from '../hooks/useAccess';
 import { useIncidentDetail, type LoadedDetail } from '../hooks/useIncidentDetail';
-import { assessedRecord, comparisonRecord, disagreements, reportsDisagree, type Case } from '../lib/cases';
+import { useLoad } from '../hooks/useLoad';
+import { assessedRecord, auditOf, comparisonRecord, disagreements, reportsDisagree, type Case } from '../lib/cases';
 import { CONFIDENCE_GATE, explainCase, list, ruleText, typeName, unitName } from '../lib/explain';
 import { whatNow } from '../lib/now';
 import { isUnreadable, reportLines, reportedAt, warningText } from '../lib/reports';
 import { MODELS_READ, progressSummary, stagesOf } from '../lib/stages';
 import { outcome, words } from '../lib/story';
 import { clockTime, distance, duration } from '../lib/time';
-import type { AuditEntry, DecisionRecord, OverrideType } from '../types/api';
+import { NO_PERMISSION, checkSummary } from '../lib/trust';
+import { historyApi } from '../services/history';
+import type { DecisionRecord, OverrideType, Priority } from '../types/api';
 import { DecisionStages } from './DecisionStages';
 import { IncidentInspector } from './IncidentInspector';
 import { followUnit } from './ops/followUnit';
 import { useTravel } from './ops/journeys';
 import type { OpsSnapshot } from './ops/opsData';
-import { CaseName, More, PriorityBadge, StatusBadge, TypeIcon } from './parts';
-import { unitReviewView } from './unitReview';
+import { CaseName, LoadProblem, More, PriorityBadge, StatusBadge, TypeIcon } from './parts';
+import { PolicyCheckList } from './PolicyChecks';
+import { UnitComparisonView } from './trust/UnitComparison';
 
 interface CasePanelProps {
   item: Case;
@@ -83,34 +88,17 @@ export function CasePanel(props: CasePanelProps) {
         {decision && (
           <>
             <More title="Why this recommendation" open={!disagree}>
-              <dl className="explain">
-                {explainCase(item, state?.laya_mode).map(({ question, answer }) => (
-                  <div key={question}>
-                    <dt>{question}</dt>
-                    <dd>{answer}</dd>
-                  </div>
-                ))}
-              </dl>
+              <Explanation item={item} layaMode={state?.laya_mode} />
             </More>
             <More title="AI assessment and policy decision">
-              <Assessment policy={item.policy} assessed={assessedRecord(item)} latest={decision} layaMode={state?.laya_mode} />
+              <Assessment policy={item.policy} assessed={assessedRecord(item)} latest={decision} priority={item.priority} layaMode={state?.laya_mode} />
             </More>
             <More title="Units compared">
-              <UnitsCompared decision={comparisonRecord(item) ?? decision} heldIds={units.map((unit) => unit.resource_id)} />
+              <UnitsCompared decision={comparisonRecord(item) ?? item.policy ?? decision} heldIds={units.map((unit) => unit.resource_id)} />
             </More>
+            <CheckSection incidentId={id} decision={decision} />
             <More title="Policy rules that applied">
-              <ul className="rules">
-                {decision.matched_rules.map((rule) => (
-                  <li key={rule}>
-                    <p>{ruleText(rule)}</p>
-                    <code>{rule}</code>
-                  </li>
-                ))}
-              </ul>
-              <p className="soft">
-                Policy version {decision.policy_version}. The record lists the rules that applied. It does not list the
-                checks that passed.
-              </p>
+              <RulesApplied decision={decision} />
             </More>
           </>
         )}
@@ -144,6 +132,8 @@ export function CasePanel(props: CasePanelProps) {
           <IncidentInspector
             incident={incident}
             decision={decision}
+            policy={item.policy}
+            priority={item.priority}
             resources={resources}
             auditEntries={auditEntries}
             onOpenOverrideModal={() => onOverride()}
@@ -155,27 +145,33 @@ export function CasePanel(props: CasePanelProps) {
   );
 }
 
-/** A replay can use the id of an older incident again, but never the id of its decisions. */
-const auditOf = ({ incident, history }: Case, entries: AuditEntry[]) =>
-  entries.filter(
-    (entry) =>
-      entry.incident_id === incident.incident_id &&
-      (!entry.decision_id || history.some((record) => record.decision_id === entry.decision_id)),
-  );
-
 const SEND: Partial<Record<Case['status'], string>> = {
   held: 'Approve and send a unit',
   no_dispatch: 'Send a unit anyway',
 };
 
-function NowBox({ item, snapshot, onOverride, onCloseIncident, onFollow }: CasePanelProps) {
+type NowBoxProps = Pick<CasePanelProps, 'item' | 'snapshot' | 'onOverride' | 'onCloseIncident' | 'onFollow'> & {
+  /** The Presenter offers only the decisions that its story explains. */
+  presenting?: boolean;
+};
+export function NowBox({ item, snapshot, onOverride, onCloseIncident, onFollow, presenting = false }: NowBoxProps) {
   const { status, movement, decision } = item;
   const closing = auditOf(item, snapshot.auditEntries).find((entry) => entry.action === 'INCIDENT_RESOLVED');
   const now = whatNow(item, snapshot.state, closing);
   const waiting = status === 'held' || status === 'shortage' || status === 'no_unit' || status === 'no_dispatch';
+  // A presented trip closes the case when it ends, so a close button there would only cut the story short.
+  const ends = presenting && movement.length > 0 && status !== 'stuck';
   const responding = status === 'assigned' || status === 'travelling' || status === 'on_scene' || status === 'stuck';
   // Approving again adds a unit to the ones that are already reserved, so it is not offered here.
   const canSend = waiting && item.units.length === 0;
+  // A button that the role may not use stays visible and says why. The server refuses the request as well.
+  const mayDecide = useCan('decide');
+  const mayClose = useCan('resolve');
+  const why = useId();
+  const decide = mayDecide ? {} : { disabled: true, title: NO_PERMISSION.decide, 'aria-describedby': `${why}-decide` };
+  const close = mayClose ? {} : { disabled: true, title: NO_PERMISSION.resolve, 'aria-describedby': `${why}-resolve` };
+  const decisions = !!decision && (waiting || status === 'rejected' || (!presenting && status !== 'closed'));
+  const closes = responding && !ends;
   const travel = useTravel();
   const follow = () => {
     const moving = movement.find((trip) => trip.phase !== 'returning') ?? movement[0];
@@ -202,17 +198,22 @@ function NowBox({ item, snapshot, onOverride, onCloseIncident, onFollow }: CaseP
         ))}
       <div className="row">
         {canSend && decision && (
-          <button type="button" className={'btn' + (status === 'no_dispatch' ? '' : ' primary')} onClick={() => onOverride('ASSIGN_RESOURCES')}>
+          <button type="button" className={'btn' + (status === 'no_dispatch' ? '' : ' primary')} onClick={() => onOverride('ASSIGN_RESOURCES')} {...decide}>
             {SEND[status] ?? 'Try to send a unit'}
           </button>
         )}
         {(waiting || status === 'rejected') && decision && (
-          <button type="button" className={'btn' + (status === 'rejected' ? ' primary' : '')} onClick={() => onOverride('DISMISS_INCIDENT')}>
+          <button type="button" className={'btn' + (status === 'rejected' ? ' primary' : '')} onClick={() => onOverride('DISMISS_INCIDENT')} {...decide}>
             {status === 'held' ? 'Reject and close' : 'Close without dispatch'}
           </button>
         )}
-        {responding && (
-          <button type="button" className={'btn' + (status === 'on_scene' || status === 'stuck' ? ' primary' : '')} onClick={onCloseIncident}>
+        {status === 'held' && decision && (
+          <button type="button" className="btn" onClick={() => onOverride('ESCALATE_TO_HUMAN')} {...decide}>
+            Ask for more verification
+          </button>
+        )}
+        {responding && !ends && (
+          <button type="button" className={'btn' + (status === 'on_scene' || status === 'stuck' ? ' primary' : '')} onClick={onCloseIncident} {...close}>
             Close incident
           </button>
         )}
@@ -221,12 +222,22 @@ function NowBox({ item, snapshot, onOverride, onCloseIncident, onFollow }: CaseP
             <Box size={15} aria-hidden /> Follow in 3D
           </button>
         )}
-        {decision && status !== 'closed' && status !== 'rejected' && (
-          <button type="button" className="btn" onClick={() => onOverride('CHANGE_PRIORITY')}>
+        {!presenting && decision && status !== 'closed' && status !== 'rejected' && (
+          <button type="button" className="btn" onClick={() => onOverride('CHANGE_PRIORITY')} {...decide}>
             Change decision
           </button>
         )}
       </div>
+      {decisions && !mayDecide && (
+        <p id={`${why}-decide`} className="soft">
+          {NO_PERMISSION.decide}
+        </p>
+      )}
+      {closes && !mayClose && (
+        <p id={`${why}-resolve`} className="soft">
+          {NO_PERMISSION.resolve}
+        </p>
+      )}
     </section>
   );
 }
@@ -235,12 +246,12 @@ const DID: Record<OverrideType, string> = {
   CHANGE_PRIORITY: 'Changed the priority',
   ASSIGN_RESOURCES: 'Approved a response',
   DISMISS_INCIDENT: 'Dismissed the case',
-  ESCALATE_TO_HUMAN: 'Passed the case to another person',
+  ESCALATE_TO_HUMAN: 'Asked for another check. A person must still decide',
   MARK_DATA_UNTRUSTED: 'Marked the data as untrusted',
   OVERRIDE_AUTOMATION_HOLD: 'Lifted the hold. This does not send a unit',
 };
 
-function PeopleSteps({ history, audit }: { history: DecisionRecord[]; audit: OpsSnapshot['auditEntries'] }) {
+export function PeopleSteps({ history, audit }: { history: DecisionRecord[]; audit: OpsSnapshot['auditEntries'] }) {
   const steps = [
     ...history.flatMap(({ decision_id, override }) =>
       override ? [{ key: decision_id, what: DID[override.override_type], who: override.operator_id, why: override.reason, at: override.timestamp }] : [],
@@ -266,20 +277,51 @@ function PeopleSteps({ history, audit }: { history: DecisionRecord[]; audit: Ops
   );
 }
 
+export const Explanation = ({ item, layaMode }: { item: Case; layaMode?: string }) => (
+  <dl className="explain">
+    {explainCase(item, layaMode).map(({ question, answer }) => (
+      <div key={question}>
+        <dt>{question}</dt>
+        <dd>{answer}</dd>
+      </div>
+    ))}
+  </dl>
+);
+
+export const RulesApplied = ({ decision }: { decision: DecisionRecord }) => (
+  <>
+    <ul className="rules">
+      {decision.matched_rules.map((rule) => (
+        <li key={rule}>
+          <p>{ruleText(rule)}</p>
+          <code>{rule}</code>
+        </li>
+      ))}
+    </ul>
+    <p className="soft">
+      Policy version {decision.policy_version}. This list names only the rules that applied. All of the checks, including the
+      ones that passed, are on the decision record.
+    </p>
+  </>
+);
+
 /**
  * The classifier, Laya and policy each keep their own words, so they are read from the record that
  * policy wrote. A signed override is a separate voice: its record copies theirs and changes the outcome.
  */
-function Assessment({
+export function Assessment({
   policy,
   assessed,
   latest,
+  priority,
   layaMode,
 }: {
   policy: DecisionRecord | null;
   /** The newest record with answers of the models. */
   assessed: DecisionRecord | null;
   latest: DecisionRecord;
+  /** Null when nobody decided one. */
+  priority: Priority | null;
   layaMode?: string;
 }) {
   const { override } = latest;
@@ -309,7 +351,8 @@ function Assessment({
           <div>
             <h4>A person</h4>
             <p>
-              <b>{DID[override.override_type]}</b>, {words(latest.priority)} priority.
+              <b>{DID[override.override_type]}</b>
+              {priority && `, ${words(priority)} priority`}.
             </p>
             <small>Signed by {override.operator_id}, after the policy decision.</small>
           </div>
@@ -355,7 +398,8 @@ function ThreeVoices({ decision, layaMode }: { decision: DecisionRecord; layaMod
       <div>
         <h4>Policy guardrail</h4>
         <p>
-          <b>{outcome[decision.state]}</b>, {words(decision.priority)} priority.
+          <b>{outcome[decision.state]}</b>
+          {severity.status === 'ok' && `, ${words(decision.priority)} priority`}.
         </p>
         <small>Fixed rules, so it has no score. Only this step or a person can allow a dispatch.</small>
       </div>
@@ -391,51 +435,63 @@ function Confidence({ decision }: { decision: DecisionRecord }) {
   );
 }
 
-function UnitsCompared({ decision, heldIds }: { decision: DecisionRecord; heldIds: string[] }) {
-  const view = unitReviewView(decision);
-  if (view.note) return <p className="soft">{view.note}</p>;
-  const timed = view.units.some((unit) => unit.estimated_travel_s != null);
+export const UnitsCompared = ({ decision, heldIds }: { decision: DecisionRecord; heldIds: string[] }) => (
+  <UnitComparisonView decision={decision} heldIds={heldIds} />
+);
+
+/**
+ * A section like `More`, but its request starts when the reader first opens it. The API limits the requests a minute,
+ * and a closed section would otherwise ask for every case that is looked at.
+ */
+function CheckSection({ incidentId, decision }: { incidentId: string; decision: DecisionRecord }) {
+  const [opened, setOpened] = useState(false);
+  return (
+    <details className="more" onToggle={(event) => event.currentTarget.open && setOpened(true)}>
+      <summary>
+        <ChevronRight size={15} aria-hidden /> Policy checks
+      </summary>
+      <div>{opened && <CaseChecks incidentId={incidentId} decision={decision} />}</div>
+    </details>
+  );
+}
+
+/** The named policy checks of the newest decision of a case, as the backend stored them. */
+function CaseChecks({ incidentId, decision }: { incidentId: string; decision: DecisionRecord }) {
+  const { data, error, retry } = useLoad(incidentId, (signal) => historyApi.checks(incidentId, signal), decision.decision_id);
+  if (!data) return error ? <LoadProblem error={error} retry={retry} /> : <p className="soft" role="status">Loading the checks…</p>;
   return (
     <>
-      {view.basis && <p className="soft">{view.basis}</p>}
-      {view.substitution && <p className="soft">{view.substitution}</p>}
-      <div className="scroll-x" tabIndex={0} role="region" aria-label="Units compared">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Unit</th>
-              {timed && <th scope="col">By road</th>}
-              <th scope="col">Result</th>
-            </tr>
-          </thead>
-          <tbody>
-            {view.units.map((unit) => (
-              <tr key={unit.resource_id} className={unit.selected ? 'picked' : undefined}>
-                <th scope="row">
-                  {unit.resource_id.toUpperCase()}
-                  <small className="zone">{unit.zone}</small>
-                </th>
-                {timed && <td>{unit.estimated_travel_s == null ? 'No estimate' : duration(unit.estimated_travel_s)}</td>}
-                <td>
-                  {unit.reason}
-                  {unit.selected && !heldIds.includes(unit.resource_id) && <small>No longer held for this case.</small>}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {view.shortages.map((text) => (
-        <p key={text} className="err">
-          {text}
+      {error && <LoadProblem error={error} retry={retry} />}
+      {data.checks.length === 0 ? (
+        <p className="soft">
+          {data.decision_id ? `No checks are stored for decision ${data.decision_id}.` : 'No decision has been made for this case yet, so no check has run.'}
         </p>
-      ))}
+      ) : (
+        <>
+          <p className="soft">
+            Checks of decision {data.decision_id}. {checkSummary(data.checks)}
+            {decision.override && " A person's change runs no checks."}
+          </p>
+          <PolicyCheckList checks={data.checks} />
+        </>
+      )}
     </>
   );
 }
 
 /** Every accepted report with the lines that differ, so a person can compare them before deciding. */
-function Reports({ item, loaded, disagree }: { item: Case; loaded: LoadedDetail; disagree: boolean }) {
+export function Reports({
+  item,
+  loaded,
+  disagree,
+  firstOnly = false,
+}: {
+  item: Case;
+  loaded: LoadedDetail;
+  disagree: boolean;
+  /** Shows the report that opened the case, as it stood before any other one. */
+  firstOnly?: boolean;
+}) {
   const { incident } = item;
   const { detail, error, retry } = loaded;
   const verdict = disagree && (
@@ -475,21 +531,22 @@ function Reports({ item, loaded, disagree }: { item: Case; loaded: LoadedDetail;
         {problem || <p className="soft">Loading the reports…</p>}
       </>
     );
-  const lines = reportLines(detail.reports);
+  const reports = firstOnly ? detail.reports.slice(0, 1) : detail.reports;
+  const lines = reportLines(reports);
   const differs = lines.some((report) => report.some((line) => line.mark === 'differs'));
   const refused = detail.validations.filter((result) => result.hard_errors.length > 0).length;
   return (
     <>
       {verdict}
       <ol className="reports">
-        {detail.reports.map((report, index) => {
+        {reports.map((report, index) => {
           const { lat, lon } = report.location;
           const warnings = detail.validations.find((result) => result.event_id === report.event_id)?.soft_warnings ?? [];
           return (
             <li key={report.event_id}>
               <h4>
                 <span>
-                  {detail.reports.length > 1 && `${index + 1}. `}
+                  {reports.length > 1 && `${index + 1}. `}
                   {report.source_id}
                 </span>
                 <time dateTime={report.simulated_time}>{clockTime(report.simulated_time)}</time>
@@ -524,13 +581,14 @@ function Reports({ item, loaded, disagree }: { item: Case; loaded: LoadedDetail;
           );
         })}
       </ol>
-      {detail.reports.length === 1 && <p className="soft">One report. No second source confirms it.</p>}
-      {refused > 0 && (
+      {firstOnly && <p className="soft">This is the first report. Step 3 shows every report of this incident.</p>}
+      {!firstOnly && detail.reports.length === 1 && <p className="soft">One report. No second source confirms it.</p>}
+      {!firstOnly && refused > 0 && (
         <p className="soft">{refused === 1 ? '1 more report' : `${refused} more reports`} failed the input checks and {refused === 1 ? 'is' : 'are'} not shown.</p>
       )}
       {differs && <p className="soft">“Differs” marks a fact that the system does not compare, so it caused no hold.</p>}
       <p className="soft">
-        {detail.reports.length > 1 && 'Of these reports, the classifier, the traffic model and Laya read the facts of the first one only. '}
+        {reports.length > 1 && 'Of these reports, the classifier, the traffic model and Laya read the facts of the first one only. '}
         If nobody chose a point, the point is an estimate near the centre of the zone, and the record does not say which.
       </p>
       {problem}

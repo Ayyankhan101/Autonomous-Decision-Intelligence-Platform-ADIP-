@@ -2,6 +2,8 @@
  * City Ops view-state store (UI-only): selection, filters, camera intent.
  * Backend data comes from the polled App bundle, never from here.
  * A 'jevcity-ops-theme' value left in localStorage by the removed light toggle is ignored.
+ * `zoom` keeps the scale of the old orthographic scene (larger = closer). The 3D city turns it into a
+ * camera distance (`city/camera.ts`), so the Presenter, the map and the case panel keep writing the same numbers.
  */
 import { create } from 'zustand';
 import type { ResourceType, Zone } from '../../types/api';
@@ -17,10 +19,23 @@ export interface FocusPoint {
   z: number;
 }
 
+/** Whole city. */
 const DEFAULT_ZOOM = 56;
-/** Shared by the +/- buttons and OrbitControls so wheel and buttons agree on the range. */
+/** The old city: the view that a new session starts in. */
+export const OLD_CITY: FocusPoint = { x: -0.4, z: -0.1 };
+export const OLD_CITY_ZOOM = 890;
+/** The range of `zoom`. */
 export const MIN_ZOOM = 16;
 export const MAX_ZOOM = 9500;
+
+export type OpsQuality = 'low' | 'medium' | 'high';
+/** What the 3D city shows besides incidents and units. Traffic is illustrative, so it starts off. */
+export interface CityLayers {
+  routes: boolean;
+  traffic: boolean;
+  trees: boolean;
+  names: boolean;
+}
 
 export type ListTab = 'units' | 'incidents' | 'decisions';
 export interface OpsLayerVisibility {
@@ -33,8 +48,16 @@ export interface OpsLayerVisibility {
 const RESOURCE_TYPES: ResourceType[] = ['ambulance', 'fire_truck', 'police_unit', 'flood_response_unit', 'traffic_management_unit'];
 
 interface OpsState {
-  quality:'low'|'medium'|'high';
+  quality: OpsQuality;
+  /** The person picked a quality by hand: the scene never lowers it by itself. */
+  qualityChosen: boolean;
+  /** The scene lowered the quality because this computer draws slowly. */
+  qualityLowered: boolean;
+  /** Even the lowest quality is slow: motion that nobody asked for is drawn once a second. */
+  drawCrawl: boolean;
   following:string|null;
+  /** Shows the route of the selected incident like any other, on both maps. */
+  quietRoutes:boolean;
   resetIndex:number;
   /** City Ops is dark only. The light theme and its toggle were removed so every panel shares one theme. */
   themeName: 'dark';
@@ -48,15 +71,12 @@ interface OpsState {
   search: string;
   setSearch: (q: string) => void;
 
-  /** DOM overlay that hosts drei <Html> labels; a stable owner-controlled target
-   * keeps their mount/unmount from racing the Canvas wrapper. */
-  htmlHost: HTMLElement | null;
-  setHtmlHost: (el: HTMLElement | null) => void;
+  /** Layers of the 3D city. The map layers below belong to the HUD. */
+  view: CityLayers;
+  toggleView: (layer: keyof CityLayers) => void;
 
-  /** orthographic camera zoom: larger = closer */
+  /** larger = closer */
   zoom: number;
-  zoomIn: () => void;
-  zoomOut: () => void;
 
   resetView: () => void;
 
@@ -83,7 +103,7 @@ interface OpsState {
 }
 
 export const useOpsStore = create<OpsState>((set, get) => ({
-  themeName: 'dark',quality:'medium',following:null,resetIndex:0,
+  themeName: 'dark',quality:'high',qualityChosen:false,qualityLowered:false,drawCrawl:false,following:null,quietRoutes:false,resetIndex:0,
 
   selection: null,
   select: (sel) => set({ selection: sel,following:null }),
@@ -94,16 +114,14 @@ export const useOpsStore = create<OpsState>((set, get) => ({
   search: '',
   setSearch: (q) => set({ search: q }),
 
-  htmlHost: null,
-  setHtmlHost: (el) => set({ htmlHost: el }),
+  view: { routes: true, traffic: false, trees: true, names: true },
+  toggleView: (layer) => set((s) => ({ view: { ...s.view, [layer]: !s.view[layer] } })),
 
-  zoom: 1120,
-  zoomIn: () => set((s) => ({ zoom: Math.min(MAX_ZOOM, s.zoom * 1.14) })),
-  zoomOut: () => set((s) => ({ zoom: Math.max(MIN_ZOOM, s.zoom * 0.86) })),
+  zoom: OLD_CITY_ZOOM,
 
   resetView: () => set(s=>({ zoom: DEFAULT_ZOOM, zoneFocus: null, focusPoint: null,following:null,resetIndex:s.resetIndex+1 })),
 
-  focusPoint: {x:-.68,z:.2},
+  focusPoint: OLD_CITY,
   focusAt: (x, z) => set({ focusPoint: { x, z }, zoom: 620,following:null }),
 
   listTab: 'incidents',

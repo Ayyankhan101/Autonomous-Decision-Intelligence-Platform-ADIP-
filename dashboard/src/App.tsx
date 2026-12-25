@@ -1,20 +1,20 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, ShieldAlert, WifiOff } from 'lucide-react';
 import { AppSidebar } from './components/AppSidebar';
-import { AuditTrail } from './components/AuditTrail';
 import { CityDashboard } from './components/CityDashboard';
 import { CityOperations, type SideView } from './components/CityOperations';
-import { DecisionFlow } from './components/DecisionFlow';
-import { EventRail } from './components/EventRail';
 import { FlowDesignMockups } from './components/FlowDesignMockups';
-import { GovernanceCenter } from './components/GovernanceCenter';
-import { GuidedCity } from './components/GuidedCity';
 import { Header } from './components/Header';
 import { OverrideModal } from './components/OverrideModal';
 import type { MapPoint } from './components/PeshawarMap';
+import { Presenter } from './components/Presenter';
 import { ReportDialog } from './components/ReportDialog';
 import { ResolveIncidentModal } from './components/ResolveIncidentModal';
 import { SettingsPage } from './components/SettingsPage';
+import { AccessGate } from './components/shell/AccessGate';
+import { HelpDialog } from './components/shell/HelpDialog';
+import { SearchDialog } from './components/shell/SearchDialog';
+import { ShellTools } from './components/shell/ShellTools';
 import { ToastBanner } from './components/ToastBanner';
 import { JourneyContext, useJourneys } from './components/ops/journeys';
 import { entityPos } from './components/ops/opsData';
@@ -22,11 +22,13 @@ import { useOpsStore } from './components/ops/opsStore';
 import { useActionToast } from './hooks/useActionToast';
 import { useDashboardData } from './hooks/useDashboardData';
 import { useDismissOpenMenus } from './hooks/useDismissOpenMenus';
+import { openUrl } from './hooks/usePageParams';
 import { LandingPage } from './landing/LandingPage';
 import { NO_FILTERS, buildCases, type CaseFilters } from './lib/cases';
 import { overrideBlock } from './lib/overrideTarget';
 import { formatResolveSuccess } from './lib/resolveIncident';
-import { readTab, tabUrl, type DashboardTab } from './lib/views';
+import { pageUrl, type Destination } from './lib/search';
+import { paramUrl, readTab, tabUrl, type DashboardTab } from './lib/views';
 import { api } from './services/api';
 import type { DecisionRecord, OverrideType } from './types/api';
 import './workspace.css';
@@ -39,6 +41,9 @@ const OpsView = lazy(() =>
     default: m.OpsView,
   })),
 );
+
+const HistoryPage = lazy(() => import('./components/history/HistoryPage').then((m) => ({ default: m.HistoryPage })));
+const TrustPage = lazy(() => import('./components/trust/TrustPage').then((m) => ({ default: m.TrustPage })));
 
 /** Pages that need their full width start with the sidebar as a rail. */
 const isWide = (tab: DashboardTab) => tab === 'flow' || tab === 'cityops';
@@ -53,10 +58,6 @@ function DashboardApp() {
     selectedIncidentId,
     setSelectedIncidentId,
     selectReportedIncident,
-    readIncident,
-    stopReading,
-    selectedIncident,
-    selectedDecision,
     isConnected,
     lastError,
     isRefreshing,
@@ -69,7 +70,6 @@ function DashboardApp() {
   const [activeTab, setActiveTab] = useState<DashboardTab>(() => readTab(window.location.search));
   const [pins, setPins] = useState({ normal: true, wide: false });
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [trustAuditView, setTrustAuditView] = useState<'assurance' | 'history'>('assurance');
   // The hook always keeps one incident selected, so an open case needs its own state.
   const [caseId, setCaseId] = useState<string | null>(null);
   const [filters, setFilters] = useState<CaseFilters>(NO_FILTERS);
@@ -82,23 +82,17 @@ function DashboardApp() {
   const [override, setOverride] = useState<{ decision: DecisionRecord; type?: OverrideType } | null>(null);
   const [resolveTargetId, setResolveTargetId] = useState<string | null>(null);
   const [playPauseError, setPlayPauseError] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<'search' | 'help' | null>(null);
   const { message: toast, show: showToast, dismiss: dismissToast } = useActionToast(8000);
   useDismissOpenMenus();
 
-  const go = (tab: DashboardTab) => {
-    if (tab === activeTab) return;
-    setActiveTab(tab);
-    window.history.pushState({}, '', tabUrl(window.location.href, tab));
-  };
+  /** Opens a page. On a page that already shows one record, this goes back to its start. */
+  const go = (tab: DashboardTab) => openUrl(tabUrl(window.location.href, tab));
   useEffect(() => {
     const onBack = () => setActiveTab(readTab(window.location.search));
     window.addEventListener('popstate', onBack);
     return () => window.removeEventListener('popstate', onBack);
   }, []);
-  // The Presenter follows the current incident, so it does not keep a closed one that was being read.
-  useEffect(() => {
-    if (activeTab === 'flow') stopReading();
-  }, [activeTab, stopReading]);
 
   // Close a dialog when its record leaves the snapshot (e.g. after a reset). Derived during
   // render instead of in an effect to avoid cascading renders. The override form stays open and
@@ -117,6 +111,14 @@ function DashboardApp() {
     () => buildCases(incidents, decisions, resources, state?.execution),
     [incidents, decisions, resources, state?.execution],
   );
+
+  // Changes when a record page has something new to load. The clock alone changes nothing there, and a
+  // backend that is back again can answer what failed before. The
+  // audit list holds a fixed number of entries, so its newest entry counts and not its length.
+  const mark = [isConnected, state?.execution?.session, state?.execution?.events.at(-1)?.sequence, decisions.length, decisions.at(-1)?.decision_id, auditEntries[0]?.entry_id, auditEntries.at(-1)?.entry_id].join();
+  const [seen, setSeen] = useState({ mark, version: 0 });
+  if (seen.mark !== mark) setSeen({ mark, version: seen.version + 1 });
+  const version = seen.version;
 
   const spatial = activeTab !== 'history' && activeTab !== 'audit';
   const travel = useJourneys(snapshot, spatial || !!state?.execution?.enabled, isConnected);
@@ -139,17 +141,25 @@ function DashboardApp() {
     selectIncident(id);
     if (activeTab !== 'operations' && activeTab !== 'cityops') go('operations');
   };
-  /** Selects an incident on the record pages and keeps it there, also after it has closed. */
-  const openRecord = (id: string) => {
-    selectIncident(id);
-    readIncident(id);
+  const openRecord = (id: string) => openUrl(paramUrl(new URL(tabUrl(window.location.href, 'history'), window.location.href).href, { case: id }));
+  /** Where a notification or a search result leads. A live incident or unit needs the state of this app, a page only an address. */
+  const openDestination = (to: Destination) => {
+    // On a phone the Presenter's menu is a drawer that these choices came from. It must not stay over the page.
+    setMobileNavOpen(false);
+    if (to.kind === 'incident') return openCase(to.id);
+    if (to.kind === 'unit') {
+      setSide('fleet');
+      setCaseId(null);
+      useOpsStore.getState().select({ kind: 'resource', id: to.id });
+      return go('operations');
+    }
+    openUrl(pageUrl(window.location.href, to.tab, to.params));
   };
   const openOverride = (id: string, type?: OverrideType) => {
     const decision = cases.find((item) => item.incident.incident_id === id)?.decision;
     if (!decision) return;
-    // A signature can close the incident. On a record page its record must then stay in view.
-    if (spatial) selectIncident(id);
-    else openRecord(id);
+    // The Presenter points the camera itself.
+    if (activeTab !== 'flow') selectIncident(id);
     setOverride({ decision, type });
   };
 
@@ -199,6 +209,25 @@ function DashboardApp() {
 
   const presenter = activeTab === 'flow';
   const wide = isWide(activeTab) ? 'wide' : 'normal';
+  const shell = (
+    <ShellTools
+      cases={cases}
+      resources={resources}
+      auditEntries={auditEntries}
+      state={state}
+      feeds={feeds}
+      isConnected={isConnected}
+      onSearch={() => {
+        setMobileNavOpen(false);
+        setDialog('search');
+      }}
+      onHelp={() => {
+        setMobileNavOpen(false);
+        setDialog('help');
+      }}
+      onOpenDestination={openDestination}
+    />
+  );
 
   return (
     <div className="app-frame min-h-screen bg-slate-950 text-slate-100 font-sans selection:bg-blue-500 selection:text-white" data-active-tab={activeTab}>
@@ -210,6 +239,7 @@ function DashboardApp() {
         onTogglePinned={() => setPins({ ...pins, [wide]: !pins[wide] })}
         mobileOpen={mobileNavOpen}
         onCloseMobile={() => setMobileNavOpen(false)}
+        tools={presenter ? shell : undefined}
       />
       <div className="app-content">
         {!presenter && (
@@ -222,10 +252,11 @@ function DashboardApp() {
             onTogglePlayPause={handleTogglePlayPause}
             lastUpdatedAt={lastUpdatedAt}
             onMenuClick={() => setMobileNavOpen(true)}
+            tools={shell}
           />
         )}
 
-        {!presenter && !isConnected && (
+        {!isConnected && (
           <div className="app-banner is-bad" role="alert">
             <WifiOff size={16} aria-hidden />
             <span>
@@ -242,7 +273,7 @@ function DashboardApp() {
             </span>
           </div>
         )}
-        {!presenter && isConnected && state?.audit_write_failed && (
+        {isConnected && state?.audit_write_failed && (
           <div className="app-banner is-bad" role="alert">
             <ShieldAlert size={16} aria-hidden />
             <span>
@@ -253,7 +284,7 @@ function DashboardApp() {
         )}
 
         <JourneyContext.Provider value={travel}>
-          <main id="app-main" tabIndex={-1} className={`app-main flex-1 w-full focus:outline-none ${presenter ? 'decision-flow-main' : ''}`}>
+          <main id="app-main" tabIndex={-1} className="app-main flex-1 w-full focus:outline-none">
             {activeTab === 'dashboard' && (
               <CityDashboard
                 cases={cases}
@@ -283,6 +314,8 @@ function DashboardApp() {
                         presenting={!showCityTools}
                         snapshot={snapshot}
                         isConnected={isConnected}
+                        caseId={caseId}
+                        zone={filters.zone}
                         onOverride={openOverride}
                         onOpenInCommand={(kind, id) => {
                           if (kind === 'incident') openCase(id);
@@ -311,89 +344,38 @@ function DashboardApp() {
                 onMapView={go}
                 onOverride={openOverride}
                 onCloseIncident={setResolveTargetId}
-                onOpenRecord={(id) => {
-                  openRecord(id);
-                  go('history');
-                }}
+                onOpenRecord={openRecord}
               />
             )}
 
             {presenter && (
-              <GuidedCity
+              <Presenter
+                cases={cases}
                 snapshot={snapshot}
-                selected={selectedIncidentId}
-                select={selectIncident}
-                onReported={selectReportedIncident}
+                isConnected={isConnected}
+                lastUpdatedAt={lastUpdatedAt}
+                refresh={refresh}
+                onOverride={openOverride}
+                onCloseIncident={setResolveTargetId}
+                onOpenRecord={openRecord}
                 onReset={() => {
                   setPicked(null);
                   setCaseId(null);
                 }}
-                connected={isConnected}
-                refresh={refresh}
-                exit={() => go('operations')}
-                menu={() => setMobileNavOpen(true)}
-              >
-                <DecisionFlow
-                  decisions={decisions}
-                  state={state}
-                  incidents={incidents}
-                  resources={resources}
-                  auditEntries={auditEntries}
-                  selectedIncident={selectedIncident}
-                  selectedDecision={selectedDecision}
-                  selectedIncidentId={selectedIncidentId}
-                  setSelectedIncidentId={setSelectedIncidentId}
-                  isConnected={isConnected}
-                  lastUpdatedAt={lastUpdatedAt}
-                  onModeChange={(mode) => go(mode === 'presenter' ? 'flow' : 'operations')}
-                  onOpenNavigation={() => setMobileNavOpen(true)}
-                />
-              </GuidedCity>
+                onMenu={() => setMobileNavOpen(true)}
+              />
             )}
 
-            {activeTab === 'history' && (
-              <div className="trust-audit-page">
-                <EventRail snapshot={snapshot} selected={selectedIncidentId} onSelect={openRecord} />
-                <GovernanceCenter
-                  key="history"
-                  initialSection="explorer"
-                  incidents={incidents}
-                  decisions={decisions}
-                  resources={resources}
-                  auditEntries={auditEntries}
-                  selectedIncidentId={selectedIncidentId}
-                  onSelectIncident={openRecord}
-                  onOpenOverride={openOverride}
-                />
-              </div>
-            )}
-
-            {activeTab === 'audit' && (
-              <div className="trust-audit-page">
-                <div className="trust-audit-switch" role="tablist" aria-label="Trust and audit views">
-                  <button type="button" role="tab" aria-selected={trustAuditView === 'assurance'} className={trustAuditView === 'assurance' ? 'active' : ''} onClick={() => setTrustAuditView('assurance')}>
-                    Trust &amp; governance
-                  </button>
-                  <button type="button" role="tab" aria-selected={trustAuditView === 'history'} className={trustAuditView === 'history' ? 'active' : ''} onClick={() => setTrustAuditView('history')}>
-                    Audit history
-                  </button>
-                </div>
-                {trustAuditView === 'assurance' ? (
-                  <GovernanceCenter
-                    key="audit"
-                    initialSection="overview"
-                    incidents={incidents}
-                    decisions={decisions}
-                    resources={resources}
-                    auditEntries={auditEntries}
-                    selectedIncidentId={selectedIncidentId}
-                    onSelectIncident={openRecord}
-                    onOpenOverride={openOverride}
-                  />
+            {(activeTab === 'history' || activeTab === 'audit') && (
+              <Suspense fallback={<p className="soft page-loading">Loading the page…</p>}>
+                {activeTab === 'history' ? (
+                  <div className="trust-audit-page">
+                    <HistoryPage version={version} />
+                  </div>
                 ) : (
-                  <AuditTrail entries={auditEntries} newIds={newIds} />
+                  <TrustPage version={version} />
                 )}
-              </div>
+              </Suspense>
             )}
 
             {activeTab === 'settings' && (
@@ -449,6 +431,16 @@ function DashboardApp() {
           onSuccess={refresh}
         />
 
+        <SearchDialog
+          open={dialog === 'search'}
+          onOpen={() => setDialog('search')}
+          onClose={() => setDialog(null)}
+          cases={cases}
+          resources={resources}
+          onOpenDestination={openDestination}
+        />
+        <HelpDialog open={dialog === 'help'} tab={activeTab} onClose={() => setDialog(null)} />
+
         {resolveTarget && (
           <ResolveIncidentModal
             key={resolveTarget.incident_id}
@@ -487,7 +479,11 @@ function DashboardApp() {
 export function App() {
   if (window.location.pathname === '/') return <LandingPage />;
   if (window.location.pathname === '/dashboard' && new URLSearchParams(window.location.search).has('mockups')) return <FlowDesignMockups />;
-  return <DashboardApp />;
+  return (
+    <AccessGate>
+      <DashboardApp />
+    </AccessGate>
+  );
 }
 
 export default App;

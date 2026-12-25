@@ -25,28 +25,32 @@ The optional OSRM service was not configured during these tests, so a real provi
 
 ## Files changed
 
+This is the list of files that Phase 2 changed, kept as it was. A file marked "(removed)" is no longer in the
+tree. The pages of the product interface are in [`PRODUCT_UI.md`](PRODUCT_UI.md): Trust & Audit replaced the
+Audit Trail and Governance pages, and the What-If page was dropped.
+
 - `dashboard/e2e/functional.mjs`
 - `dashboard/src/App.tsx`
-- `dashboard/src/components/AuditTrail.tsx`
+- `dashboard/src/components/AuditTrail.tsx` (removed)
 - `dashboard/src/components/DecisionFlow.tsx`
-- `dashboard/src/components/GovernanceCenter.tsx`
-- `dashboard/src/components/IncidentList.tsx`
-- `dashboard/src/components/MapLayer.tsx`
+- `dashboard/src/components/GovernanceCenter.tsx` (removed)
+- `dashboard/src/components/IncidentList.tsx` (removed)
+- `dashboard/src/components/MapLayer.tsx` (removed)
 - `dashboard/src/components/PeshawarMap.tsx`
 - `dashboard/src/components/SimulationControls.tsx`
-- `dashboard/src/components/WhatIfSandbox.tsx`
+- `dashboard/src/components/WhatIfSandbox.tsx` (removed)
 - `dashboard/src/components/ops/OpsInspector.tsx`
 - `dashboard/src/components/ops/OpsMinimap.tsx`
-- `dashboard/src/components/ops/OpsScene.tsx`
-- `dashboard/src/components/ops/OpsToolRail.tsx`
+- `dashboard/src/components/ops/OpsScene.tsx` (removed)
+- `dashboard/src/components/ops/OpsToolRail.tsx` (removed)
 - `dashboard/src/components/ops/OpsView.tsx`
 - `dashboard/src/components/ops/opsData.ts`
 - `dashboard/src/components/ops/opsRouter.ts`
 - `dashboard/src/components/ops/opsStore.ts`
 - `dashboard/src/services/api.ts`
 - `dashboard/src/components/EventRail.tsx`
-- `dashboard/src/components/ops/IncidentEffects.tsx`
-- `dashboard/src/components/ops/UrbanGeometry.tsx`
+- `dashboard/src/components/ops/IncidentEffects.tsx` (removed)
+- `dashboard/src/components/ops/UrbanGeometry.tsx` (removed)
 - `dashboard/src/components/ops/journeys.test.ts`
 - `dashboard/src/components/ops/journeys.ts`
 - `dashboard/src/data/peshawarBuildings.json`

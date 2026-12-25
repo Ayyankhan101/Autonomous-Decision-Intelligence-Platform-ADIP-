@@ -13,7 +13,7 @@ const ABOUT_THE_REPORT: ReadonlySet<string> = new Set(['R-DATA-QUALITY-HOLD-01',
 /** Why nothing is dispatched automatically. The agreed sentence is about the report, so other causes have their own. */
 function holdText({ ruling }: Case): string {
   const action = ruling?.override?.override_type;
-  if (action === 'ESCALATE_TO_HUMAN') return 'A person passed this case on, so another person must decide.';
+  if (action === 'ESCALATE_TO_HUMAN') return 'A person asked for another check, and a person must still decide.';
   if (action === 'MARK_DATA_UNTRUSTED') return 'A person marked the report data as untrusted, so it requires verification.';
   const rules = ruling ? holdRules(ruling) : [];
   if (!ruling || !rules.length || rules.some((rule) => ABOUT_THE_REPORT.has(rule)))

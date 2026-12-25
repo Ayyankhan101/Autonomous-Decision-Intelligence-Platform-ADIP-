@@ -65,7 +65,7 @@ page.on('response', (r) => {
 });
 
 await page.goto(WEB + '/', { waitUntil: 'networkidle' });
-await page.getByRole('link', { name: /Launch Command Center/i }).first().click();
+await page.getByRole('link', { name: /Open the Dashboard/i }).first().click();
 await page.locator('.nav-item.active').filter({ hasText: 'Dashboard' }).waitFor({ timeout: 15000 });
 check('landing page opens the Dashboard', true);
 const nav = async (name) => {
@@ -102,7 +102,7 @@ await page.getByRole('button', { name: '3D City', exact: true }).click();
 await page.waitForTimeout(1500);
 const overflow3d = await overflow();
 check('the 3D view fits 1366x768 without a page scroll', overflow3d <= 0, `${overflow3d}px over`);
-check('City Ops is always dark', (await page.locator('.ops-view-shell.dark').count()) === 1);
+check('the frame around the 3D view is dark', (await page.locator('.ops-view-shell.dark').count()) === 1);
 await page.getByRole('button', { name: '2D Map', exact: true }).click();
 await page.waitForTimeout(800);
 await page.setViewportSize({ width: 1500, height: 950 });
@@ -188,35 +188,27 @@ await page.screenshot({ path: `${OUT}/02-cityops.png` });
 const canvas = page.locator('canvas').first();
 const shot = async () => (await canvas.screenshot()).toString('base64');
 const box = await canvas.boundingBox();
-const clusterButtons = page.getByRole('button', { name: /incidents ▸/ });
 
-// wheel zoom must reach the store: clustering (zoom < 40) is driven by store state, so
-// wheeling out has to make cluster markers appear, and wheeling back in has to remove them
+// the wheel must move the camera, in and out
 await page.getByTestId('ops-reset-view').click();
 await page.waitForTimeout(1500);
-check('no incident clusters at the default zoom', (await clusterButtons.count()) === 0);
 await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-let clustered = false;
-for (let i = 0; i < 14 && !clustered; i++) {
-  await page.mouse.wheel(0, 500);
-  await page.waitForTimeout(900);
-  clustered = (await clusterButtons.count()) > 0;
-}
-check('wheel zoom-out publishes to the store: cluster markers appear', clustered);
-await page.screenshot({ path: `${OUT}/03-clustered.png` });
-let unclustered = false;
-for (let i = 0; i < 14 && !unclustered; i++) {
-  await page.mouse.wheel(0, -500);
-  await page.waitForTimeout(900);
-  unclustered = (await clusterButtons.count()) === 0;
-}
-check('wheel zoom-in publishes to the store: cluster markers disappear', unclustered);
+const unzoomed = await shot();
+for (let i = 0; i < 3; i++) await page.mouse.wheel(0, 500);
+await page.waitForTimeout(1500);
+const zoomedOut = await shot();
+check('the wheel zooms the 3D view out', zoomedOut !== unzoomed);
+for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -500);
+await page.waitForTimeout(1500);
+check('the wheel zooms the 3D view in', (await shot()) !== zoomedOut);
+await page.screenshot({ path: `${OUT}/03-zoomed.png` });
 
 // markers are HTML overlays: wheeling while the cursor rests on one must still zoom the camera
 await page.getByTestId('ops-reset-view').click();
 await page.waitForTimeout(1500);
-const beacon = page.locator('.city-beacon').first();
-if ((await beacon.count()) > 0) {
+const beacon = page.locator('.city-pin').first();
+await beacon.waitFor();
+{
   const beaconBox = await beacon.boundingBox();
   await page.mouse.move(beaconBox.x + beaconBox.width / 2, beaconBox.y + beaconBox.height / 2);
   const beforeWheel = await shot();
@@ -298,25 +290,21 @@ check(
 await page.screenshot({ path: `${OUT}/06-after-override.png` });
 await page.getByTestId('ops-bell').click();
 
-// --- Trust & Audit
+// --- Decision History, and Trust & Audit (history.mjs and trust.mjs check them in detail)
 await nav('Decision History');
-await page.getByText('Inspect a recorded lifecycle').waitFor();
-check('Decision History opens the decision explorer', true);
+await page.getByRole('row').filter({ hasText: target.incident_id }).first().waitFor();
+check('Decision History lists the decisions of this run', true);
 await nav('Trust & Audit');
-await page.getByText('AI Governance & Assurance').waitFor();
-check('Trust & Audit opens its evidence-based governance overview', true);
-await page.getByRole('button', { name: /Policy evidence/i }).click();
-await page.getByText('Evidence view, not a new rules engine').waitFor();
-await page.getByRole('button', { name: /Fairness & bias/i }).click();
-await page.getByText('Descriptive operational comparison — not a fairness verdict').waitFor();
-check('policy and fairness views disclose their data limits', true);
-await page.getByRole('tab', { name: /Audit history/i }).click();
-await page.getByText('Cryptographic Audit Log').waitFor();
-check('existing Audit History renders inside Trust & Audit', true);
-check('Audit History has no duplicate "Hash Chain" panel', (await page.getByText('Hash Chain').count()) === 0);
-await page.getByRole('button', { name: /Verify chain/ }).click();
-await page.getByText(/CHAIN INTACT/).waitFor({ timeout: 8000 });
-check('Verify chain reports CHAIN INTACT', true);
+await page.getByRole('heading', { name: 'What protects a decision' }).waitFor();
+check('Trust & Audit opens its overview', true);
+const trustTab = (name) => page.getByRole('navigation', { name: 'Trust and Audit sections' }).getByRole('button', { name }).click();
+await trustTab('Fairness');
+await page.getByText('Not enough data to compare zones.').waitFor();
+check('the fairness page gives no verdict on a small sample', true);
+await trustTab('Audit chain');
+await page.getByRole('button', { name: 'Verify all records' }).click();
+await page.locator('.verify').getByText(/All \d+ records match/).waitFor({ timeout: 8000 });
+check('Verify all records reports an intact chain', true);
 await page.screenshot({ path: `${OUT}/07-audit.png` });
 
 // --- the header menu must not float over later dialogs: Escape or a click outside closes it
@@ -404,18 +392,19 @@ check('the closed case stays open on the page', (await now.locator('h3').innerTe
 
 await page.locator('.side summary').filter({ hasText: 'Audit records' }).click();
 await page.getByRole('button', { name: 'Open decision record' }).click();
-await page.getByText('Inspect a recorded lifecycle').waitFor();
+const record = page.locator('main');
+await record.getByText('Original report').first().waitFor();
 await page.waitForTimeout(4000); // more than two snapshots
-const recordShown = await page.locator('.gov-explorer-select select').first().evaluate((element) => element.selectedOptions[0].textContent);
-check('the decision record of a closed incident stays on that incident', recordShown.includes(closing), recordShown);
+check(
+  'the decision record of a closed incident stays on that incident',
+  new URL(page.url()).searchParams.get('case') === closing && (await record.getByText(closing).count()) > 0,
+  page.url(),
+);
 
-// The same must hold when a signature given on the record page is what closes the incident.
+// A signature that closes the incident is given in the case panel, and the record then shows it.
 const dismissed = await heldCase('accident', 'north');
 await openCase(dismissed);
-await page.locator('.side summary').filter({ hasText: 'Audit records' }).click();
-await page.getByRole('button', { name: 'Open decision record' }).click();
-await page.getByText('Inspect a recorded lifecycle').waitFor();
-await page.getByRole('button', { name: 'Open existing human override flow' }).click();
+await page.locator('.side').getByRole('button', { name: /^Reject/ }).click();
 await form.waitFor();
 await form.locator('select').first().selectOption('DISMISS_INCIDENT');
 await form.locator('select').filter({ hasText: 'Policy gap' }).selectOption('EXTERNAL_CONTEXT');
@@ -440,14 +429,10 @@ check(
 release();
 await form.waitFor({ state: 'hidden', timeout: 10000 });
 await page.unroute('**/api/overrides');
-await page.waitForTimeout(4000); // more than two snapshots
-const afterDismiss = await page.locator('.gov-explorer-select select').first().evaluate((element) => element.selectedOptions[0].textContent);
 const dismissedNow = (await (await page.request.get(WEB + '/api/dashboard')).json()).incidents.incidents.find((item) => item.incident_id === dismissed);
-check(
-  'a record stays in view after it was dismissed on the record page',
-  dismissedNow?.lifecycle === 'resolved' && afterDismiss.includes(dismissed),
-  `${dismissedNow?.lifecycle} | ${afterDismiss}`,
-);
+await page.goto(`${WEB}/dashboard?view=history&case=${dismissed}`);
+await page.locator('main').getByText('E2E: the caller said it was a mistake.').first().waitFor();
+check('the record of a dismissed incident shows who closed it and why', dismissedNow?.lifecycle === 'resolved', dismissedNow?.lifecycle);
 
 // --- the ten steps and the reports of one case
 const steps = page.locator('.side .stages > li');
@@ -496,7 +481,7 @@ check('a rejected report has no marker on the map', (await page.locator(`.leafle
 await openSection('Progress, step by step');
 check('the steps say that the models did not run', /AI assessment Skipped/.test(await stepText(4)), await stepText(4));
 
-// The reports load on their own. If that fails, the page says so and waits for a click.
+// The reports load on their own. If that fails three times, the page says so and waits for a click.
 const errorsBefore = consoleErrors.length;
 let asked = 0;
 await page.route(/\/api\/incidents\/[^/?]+$/, (route) => {
@@ -507,7 +492,7 @@ await openCase(disputed);
 const loadError = page.locator('.side').getByText('The reports of this case could not be loaded.');
 await loadError.waitFor({ timeout: 10000 }).catch(() => {});
 await page.waitForTimeout(5000); // more than two snapshots
-check('a failed load of the reports is shown, and is not repeated without a click', (await loadError.count()) === 1 && asked === 1, `${asked} request(s)`);
+check('a load of the reports that fails three times is shown, and is not repeated without a click', (await loadError.count()) === 1 && asked === 3, `${asked} request(s)`);
 await page.unroute(/\/api\/incidents\/[^/?]+$/);
 await page.locator('.side').getByRole('button', { name: 'Try again' }).click();
 await reports.nth(2).waitFor({ timeout: 10000 }).catch(() => {});

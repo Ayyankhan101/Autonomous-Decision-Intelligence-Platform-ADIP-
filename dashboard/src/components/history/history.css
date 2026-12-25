@@ -1,0 +1,121 @@
+/* Decision History and Reports. Everything is scoped to `.px.hist`. Class names start with `hx-` so that Tailwind
+   utilities (`table`, `hidden`, `grow`) and the shared `.px` parts never apply by accident. */
+.px.hist {
+  display: grid; gap: 14px; align-content: start; min-width: 0; max-width: 1500px;
+  & > * { min-width: 0; }
+  & .hx-main { display: grid; gap: 14px; align-content: start; &[hidden] { display: none; } & > * { min-width: 0; } }
+  & .hx-grow { flex: 1; }
+  & .hx-body { display: grid; gap: 14px; align-content: start; transition: opacity .15s; &.dim { opacity: .85; } }
+  & .hx-note { padding: 9px 14px; border-radius: 10px; background: #352808; color: #ffe2a0; font-size: 13px; }
+
+  /* filters */
+  & .hx-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; align-items: end;
+    & .hx-search { grid-column: span 2; }
+    & input[type='date'] { color-scheme: dark; }
+    & .hx-run { align-self: center; grid-column: span 2; }
+    & .hx-clear { align-self: center; }
+    & .hx-problem { grid-column: 1 / -1; }
+    & [aria-invalid='true'] { border-color: #f87171; }
+  }
+
+  /* list */
+  & .hx-list-head { gap: 10px; }
+  & .hx-box { min-width: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--card); overflow: hidden; }
+  & .hx-table table { min-width: 1000px;
+    & tbody tr { cursor: pointer; &:hover { background: #15223b; } }
+    & td, & th { padding: 9px 10px; }
+    & td > b { display: block; }
+    & td > .badge + small, & td > small + small { margin-top: 2px; }
+  }
+  & .hx-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+
+  /* record */
+  & .hx-rec-h { display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    & h2 { font-size: 18px; line-height: 1.3; font-weight: 700; } & p { color: var(--soft); font-size: 13px; overflow-wrap: anywhere; }
+  }
+  & .hx-rec-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start;
+    & .panel-b > h3 { margin-top: 4px; font-size: 14px; }
+  }
+  & .hx-kv { display: grid; gap: 9px; font-size: 13.5px;
+    & > div { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 10px; }
+    & dt { color: var(--soft); } & dd { display: grid; gap: 2px; justify-items: start; overflow-wrap: anywhere; }
+  }
+  & .hx-cases { display: grid; gap: 7px; font-size: 13px;
+    & li { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; gap: 4px 10px; align-items: baseline; }
+    & time { color: var(--soft); font-size: 12px; white-space: nowrap; }
+  }
+  & .hx-list { display: grid; gap: 6px; padding-left: 18px; list-style: disc; font-size: 13.5px; overflow-wrap: anywhere; }
+  & .rules { display: grid; gap: 9px; font-size: 13px; }
+
+  & .hx-who { display: grid; gap: 10px;
+    & > div { display: grid; gap: 1px; } & > div + div { padding-top: 9px; border-top: 1px solid var(--line); }
+    & h4 { color: var(--soft); font-size: 12.5px; font-weight: 600; } & p { font-size: 14px; }
+  }
+  & .hx-confidence { display: grid; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--elev); font-size: 13px;
+    & dl { display: grid; gap: 4px; } & dl div { display: flex; justify-content: space-between; } & dt { color: var(--soft); } & dd { font-weight: 700; }
+  }
+  & .hx-verdict { display: flex; gap: 7px; font-size: 13px; & svg { margin-top: 2px; color: #fbbf24; } }
+  & .hx-reports { display: grid; gap: 14px;
+    & > li { display: grid; gap: 8px; } & > li + li { padding-top: 12px; border-top: 1px solid var(--line); }
+    & h4 { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
+    & h4 time { color: var(--soft); font-size: 12px; font-weight: 500; white-space: nowrap; }
+  }
+  & .hx-facts { display: grid; gap: 7px; font-size: 13px;
+    & > div { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 10px; } & dt { color: var(--soft); } & dd { overflow-wrap: anywhere; } & small { display: block; }
+    & .conflict dd { color: #fbbf24; font-weight: 700; & small { color: #fbbf24; } }
+    & .differs dd { color: #ffd876; }
+  }
+
+  & .hx-timeline { display: grid; font-size: 13px;
+    & li { position: relative; display: grid; grid-template-columns: 17px minmax(0, 1fr) auto; gap: 10px; padding-bottom: 12px; }
+    & li:not(:last-child)::before { content: ''; position: absolute; top: 21px; bottom: -1px; left: 8px; width: 1px; background: var(--line2); }
+    & li > svg { margin-top: 2px; color: var(--soft); } & li.here > svg { color: var(--accent); }
+    & li > div { display: grid; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
+    & time { color: var(--soft); font-size: 12px; white-space: nowrap; }
+  }
+  & .hx-audit { display: grid; gap: 10px; font-size: 13px;
+    & li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; }
+    & p, & code { grid-column: 1 / -1; } & time { color: var(--soft); font-size: 12px; white-space: nowrap; }
+  }
+
+  /* reports */
+  & .hx-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1px; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--line);
+    & > div { display: grid; align-content: start; gap: 1px; padding: 12px 16px; background: var(--card); }
+    & span { color: #d3deec; font-size: 13px; }
+    /* A large number keeps the proportional digits of the font. */
+    & strong { font-size: 24px; line-height: 1.3; } & strong.date { font-size: 16px; line-height: 1.9; }
+  }
+  & .hx-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+  & .hx-chart { display: grid; gap: 12px; align-content: start; min-width: 0; margin: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--card);
+    & figcaption { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    & h3 { font-size: 14.5px; font-weight: 700; } & figcaption p { color: var(--soft); font-size: 12.5px; }
+    & .check { white-space: nowrap; }
+  }
+  & .hx-bars { display: grid; gap: 2px;
+    & li { position: relative; display: grid; grid-template-columns: minmax(110px, 170px) minmax(0, 1fr) minmax(54px, auto); gap: 10px; align-items: center; padding: 5px 6px; border-radius: 6px; font-size: 13px; }
+    & li:hover, & li:focus { background: #15223b; }
+    & li.whole { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+    & li.none b { grid-column: 2 / -1; color: var(--soft); font-weight: 500; text-align: left; }
+    & .hx-name { display: grid; overflow-wrap: anywhere; & small { color: var(--soft); font-size: 12px; } }
+    & b { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    & .hx-track { position: relative; height: 12px;
+      & i { position: absolute; top: 0; left: 0; height: 100%; border-radius: 0 4px 4px 0; transition: filter .12s; }
+      & .back { background: #22324d; } & .one { background: #3b82f6; }
+      & .green { background: #4ade80; } & .amber { background: #fbbf24; } & .red { background: #f87171; } & .blue { background: #60a5fa; } & .grey { background: #a8b5c8; }
+    }
+    & li:hover .hx-track i:not(.back), & li:focus .hx-track i:not(.back) { filter: brightness(1.2); }
+    & .hx-tip { position: absolute; bottom: calc(100% - 2px); left: 8px; z-index: 2; width: max-content; max-width: calc(100% - 16px); padding: 4px 10px; border: 1px solid var(--line2); border-radius: 7px; background: #0a1220; font-size: 12px; line-height: 1.4; opacity: 0; pointer-events: none; transition: opacity .12s; }
+    & li:hover .hx-tip, & li:focus .hx-tip { opacity: 1; }
+  }
+}
+
+@media (max-width: 1000px) {
+  .px.hist .hx-rec-grid, .px.hist .hx-charts { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .px.hist .hx-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .px.hist .hx-filters .hx-search, .px.hist .hx-filters .hx-run { grid-column: 1 / -1; }
+  .px.hist .hx-kv > div, .px.hist .hx-facts > div { grid-template-columns: minmax(0, 1fr); gap: 1px; }
+  .px.hist .hx-bars li { grid-template-columns: minmax(90px, 120px) minmax(0, 1fr) auto; gap: 8px; }
+  .px.hist .hx-chart figcaption { flex-wrap: wrap; }
+}

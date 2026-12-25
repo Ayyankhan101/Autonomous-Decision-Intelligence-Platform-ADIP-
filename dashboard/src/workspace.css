@@ -33,21 +33,16 @@
 .city-credit.twin-inline :is(button,select){padding:3px 8px;min-height:26px}
 .city-credit a {color:#67daee}
 .map-options,.route-note>div {position:absolute;bottom:24px;left:10px;max-width:calc(100% - 20px);z-index:5;border-radius:9px;box-shadow:0 8px 20px #101e3233;background:#0c1729f5;padding:6px;color:#dbeafe;font-size:12px}
-.map-options summary,.route-note summary,.event-rail summary {cursor:pointer;font-weight:600;padding:6px}
+.map-options summary,.route-note summary {cursor:pointer;font-weight:600;padding:6px}
 .map-options details>div {display:grid;gap:8px;padding:5px}
 .map-options input {accent-color:#0ea5e9}
+.map-fit {position:absolute;top:10px;right:10px;z-index:500;background:#0b0f19;color:#e2e8f0;border:1px solid #64748b;border-radius:6px;padding:6px 10px}
 .map-group {background:#142640;color:#fff;border:2px solid #67e8f9;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:800}
 .route-note {position:relative;color:#b6cae0;font-size:12px}
 .route-note>div {top:100%;bottom:auto;left:0;max-width:min(300px,80vw);width:300px;padding:12px;line-height:1.7;z-index:40}
 .twin-inline button:disabled{opacity:.5;cursor:not-allowed}
-.event-rail {background:#0c182a;color:#c4d6ea;font-size:13px;padding:6px 12px;border-radius:10px;border:1px solid #273b54}
-.event-rail summary span {color:#68e5f6;margin-inline-start:20px}
-.event-track {display:flex;overflow-x:auto;gap:8px;padding:8px 0}
-.event-track button {text-align:left;display:grid;gap:4px;padding:10px 14px;background:#15233a;border-radius:6px;flex:none;font-size:12px;border-left:2px solid #425572;cursor:pointer}
-.event-track button[aria-pressed=true],.event-track button:hover {background:#153249;border-color:#22d3ee}
-.event-track time,.event-track small {font-size:11px;color:#b0c5de}
 .app-frame .twin-command .operations-tools:not([open]){width:auto}
-@media(max-width:960px){[data-testid=ops-topbar]{flex-wrap:wrap}.app-frame .cityops-page-viewport{min-height:720px}.event-rail summary span{margin:0;display:block}}
+@media(max-width:960px){[data-testid=ops-topbar]{flex-wrap:wrap}.app-frame .cityops-page-viewport{min-height:720px}}
 .city-summary {padding:16px;color:#acc1da;font-size:13px;line-height:1.6}
 .city-summary h3 {color:#e9f3ff;font-size:16px;font-weight:700}
 .city-summary summary {color:#77deff;cursor:pointer}

@@ -9,6 +9,9 @@
     "test:civic": "node civic.mjs",
     "test:route": "node route.mjs",
     "test:resolve": "node resolve.mjs",
+    "test:history": "node history.mjs",
+    "test:trust": "node trust.mjs",
+    "test:access": "node access.mjs",
     "soak": "node soak.mjs",
     "report-pdf": "node build_report_pdf.mjs"
   },

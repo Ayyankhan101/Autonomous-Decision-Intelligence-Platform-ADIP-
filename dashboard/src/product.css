@@ -1,4 +1,4 @@
-/* Product pages: Dashboard, City Operations, 3D City View and Settings. Everything is scoped to
+/* Product pages: Dashboard, City Operations, 3D City View, Presenter and Settings. Everything is scoped to
    `.px`, so the older pages keep their own styles. The shell rules at the top are shared. */
 
 /* ---------- shell ---------- */
@@ -24,6 +24,14 @@
   & .header-page h1 { font-size: 17px; }
   & .header-page p { display: block; }
 }
+/* The header stays one row beside a pinned sidebar at 1280 px. The page question gives way first: the sidebar says the same. */
+.app-header { container: head / inline-size; }
+@container head (min-width: 900px) { .app-frame .app-header .header-actions { flex: none; flex-wrap: nowrap; } }
+@container head (max-width: 1240px) { .app-frame .app-header .header-page p { display: none; } }
+@container head (max-width: 560px) {
+  .app-frame .app-header .header-page { flex: 1 1 0; align-self: center; }
+  .app-frame .app-header :is(.header-pill, .header-runtime-details > summary) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 .header-runtime-details, .header-pill, .header-clock, .run-toggle { font-size: 12px; }
 .header-runtime-popover span, .header-runtime-popover strong, .header-freshness, .app-header .feed-mode-tag { font-size: 12px; }
 .header-runtime-popover span, .header-freshness { color: #a2b2c9; }
@@ -34,10 +42,10 @@
 .app-footer { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 8px 18px; border-top: 1px solid var(--app-border); color: #93a4bb; font-size: 12px; }
 .trust-audit-page { padding: 16px 18px 24px; }
 
-.app-frame:is([data-active-tab='dashboard'], [data-active-tab='operations'], [data-active-tab='cityops'], [data-active-tab='settings']) .app-main { padding: 0 !important; }
+.app-frame:is([data-active-tab='dashboard'], [data-active-tab='operations'], [data-active-tab='cityops'], [data-active-tab='flow'], [data-active-tab='settings']) .app-main { padding: 0 !important; }
 /* These pages fit the window. Lists scroll inside their own panel. */
 @media (min-width: 901px) and (min-height: 560px) {
-  .app-frame:is([data-active-tab='dashboard'], [data-active-tab='operations'], [data-active-tab='cityops']) {
+  .app-frame:is([data-active-tab='dashboard'], [data-active-tab='operations'], [data-active-tab='cityops'], [data-active-tab='flow']) {
     & .app-content { height: 100dvh; }
     & .app-main { flex: 1; min-height: 0; overflow: auto; }
   }
@@ -125,6 +133,15 @@
     & tr:last-child > * { border-bottom: 0; } & .picked > * { background: rgba(37, 99, 235, .16); }
   }
   & .scroll-x { overflow-x: auto; min-width: 0; }
+  & .tabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--line);
+    & button { min-height: 40px; padding: 0 12px; border-bottom: 2px solid transparent; color: var(--soft); font-size: 13.5px; font-weight: 600; white-space: nowrap; cursor: pointer; &:hover { color: var(--text); } &:focus-visible { outline-offset: -2px; } }
+    & [aria-current='page'] { border-color: var(--accent); color: var(--text); }
+  }
+  & .load-problem { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border-radius: 9px; background: #451b22; color: #ffc9c9; font-size: 13px; }
+  & .check-list { display: grid;
+    & li { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+    & li:first-child { border-top: 0; padding-top: 0; } & li > div { min-width: 0; } & p { color: #d3deec; font-size: 13px; }
+  }
 }
 
 /* ---------- dashboard ---------- */
@@ -194,6 +211,10 @@
   & .title-row { display: flex; align-items: center; gap: 11px; & h2 { font-size: 15.5px; font-weight: 700; line-height: 1.3; } & p { color: var(--soft); font-size: 12.5px; } }
   & .side-b { display: grid; flex: 1; gap: 10px; align-content: start; min-height: 0; overflow: auto; padding: 12px 14px 16px; &:focus-visible { outline-offset: -2px; } & > * { min-width: 0; } }
 
+}
+
+/* ---------- the parts of a case, also in the Presenter ---------- */
+.px:is(.ops, .present) {
   & .now { display: grid; gap: 8px; padding: 13px 14px; border-radius: 12px; background: #13294b;
     & h3 { font-size: 15px; font-weight: 700; } & p { color: #dbe6f4; font-size: 13.5px; } & small { color: #c9d6e8; }
     &.n-amber { background: #352808; } &.n-red { background: #3f1920; } &.n-grey { background: var(--elev); }
@@ -249,6 +270,11 @@
 
 /* ---------- settings ---------- */
 .px.settings { display: grid; gap: 14px; max-width: 1200px; padding: 16px 18px 24px; & .panel-b > :only-child { border: 0; } & summary { min-height: 24px; } }
+
+/* ---------- playback speed, in Settings and the Presenter ---------- */
+.px .sim-speed { display: inline-flex; align-items: center; gap: 8px; color: var(--soft); font-size: 13px;
+  & select { min-height: 34px; padding: 5px 10px; border: 1px solid var(--line2); border-radius: 8px; background: #0b1423; color: var(--text); font-size: 13px; cursor: pointer; }
+}
 
 /* ---------- smaller windows ---------- */
 @media (max-width: 1180px) {

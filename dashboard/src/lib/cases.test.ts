@@ -130,6 +130,21 @@ describe('a report that could not be read', () => {
   });
 });
 
+describe('the priority of a case', () => {
+  const priorityOfCase = (record: ReturnType<typeof decision>) => buildCases([incident('a')], [record], [])[0].priority;
+  const severity = (status: string) => ({ severity: { status } }) as never;
+
+  it('is not the filler that policy stores when nobody decided one', () => {
+    expect(priorityOfCase(decision('a', 'REJECTED_INPUT', { priority: 'LOW' }))).toBeNull();
+    expect(priorityOfCase(decision('a', 'MODEL_DEGRADED', { priority: 'LOW', signals: severity('error') }))).toBeNull();
+  });
+
+  it('is kept when only another model failed, and when a person set it', () => {
+    expect(priorityOfCase(decision('a', 'MODEL_DEGRADED', { priority: 'HIGH', signals: severity('ok') }))).toBe('HIGH');
+    expect(priorityOfCase(decision('a', 'REJECTED_INPUT', { priority: 'HIGH', override: { override_type: 'CHANGE_PRIORITY' } as never }))).toBe('HIGH');
+  });
+});
+
 describe('average travel time', () => {
   const event = (phase: string, time: string, resource_id = 'fire-01') => ({ phase, time, resource_id, decision_id: 'd1' });
 

@@ -1,11 +1,10 @@
 /**
- * Scene-side utilities that must live outside OpsScene.tsx so the component
- * file stays components-only for React fast refresh.
+ * Motion preference, shared by the 3D city and the Presenter. It must not import three.js:
+ * the Presenter loads this file up front, and three.js stays in the lazy chunk of the 3D city.
  */
 import { useEffect, useState } from 'react';
-import * as THREE from 'three';
 
-/** Reduced-motion respect for spins/strobes/pulses. */
+/** Reduced-motion respect for spins/strobes/pulses and camera flights. */
 export function useReducedMotion(): boolean {
   const [rm, setRm] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   useEffect(() => {
@@ -15,20 +14,4 @@ export function useReducedMotion(): boolean {
     return () => mq.removeEventListener('change', fn);
   }, []);
   return rm;
-}
-
-/** Lerp camera zoom toward `goal`; returns true while still settling.
- * Lives in this helper (not the component) so the R3F component stays free
- * of direct camera-mutation lint noise — isolated three.js idiom. */
-export function approachZoom(cam: THREE.OrthographicCamera, goal: number, dt: number): boolean {
-  const k = 1 - Math.exp(-6 * dt);
-  const next = cam.zoom + (goal - cam.zoom) * k;
-  cam.zoom = next;
-  cam.updateProjectionMatrix();
-  if (Math.abs(next - goal) < 0.05) {
-    cam.zoom = goal;
-    cam.updateProjectionMatrix();
-    return false;
-  }
-  return true;
 }

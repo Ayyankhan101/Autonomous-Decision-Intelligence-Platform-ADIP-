@@ -1,6 +1,8 @@
 import type React from 'react';
 import { useEffect, useState } from 'react';
 import { Brain, ChevronDown, Clock3, Menu, Pause, RefreshCw, Wifi, WifiOff } from 'lucide-react';
+import { useCan } from '../hooks/useAccess';
+import { denyReason } from '../lib/roles';
 import type { StatePayload } from '../types/api';
 import { PAGES, type DashboardTab } from '../lib/views';
 
@@ -13,10 +15,13 @@ interface HeaderProps {
   onTogglePlayPause: () => void;
   lastUpdatedAt?: number | null;
   onMenuClick: () => void;
+  /** Search, help, notifications and the account. */
+  tools?: React.ReactNode;
 }
 
-export const Header: React.FC<HeaderProps> = ({ state, isConnected, isRefreshing, activeTab, onRefresh, onTogglePlayPause, lastUpdatedAt, onMenuClick }) => {
+export const Header: React.FC<HeaderProps> = ({ state, isConnected, isRefreshing, activeTab, onRefresh, onTogglePlayPause, lastUpdatedAt, onMenuClick, tools }) => {
   const [now, setNow] = useState(() => Date.now());
+  const maySimulate = useCan('simulate');
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
@@ -25,11 +30,11 @@ export const Header: React.FC<HeaderProps> = ({ state, isConnected, isRefreshing
   const live = state?.feed_mode === 'live';
   const status = state?.last_laya_status ?? null;
   const engineTone = !status ? 'text-slate-400' : status === 'ok' ? 'text-emerald-300' : status === 'timeout' || status === 'invalid_response' ? 'text-amber-300' : 'text-rose-300';
-  const simTime = state?.simulated_time
-    ? live
-      ? `${new Date(new Date(state.simulated_time).getTime() + 5 * 3600_000).toISOString().replace('T', ' ').slice(0, 19)} PKT`
-      : `${new Date(state.simulated_time).toISOString().replace('T', ' ').slice(0, 19)} UTC`
-    : 'Awaiting data';
+  const clock = state?.simulated_time
+    ? new Date(new Date(state.simulated_time).getTime() + (live ? 5 * 3600_000 : 0)).toISOString()
+    : null;
+  const simDate = clock?.slice(0, 10);
+  const simTime = clock ? `${clock.slice(11, 19)} ${live ? 'PKT' : 'UTC'}` : 'Awaiting data';
   const age = lastUpdatedAt == null ? null : Math.max(0, Math.round((now - lastUpdatedAt) / 1000));
 
   return (
@@ -47,10 +52,11 @@ export const Header: React.FC<HeaderProps> = ({ state, isConnected, isRefreshing
           <summary title="Show AI service details"><Brain size={15} /><span>AI services</span><ChevronDown size={13} /></summary>
           <div className="header-runtime-popover"><div><span>Decision engine · LAYA</span><strong>{state.laya_mode} · {status ?? 'status unavailable'}</strong></div>{state.vision_mode && <div><span>Visual analysis engine · Vision</span><strong>{state.vision_mode}</strong></div>}</div>
         </details>}
-        <div className="header-clock" title="Simulation clock and external feed mode"><Clock3 size={15} /><span>{simTime}</span><span className={`mode-tag feed-mode-tag ${live ? 'live' : ''}`} data-testid="feed-mode-label">{live ? 'LIVE FEEDS' : 'MOCK FEEDS'}</span></div>
-        {!live && state && <button className={`run-toggle ${state.running ? 'running' : ''}`} type="button" onClick={onTogglePlayPause} title={state.running ? 'Pause simulation' : 'Resume simulation'}>{state.running ? <><span className="status-dot" />RUNNING</> : <><Pause size={13} />PAUSED</>}</button>}
+        <div className="header-clock" title={`Simulation clock${simDate ? `, ${simDate}` : ''}, and external feed mode`}><Clock3 size={15} /><span>{simDate && <span className="clock-date">{simDate} </span>}{simTime}</span><span className={`mode-tag feed-mode-tag ${live ? 'live' : ''}`} data-testid="feed-mode-label">{live ? 'LIVE FEEDS' : 'MOCK FEEDS'}</span></div>
+        {!live && state && <button className={`run-toggle ${state.running ? 'running' : ''}`} type="button" onClick={onTogglePlayPause} disabled={!maySimulate} title={maySimulate ? (state.running ? 'Pause simulation' : 'Resume simulation') : denyReason([], 'simulate')}>{state.running ? <><span className="status-dot" />RUNNING</> : <><Pause size={13} />PAUSED</>}{!maySimulate && <span className="sh-sr"> {denyReason([], 'simulate')}</span>}</button>}
         {age != null && <span className="header-freshness">Updated {age}s ago</span>}
         <button className="icon-button refresh-button" type="button" onClick={onRefresh} disabled={isRefreshing} aria-label="Refresh dashboard" title="Refresh dashboard">{isRefreshing ? <RefreshCw className="spin" size={17} /> : <RefreshCw size={17} />}</button>
+        {tools}
       </div>
     </header>
   );

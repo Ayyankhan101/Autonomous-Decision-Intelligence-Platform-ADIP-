@@ -19,6 +19,7 @@ import {
   RESOURCE_STATUS_META,
   RESOURCE_TYPE_LABEL,
 } from './opsData';
+import { useCan } from '../../hooks/useAccess';
 import { latestDecisionByIncident } from '../../lib/decisions';
 import { canOverrideIncident } from '../../lib/resolveIncident';
 import { useOpsStore } from './opsStore';
@@ -75,14 +76,29 @@ function Actions({
   onOpenCommand?: () => void;
   openLabel: string;
 }) {
+  const mayDecide = useCan('decide');
   const btn =
     'flex items-center gap-1 rounded border border-slate-300 px-2 py-1 font-mono text-[10px] uppercase tracking-wide text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800';
   return (
     <div className="flex items-center gap-1.5 px-3 pb-3 pt-2">
       {canOverride && onOverride && (
-        <button onClick={onOverride} data-testid="insp-override" className={`${btn} border-rose-300 text-rose-600 hover:bg-rose-50 dark:border-rose-500/50 dark:text-rose-300 dark:hover:bg-rose-500/10`}>
-          <ShieldAlert className="h-3 w-3" /> Override
-        </button>
+        <>
+          <button
+            onClick={onOverride}
+            data-testid="insp-override"
+            disabled={!mayDecide}
+            title={mayDecide ? undefined : 'Your role cannot do this'}
+            aria-describedby={mayDecide ? undefined : 'insp-override-why'}
+            className={`${btn} border-rose-300 text-rose-600 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-rose-500/50 dark:text-rose-300 dark:hover:bg-rose-500/10`}
+          >
+            <ShieldAlert className="h-3 w-3" /> Override
+          </button>
+          {!mayDecide && (
+            <span id="insp-override-why" className="sr-only">
+              Your role cannot do this
+            </span>
+          )}
+        </>
       )}
       {onCrosshair && (
         <button onClick={onCrosshair} className={btn} data-testid="insp-focus">

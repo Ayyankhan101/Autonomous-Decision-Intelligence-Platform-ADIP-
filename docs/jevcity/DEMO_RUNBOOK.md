@@ -21,7 +21,7 @@ DoD items 16 (rehearsed ≥2×), 18 (fallback recording), 29 (run with Laya disa
 1. Backend health: `curl -s localhost:8200/api/state` → `running`, `audit_write_failed: false`.
 2. Dashboard loads, header freshness ticker (`upd Ns ago`) advances, no console errors.
 3. KPI strip ticks after start (Open Incidents, Decisions Emitted, Avg Laya Latency sparkline, Fleet Deployed %).
-4. `/api/audit/verify` returns `ok: true` (or the **Verify chain** button in the Audit Trail tab header after a few decisions: the badge turns green, "CHAIN INTACT").
+4. `/api/audit/verify` returns `ok: true` (or **Trust & Audit**, **Audit chain**, **Verify all records** after a few decisions: the page says "All N records match").
 5. Laya badge reads `MOCK` (graded) — never demo on an untested mode.
 6. Fresh state: **Stop/Reset** to seed 42/7 if the machine has residual incidents.
 
@@ -35,8 +35,8 @@ DoD items 16 (rehearsed ≥2×), 18 (fallback recording), 29 (run with Laya disa
 | 4 | **Inject bad data** (mode: mixed severity) | anomaly output: `dq` + `situational` split + reasons | both fields rendered |
 | 5 | Wait ≤2 s for decision | priority **CRITICAL** (≥2 independent signals) | record shows ≥2 matched rules; may co-exist with AUTO/HOLD |
 | 6 | Force model failure (bad-data / upstream kill) | decision → `MODEL_DEGRADED` or `HOLD_FOR_HUMAN` | never auto-approved; `laya.status` visible |
-| 7 | Override on a decision | operator id + reason required (empty → 422) | `OVERRIDE_ACTIVE` in AuditTrail, original decision still visible |
-| 8 | **What-If** sandbox run | `dry_run=true` result card | audit entry count unchanged (Verify before/after) |
+| 7 | Override on a decision | operator id + reason required (empty → 422) | `OVERRIDE_ACTIVE` in Trust & Audit, original decision still visible in Decision History |
+| 8 | What-If sandbox run, API only: `POST /api/what-if/run` | `dry_run=true` result card | audit entry count unchanged (Verify before/after) |
 | 9 | Drain resources (dispatch fire trucks) | contention on next decision | `CONTENTION_ESCALATION`, no fake allocation |
 | 10 | Advisory decision (mock/live) | side-by-side `laya.suggested_priority` vs final | warning shown when they differ; structured reasons listed |
 | 11 | Force Laya timeout/invalid | policy-only fallback decision | system keeps operating; `laya.status` degraded visible |
@@ -61,7 +61,7 @@ DoD items 16 (rehearsed ≥2×), 18 (fallback recording), 29 (run with Laya disa
 ## 5. Fallback recording (DoD 18)
 
 1. Record one complete passing run (screen + audio) after rehearsal 2 passes.
-2. Capture: pre-flight, all 11 graded beats, the Audit Trail "CHAIN INTACT" badge green, and a final Verify chain click.
+2. Capture: pre-flight, all 11 graded beats, and a final **Verify all records** click on **Trust & Audit** that reports that all records match.
 3. Store as `demo-fallback.mp4` (not committed; submission media location per course brief).
 4. Live failure during presentation → switch to recording; no on-stage debugging.
 

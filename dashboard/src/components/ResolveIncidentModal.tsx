@@ -1,6 +1,8 @@
 import type React from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, X } from 'lucide-react';
+import { AccessContext, useCan } from '../hooks/useAccess';
+import { NO_PERMISSION, signer, withoutForbiddenPrefix } from '../lib/trust';
 import { api } from '../services/api';
 import { canSubmitResolve, pickFocusTarget, resolveErrorMessage } from '../lib/resolveIncident';
 import type { IncidentRecord, ResolveIncidentResponse } from '../types/api';
@@ -28,7 +30,12 @@ export const ResolveIncidentModal: React.FC<ResolveIncidentModalProps> = ({
   onClose,
   onResolved,
 }) => {
+  // The server refuses a role that cannot close incidents. This only says so before the click.
+  const mayResolve = useCan('resolve');
+  // With sign-in on the server signs with the account, whatever the field says, so the field is not offered.
+  const signed = signer(useContext(AccessContext)?.access);
   const [operatorId, setOperatorId] = useState(DEFAULT_OPERATOR_ID);
+  const who = signed?.username ?? operatorId;
   const [reason, setReason] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -73,20 +80,20 @@ export const ResolveIncidentModal: React.FC<ResolveIncidentModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!canSubmitResolve(operatorId, reason, isSubmitting)) return;
+    if (!mayResolve || !canSubmitResolve(who, reason, isSubmitting)) return;
 
     setIsSubmitting(true);
     setErrorMsg(null);
     try {
       const result = await api.resolveIncident(incident.incident_id, {
-        operator_id: operatorId.trim(),
+        operator_id: who.trim(),
         reason: reason.trim(),
       });
       resolvedRef.current = true;
       onResolved(result);
       onClose();
     } catch (err: unknown) {
-      setErrorMsg(resolveErrorMessage(err));
+      setErrorMsg(withoutForbiddenPrefix(resolveErrorMessage(err)));
       reasonRef.current?.focus();
     } finally {
       setIsSubmitting(false);
@@ -146,25 +153,38 @@ export const ResolveIncidentModal: React.FC<ResolveIncidentModalProps> = ({
           </div>
         )}
 
+        {!mayResolve && (
+          <p role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-amber-500/50 bg-amber-950/60 p-2.5 text-xs text-amber-200">
+            <AlertTriangle className="w-4 h-4 shrink-0 text-amber-400" aria-hidden />
+            {NO_PERMISSION.resolve}
+          </p>
+        )}
+
         <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
-          <div>
-            <label
-              htmlFor="resolve-operator-id"
-              className="text-xs font-semibold text-slate-300 block mb-1"
-            >
-              Operator Identifier <span className="text-red-400">*</span>
-            </label>
-            <input
-              id="resolve-operator-id"
-              type="text"
-              required
-              maxLength={120}
-              value={operatorId}
-              onChange={(e) => setOperatorId(e.target.value)}
-              placeholder="e.g. op-commander-01"
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 font-mono focus:border-blue-500 focus:outline-none"
-            />
-          </div>
+          {signed ? (
+            <p className="text-xs font-semibold text-slate-300">
+              Signed as <span className="font-mono text-slate-100">{signed.label}</span>
+            </p>
+          ) : (
+            <div>
+              <label
+                htmlFor="resolve-operator-id"
+                className="text-xs font-semibold text-slate-300 block mb-1"
+              >
+                Operator Identifier <span className="text-red-400">*</span>
+              </label>
+              <input
+                id="resolve-operator-id"
+                type="text"
+                required
+                maxLength={120}
+                value={operatorId}
+                onChange={(e) => setOperatorId(e.target.value)}
+                placeholder="e.g. op-commander-01"
+                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 font-mono focus:border-blue-500 focus:outline-none"
+              />
+            </div>
+          )}
 
           <div>
             <label
@@ -197,7 +217,7 @@ export const ResolveIncidentModal: React.FC<ResolveIncidentModalProps> = ({
             </button>
             <button
               type="submit"
-              disabled={!canSubmitResolve(operatorId, reason, isSubmitting)}
+              disabled={!mayResolve || !canSubmitResolve(who, reason, isSubmitting)}
               className="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold transition-all shadow-md shadow-blue-900/40 flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-blue-600"
             >
               <CheckCircle2 className="w-4 h-4" />

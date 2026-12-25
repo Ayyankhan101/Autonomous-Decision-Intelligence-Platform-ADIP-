@@ -29,7 +29,7 @@ function Brand() {
   );
 }
 
-function Launch({ children = 'Launch Command Center' }: { children?: string }) {
+function Launch({ children = 'Open the Dashboard' }: { children?: string }) {
   return (
     <a className="jc-action" href={dashboardHref}>
       {children} <ArrowUpRight size={18} />
@@ -172,7 +172,7 @@ function Showcase() {
   return (
     <section className="jc-section jc-wrap jc-showcase" id="command-center">
       <Reveal>
-        <div className="jc-kicker">Command Center</div>
+        <div className="jc-kicker">Dashboard</div>
         <h2>See the city through a smarter lens.</h2>
         <p>
           Start with the city overview. Open an incident to compare the model’s advice with the policy
@@ -250,7 +250,7 @@ export function LandingPage() {
               Explore how intelligent systems can reason under uncertainty, coordinate limited resources, and
               remain accountable.
             </p>
-            <Launch>Enter the Command Center</Launch>
+            <Launch />
           </Reveal>
         </section>
       </main>
@@ -263,7 +263,7 @@ export function LandingPage() {
                 {text}
               </a>
             ))}
-            <a href={dashboardHref}>Command Center</a>
+            <a href={dashboardHref}>Dashboard</a>
           </nav>
         </div>
         <div>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Box, ChevronRight, Map as MapIcon, Plus, SlidersHorizontal, X } from 'lucide-react';
+import { useCan } from '../hooks/useAccess';
 import {
   NO_FILTERS,
   filterCases,
@@ -9,6 +10,7 @@ import {
   type CaseFilters,
 } from '../lib/cases';
 import { isUnreadable } from '../lib/reports';
+import { denyReason } from '../lib/roles';
 import { ago } from '../lib/time';
 import { INCIDENT_MARKS, UNIT_COLORS } from '../theme/colors';
 import type { OverrideType } from '../types/api';
@@ -102,6 +104,7 @@ function Select<T extends string>({ label, value, options, onChange }: { label: 
 
 /** The 2D map and the 3D city share this page, so a case, its actions and the filters stay in place. */
 export function CityOperations(props: CityOperationsProps) {
+  const mayReport = useCan('report');
   const { cases, snapshot, city, filters, onFilters, caseId, onOpenCase, side, onSide } = props;
   const { state, decisions, resources } = snapshot;
   const open = cases.filter(isOpenCase);
@@ -148,9 +151,10 @@ export function CityOperations(props: CityOperationsProps) {
               <Box size={14} aria-hidden /> 3D City
             </button>
           </div>
-          <button type="button" className="btn primary" onClick={props.onReport}>
+          <button type="button" className="btn primary" disabled={!mayReport} title={mayReport ? undefined : denyReason([], 'report')} aria-describedby={mayReport ? undefined : 'report-why'} onClick={props.onReport}>
             <Plus size={15} aria-hidden /> Report incident
           </button>
+          {!mayReport && <span id="report-why" className="sr">{denyReason([], 'report')}</span>}
         </div>
         <div className="map-stage">
           {city ?? (
@@ -158,7 +162,7 @@ export function CityOperations(props: CityOperationsProps) {
               frameRoute
               live={live}
               point={props.point}
-              onPick={props.onPick}
+              onPick={mayReport ? props.onPick : undefined}
               placing={props.placing}
               onCancelPlacing={props.onReport}
               incidents={onMap.map((item) => item.incident)}

@@ -1,5 +1,8 @@
 # Guided presentation
 
+> **Replaced on 2026-12-25.** This page describes the first Presenter. The current one is described in
+> [PRODUCT_UI.md](PRODUCT_UI.md#the-presenter). The commands at the end still work.
+
 Open `/dashboard?mode=presenter`. Use a disposable mock session for a classroom demo. Start Demonstration resumes a paused session and **adds actual simulation reports** for response, competition and conflicting reports. It does not reset the city. Competition submits two requests, so the first can succeed if the second fails. Inspect the timeline before retrying. The scarcity scenario alone calls the isolated what-if endpoint.
 
 ## Reading the scene

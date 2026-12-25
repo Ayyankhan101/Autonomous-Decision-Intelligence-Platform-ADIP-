@@ -139,9 +139,9 @@ describe('the ten stages of a case', () => {
     expect(approval).toMatchObject({ status: 'attention', text: 'op-1 lifted the hold. This does not send a unit.' });
   });
 
-  it('still wait for a person after a case was passed on', () => {
+  it('still wait for a person after someone asked for another check', () => {
     const { approval } = run({ history: [record(), signed('ESCALATE_TO_HUMAN')], held: [reserved] });
-    expect(approval).toMatchObject({ status: 'attention', text: 'op-1 passed the case on. Another person must decide.' });
+    expect(approval).toMatchObject({ status: 'attention', text: 'op-1 asked for another check. A person must still decide.' });
   });
 
   it('do not say that somebody approved a case that was closed during a hold', () => {

@@ -7,8 +7,8 @@ import {
   CircleDot,
   ClipboardList,
   FileCheck2,
-  GitBranch,
   ListChecks,
+  Scale,
   ScanLine,
   Truck,
   UserRoundCheck,
@@ -75,17 +75,17 @@ function Fleet() {
   );
 }
 
-function Comparison() {
+function Story() {
   return (
     <div className="jc-compare">
       <span>
-        <Ambulance />
-        Local unit<small>Available</small>
+        <FileCheck2 />
+        Report<small>Checked</small>
       </span>
       <ArrowRight />
       <span>
-        <GitBranch />
-        Unit removed<small>Reassess</small>
+        <Scale />
+        Decision<small>By fixed rules</small>
       </span>
     </div>
   );
@@ -129,7 +129,7 @@ const capabilities = [
     'See which units are free and why a particular unit was selected.',
     Fleet,
   ],
-  ['What-If Simulation', 'Remove a unit in a separate scenario and compare the response.', Comparison],
+  ['Step-by-Step Presenter', 'Follow one report from arrival to outcome, and see who decides at each step.', Story],
   [
     'Transparent AI Auditing',
     'Inspect recorded reasons and overrides, then verify the SHA-256 hash chain.',

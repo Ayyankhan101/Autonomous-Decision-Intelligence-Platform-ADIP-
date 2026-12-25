@@ -157,16 +157,6 @@ export function OpsTopBar({ snapshot, live }: { snapshot: OpsSnapshot; live: boo
           </div>
         )}
       </div>
-
-      {/* operator chip */}
-      <div className="flex items-center gap-2 rounded-lg border border-slate-300/70 bg-white/90 px-3 py-2 shadow-lg backdrop-blur dark:border-slate-700 dark:bg-slate-950/85">
-        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-blue-600 font-mono text-[9px] font-bold text-white dark:bg-cyan-500 dark:text-slate-950">
-          OC
-        </span>
-        <span className="hidden font-mono text-[10px] uppercase tracking-wide text-slate-600 md:inline dark:text-slate-300">
-          Ops Commander
-        </span>
-      </div>
     </div>
   );
 }

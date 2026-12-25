@@ -28,7 +28,7 @@ describe('what happens now', () => {
     );
     expect(held({ matched_rules: ['R-DATA-QUALITY-HOLD-01', 'R-LAYA-LOW-ANSWER-CONFIDENCE-01'] })).toContain('requires verification');
     const person = (override_type: string) => held({ matched_rules: ['R-AUTO-APPROVE-01'], override: { override_type } });
-    expect(person('ESCALATE_TO_HUMAN')).toContain('A person passed this case on');
+    expect(person('ESCALATE_TO_HUMAN')).toContain('A person asked for another check, and a person must still decide.');
     expect(person('MARK_DATA_UNTRUSTED')).toContain('A person marked the report data as untrusted');
   });
 

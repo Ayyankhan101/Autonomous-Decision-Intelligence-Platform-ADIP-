@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { signText } from '../lib/cases';
 import { MapContainer, TileLayer, Polygon, Polyline, Marker, Tooltip, CircleMarker, useMapEvents, useMap } from 'react-leaflet';
 import {useTravel,type Journey} from './ops/journeys'
 import {useOpsStore} from './ops/opsStore'
@@ -64,14 +65,6 @@ function incidentIcon(inc: IncidentRecord, decision: DecisionRecord | undefined,
   });
 }
 
-/** Says the letter of a marker in words, for a map that is shown without the legend. */
-function signText(inc: IncidentRecord, decision?: DecisionRecord): string {
-  if (inc.lifecycle === 'resolved') return 'Closed';
-  if (!decision) return 'No decision yet';
-  const priority = `${incidentMark(decision.priority)?.label} priority`;
-  return decision.state === 'AUTO_APPROVED' ? priority : `${incidentMark(decision.priority, decision.state)?.label}, ${priority}`;
-}
-
 function unitIcon(res: Resource): L.DivIcon {
   const color = UNIT_COLORS[res.status] ?? '#94a3b8';
   const shape = UNIT_SHAPES[res.type] ?? '■';
@@ -115,7 +108,7 @@ function FitRouteButton({ routes }: { routes: Journey[] }) {
     const points = routes.flatMap(route => route.track?.path.map(unproject) ?? []);
     if (points.length) map.fitBounds(L.latLngBounds(points), { padding: [35, 35], maxZoom: 15 });
   };
-  return routes.length ? <button type="button" onClick={fit} style={{ position: 'absolute', top: 10, right: 10, zIndex: 500, background: '#0b0f19', color: '#e2e8f0', border: '1px solid #64748b', borderRadius: 6, padding: '6px 10px' }}>Fit routes on map</button> : null;
+  return routes.length ? <button type="button" onClick={fit} className="map-fit">Fit routes on map</button> : null;
 }
 
 export const PeshawarMap: React.FC<PeshawarMapProps> = ({
@@ -134,6 +127,8 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
  const picking=placing||ownPicking
  const [error,setError]=useState('')
  const selection=useOpsStore(s=>s.selection)
+ const quiet=useOpsStore(s=>s.quietRoutes)
+ const ownRoute=(r:Journey)=>!quiet && r.incident===selectedIncidentId
  const located=(r:Resource|IncidentRecord)=>!live || (r.lat!=null && r.lon!=null)
  const visibleRoutes=[...(travel?.journeys.values()??[])].filter(r=>routes && r.track && (fleet==='all'||resources.some(u=>u.resource_id===r.id&&u.type===fleet)))
  const [zoom,setZoom]=useState(12)
@@ -203,11 +198,11 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
       {point && <CircleMarker center={[point.lat,point.lon]} radius={8} pathOptions={{color:'#6366f1',fillOpacity:1}}/>}
       <FitRouteButton routes={visibleRoutes} />
       {frameRoute && <FrameRoute
-        journey={visibleRoutes.find(j=>j.id===(selection?.kind==='resource'?selection.id:null))??visibleRoutes.find(j=>j.incident===selectedIncidentId)}
+        journey={quiet?undefined:visibleRoutes.find(j=>j.id===(selection?.kind==='resource'?selection.id:null))??visibleRoutes.find(j=>j.incident===selectedIncidentId)}
         incident={incidents.find(item=>item.incident_id===selectedIncidentId && located(item))}
       />}
       {visibleRoutes.map(r=> <React.Fragment key={r.id}>
-        <Polyline positions={r.track!.path.map(unproject)} pathOptions={{color:r.incident===selectedIncidentId?'#0891b2':'#64748b',weight:r.incident===selectedIncidentId?5:3,dashArray:r.source==='Street sketch'?'6 5':undefined}}>
+        <Polyline positions={r.track!.path.map(unproject)} pathOptions={{color:ownRoute(r)?'#0891b2':'#64748b',weight:ownRoute(r)?5:3,dashArray:r.source==='Street sketch'?'6 5':undefined}}>
          <Tooltip sticky>{r.id} · {r.source} · estimated path</Tooltip>
         </Polyline>
         <CircleMarker center={unproject(r.track!.path[0])} radius={4}><Tooltip>{r.id} · route origin</Tooltip></CircleMarker>
@@ -234,7 +229,7 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
           )}
           eventHandlers={{ click: () => onSelectIncident(inc.incident_id) }}
           zIndexOffset={inc.incident_id===selectedIncidentId?200:100}
-        ><Tooltip>{inc.incident_id} · {INCIDENT_TYPE_LABEL[inc.incident_type]} · {signText(inc,decisionByIncident.get(inc.incident_id))}</Tooltip></Marker>
+        ><Tooltip>{inc.incident_id} · {INCIDENT_TYPE_LABEL[inc.incident_type]} · {signText(inc,decisions.filter(d=>d.incident_id===inc.incident_id))}</Tooltip></Marker>
       )})}
     </MapContainer>
     <div className="map-options twin-inline">

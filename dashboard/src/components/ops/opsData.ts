@@ -191,7 +191,7 @@ export function entityPos(
   return { x,z };
 }
 
-/** Zone centroid scene xz (shared by OpsScene focus logic + OpsMinimap pads). */
+/** Zone centroid scene xz (shared by the 3D camera focus + OpsMinimap pads). */
 export function zoneCentroidXZ(zone: string): { x: number; z: number } {
   const [lat, lon] = zoneCentroid(zone as Zone);
   const [x, z] = projectLL(lat, lon);

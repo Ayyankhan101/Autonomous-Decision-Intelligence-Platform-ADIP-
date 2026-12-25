@@ -17,13 +17,6 @@ describe('chooseDefaultIncidentId', () => {
     expect(chooseDefaultIncidentId([...incidents], 'closed')).toBe('new-open');
   });
 
-  it('keeps a closed incident while a person reads its record', () => {
-    expect(chooseDefaultIncidentId([...incidents], 'closed', 'closed')).toBe('closed');
-    // The record of another incident does not protect this selection, and a reset removes it.
-    expect(chooseDefaultIncidentId([...incidents], 'closed', 'other')).toBe('new-open');
-    expect(chooseDefaultIncidentId([...incidents], 'gone', 'gone')).toBe('new-open');
-  });
-
   it('falls back to the latest historical incident when all are resolved', () => {
     expect(chooseDefaultIncidentId([
       { incident_id: 'first', lifecycle: 'resolved' },

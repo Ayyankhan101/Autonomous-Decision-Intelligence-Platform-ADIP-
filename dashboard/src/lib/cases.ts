@@ -1,4 +1,5 @@
 import type {
+  AuditEntry,
   DecisionRecord,
   ExecutionSnapshot,
   ExecutionUnit,
@@ -8,6 +9,7 @@ import type {
   Resource,
   Zone,
 } from '../types/api';
+import { incidentMark } from '../theme/colors';
 import { isUnreadable } from './reports';
 import { isDeployed } from './unitAssignment';
 
@@ -168,9 +170,33 @@ export function buildCases(
       movement,
       status,
       needsPerson: NEEDS_PERSON.has(status),
-      priority: decision?.priority ?? null,
+      priority: decidedPriority(history),
     };
   });
+}
+
+/**
+ * The priority that policy or a person decided. Policy stores Low as a filler when it refuses a report and when the
+ * severity model failed, and a signed override that does not change the priority keeps that filler.
+ */
+export function decidedPriority(history: readonly DecisionRecord[]): Priority | null {
+  const newest = history[history.length - 1];
+  if (!newest) return null;
+  const ruled = history.findLastIndex((record) => !record.override);
+  if (history.slice(ruled + 1).some((record) => record.override?.override_type === 'CHANGE_PRIORITY')) return newest.priority;
+  const policy = history[ruled];
+  const filler = policy?.state === 'REJECTED_INPUT' || (policy?.state === 'MODEL_DEGRADED' && policy.signals?.severity?.status !== 'ok');
+  return filler ? null : newest.priority;
+}
+
+/** Says the letter of a marker in words, on the 2D map and in the 3D city. */
+export function signText(incident: IncidentRecord, history: readonly DecisionRecord[]): string {
+  if (incident.lifecycle === 'resolved') return 'Closed';
+  const newest = history[history.length - 1];
+  if (!newest) return 'No decision yet';
+  const decided = decidedPriority(history);
+  const priority = decided ? `${incidentMark(decided)?.label} priority` : 'priority not set';
+  return newest.state === 'AUTO_APPROVED' ? priority : `${incidentMark(newest.priority, newest.state)?.label}, ${priority}`;
 }
 
 /** Cases a person must act on come first, then the highest priority, then the newest report. */
@@ -185,6 +211,14 @@ export function compareCases(a: Case, b: Case): number {
 
 export const isOpenCase = (item: Case) => item.status !== 'closed';
 export const isTopPriority = (item: Case) => item.priority === 'CRITICAL' || item.priority === 'HIGH';
+
+/** The audit records of a case. A replay can use the id of an older incident again, but never the id of its decisions. */
+export const auditOf = ({ incident, history }: Case, entries: AuditEntry[]) =>
+  entries.filter(
+    (entry) =>
+      entry.incident_id === incident.incident_id &&
+      (!entry.decision_id || history.some((record) => record.decision_id === entry.decision_id)),
+  );
 
 /** The conflict codes of the backend (`jevcity/ingestion/correlate.py`). */
 const CONFLICT: Record<string, string> = {

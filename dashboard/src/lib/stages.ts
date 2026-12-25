@@ -237,7 +237,7 @@ export function stagesOf(item: Case, { execution, live = false, audit = [], deta
       case 'OVERRIDE_AUTOMATION_HOLD':
         return { status: status === 'no_unit' ? 'attention' : 'done', text: `${who} lifted the hold. This does not send a unit.` };
       case 'ESCALATE_TO_HUMAN':
-        return { status: open, text: `${who} passed the case on.${closed ? '' : ' Another person must decide.'}` };
+        return { status: open, text: `${who} asked for another check.${closed ? '' : ' A person must still decide.'}` };
       case 'MARK_DATA_UNTRUSTED':
         return { status: open, text: `${who} marked the report data as untrusted.${closed ? '' : ' A person must check it.'}` };
       case 'CHANGE_PRIORITY':

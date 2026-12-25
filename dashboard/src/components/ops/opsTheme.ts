@@ -1,32 +1,11 @@
 /**
- * City Ops visual tokens — light (pastel WareTrack look) and dark (ADIP ops palette).
- * Scene hex values are consumed by OpsScene; class strings by the HUD cards.
+ * City Ops HUD tokens — light (pastel WareTrack look) and dark (ADIP ops palette). Class strings for the
+ * HUD cards. The 3D city has its own daylight look (`../city`) and takes nothing from here.
  * Keep the key sets of both themes identical (opsTheme.test.ts enforces it).
  */
 
-export interface SceneTokens {
-  background: string;
-  fog: string;
-  ground: string;
-  road: string;
-  roadLine: string;
-  district: string;
-  districtEdge: string;
-  building: string;
-  buildingRoof: string;
-  window: string;
-  tree: string;
-  trunk: string;
-  urban: string;
-  accent: string;
-  ambient: string;
-  sun: string;
-  emissiveWindows: boolean;
-}
-
 export interface Theme {
   name: 'light' | 'dark';
-  scene: SceneTokens;
   cls: Record<ClKey, string>;
 }
 
@@ -89,61 +68,10 @@ const DARK_CLS: Record<ClKey, string> = {
   barFill: 'bg-cyan-400',
 };
 
-const LIGHT_SCENE: SceneTokens = {
-  background: '#e6ebf8',
-  fog: '#e6ebf8',
-  ground: '#dfe6f5',
-  road: '#a5b0c8',
-  roadLine: '#ffffff',
-  district: '#f1f4fb',
-  districtEdge: '#b9c4dd',
-  building: '#cfd8ee',
-  buildingRoof: '#b3c0e0',
-  window: '#7f93c2',
-  tree: '#9fd0a4',
-  trunk: '#8a7355',
-  urban: '#c3cee8',
-  accent: '#2266ff',
-  ambient: '#e8edf9',
-  sun: '#ffffff',
-  emissiveWindows: false,
-};
-
-const DARK_SCENE: SceneTokens = {
-  background: '#a9d2e8',
-  fog: '#c9e0ed',
-  ground: '#738779',
-  road: '#364653',
-  roadLine: '#f2e8c7',
-  district: '#7c9a91',
-  districtEdge: '#657f80',
-  building: '#a5b5c1',
-  buildingRoof: '#788895',
-  window: '#526d81',
-  tree: '#76977a',
-  trunk: '#735d49',
-  urban: '#bac3b7',
-  accent: '#22d3ee',
-  ambient: '#f3f5ef',
-  sun: '#fff0d5',
-  emissiveWindows: false,
-};
-
 export const THEMES: Record<'light' | 'dark', Theme> = {
-  light: { name: 'light', scene: LIGHT_SCENE, cls: LIGHT_CLS },
-  dark: { name: 'dark', scene: DARK_SCENE, cls: DARK_CLS },
+  light: { name: 'light', cls: LIGHT_CLS },
+  dark: { name: 'dark', cls: DARK_CLS },
 };
-
-export const ATMOSPHERES = {
-  daylight: {...DARK_SCENE, ground:'#788788', road:'#38434f', urban:'#87949a'},
-  dusk: {...DARK_SCENE, background:'#1c2951', fog:'#37466a', ground:'#484d65',
-    road:'#263149', urban:'#747d90', district:'#6e86a1', districtEdge:'#738ba9',
-    ambient:'#b8c7ff', sun:'#ffc89a', emissiveWindows:true},
-  intelligence: {...DARK_SCENE, background:'#101c2d', fog:'#182944', ground:'#253248',
-    road:'#233755', urban:'#404d68', district:'#45648a', districtEdge:'#6dabc4',
-    roadLine:'#89bbca', ambient:'#a6c8ff', sun:'#a5c9ff', emissiveWindows:true},
-} satisfies Record<string,SceneTokens>;
-export type Atmosphere = keyof typeof ATMOSPHERES;
 
 export type Tone = 'good' | 'bad' | 'warn' | 'info' | 'accent' | 'neutral';
 
@@ -177,16 +105,4 @@ import { useOpsStore } from './opsStore';
 export function useCls() {
   const themeName = useOpsStore((s) => s.themeName);
   return THEMES[themeName].cls;
-}
-
-/** Linear hex mix, t in [0,1]. Used by heat coloring and tone shading. */
-export function mixHex(a: string, b: string, t: number): string {
-  const c = Math.min(1, Math.max(0, t));
-  const pa = a.replace('#', '');
-  const pb = b.replace('#', '');
-  const ch = (s: string, i: number) => parseInt(s.slice(i * 2, i * 2 + 2), 16);
-  const out = [0, 1, 2]
-    .map((i) => Math.round(ch(pa, i) + (ch(pb, i) - ch(pa, i)) * c))
-    .map((v) => v.toString(16).padStart(2, '0'));
-  return `#${out.join('')}`;
 }

@@ -32,9 +32,23 @@ export function readTab(search: string): DashboardTab {
   return 'dashboard';
 }
 
+/** What a page shows inside itself: `tab` a section, `record` one stored decision, `case` one incident. */
+export const PAGE_PARAMS = ['tab', 'record', 'case'] as const;
+export type PageParam = (typeof PAGE_PARAMS)[number];
+
+/** The same page with other parameters. `null` removes one. */
+export function paramUrl(href: string, changes: Partial<Record<PageParam, string | null>>): string {
+  const url = new URL(href);
+  for (const [name, value] of Object.entries(changes)) {
+    if (value) url.searchParams.set(name, value);
+    else url.searchParams.delete(name);
+  }
+  return url.pathname + url.search + url.hash;
+}
+
 export function tabUrl(href: string, tab: DashboardTab): string {
   const url = new URL(href);
-  url.searchParams.delete('mode');
+  for (const name of ['mode', ...PAGE_PARAMS]) url.searchParams.delete(name);
   url.searchParams.set('view', tab);
   return url.pathname + url.search + url.hash;
 }

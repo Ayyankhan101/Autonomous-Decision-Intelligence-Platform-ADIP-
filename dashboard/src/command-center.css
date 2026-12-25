@@ -11,61 +11,6 @@
 .app-frame .app-sidebar .nav-item[aria-current='page'] {
   color: #a8f0fc;
 }
-.app-frame .guided .guide-outcome {
-  left: 14px;
-  bottom: 53px;
-  width: min(510px, 58%);
-  background: #080e19eb;
-  border-inline-start: 3px solid #58d9ed;
-  border-radius: 5px 12px 12px 5px;
-  padding: 11px 19px 13px;
-}
-.app-frame .guided .guide-outcome h2 {
-  max-width: none;
-  font-size: clamp(24px, 3vw, 38px);
-  line-height: 1.13;
-  margin: 4px 0;
-  letter-spacing: -0.045em;
-}
-.app-frame .guided .guide-outcome p {
-  margin: 0;
-  font-size: 13px;
-}
-.app-frame .guided .guide-layout > aside {
-  width: clamp(230px, 21%, 284px);
-  top: 12px;
-  right: 12px;
-  max-height: calc(100% - 83px);
-}
-.app-frame .guided .guide-stage {
-  height: max(460px, calc(100dvh - 166px));
-}
-.app-frame .guided .guide-tools {
-  max-width: calc(100% - 270px);
-}
-.event-track button[aria-pressed='true'] {
-  border-color: #38c6dd;
-  color: #def8fb;
-}
-@media (max-width: 900px) {
-  .app-frame .guided .guide-outcome {
-    width: auto;
-    inset: auto;
-    margin: 0 0 8px;
-    background: #0e192b;
-  }
-  .app-frame .guided .guide-layout > aside {
-    inset: auto;
-    width: auto;
-    max-height: none;
-  }
-  .app-frame .guided .guide-stage {
-    height: auto;
-  }
-  .app-frame .guided .guide-tools {
-    max-width: 100%;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .app-frame .app-sidebar {
     transition: none;

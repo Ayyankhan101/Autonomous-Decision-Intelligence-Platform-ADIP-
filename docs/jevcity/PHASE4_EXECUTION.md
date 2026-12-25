@@ -9,11 +9,10 @@ From the repository root with the existing Python and dashboard dependencies ins
 JEVCITY_FEED_MODE=mock JEVCITY_AUDIT_PATH=:memory: .venv/bin/uvicorn jevcity.api.app:app --host 127.0.0.1 --port 8200
 ```
 
-1. Visit [Presenter](http://127.0.0.1:8200/dashboard?mode=presenter). Select **Emergency response**, leave **Run eligible assignments until reset** checked and click **Start Demonstration**. This enables execution for **all eligible assignments in the session**. The demonstration submits a severe fire at a fixed simulated Central Core report point (34.007, 71.575). The normal model, LAYA adapter and policy determine the result. Read the runtime label. Mock LAYA does not demonstrate native inference.
-2. If approved, watch the unit follow the route, switch to **2D Map** or disable **Auto camera** for manual control. Pause and resume, or change playback speed. Check the timeline for short-lived stages that happened between polls. No movement is shown for a fresh hold. Existing human review and overrides remain in Operations.
-3. The unit remains occupied through the return leg. Resolution applies to the incident. Release applies to a specific vehicle. Use **Simulation timeline** for recorded transitions and **Trust & Audit** for decision evidence and the separate server verification action.
-4. **Resource scarcity** reevaluates a decision on a copied pool without running execution. Pause first if comparing snapshots, since an already running primary session can independently progress. The conflicting and competing reports exercise actual decision processing without guaranteeing an outcome or connected road coverage.
-5. In Operations, use **City Operations** or **3D City View**, **Simulation Director** and **Enable simulated travel**. Start/resume the session to advance it. Reset clears execution and turns continuous ticking off. A fresh start also replaces the session. Leave execution disabled to use the Phase 3 illustrative preview instead.
+1. Visit [Presenter](http://127.0.0.1:8200/dashboard?mode=presenter). Click **A: Verified emergency**. This starts a new session and enables execution for **all eligible assignments in the session**. The scenario submits a severe fire at a fixed simulated point in the north zone (34.0325, 71.5679). The normal model, LAYA adapter and policy determine the result. Read the runtime label. Mock LAYA does not demonstrate native inference.
+2. If approved, watch the unit follow the route, switch to **2D**, pause and resume, or change the speed. **B: Reports disagree** shows a hold: no unit moves, and a person signs the decision in the panel.
+3. The unit remains occupied through the return leg. Resolution applies to the incident. Release applies to a specific vehicle. Use the simulation timeline in **Decision History** for recorded transitions and **Trust & Audit** for decision evidence and the separate server verification action.
+4. In Operations, use **City Operations** or **3D City View**, **Simulation Director** and **Enable simulated travel**. Start/resume the session to advance it. Reset clears execution and turns continuous ticking off. A fresh start also replaces the session.
 
 ## Implementation and boundaries
 
@@ -65,5 +64,5 @@ One local smoke measurement on a seeded central fire with a 17-unit mock pool to
 ### Phase 4 file scope
 
 - Backend and tests — `jevcity/api/app.py`, `jevcity/simulation/{execution,roads}.py`, `tests/jevcity/test_execution.py`, and the additive route registration in `tests/jevcity/test_audit_phase4.py`.
-- Dashboard source under `dashboard/src` — `App.tsx`, `types/api.ts`, `services/api.ts`, `hooks/useDashboardData.ts`, `components/{GuidedCity,EventRail,ExecutionStatus,PeshawarMap}.tsx`, `components/guided.css`, `components/ops/{OpsScene,OpsInspector,OpsView}.tsx`, `components/ops/{journeys,executionText,execution.test}.ts`.
+- Dashboard source under `dashboard/src` — `App.tsx`, `types/api.ts`, `services/api.ts`, `hooks/useDashboardData.ts`, `components/{GuidedCity,EventRail,ExecutionStatus,PeshawarMap}.tsx`, `components/guided.css`, `components/ops/{OpsScene,OpsInspector,OpsView}.tsx`, `components/ops/{journeys,executionText,execution.test}.ts`. `GuidedCity.tsx`, `guided.css` and `ops/OpsScene.tsx` are no longer in the tree: the Presenter and the 3D city of [`PRODUCT_UI.md`](PRODUCT_UI.md) replaced them.
 - Browser checks — `dashboard/e2e/{execution,guided,report,soak}.mjs`. Earlier workspace changes are still present in the working tree.

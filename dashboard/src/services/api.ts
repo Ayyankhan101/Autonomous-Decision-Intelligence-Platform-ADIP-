@@ -21,8 +21,6 @@ import type {
   SybilFloodResponse,
   UploadResponse,
   VisionAttachResponse,
-  WhatIfResult,
-  WhatIfScenario,
   Zone,
   FeedsResponse,
 } from '../types/api';
@@ -53,10 +51,14 @@ export class ThrottledError extends Error {
   }
 }
 
-async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
+/** Fired when the backend says that nobody is signed in. The shell then shows the sign-in page. */
+export const SIGN_IN_EVENT = 'jevcity:sign-in';
+
+export async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
+  const limit = AbortSignal.timeout(10_000);
   const res = await fetch(url, {
     ...options,
-    signal: options?.signal ?? AbortSignal.timeout(10_000),
+    signal: options?.signal ? AbortSignal.any([options.signal, limit]) : limit,
     headers: {
       'Content-Type': 'application/json',
       ...options?.headers,
@@ -74,6 +76,9 @@ async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
     } catch {
       // ignore json parse error
     }
+    // A wrong password is an answer to the form, not a session that ended. The question who is signed in is the
+    // check itself: its 401 (a server that only takes a token) must not start that check again.
+    if (res.status === 401 && url !== `${API_BASE}/auth/login` && url !== `${API_BASE}/auth/me`) globalThis.window?.dispatchEvent(new Event(SIGN_IN_EVENT));
     if (res.status >= 500) {
       throw new Error(`[${res.status}] server error: ${detail}`);
     }
@@ -143,9 +148,11 @@ export const api = {
       method:'POST', body: JSON.stringify({speed}),
     }),
 
-  resumeSimulation: (): Promise<SimulationActionResponse> =>
+  /** `keepalive` lets the request finish while the page closes. */
+  resumeSimulation: (keepalive = false): Promise<SimulationActionResponse> =>
     fetchJson<SimulationActionResponse>(`${API_BASE}/simulation/resume`, {
       method: 'POST',
+      keepalive,
     }),
 
   resetSimulation: (session_seed = 42, scenario_seed = 7): Promise<SimulationActionResponse> =>
@@ -296,17 +303,4 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ mode }),
     }),
-
-  // --- What-If ---
-  runWhatIf: (scenario: WhatIfScenario, session_seed?: number): Promise<WhatIfResult> =>
-    fetchJson<WhatIfResult>(`${API_BASE}/what-if/run`, {
-      method: 'POST',
-      body: JSON.stringify({
-        scenario,
-        session_seed: session_seed ?? null,
-      }),
-    }),
-
-  getWhatIfResult: (sandbox_id: string): Promise<WhatIfResult> =>
-    fetchJson<WhatIfResult>(`${API_BASE}/what-if/${sandbox_id}/result`),
 };

@@ -86,12 +86,11 @@ try {
   assert.equal(await row.count(), 0, 'the closed incident left the open queue');
   await page.screenshot({ path: join(out, '4-queue-after-resolve.png'), fullPage: true });
   await page.locator('.app-sidebar').getByRole('button', { name: /Decision History/i }).click();
-  await page.getByRole('button', { name: 'Decision explorer' }).click();
-  const picker = page.locator('.gov-explorer-select select');
-  const optionValue = await picker.locator('option').filter({ hasText: incidentId }).first().getAttribute('value');
-  await picker.selectOption(optionValue);
-  await page.getByText('Resolved: overrides are closed.').first().waitFor({ timeout: 5000 });
-  assert.equal(await page.getByRole('button', { name: /human override flow/i }).count(), 0, 'no override entry point on a resolved incident');
+  const hist = page.locator('.px.hist');
+  await hist.locator('.hx-table tbody tr').filter({ hasText: incidentId }).first().getByRole('link').first().click();
+  await hist.getByRole('heading', { name: 'Final decision' }).waitFor({ timeout: 10000 });
+  await hist.getByText(/^Closed at /).waitFor();
+  assert.equal(await hist.getByRole('button', { name: /send|change decision|override/i }).count(), 0, 'no decision can be signed on a closed incident');
   await page.screenshot({ path: join(out, '5-decision-history-resolved.png'), fullPage: true });
 
   // 4. The server agrees: incident resolved, unit free, audit chain intact.
