@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import copy
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 
@@ -104,6 +104,9 @@ class JevCityEngine:
         self.travel_times = RoadTimeEstimator(mock=not simulation.uses_station_fleet)
         self.decisions: dict[str, DecisionRecord] = {}
         self.decision_history: list[DecisionRecord] = []
+        # Called under the lock with every record that is kept, so the history misses none.
+        # What-If and dry runs never get here. It must not raise.
+        self.on_record: Callable[[DecisionRecord], None] | None = None
         self._latest_by_incident: dict[str, DecisionRecord] = {}
         self._latest_cached_len = 0
         self.validation_by_event: dict[str, ValidationResult] = {}
@@ -340,6 +343,8 @@ class JevCityEngine:
         self.decision_history.append(record)
         self._latest_by_incident[record.incident_id] = record
         self._latest_cached_len = len(self.decision_history)
+        if self.on_record is not None:
+            self.on_record(record)
 
     def _persist(
         self,
@@ -746,6 +751,7 @@ class JevCityEngine:
         position: PolicyPosition,
         *,
         reoptimise_active: bool = False,
+        actor: str = "operator",
     ) -> dict[str, object]:
         """Runtime three-position policy switch (enhancement 2).
 
@@ -833,7 +839,7 @@ class JevCityEngine:
         # so a failure here is flagged for the banner (like DECISION_EMITTED), not a 500
         try:
             self.audit.append(
-                actor="operator",
+                actor=actor,
                 action="POLICY_POSITION_SWITCHED",
                 reason=(
                     f"{previous.value} -> {position.value}; "

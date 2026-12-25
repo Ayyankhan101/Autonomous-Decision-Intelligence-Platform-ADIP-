@@ -154,6 +154,11 @@ def test_laya_timeout_degradation_composite(engine, client):
     assert state["last_laya_status"] == "timeout"
     assert state["laya_mode"] == "live"
 
+    # A decision that never asked Laya does not hide that its last answer failed.
+    bad = client.post("/api/simulation/bad-data", json={"mode": "out_of_range"})
+    assert bad.status_code == 200
+    assert client.get("/api/state").json()["last_laya_status"] == "timeout"
+
     # (3) Audit records the timeout with fallback metadata.
     entry = next(
         e

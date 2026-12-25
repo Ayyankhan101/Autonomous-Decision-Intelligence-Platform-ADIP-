@@ -102,6 +102,7 @@ class AuditLog:
         self._conn.commit()
         self._counter = self._load_counter()
         self._lock = threading.Lock()
+        self._last_append_ok: bool | None = None
 
     def _load_counter(self) -> int:
         # Highest issued sequence, not the row count: a log written before failed appends
@@ -134,6 +135,11 @@ class AuditLog:
         return int(row[0] or 0)
 
     @property
+    def last_append_ok(self) -> bool | None:
+        """Whether the last `append` was stored. None until the first one."""
+        return self._last_append_ok
+
+    @property
     def last_hash(self) -> str:
         row = self._conn.execute(
             "SELECT entry_hash FROM audit_log ORDER BY rowid DESC LIMIT 1"
@@ -164,24 +170,30 @@ class AuditLog:
         if dry_run:
             raise ValueError("dry_run entries must never reach the live audit (Invariant 15)")
         with self._lock:
-            return self._append_locked(
-                actor=actor,
-                action=action,
-                reason=reason,
-                before_state=before_state,
-                after_state=after_state,
-                decision_id=decision_id,
-                incident_id=incident_id,
-                policy_version=policy_version,
-                model_versions=model_versions,
-                laya=laya,
-                timestamp=timestamp,
-                cited_clause=cited_clause,
-                reason_code=reason_code,
-                impact_tier=impact_tier,
-                context_code=context_code,
-                break_glass=break_glass,
-            )
+            try:
+                entry = self._append_locked(
+                    actor=actor,
+                    action=action,
+                    reason=reason,
+                    before_state=before_state,
+                    after_state=after_state,
+                    decision_id=decision_id,
+                    incident_id=incident_id,
+                    policy_version=policy_version,
+                    model_versions=model_versions,
+                    laya=laya,
+                    timestamp=timestamp,
+                    cited_clause=cited_clause,
+                    reason_code=reason_code,
+                    impact_tier=impact_tier,
+                    context_code=context_code,
+                    break_glass=break_glass,
+                )
+            except Exception:
+                self._last_append_ok = False
+                raise
+            self._last_append_ok = True
+            return entry
 
     def _append_locked(
         self,

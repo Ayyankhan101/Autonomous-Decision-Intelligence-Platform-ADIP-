@@ -45,6 +45,14 @@ def _default_service_radius(monkeypatch):
     monkeypatch.delenv("JEVCITY_SERVICE_RADIUS_KM", raising=False)
 
 
+@pytest.fixture(autouse=True)
+def _no_login_or_history_env(monkeypatch):
+    """A developer's sign-in mode, accounts or history file must not reach the tests. The history
+    follows the audit store, which is ":memory:" here."""
+    for name in ("JEVCITY_LOGIN", "JEVCITY_ACCOUNTS_PATH", "JEVCITY_HISTORY_PATH"):
+        monkeypatch.delenv(name, raising=False)
+
+
 @pytest.fixture
 def engine():
     eng = build_engine()

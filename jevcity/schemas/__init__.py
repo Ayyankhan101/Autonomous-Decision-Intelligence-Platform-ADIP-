@@ -1,6 +1,7 @@
 """JevCity frozen contracts (plan Rev 2 §3.1). Export JSON Schema via `python -m jevcity.schemas.export`."""
 from __future__ import annotations
 
+from .access import AccessResponse, Account, LoginRequest, Permission, Role, RoleInfo
 from .audit import AuditEntry, AuditLayaMetadata
 from .api import (
     AuditListResponse,
@@ -85,6 +86,30 @@ from .event import (
     Location,
     QualityHints,
     ReportedAttributes,
+)
+from .history import (
+    AnalyticsResponse,
+    CaseState,
+    ChainResponse,
+    ChainRow,
+    CheckResult,
+    ClosedHow,
+    CopyTestRequest,
+    CopyTestResponse,
+    CheckCount,
+    Count,
+    Duration,
+    HealthCheck,
+    HealthResponse,
+    HistoryDetail,
+    HistoryListResponse,
+    HistoryRow,
+    PolicyCheck,
+    PolicyChecksResponse,
+    PolicyResult,
+    TripEvent,
+    UnitUse,
+    ZoneFairness,
 )
 from .laya import (
     ChoiceAnswer,
@@ -221,4 +246,32 @@ __all__ = [
     "WhatIfResult",
     "WhatIfScenario",
     "Zone",
+    "AccessResponse",
+    "Account",
+    "LoginRequest",
+    "Permission",
+    "Role",
+    "RoleInfo",
+    "AnalyticsResponse",
+    "CaseState",
+    "ChainResponse",
+    "ChainRow",
+    "CheckResult",
+    "ClosedHow",
+    "CopyTestRequest",
+    "CopyTestResponse",
+    "CheckCount",
+    "Count",
+    "Duration",
+    "HealthCheck",
+    "HealthResponse",
+    "HistoryDetail",
+    "HistoryListResponse",
+    "HistoryRow",
+    "PolicyCheck",
+    "PolicyChecksResponse",
+    "PolicyResult",
+    "TripEvent",
+    "UnitUse",
+    "ZoneFairness",
 ]

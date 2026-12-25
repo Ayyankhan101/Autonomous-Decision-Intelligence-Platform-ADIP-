@@ -14,16 +14,17 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import FastAPI, HTTPException, Query, Request, Response
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from adip.auth import bearer_ok
 from adip.validation import install_json_safe_validation_handler
 from jevcity.simulation.execution import Execution
+from jevcity.api.access import Access
+from jevcity.api.history_routes import history_router
 from jevcity.api.unit_routes import RoutePreview, preview_route
 from jevcity.audit.log import AuditLog
 from jevcity.decision_engine.engine import (
@@ -37,6 +38,7 @@ from jevcity.decision_engine.policy_position import weights_for
 from jevcity.feeds import FeedManager, GdacsFeed, ReliefWebFeed, SeismicFeed, WeatherFeed
 from jevcity.feeds.public_context import EonetFeed, FloodForecastFeed, GdeltNewsFeed
 from jevcity.geo import DEFAULT_SERVICE_RADIUS_KM
+from jevcity.history.recorder import HistoryRecorder
 from jevcity.schemas import (
     AuditListResponse,
     AuditVerifyResponse,
@@ -157,12 +159,6 @@ def build_engine(
     )
 
 
-def _authorized(request: Request) -> bool:
-    """Bearer check (ADIP_API_TOKEN; unset = open dev mode). One secret and one
-    implementation for both ADIP surfaces (serving :8100, JevCity :8200)."""
-    return bearer_ok(request.headers.get("authorization", ""))
-
-
 class _RateLimiter:
     """In-process token bucket keyed by client host ('anonymous' when the
     ASGI scope has no client). Runtime control state only: time.monotonic()
@@ -208,11 +204,16 @@ def create_app(
 ) -> FastAPI:
     engine = engine or build_engine()
     execution = Execution(engine, durations=response_seconds, speed_mps=travel_speed_mps)
+    feed_mode = FeedMode(os.environ.get("JEVCITY_FEED_MODE", "mock"))
+    recorder = HistoryRecorder(engine, execution, feed_mode)
+    access = Access.from_env()
 
     def drive(stop):
         while not stop.wait(0.25):
             with engine.lock:
                 execution.pulse()
+                recorder.capture()
+            recorder.flush()
 
     def serialized(fn):
         """One state-changing operator action at a time. The engine, resource pool and id
@@ -222,13 +223,21 @@ def create_app(
 
         @functools.wraps(fn)
         def wrapper(*args, **kwargs):
-            with engine.lock:
-                previous = (engine.simulation.clock.now, len(engine.decision_history))
-                result = fn(*args, **kwargs)
-                # A sandbox restores both values before releasing this lock.
-                if previous != (engine.simulation.clock.now, len(engine.decision_history)):
-                    execution.sync()
-                return result
+            try:
+                with engine.lock:
+                    # A reset clears the engine, so what happened before it is copied first.
+                    recorder.capture()
+                    try:
+                        previous = (engine.simulation.clock.now, len(engine.decision_history))
+                        result = fn(*args, **kwargs)
+                        # A sandbox restores both values before releasing this lock.
+                        if previous != (engine.simulation.clock.now, len(engine.decision_history)):
+                            execution.sync()
+                        return result
+                    finally:
+                        recorder.capture()
+            finally:
+                recorder.flush()
 
         return wrapper
 
@@ -248,20 +257,32 @@ def create_app(
             driver.join()
             if feed_manager is not None:
                 feed_manager.close()
+            with engine.lock:
+                recorder.capture()
+            recorder.close()
+            access.close()
 
-    app = FastAPI(title="JevCity Command Center API", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(
+        title="JevCity Command Center API",
+        version="0.1.0",
+        lifespan=lifespan,
+        dependencies=[Depends(access.authorize)],
+        # The list of routes is for signed-in people only, and a browser cannot sign in to it.
+        **({"docs_url": None, "redoc_url": None, "openapi_url": None} if access.required else {}),
+    )
     install_json_safe_validation_handler(app)
     app.add_middleware(
         CORSMiddleware,
-        # allow_credentials=False: auth is a bearer header, not cookies; "*"
-        # with credentials=True is invalid per fetch spec (browsers reject it)
+        # allow_credentials=False: other origins may only use the service token (a bearer header).
+        # The session cookie is SameSite=Strict and Access.refuse also requires same-origin
+        # writes; "*" with credentials=True is invalid per fetch spec (browsers reject it)
         allow_origins=["*"],
         allow_credentials=False,
         allow_methods=["*"],
         allow_headers=["*"],
     )
 
-    rate_per_min = int(os.environ.get("JEVCITY_RATE_LIMIT", "60"))
+    rate_per_min = int(os.environ.get("JEVCITY_RATE_LIMIT", "180"))
     limiter = _RateLimiter(rate_per_min) if rate_per_min > 0 else None
     # Declared-body cap: every standard JSON client sends Content-Length, so
     # the guard can 413 before buffering anything. Chunked (no-length) bodies
@@ -287,20 +308,14 @@ def create_app(
                     status_code=429,
                     headers={"Retry-After": str(max(1, math.ceil(wait)))},
                 )
-        if _authorized(request):
-            return await call_next(request)
-        return JSONResponse(
-            {"detail": "missing or invalid bearer token"},
-            status_code=401,
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+        refusal = access.refuse(request)
+        return refusal if refusal is not None else await call_next(request)
 
     SANDBOX_STORE_MAX = 50
     sandbox_store: dict[str, WhatIfResult] = {}
     vision_analyzer = VisionAnalyzer(mode=VisionMode.MOCK)
     image_store = ImageStore(VISION_IMAGES)
 
-    feed_mode = FeedMode(os.environ.get("JEVCITY_FEED_MODE", "mock"))
     feed_manager: FeedManager | None = None
     reliefweb_configured = bool(os.environ.get("RELIEFWEB_APPNAME", "").strip())
     if feed_mode is FeedMode.LIVE:
@@ -346,10 +361,9 @@ def create_app(
             ),
             available_resources=sim.pool.counts_available_by_type(),
             laya_mode=engine.adapter.mode.value,
-            last_laya_status=(
-                engine.decision_history[-1].laya.status.value
-                if engine.decision_history and engine.decision_history[-1].laya
-                else None
+            # Not every decision asks Laya: a report that failed the input checks does not.
+            last_laya_status=next(
+                (d.laya.status.value for d in reversed(engine.decision_history) if d.laya), None
             ),
             vision_mode=vision_analyzer.mode.value,
             feed_mode=feed_mode,
@@ -555,7 +569,8 @@ def create_app(
 
     @app.post("/api/overrides", response_model=OverrideApplyResponse)
     @serialized
-    def apply_override(req: OverrideRequest) -> OverrideApplyResponse:
+    def apply_override(req: OverrideRequest, request: Request) -> OverrideApplyResponse:
+        req = req.model_copy(update={"operator_id": access.signer(request, req.operator_id)})
         try:
             record = engine.apply_override(req)
         except KeyError as exc:
@@ -573,12 +588,16 @@ def create_app(
 
     @app.post("/api/incidents/{incident_id}/resolve", response_model=ResolveIncidentResponse)
     @serialized
-    def resolve_incident(incident_id: str, req: ResolveIncidentRequest) -> ResolveIncidentResponse:
+    def resolve_incident(
+        incident_id: str, req: ResolveIncidentRequest, request: Request
+    ) -> ResolveIncidentResponse:
         """Close an incident and return its units to the pool; audited first (503 if the
         audit write fails, with nothing changed)."""
         try:
             released = engine.resolve_incident(
-                incident_id, operator_id=req.operator_id, reason=req.reason
+                incident_id,
+                operator_id=access.signer(request, req.operator_id),
+                reason=req.reason,
             )
         except KeyError as exc:
             raise HTTPException(404, str(exc).strip("'\"")) from exc
@@ -618,11 +637,15 @@ def create_app(
 
     @app.post("/api/policy/position", response_model=PolicyPositionResponse)
     @serialized
-    def policy_position_switch(req: PolicyPositionRequest) -> PolicyPositionResponse:
+    def policy_position_switch(
+        req: PolicyPositionRequest, request: Request
+    ) -> PolicyPositionResponse:
         """Switch the runtime policy position; changes apply to new decisions only
         unless reoptimise_active=True re-runs open incidents."""
         report = engine.switch_policy(
-            req.position, reoptimise_active=req.reoptimise_active
+            req.position,
+            reoptimise_active=req.reoptimise_active,
+            actor=access.signer(request, "operator"),
         )
         return PolicyPositionResponse(**report)
 
@@ -729,7 +752,8 @@ def create_app(
         if data is None:
             raise HTTPException(status_code=404, detail="image bytes not found")
         return Response(content=data, media_type=meta.mime,
-                        headers={"Cache-Control": "public, max-age=86400"})
+                        headers={"Cache-Control": "private, no-store" if access.required
+                                 else "public, max-age=86400"})
 
     @app.post("/api/incidents/{incident_id}/images",
               response_model=VisionAttachResponse)
@@ -757,6 +781,9 @@ def create_app(
         vision_analyzer.mode = req.mode
         return VisionModeResponse(previous_mode=previous, mode=req.mode)
 
+    app.include_router(history_router(recorder))
+    app.include_router(access.router())
+
     dist_dir = Path(__file__).resolve().parents[2] / "dashboard" / "dist"
     if dist_dir.exists():
         # The landing page links to /dashboard. Serve the SPA entry for that
@@ -771,6 +798,7 @@ def create_app(
         app.mount("/", StaticFiles(directory=str(dist_dir), html=True), name="dashboard")
 
     app.state.engine = engine
+    app.state.feed_manager = feed_manager
     return app
 
 
