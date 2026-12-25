@@ -36,9 +36,10 @@ FALLBACK_RESOURCE: dict[IncidentType, list[ResourceType]] = {
 def operator_types(
     incident_type: IncidentType, recommended: list[ResourceType]
 ) -> tuple[list[ResourceType], str | None]:
-    """Unit types for an operator's assignment: Laya's when all of them suit the incident
-    type, else the table's. Returns the types and, when Laya's were replaced, a note saying
-    what Laya recommended and what the table used instead (None when Laya's types stand)."""
+    """Unit types for a dispatch, automatic or by an operator: Laya's when all of them suit
+    the incident type, else the table's. Returns the types and, when Laya's were replaced, a
+    note saying what Laya recommended and what the table used instead (None when Laya's types
+    stand)."""
     table = FALLBACK_RESOURCE.get(incident_type, [])
     if not table or (recommended and all(t in table for t in recommended)):
         return list(recommended), None
