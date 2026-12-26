@@ -5,10 +5,22 @@
 import * as THREE from 'three';
 import { disposeTree, PAINT } from './gfx';
 import type { PinModel } from './model';
+import { nearestStreet } from './roads';
 import type { VehicleKit } from './vehicles';
 import { rnd } from './world';
 
 const std = (color: string) => new THREE.MeshStandardMaterial({ color, roughness: 0.8 });
+
+/** From the middle of the burning house to the kerb, in metres. The house is 12 by 10 m. */
+const HOUSE_ROOM = 9;
+/** Where the burning house stands, from the place of the incident: right there, or beside the street that is there. */
+export function housePlace(x: number, z: number): [number, number] {
+  const street = nearestStreet(x, z, 24);
+  const room = street ? street.width / 2 + HOUSE_ROOM : 0;
+  if (!street || street.gap >= room) return [0, 0];
+  const away = street.gap > 0.5 ? Math.atan2(x - street.x, z - street.z) : street.heading + Math.PI / 2;
+  return [street.x + Math.sin(away) * room - x, street.z + Math.cos(away) * room - z];
+}
 
 export class Effects {
   readonly group = new THREE.Group();
@@ -55,9 +67,10 @@ export class Effects {
     G.add(ring);
     if (!pin.open) return;
     if (pin.type === 'fire') {
-      this.fires.push(new THREE.Vector3(pin.x * 1000, 0, pin.z * 1000));
+      const [hx, hz] = housePlace(pin.x * 1000, pin.z * 1000);
+      this.fires.push(new THREE.Vector3(pin.x * 1000 + hx, 0, pin.z * 1000 + hz));
       const house = new THREE.Mesh(new THREE.BoxGeometry(12, 7.2, 10).translate(0, 3.6, 0), std('#8d7560'));
-      house.position.set(0, 0, -17);
+      house.position.set(hx, 0, hz);
       house.castShadow = true;
       const soot = new THREE.Mesh(new THREE.BoxGeometry(12.2, 2.6, 10.2).translate(0, 5.8, 0), std('#3b332c'));
       soot.position.copy(house.position);
@@ -66,7 +79,7 @@ export class Effects {
       const core = new THREE.MeshBasicMaterial({ color: '#f7c46a' });
       for (let k = 0; k < 7; k++) {
         const f = new THREE.Mesh(new THREE.ConeGeometry(0.9 + rnd(k) * 0.6, 2.8 + rnd(k + 0.5) * 2, 7).translate(0, 1.2, 0), k % 3 ? flame : core);
-        f.position.set(-4.4 + k * 1.45, 6.4 + rnd(k + 0.3), -17 + (rnd(k + 0.2) - 0.5) * 6);
+        f.position.set(hx - 4.4 + k * 1.45, 6.4 + rnd(k + 0.3), hz + (rnd(k + 0.2) - 0.5) * 6);
         f.userData.flame = k;
         G.add(f);
         this.flames.push(f);

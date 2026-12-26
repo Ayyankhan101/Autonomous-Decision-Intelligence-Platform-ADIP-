@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DecisionRecord, IncidentRecord, OverrideType, Resource } from '../types/api';
 import { buildCases, type Case } from './cases';
-import { DISPATCH, SCENARIOS, chapters, clockRuns, findShown, reachedStep, recommended, sameTimeNote, standing, startScenario, stepFrom, storyStages, tell } from './presenter';
+import { DISPATCH, SCENARIOS, chapters, clockRuns, counter, findShown, onMap, reachedStep, recommended, sameTimeNote, standing, startScenario, stepFrom, storyStages, tell } from './presenter';
 import { STAGE_ORDER, stagesOf, type StageKey } from './stages';
 
 const POLICY_TIME = '2026-09-27T10:01:00Z';
@@ -167,6 +167,54 @@ describe('the seven chapters', () => {
     expect(find(caseOf([short]), 0, 'Dispatch')).toMatchObject({ state: 'open', note: 'Needs a person' });
     // The reports of a held case disagree, but the decision is the only place where a person acts.
     expect(find(caseOf([held()], two), 0, 'Verification')).toMatchObject({ state: 'done', note: null });
+  });
+});
+
+describe('the counter', () => {
+  it('counts the stages of the timeline, and names the part', () => {
+    const stages = stagesOf(caseOf([record()], {}, [reserved]));
+    expect(stages.map(counter)).toEqual([
+      'Stage 1 of 7: Report',
+      'Stage 2 of 7: Verification, part 1 of 2: Input checks',
+      'Stage 2 of 7: Verification, part 2 of 2: Reports compared',
+      'Stage 3 of 7: Analysis',
+      'Stage 4 of 7: Decision, part 1 of 2: Policy rules',
+      'Stage 4 of 7: Decision, part 2 of 2: Automatic approval',
+      'Stage 5 of 7: Dispatch, part 1 of 2: Units compared',
+      'Stage 5 of 7: Dispatch, part 2 of 2: Departure',
+      'Stage 6 of 7: Travel',
+      'Stage 7 of 7: Resolution',
+    ]);
+    // The mark on the timeline is always the stage of the counter.
+    stages.forEach((stage, view) => {
+      const list = chapters(stages, view);
+      expect(counter(stage)).toMatch(new RegExp(`^Stage ${list.findIndex((chapter) => chapter.here) + 1} of ${list.length}: ${list.find((chapter) => chapter.here)!.label}`));
+    });
+  });
+});
+
+describe('what a stage changes on the map', () => {
+  const still = { gone: false, routed: false };
+  const line = (item: Case, key: StageKey, now = still) => onMap(item, stagesOf(item)[at(key)], now);
+  it('has no priority before policy sets one', () => {
+    const item = caseOf([record()], {}, [reserved]);
+    for (const key of ['received', 'checks', 'compared'] as const) expect(line(item, key)).toContain('No priority yet');
+    expect(line(item, 'assessment')).toBe('AI suggests high priority. It is not decided yet.');
+    expect(line(item, 'rules')).toBe('Policy set high priority.');
+  });
+  it('says that a hold moves nothing', () => {
+    const item = caseOf([held()], two);
+    expect(line(item, 'compared')).toBe('The reports disagree. No priority yet.');
+    expect(line(item, 'rules')).toBe('Policy set medium priority and stopped dispatch.');
+    expect(line(item, 'approval')).toBe('A person must decide. No unit moves yet.');
+  });
+  it('does not say that nothing moves when a unit has left already', () => {
+    expect(line(caseOf([record()], {}, [reserved]), 'approval', { gone: true, routed: true })).toBe('Policy approved the response.');
+  });
+  it('points to a route only when one is drawn', () => {
+    const item = caseOf([record()], {}, [reserved]);
+    expect(line(item, 'units', { gone: false, routed: true })).toBe('A unit is chosen. The blue line is its route.');
+    expect(line(item, 'units')).toBe('A unit is chosen.');
   });
 });
 

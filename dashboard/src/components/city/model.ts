@@ -11,15 +11,14 @@ import { incidentMark } from '../../theme/colors';
 import type { IncidentRecord, IncidentType, Priority, Resource, ResourceStatus, ResourceType, Zone } from '../../types/api';
 import type { Journey } from '../ops/journeys';
 import { INCIDENT_TYPE_LABEL, RESOURCE_TYPE_LABEL, entityPos, matchesSearch, type OpsSnapshot } from '../ops/opsData';
-import type { Finalized, Pt } from '../ops/opsRouter';
+import type { Pt } from '../ops/opsRouter';
 import type { OpsLayerVisibility, Selection } from '../ops/opsStore';
+import type { Trip } from './place';
 import type { BlendGoal } from './pose';
 
 export interface CityInput {
   snapshot: OpsSnapshot;
   journeys: ReadonlyMap<string, Journey>;
-  /** The simulation clock runs. Nothing moves while it does not. */
-  running: boolean;
   /** Session of the execution snapshot. A new session is a new blend. */
   session?: number;
   selection: Selection | null;
@@ -31,8 +30,10 @@ export interface CityInput {
   /** The zone filter of City Operations. A zone other than 'all' draws only its incidents and the open case. */
   zone?: string | null;
   following: string | null;
-  /** The Presenter keeps routes quiet until the story reaches them. */
+  /** The Presenter draws the route of its incident only when the story has reached the choice of a unit. */
   quiet: boolean;
+  /** The incident whose priority the Presenter has not told yet: its pin has none. */
+  untold?: string | null;
   layers: OpsLayerVisibility;
   resourceTypes: Record<ResourceType, boolean>;
   zoneFocus: Zone | null;
@@ -57,23 +58,26 @@ export interface PinModel {
   dimmed: boolean;
 }
 
-export interface UnitModel {
+/** `point`, `slot`, `track`, `back`, `row` and `rows` say where the vehicle is drawn: see `place.ts`. */
+export interface UnitModel extends Trip {
   id: string;
   type: ResourceType;
   status: ResourceStatus;
   zone: Zone;
-  /** Kilometres. The latest server sample, or the station. */
-  point: { x: number; z: number; heading: number | null };
   incident: string | null;
   /** The unit has a route. */
   onTrip: boolean;
-  /** Not on a trip: drawn beside its station. */
+  /** Not on a trip: drawn at the kerb of its station. */
   parked: boolean;
-  slot: number;
-  /** Set only when the unit may be drawn between two server samples. */
-  blend: (BlendGoal & { track: Finalized }) | null;
-  /** The server says the unit has arrived. */
-  atScene: boolean;
+  /** Kilometres along the track at the latest sample. */
+  km: number;
+  /** Set only for a trip of the simulation: it may be drawn between two server samples. */
+  blend: BlendGoal | null;
+  /** The words of the simulation for what the unit does, and what is left of its trip. */
+  phase: string;
+  metresLeft: number | null;
+  /** Simulated seconds. */
+  secondsLeft: number | null;
   lights: boolean;
   selected: boolean;
   followed: boolean;
@@ -102,8 +106,6 @@ export interface CityModel {
 }
 
 const zoneName = (zone: Zone) => ZONE_GEO.find((item) => item.id === zone)?.name ?? zone;
-const MOVING = new Set(['travelling', 'returning']);
-const AT_SCENE = new Set(['arrived', 'responding', 'resolved']);
 const WORKING = new Set(['dispatched', 'travelling', 'arrived', 'responding']);
 
 export function buildCityModel(input: CityInput): CityModel {
@@ -127,7 +129,8 @@ export function buildCityModel(input: CityInput): CityModel {
       if (zoneFocus && incident.zone !== zoneFocus) continue;
       if (input.zone && input.zone !== 'all' && incident.zone !== input.zone && id !== selectedIncident) continue;
       const decision = latest.get(id);
-      const mark = open ? incidentMark(decision?.priority, decision?.state) : undefined;
+      const told = id !== input.untold;
+      const mark = open && told ? incidentMark(decision?.priority, decision?.state) : undefined;
       const at = entityPos(incident.lat, incident.lon, incident.zone, id);
       pins.push({
         id,
@@ -136,10 +139,10 @@ export function buildCityModel(input: CityInput): CityModel {
         x: at.x,
         z: at.z,
         open,
-        priority: item.priority,
+        priority: told ? item.priority : null,
         letter: mark?.letter ?? '',
         color: open ? (mark?.color ?? '#94a3b8') : '#64748b',
-        label: `${INCIDENT_TYPE_LABEL[incident.incident_type]}, ${zoneName(incident.zone)}. ${id}. ${signText(incident, item.history)}`,
+        label: `${INCIDENT_TYPE_LABEL[incident.incident_type]}, ${zoneName(incident.zone)}. ${id}.${told ? ` ${signText(incident, item.history)}` : ''}`,
         selected: id === selectedIncident,
         dimmed: !matchesSearch(search, [id, incident.zone, incident.incident_type]),
       });
@@ -160,6 +163,7 @@ export function buildCityModel(input: CityInput): CityModel {
       const point = journey?.point ?? fallback;
       const heading = journey?.point?.heading ?? null;
       const phase = journey?.reason ?? '';
+      const km = track ? track.total * (journey?.progress ?? 0) : 0;
       // Units of one station each have their own place there, whether they are parked or away, so a unit that
       // leaves does not move the others.
       const station = journey?.from ?? fallback;
@@ -174,15 +178,19 @@ export function buildCityModel(input: CityInput): CityModel {
         status: resource.status,
         zone: resource.zone,
         point: { x: point.x, z: point.z, heading },
+        track,
+        back: phase === 'returning',
+        row: 0,
+        rows: 1,
         incident: journey?.incident || resource.assigned_incident_id || null,
         onTrip: !!track,
         parked: !track,
         slot,
-        blend:
-          track && simulated && input.running && MOVING.has(phase)
-            ? { track, key: [input.session, id, journey.decision, phase].join('/'), target: track.total * (journey.progress ?? 0) }
-            : null,
-        atScene: simulated && AT_SCENE.has(phase),
+        km,
+        blend: track && simulated ? { key: [input.session, id, journey.incident, phase === 'returning' ? 'back' : 'out'].join('/'), target: km } : null,
+        phase: simulated ? phase : '',
+        metresLeft: simulated ? journey.distance : null,
+        secondsLeft: simulated ? journey.duration : null,
         lights: journey ? !simulated || WORKING.has(phase) : false,
         selected,
         followed,
@@ -191,17 +199,30 @@ export function buildCityModel(input: CityInput): CityModel {
           (zoneFocus != null && resource.zone !== zoneFocus),
         label: `${id} · ${RESOURCE_TYPE_LABEL[resource.type]} · ${resource.status}${simulated ? ' · simulated position' : journey?.point ? ' · estimated position' : resource.lat == null || resource.lon == null ? ' · place estimated from the zone' : ''}`,
       });
-      if (track && journey) {
+      const ofCase = !!selectedIncident && journey?.incident === selectedIncident;
+      if (track && journey && !(quiet && ofCase)) {
         routes.push({
           unit: id,
           incident: journey.incident || null,
           points: track.path,
-          emphasised: followed || selected || (!quiet && !!selectedIncident && journey.incident === selectedIncident),
+          emphasised: followed || selected || ofCase,
           sketch: journey.source === 'Street sketch',
         });
       }
     }
   }
+
+  // Vehicles that go to the same incident, or come back from it, keep their distance from each other.
+  const rows = new Map<string, UnitModel[]>();
+  for (const unit of units) {
+    if (!unit.track) continue;
+    const key = unit.incident + (unit.back ? '/back' : '/out');
+    const row = rows.get(key) ?? [];
+    unit.row = row.length;
+    row.push(unit);
+    rows.set(key, row);
+  }
+  for (const row of rows.values()) for (const unit of row) unit.rows = row.length;
 
   return {
     pins,

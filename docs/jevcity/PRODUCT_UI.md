@@ -53,10 +53,10 @@ drawer that Escape closes.
 | Phase | Content | State |
 |---|---|---|
 | 1 | New navigation, Dashboard, City Operations with the case panel, Settings | Built |
-| 2 | Explainable AI workflow: ten steps for each case, every report with the differing facts marked, which report the models read | Built |
+| 2 | Explainable AI workflow: ten steps in seven stages for each case, every report with the differing facts marked, which report the models read | Built |
 | 3 | Presenter: two simulated scenarios told step by step on the real decision engine, with a large 3D or 2D map | Built |
 | 4 | Resource comparison and policy: a table of the units compared for a decision, and the eight policy checks of a case | Built |
-| 5 | 3D city: a daytime scene with incident pins, unit marks and one View panel | Built |
+| 5 | 3D city: a daytime scene with vehicles that drive on the roads, incident pins and one View panel | Built |
 | 6 | What-if | Dropped by the owner |
 | 7 | Decision History: the stored decisions with filters, one record page for each, and export as CSV or JSON | Built |
 | 8 | Trust & Audit: what protects a decision, a trace of one decision, policy check counts, fairness counts, and the audit chain with a test on an edited copy | Built |
@@ -83,26 +83,26 @@ The backend's what-if endpoint stays, but no page uses it.
 
 ## The ten steps of a case
 
-The case panel in City Operations shows each case as ten steps. `STAGE_ORDER` in `dashboard/src/lib/stages.ts`
-is the only place that sets their order.
+The case panel in City Operations shows each case as ten steps in seven stages. In `dashboard/src/lib/stages.ts`,
+`STAGE_ORDER` is the only place that sets the order of the steps, and `STAGE_GROUPS` is the only place that groups them.
+The case panel, the timeline and the counter of the Presenter all read these two lists.
 
-1. Report received
-2. Input checks
-3. Reports compared
-4. AI assessment
-5. Policy rules
-6. Human review, or automatic approval
-7. Units compared
-8. Dispatch
-9. Response
-10. Outcome
+| Stage | Steps |
+|---|---|
+| 1 Report | 1 Report received |
+| 2 Verification | 2.1 Input checks, 2.2 Reports compared |
+| 3 Analysis | 3 AI assessment |
+| 4 Decision | 4.1 Policy rules, 4.2 Human review or automatic approval |
+| 5 Dispatch | 5.1 Units compared, 5.2 Departure |
+| 6 Travel | 6 Travel and response |
+| 7 Resolution | 7 Outcome |
 
 - The order follows the backend. The policy rules run first, and a hold stops the case before any unit is
   compared. Units are compared only after an approval.
 - Each step has a status word, a sentence and its recorded time. A step that has evidence or a warning opens.
   A step without a recorded time shows none.
 - One decision is one record with one time, so several steps can share a time. The panel says which.
-- A signed override never replaces the policy step. Policy keeps its own words, and the person is step 6.
+- A signed override never replaces the policy step. Policy keeps its own words, and the person is step 4.2.
 - The reports and the results of their checks come from `GET /api/incidents/{id}`. The page asks for them when
   a case opens, gets a report or gets a decision. After a failure it does not retry by itself: a person clicks
   "Try again".
@@ -110,7 +110,8 @@ is the only place that sets their order.
 ## The Presenter
 
 `dashboard/src/lib/presenter.ts` holds the story logic. `dashboard/src/components/Presenter.tsx` shows it. The page tells
-the ten steps above, one at a time, in seven parts: Report, Verification, Analysis, Decision, Dispatch, Travel, Resolution.
+the ten steps above, one at a time. The timeline shows the seven stages, and the counter names the stage and its part,
+for example "Stage 4 of 7: Decision, part 2 of 2".
 
 | Scenario | Report | Usual result with the default seed |
 |---|---|---|
@@ -126,9 +127,14 @@ the ten steps above, one at a time, in seven parts: Report, Verification, Analys
   It only controls the clock of a session that it started. If another screen changes the clock, the page says so and
   leaves the clock alone until someone presses Play. Leaving the page starts a held clock again. **Reset** empties the
   session and leaves its clock stopped, like the reset in Settings.
-- In the timeline, a check mark means that the part happened. A part that the case went past without it has a line and
+- In the timeline, a check mark means that the stage happened. A stage that the case went past without it has a line and
   says so, for example "No unit sent", "Not shown" or "Report not used".
 - After the end, opening an earlier step does not start the story again. Press Play for that.
+- A line under the map says what the step on screen does there. While a unit drives, it also shows the simulated time and
+  the distance that are left. These come from the same data as the vehicle on the map.
+- The camera follows the story. After a person moves the 3D city to another place, it stays there through every step, and
+  **Follow the story** gives it back. Turning and zooming do not stop the story: the next step keeps the direction and sets
+  its own distance.
 - The story stops at a step that needs a person, and goes on after the signature. A case on hold never has a vehicle.
 - Playing starts by itself, except for a person who asked for reduced motion. The camera then also moves without a flight.
 - Keys: Space plays or pauses. The left and right arrows, Page Up and Page Down change the step.
@@ -142,9 +148,10 @@ the ten steps above, one at a time, in seven parts: Report, Verification, Analys
 - If the browser is closed by force while the Presenter holds the clock, the simulation can stay paused. Click
   **PAUSED** in the header of another page to start it again. That button needs the `simulate` permission.
 - A report without a point on the map gets a place near the centre of its zone, and the record does not say
-  if a person chose the place. The simulated road network often has no route to such a place: in a check of
-  all 20 combinations of zone and incident type on 2026-12-24, 16 had none. The unit then stays "assigned
-  but cannot move". The report dialog says so when simulated travel is on. A point on a road avoids it.
+  if a person chose the place. A simulated unit drives to the nearest point on a road that its station can reach, at
+  most 350 m from the place. If there is none, the unit stays "assigned but cannot move". In a check of all 20
+  combinations of zone and incident type on 2026-12-26, every unit had a route. Before the road data was completed on
+  that day, 16 of the 20 had none.
 - The record of a decision does not say if Laya ran in mock mode or live. The case panel and the Presenter can only
   show the mode that is set now, and they say so. The history store keeps the mode in force when it stored each
   record, and the record page of Decision History uses that.

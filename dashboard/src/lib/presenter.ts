@@ -1,14 +1,15 @@
 import { ZONE_GEO } from '../data/peshawarZones';
 import type { api } from '../services/api';
 import type { IncidentType, OverrideType, Zone } from '../types/api';
-import { comparisonRecord, type Case } from './cases';
+import { comparisonRecord, isHeld, judgedRecord, type Case } from './cases';
 import { whatNow } from './now';
 import { isUnreadable } from './reports';
-import { STAGE_ORDER, currentStage, type Stage, type StageKey } from './stages';
+import { STAGE_GROUPS, STAGE_ORDER, currentStage, stagePlace, type Stage, type StageKey } from './stages';
 import { words } from './story';
 
-/** The Presenter tells the ten steps of `stages.ts`. It only adds a pointer to the step on screen. */
+/** The Presenter tells the seven stages of `stages.ts`, step by step. It only adds a pointer to the step on screen. */
 const step = (key: StageKey) => STAGE_ORDER.indexOf(key);
+export const RULES = step('rules');
 export const UNITS = step('units');
 /** The simulation clock is held before this step, so no unit leaves while its reasons are still being explained. */
 export const DISPATCH = step('dispatch');
@@ -31,15 +32,11 @@ export const storyStages = (stages: readonly Stage[]): Stage[] =>
 
 export const clockRuns = (view: number, playing: boolean, closed: boolean) => closed || (playing && view >= DISPATCH);
 
-const CHAPTERS: [label: string, first: StageKey, last: StageKey][] = [
-  ['Report', 'received', 'received'],
-  ['Verification', 'checks', 'compared'],
-  ['Analysis', 'assessment', 'assessment'],
-  ['Decision', 'rules', 'approval'],
-  ['Dispatch', 'units', 'dispatch'],
-  ['Travel', 'response', 'response'],
-  ['Resolution', 'outcome', 'outcome'],
-];
+/** The line that says where the story stands. It counts what the timeline shows. */
+export function counter(stage: Stage): string {
+  const { stage: number, label, part, parts } = stagePlace(stage.key);
+  return `Stage ${number} of ${STAGE_GROUPS.length}: ${label}${parts > 1 ? `, part ${part} of ${parts}: ${stage.label}` : ''}`;
+}
 
 export interface Chapter {
   label: string;
@@ -49,6 +46,8 @@ export interface Chapter {
   state: 'done' | 'open' | 'wait' | 'none';
   here: boolean;
   note: string | null;
+  /** Which part of the stage is on screen, when it has more than one. */
+  part: string | null;
 }
 
 const UNSEEN: Partial<Record<StageKey, Partial<Record<Stage['status'], string>>>> = {
@@ -67,8 +66,8 @@ function unseen(last: Stage, stages: readonly Stage[]): string | null {
 export function chapters(stages: readonly Stage[], view: number): Chapter[] {
   const reached = reachedStep(stages);
   const next = stepFrom(view, stages, 1);
-  return CHAPTERS.map(([label, from, until]) => {
-    const [first, last] = [step(from), step(until)];
+  return STAGE_GROUPS.map(({ label, steps }) => {
+    const [first, last] = [step(steps[0]), step(steps[steps.length - 1])];
     const own = stages.slice(first, last + 1);
     const end = own[own.length - 1];
     const empty = own.every((stage, index) => passedOver(stage, first + index));
@@ -80,7 +79,8 @@ export function chapters(stages: readonly Stage[], view: number): Chapter[] {
     let to: Chapter['to'] = here && next > view && next <= last ? next : first;
     if (empty || reached < first) to = null;
     const waits = reached >= first && reached <= last && stages[reached].status === 'attention';
-    return { label, to, state, here, note: waits ? 'Needs a person' : missing };
+    const note = waits ? 'Needs a person' : missing;
+    return { label, to, state, here, note, part: here && !note && steps.length > 1 ? `Part ${view - first + 1} of ${steps.length}` : null };
   });
 }
 
@@ -170,6 +170,33 @@ export function tell(item: Case, stage: Stage): { title: string; text: string } 
   return told;
 }
 
+/**
+ * What this step changes on the map, in one line. Before policy decides, the incident has no priority there.
+ * `gone`: a unit has left its station, which stays true when someone looks back at an earlier step.
+ */
+export function onMap(item: Case, stage: Stage, { gone, routed }: { gone: boolean; routed: boolean }): string {
+  const title = `${tell(item, stage).title}.`;
+  const judged = judgedRecord(item);
+  switch (stage.key) {
+    case 'received':
+    case 'checks':
+    case 'compared':
+      return `${title} No priority yet.`;
+    case 'assessment': {
+      const advice = stage.status === 'done' && item.policy?.laya?.status === 'ok' ? item.policy.laya.suggested_priority : null;
+      return `${advice ? `AI suggests ${words(advice)} priority.` : title} It is not decided yet.`;
+    }
+    case 'rules':
+      return judged && stage.status === 'done' ? `Policy set ${words(judged.priority)} priority${isHeld(judged) ? ' and stopped dispatch' : ''}.` : title;
+    case 'approval':
+      return gone || item.status === 'closed' ? title : `${title} No unit moves yet.`;
+    case 'units':
+      return routed ? `${title} The blue line is its route.` : title;
+    default:
+      return title;
+  }
+}
+
 /** The next step that is recommended while policy holds a case, and who recommends it. */
 export function recommended({ policy }: Case): string | null {
   if (policy?.state !== 'HOLD_FOR_HUMAN') return null;
@@ -245,7 +272,7 @@ export const findShown = (cases: readonly Case[], { id, decisionId }: Show) =>
       incident.incident_id === id && (!decisionId || history.some((record) => record.decision_id === decisionId)),
   );
 
-/** At this speed the trips of both scenarios take between 9 and 15 seconds. */
+/** At this speed the unit of scenario A drives for about 28 seconds and that of scenario B for about 9. */
 const SPEED = 4;
 
 /**

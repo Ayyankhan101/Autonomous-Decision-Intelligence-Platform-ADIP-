@@ -17,6 +17,8 @@ export interface Selection {
 export interface FocusPoint {
   x: number;
   z: number;
+  /** Places that the 3D camera shows together. Without them it looks at the point itself. */
+  around?: readonly { x: number; z: number }[];
 }
 
 /** Whole city. */
@@ -56,8 +58,10 @@ interface OpsState {
   /** Even the lowest quality is slow: motion that nobody asked for is drawn once a second. */
   drawCrawl: boolean;
   following:string|null;
-  /** Shows the route of the selected incident like any other, on both maps. */
+  /** Hides the route of the selected incident on both maps: the Presenter has not reached the choice of a unit. */
   quietRoutes:boolean;
+  /** The incident whose priority the Presenter has not told yet: both maps draw it without one. */
+  untold:string|null;
   resetIndex:number;
 
   selection: Selection | null;
@@ -101,7 +105,7 @@ interface OpsState {
 }
 
 export const useOpsStore = create<OpsState>((set, get) => ({
-  quality:'high',qualityChosen:false,qualityLowered:false,drawCrawl:false,following:null,quietRoutes:false,resetIndex:0,
+  quality:'high',qualityChosen:false,qualityLowered:false,drawCrawl:false,following:null,quietRoutes:false,untold:null,resetIndex:0,
 
   selection: null,
   select: (sel) => set({ selection: sel,following:null }),

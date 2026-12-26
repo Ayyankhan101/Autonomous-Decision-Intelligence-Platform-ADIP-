@@ -6,15 +6,17 @@
   font-family: var(--font-sans, 'Manrope', system-ui, sans-serif);
 }
 .city-scene :focus-visible { outline: 2px solid light-dark(#07676f, #81eaf4); outline-offset: 2px; }
+.city-scene .city-stage { position: absolute; inset: 0; cursor: grab; touch-action: none; user-select: none; }
+.city-scene .city-stage:active { cursor: grabbing; }
 .city-scene .city-canvas { position: absolute; inset: 0; }
-.city-scene .city-canvas canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.city-scene .city-canvas canvas { display: block; width: 100%; height: 100%; }
 .city-scene .city-canvas canvas:focus-visible { outline-offset: -3px; }
 
 /* Labels over the canvas. The scene moves them; React draws them. */
 .city-scene .city-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .city-scene .city-labels > span { position: absolute; left: 0; top: 0; visibility: hidden; }
 .city-scene .city-labels > span > * { position: absolute; transform: translate(-50%, -50%); pointer-events: auto; }
-.city-scene .city-labels > span > .city-name { pointer-events: none; }
+.city-scene .city-labels > span > .city-name, .city-scene .city-labels > span > .city-chip { pointer-events: none; }
 .city-scene .city-name {
   white-space: nowrap; padding: 2px 8px; border-radius: 6px; background: rgba(255, 255, 255, .88);
   color: #1b2836; font-size: 12px; font-weight: 700;
@@ -29,11 +31,23 @@
   position: absolute; right: -7px; top: -9px; min-width: 17px; height: 17px; padding: 0 3px; border-radius: 9px;
   background: var(--pin, #94a3b8); color: #0b1422; font: 800 12px/17px var(--font-sans, system-ui, sans-serif); font-style: normal; text-align: center;
 }
+.city-scene [data-look='dot'] > .city-pin { width: 15px; height: 15px; border-width: 3px; background: var(--pin, #94a3b8); border-color: #0b1422; }
+.city-scene [data-look='dot'] > .city-pin > * { display: none; }
+/* The vehicle that was picked: what it is, what it does, what is left of its trip. */
+.city-scene .city-labels > span > .city-chip { transform: translate(-50%, -100%); }
+.city-scene .city-chip {
+  display: grid; gap: 1px; padding: 5px 10px 6px; border-radius: 8px; border-left: 4px solid var(--u, #dbe5f1); background: rgba(11, 20, 34, .92);
+  color: #dbe5f1; font-size: 12px; line-height: 1.35; white-space: nowrap; box-shadow: 0 2px 8px rgba(10, 20, 34, .4);
+}
+.city-scene .city-chip b { color: #fff; font-weight: 700; }
 .city-scene .city-unit {
   display: grid; place-items: center; width: 26px; height: 26px; border: 2px solid #fff; border-radius: 8px;
   background: var(--u, #dbe5f1); color: #0a1422; box-shadow: 0 2px 6px rgba(10, 20, 34, .4); cursor: pointer;
 }
 .city-scene .city-unit[aria-pressed='true'] { box-shadow: 0 0 0 3px #0b1422, 0 0 0 5px #fff; }
+/* The vehicle is drawn large enough, and a click on it reaches the canvas. The keyboard still finds the badge. */
+.city-scene [data-look='ghost'] > .city-unit { opacity: 0 !important; pointer-events: none; }
+.city-scene [data-look='ghost'] > .city-unit:focus-visible { opacity: 1 !important; }
 .city-scene .u-ambulance { --u: #4ade80; }
 .city-scene .u-fire_truck { --u: #fb923c; }
 .city-scene .u-police_unit { --u: #60a5fa; }
@@ -42,7 +56,7 @@
 
 /* The View panel: one panel, collapsible. */
 .city-scene .city-tools {
-  position: absolute; left: 14px; top: 14px; z-index: 5; display: flex; flex-direction: column; width: 238px;
+  position: absolute; left: 14px; top: 14px; z-index: 5; display: flex; flex-direction: column; width: 254px;
   max-width: calc(100% - 28px); max-height: calc(100% - 28px); overflow: hidden;
   border: 1px solid var(--line2, light-dark(#b0bed2, #354867)); border-radius: 12px; background: light-dark(#ffffff, #0c1524);
 }
@@ -53,9 +67,20 @@
   display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; color: light-dark(#12203a, #d3e0f3); cursor: pointer;
 }
 .city-scene .tools-zoom button:hover, .city-scene .tools-zoom button[aria-pressed='true'] { background: light-dark(#e8eef7, #17243a); }
+.city-scene .tools-cam { display: flex; justify-content: space-between; gap: 6px; padding: 0 6px 6px; }
+.city-scene .tools-cam > div { display: flex; gap: 2px; }
+.city-scene .tools-cam button {
+  display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 26px; height: 30px; padding: 0 6px; border-radius: 7px;
+  color: light-dark(#12203a, #d3e0f3); font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.city-scene .tools-cam button:hover { background: light-dark(#e8eef7, #17243a); }
+.city-scene .tools-cam button[aria-pressed='true'] { background: light-dark(#e1eefe, #1b3a5e); }
 .city-scene .tools-note { margin: 0; padding: 4px 12px 8px; color: light-dark(#6e5805, #fcd34d); font-size: 12px; line-height: 1.4; }
 .city-scene .tools-b { display: grid; gap: 11px; padding: 2px 12px 12px; overflow: auto; font-size: 13px; }
-.city-scene .tools-row { display: flex; gap: 6px; }
+.city-scene .tools-row { display: flex; gap: 6px; padding: 0 8px 8px; }
+.city-scene .tools-b details { display: grid; gap: 4px; }
+.city-scene .tools-b summary { min-height: 28px; font-weight: 600; line-height: 28px; cursor: pointer; }
+.city-scene .tools-b details .pick { width: 100%; }
 .city-scene .city-btn {
   flex: 1; min-height: 34px; padding: 0 10px; border: 1px solid var(--line2, light-dark(#b0bed2, #354867)); border-radius: 8px;
   background: light-dark(#ffffff, #101c30); color: light-dark(#12203a, #d3e0f3); font-size: 13px; font-weight: 600; cursor: pointer;
@@ -65,7 +90,7 @@
 .city-scene legend { margin-bottom: 5px; padding: 0; color: light-dark(#485a74, #a2b2c9); font-size: 12px; }
 .city-scene .tools-b label { display: flex; align-items: center; gap: 8px; min-height: 28px; cursor: pointer; }
 .city-scene .tools-b label input { accent-color: #38bdf8; }
-.city-scene .tools-b fieldset p { color: light-dark(#485a74, #a2b2c9); font-size: 12px; }
+.city-scene .tools-b p { color: light-dark(#485a74, #a2b2c9); font-size: 12px; }
 .city-scene .pick {
   display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 4px 8px; border-radius: 7px;
   color: light-dark(#12203a, #d3e0f3); font-size: 13px; text-align: left; cursor: pointer;
@@ -95,5 +120,5 @@
 .city-note a { color: light-dark(#036774, #67daee); text-underline-offset: 2px; }
 
 @media (max-width: 720px) {
-  .city-scene .city-tools { width: 214px; }
+  .city-scene .city-tools { width: 246px; }
 }

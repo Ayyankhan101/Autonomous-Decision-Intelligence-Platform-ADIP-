@@ -5,11 +5,15 @@
  * No random numbers: the same input always gives the same city. 1 unit = 1 metre unless a name says km.
  */
 import { streets } from '../../data/streets';
+import type { RoadWay } from '../../data/peshawarRoads';
 import type { Pt } from '../ops/opsRouter';
 import { footprints, type Lot as Footprint } from '../ops/urbanPlan';
 import { LANDMARKS } from './landmarks';
 
 export const ROAD_WIDTH_M: Record<string, number> = { motorway: 24, trunk: 20, primary: 16, secondary: 12, tertiary: 9, local: 5 };
+/** One carriageway of a divided road and a slip road are narrower than a road with both directions. */
+export const streetWidth = (street: Pick<RoadWay, 'cls' | 'oneway'>) =>
+  street.oneway && street.cls !== 'local' ? Math.max(6, ROAD_WIDTH_M[street.cls] * 0.55) : ROAD_WIDTH_M[street.cls];
 export const rnd = (n: number) => {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return x - Math.floor(x);
@@ -59,23 +63,24 @@ export function planWorld(centres: Pt[]): WorldPlan {
     const j = Math.floor((z - Z0) / 2);
     return i < 0 || j < 0 || i >= NX || j >= NZ ? -1 : j * NX + i;
   };
+  /** 1 taken, 2 a house, 3 the carriageway of a street. */
   const mark = (x: number, z: number, v = 1) => {
     const k = at(x, z);
-    if (k >= 0) grid[k] = v;
+    if (k >= 0 && grid[k] !== 3) grid[k] = v;
   };
-  const W = ROAD_WIDTH_M;
 
   for (const s of streets) {
-    const h = (W[s.cls] + (s.cls === 'local' ? 1.6 : 7)) / 2;
+    const h = (streetWidth(s) + (s.cls === 'local' ? 1.6 : 7)) / 2;
+    const lane = streetWidth(s) / 2 + 0.8;
     for (let i = 1; i < s.pts.length; i++) {
       const [a, b] = s.pts[i - 1].map((v) => v * 1000);
       const [c, d] = s.pts[i].map((v) => v * 1000);
       const l = Math.hypot(c - a, d - b) || 1;
       const nx = -(d - b) / l;
       const nz = (c - a) / l;
-      for (let t = 0; t <= l; t += 1.5) for (let o = -h; o <= h; o += 1.5) mark(a + ((c - a) * t) / l + nx * o, b + ((d - b) * t) / l + nz * o);
+      for (let t = 0; t <= l; t += 1.5) for (let o = -h; o <= h; o += 1.5) mark(a + ((c - a) * t) / l + nx * o, b + ((d - b) * t) / l + nz * o, Math.abs(o) <= lane ? 3 : 1);
       // A bend leaves a wedge on its outside that the two strips do not cover.
-      for (let p = -h; p <= h; p += 1.5) for (let q = -h; q <= h; q += 1.5) if (Math.hypot(p, q) <= h) mark(c + p, d + q);
+      for (let p = -h; p <= h; p += 1.5) for (let q = -h; q <= h; q += 1.5) if (Math.hypot(p, q) <= h) mark(c + p, d + q, Math.hypot(p, q) <= lane ? 3 : 1);
     }
   }
   for (const l of LANDMARKS)
@@ -110,7 +115,8 @@ export function planWorld(centres: Pt[]): WorldPlan {
   };
   for (const s of streets) {
     const localS = s.cls === 'local';
-    const edge = W[s.cls] / 2 + (localS ? 1.6 : 5);
+    const half = streetWidth(s) / 2;
+    const edge = half + (localS ? 1.6 : 5);
     const rows = localS ? 2 : 4;
     for (let i = 1; i < s.pts.length; i++) {
       const [a, b] = s.pts[i - 1].map((v) => v * 1000);
@@ -151,7 +157,12 @@ export function planWorld(centres: Pt[]): WorldPlan {
         }
         if (!localS)
           for (let t = 9; t < l; t += 15 + rnd(seed++) * 10)
-            if (rnd(seed + 0.1) > 0.35) treesAt.push([a + ux * t - uz * side * (W[s.cls] / 2 + 2.3), b + uz * t + ux * side * (W[s.cls] / 2 + 2.3)]);
+            if (rnd(seed + 0.1) > 0.35) {
+              const x = a + ux * t - uz * side * (half + 3.3);
+              const z = b + uz * t + ux * side * (half + 3.3);
+              // Not on the other carriageway of a divided road, nor on a street that joins here.
+              if (grid[at(x, z)] !== 3) treesAt.push([x, z]);
+            }
       }
     }
   }

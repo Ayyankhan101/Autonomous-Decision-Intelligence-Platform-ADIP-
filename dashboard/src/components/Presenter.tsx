@@ -1,16 +1,19 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
-import { Box, Check, ChevronLeft, ChevronRight, CircleAlert, Clock, Map as MapIcon, Maximize, Menu, Minimize, Minus, Pause, Play, RotateCcw } from 'lucide-react';
+import { Box, Check, ChevronLeft, ChevronRight, CircleAlert, Clock, LocateFixed, Map as MapIcon, Maximize, Menu, Minimize, Minus, Pause, Play, RotateCcw } from 'lucide-react';
 import { useCan } from '../hooks/useAccess';
 import { useIncidentDetail } from '../hooks/useIncidentDetail';
 import { assessedRecord, auditOf, comparisonRecord, decidedPriority, judgedRecord, reportsDisagree, type Case } from '../lib/cases';
 import {
   DISPATCH,
+  RULES,
   SCENARIOS,
   UNITS,
   WHY,
   chapters,
   clockRuns,
+  counter,
   findShown,
+  onMap,
   reachedStep,
   recommended,
   sameTimeNote,
@@ -25,13 +28,15 @@ import {
 import { fastGraphics } from '../lib/graphics';
 import { whatNow } from '../lib/now';
 import { isUnreadable } from '../lib/reports';
-import { stagesOf, type Stage } from '../lib/stages';
-import { clockTime } from '../lib/time';
+import { STAGE_GROUPS, stagesOf, type Stage } from '../lib/stages';
+import { clockTime, tripLeft } from '../lib/time';
 import { api } from '../services/api';
 import type { OverrideType } from '../types/api';
 import { Assessment, Explanation, NowBox, PeopleSteps, Reports, RulesApplied, UnitsCompared } from './CasePanel';
 import { DecisionStages } from './DecisionStages';
 import { PlaybackSpeed } from './ExecutionStatus';
+import { unitName } from '../lib/explain';
+import { phaseText } from './ops/executionText';
 import { useTravel } from './ops/journeys';
 import { INCIDENT_TYPE_LABEL, entityPos, type OpsSnapshot } from './ops/opsData';
 import { useOpsStore, type Selection } from './ops/opsStore';
@@ -86,6 +91,8 @@ export function Presenter(props: PresenterProps) {
   const [clock, setClock] = useState<HeldClock>({ running: false, lost: null });
   /** The person pressed Pause, so the clock also stays stopped after they leave. */
   const [stopped, setStopped] = useState(false);
+  /** The person moved the map away from the story. It stays theirs until they give it back. */
+  const [free, setFree] = useState(false);
 
   const item = show ? findShown(cases, show) : undefined;
   const stages = item && storyStages(stagesOf(item, { execution: state?.execution, live: state?.feed_mode === 'live', audit: auditOf(item, auditEntries) }));
@@ -214,6 +221,7 @@ export function Presenter(props: PresenterProps) {
       polls.current = 0;
       setClock({ running: false, lost: null });
       setShow({ ...started, scenario, before: state.execution?.session });
+      setFree(false);
       setView(0);
       setStopped(false);
       setPlaying(!reduced);
@@ -224,6 +232,7 @@ export function Presenter(props: PresenterProps) {
     if (!chosen) return;
     setError(null);
     setShow({ id, decisionId: chosen.decision?.decision_id ?? null, session: null, scenario: null });
+    setFree(false);
     setView(0);
     setStopped(false);
     setPlaying(!reduced);
@@ -234,6 +243,7 @@ export function Presenter(props: PresenterProps) {
       if (session === 'loading' && release.current) void api.resumeSimulation().catch((failure) => setError(reason(failure)));
       setChoice(scenario);
       setShow(null);
+      setFree(false);
       setView(0);
       setPlaying(false);
       setError(null);
@@ -295,7 +305,8 @@ export function Presenter(props: PresenterProps) {
   });
 
   /* ---------- the map ---------- */
-  const { quiet } = useCamera(item, at, snapshot);
+  const routed = useCamera(item, at, snapshot, free);
+  const onManualCamera = useCallback(() => setFree(true), []);
   const [full, setFull] = useState(false);
   useEffect(() => {
     const update = () => setFull(!!document.fullscreenElement);
@@ -317,6 +328,7 @@ export function Presenter(props: PresenterProps) {
   if (waiting) hint = 'Waiting for a person. Decide in the panel to continue.';
   else if (clock.lost === 'changed' && own) hint = 'The clock was changed outside the Presenter. Press Play to control it again.';
   else if (holding) hint = 'The clock is held. Press Play or Next to let the unit move.';
+  else if (running && state?.running && next === at && at >= DISPATCH) hint = 'The unit is working. Next opens when this stage is done.';
   else if (item && !own && !closed && at >= DISPATCH && state && !state.running) hint = 'The simulation clock is paused, so nothing moves.';
 
   const others = cases.filter(({ incident }) => incident.incident_id !== show?.id);
@@ -328,7 +340,7 @@ export function Presenter(props: PresenterProps) {
     <section className="px present" aria-label="Presenter">
       <div className={'p-main' + (show ? '' : ' solo')}>
         <div className="p-view">
-          <div className="p-top">
+          <div className="p-top" onClick={letGo}>
             <button type="button" className="icon-btn p-menu" aria-label="Open navigation" onClick={onMenu}>
               <Menu size={17} aria-hidden />
             </button>
@@ -353,7 +365,7 @@ export function Presenter(props: PresenterProps) {
           <div className="p-map">
             {mode === '3d' ? (
               <Suspense fallback={<p className="soft">Loading 3D city…</p>}>
-                <City presenting snapshot={snapshot} isConnected={isConnected} />
+                <City presenting snapshot={snapshot} isConnected={isConnected} onManualCamera={onManualCamera} />
               </Suspense>
             ) : (
               <PeshawarMap
@@ -411,11 +423,14 @@ export function Presenter(props: PresenterProps) {
               </div>
             )}
           </div>
-          {item && quiet && item.decision && (
-            <p className="p-note">
-              The map shows the case as it is now. ADIP recorded its first decision at {clockTime(item.history[0].decision_time_simulated)}. The steps explain it in
-              order.
-            </p>
+          {item && stages && (
+            <MapStrip
+              item={item}
+              stage={stages[at]}
+              routed={routed}
+              clock={state?.running ?? false}
+              onStory={free && mode === '3d' ? () => setFree(false) : undefined}
+            />
           )}
         </div>
         {show && (
@@ -480,6 +495,7 @@ export function Presenter(props: PresenterProps) {
                 </i>
                 <span>{chapter.label}</span>
                 {chapter.note ? <small>{chapter.note}</small> : <span className="sr">{SAID[chapter.state]}</span>}
+                {chapter.part && <small className="soft">{chapter.part}</small>}
               </button>
             </li>
           ))}
@@ -521,17 +537,57 @@ export function Presenter(props: PresenterProps) {
   );
 }
 
-const EMPTY: Chapter[] = ['Report', 'Verification', 'Analysis', 'Decision', 'Dispatch', 'Travel', 'Resolution'].map((label) => ({
+/**
+ * What the stage on screen does on the map, and every unit of the case as the simulation has it now. The units
+ * come from the same snapshot as the vehicles, in 3D and in 2D.
+ */
+function MapStrip({ item, stage, routed, clock, onStory }: { item: Case; stage: Stage; routed: boolean; clock: boolean; onStory?: () => void }) {
+  const out = item.movement.filter((unit) => unit.phase !== 'assigned');
+  return (
+    <div className={'p-strip' + (stage.status === 'attention' ? ' hold' : '')} data-testid="map-strip">
+      <p>{onMap(item, stage, { gone: out.length > 0, routed })}</p>
+      {!out.length && item.decision && stage.number <= UNITS && (
+        <small>ADIP recorded its first decision at {clockTime(item.history[0].decision_time_simulated)}. The map follows the stages.</small>
+      )}
+      {out.map((unit) => (
+        <p className="p-unit" key={unit.resource_id}>
+          <b>{unitName(unit.resource_id, unit.category)}</b>
+          <span>{phaseText(unit.phase)}</span>
+          {unit.progress != null && unit.eta_s != null && (
+            <>
+              <progress max={1} value={unit.progress} aria-label={`${unit.resource_id} on the map`} />
+              <span>
+                {tripLeft(unit.remaining_m, unit.eta_s)}
+                {!clock && ', paused'}
+              </span>
+            </>
+          )}
+        </p>
+      ))}
+      {onStory && (
+        <button type="button" className="btn" onClick={onStory}>
+          <LocateFixed size={14} aria-hidden /> Follow the story
+        </button>
+      )}
+    </div>
+  );
+}
+
+const EMPTY: Chapter[] = STAGE_GROUPS.map(({ label }) => ({
   label,
   to: null,
   state: 'wait',
   here: false,
   note: null,
+  part: null,
 }));
 const SAID: Record<Chapter['state'], string> = { done: ', done', open: ', reached', wait: ', not reached', none: '' };
 
-/** Points both maps at the case on screen. A person can still move the camera; the next step takes it back. */
-function useCamera(item: Case | undefined, at: number, { state }: OpsSnapshot) {
+/**
+ * Points both maps at the case on screen. Turning and zooming keep that. After a person has moved the map away
+ * (`free`), no step takes it back. Tells whether the route of a unit is drawn.
+ */
+function useCamera(item: Case | undefined, at: number, { state }: OpsSnapshot, free: boolean) {
   const travel = useTravel();
   const id = item?.incident.incident_id;
   /** The selection that this page made. */
@@ -547,7 +603,7 @@ function useCamera(item: Case | undefined, at: number, { state }: OpsSnapshot) {
     return () => {
       // A case that was opened from the search or the bell has already set its own selection and camera.
       const camera = useOpsStore.getState().selection === mine.current ? { selection, zoom, focusPoint, zoneFocus, following } : {};
-      useOpsStore.setState({ layers, resourceTypes, search, quietRoutes: false, ...camera });
+      useOpsStore.setState({ layers, resourceTypes, search, quietRoutes: false, untold: null, ...camera });
     };
   }, []);
 
@@ -557,29 +613,37 @@ function useCamera(item: Case | undefined, at: number, { state }: OpsSnapshot) {
   const moving = trip?.source === 'Simulation' && !['assigned', 'route_unavailable', 'returning'].includes(trip.reason ?? '');
   const followed = at >= DISPATCH && moving ? trip.id : null;
   const quiet = !!id && at < UNITS;
+  const untold = id && at < RULES ? id : null;
   const incident = item?.incident;
   // The place of a report that could not be read is filled in by the backend, so it is not shown as one.
   const placed = incident && !isUnreadable(incident) && (state?.feed_mode !== 'live' || (incident.lat != null && incident.lon != null));
   const place = placed ? entityPos(incident.lat, incident.lon, incident.zone, incident.incident_id) : null;
   let [x, z, zoom] = place ? [place.x, place.z, 2200] : [-0.45, 0.03, 560];
+  let route: readonly { x: number; z: number }[] | undefined;
   if (place && trip && at >= UNITS && !followed) {
     // Station and incident together.
     const [wide, deep] = [Math.abs(trip.from.x - place.x), Math.abs(trip.from.z - place.z)];
     [x, z] = [(trip.from.x + place.x) / 2, (trip.from.z + place.z) / 2];
+    route = trip.track?.path;
     zoom = Math.max(400, Math.min(2200, 520 / Math.max(wide, deep * 1.7, 0.01)));
   }
   useEffect(() => {
     mine.current = id ? { kind: 'incident', id } : null;
-    useOpsStore.setState({
-      selection: mine.current,
-      quietRoutes: quiet,
-      focusPoint: { x, z },
-      zoom: followed ? 2550 : zoom,
-      zoneFocus: null,
-      following: followed,
-    });
-  }, [id, at, quiet, followed, x, z, zoom]);
-  return { quiet };
+    useOpsStore.setState({ selection: mine.current, quietRoutes: quiet, untold });
+  }, [id, at, quiet, untold]); // every step selects the case again: a person may have picked another pin
+  // The whole route in one picture. The path is a new array at every poll, so only its presence moves the camera.
+  const path = useRef(route);
+  useEffect(() => {
+    path.current = route;
+  });
+  const whole = !!route;
+  const [px, pz] = place ? [place.x, place.z] : [0, 0];
+  useEffect(() => {
+    if (free) return;
+    const around = path.current && [...path.current, { x: px, z: pz }];
+    useOpsStore.setState({ focusPoint: { x, z, around }, zoom: followed ? 2550 : zoom, zoneFocus: null, following: followed });
+  }, [id, at, free, followed, x, z, zoom, px, pz, whole]);
+  return !quiet && !!trip;
 }
 
 interface StoryProps extends PresenterProps {
@@ -613,7 +677,7 @@ function Story({ item, at, reached, snapshot, error, onLatest, finale, onOverrid
     <>
       <header>
         <p>
-          Step {stage.number} of {stages.length}: {stage.label}
+          {counter(stage)}
         </p>
         <div aria-live="polite">
           <h2>{title}</h2>

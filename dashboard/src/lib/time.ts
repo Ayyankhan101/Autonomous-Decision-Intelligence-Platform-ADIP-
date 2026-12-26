@@ -20,3 +20,7 @@ export function duration(seconds: number): string {
 
 export const distance = (metres: number) =>
   metres < 1000 ? `${Math.round(metres)} m` : `${(metres / 1000).toFixed(1)} km`;
+
+/** What is left of a simulated trip: simulated seconds at the steady speed of the simulation, without traffic. */
+export const tripLeft = (metres: number | null | undefined, seconds: number | null | undefined) =>
+  metres == null || seconds == null ? '' : `about ${duration(seconds)}, ${distance(metres)} left`;

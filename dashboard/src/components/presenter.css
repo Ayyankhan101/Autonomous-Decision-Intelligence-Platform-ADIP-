@@ -9,7 +9,9 @@
   & .sim-tag { padding: 3px 10px; border: 1px solid #7a5f1c; border-radius: 8px; background: light-dark(#fdebc8, #3d2d0b); color: light-dark(#715706, #ffd876); font-size: 12.5px; font-weight: 700; white-space: nowrap; }
   & .p-clock { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; color: light-dark(#2b3c56, #d3deec); font-size: 13px; font-variant-numeric: tabular-nums; & span { color: var(--soft); } }
   & .p-map { position: relative; flex: 1; min-height: 0; isolation: isolate; & > .ops-view-shell { min-height: 0 !important; height: 100%; border-radius: 0; } & > p { padding: 20px; } }
-  & .p-note { padding: 6px 12px; color: var(--soft); font-size: 12.5px; }
+  /* Under the map, so it covers neither a vehicle nor the credit of the map data. Its height stays the same while a unit drives. */
+  & .p-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 18px; min-height: 46px; padding: 6px 14px; border-top: 1px solid var(--line); font-size: 14px; font-weight: 600; &.hold { box-shadow: inset 4px 0 #d9a11b; } & small { color: var(--soft); font-size: 12.5px; font-weight: 500; } & .btn { margin-left: auto; } }
+  & .p-unit { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; & b { font-weight: 700; } & progress { width: 150px; height: 7px; accent-color: #2f6fd6; } }
 
   & .p-start { position: absolute; inset: 0; z-index: 600; display: grid; align-content: safe center; justify-items: center; gap: 10px; overflow: auto; padding: 24px; background: light-dark(rgba(255, 255, 255, .8), rgba(7, 12, 22, .8)); text-align: center;
     & h2 { font-size: 22px; font-weight: 700; } & > p { max-width: 56ch; color: light-dark(#2b3c56, #d3deec); }

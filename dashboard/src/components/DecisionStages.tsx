@@ -13,7 +13,7 @@ const ICON: Record<StageStatus, typeof CircleDot> = {
   none: CircleHelp,
 };
 
-/** The ten steps from a report to its outcome. A step with evidence or a warning can be opened. */
+/** The steps of the seven stages from a report to its outcome. A step with evidence or a warning can be opened. */
 export function DecisionStages({ stages }: { stages: Stage[] }) {
   return (
     <>
@@ -26,7 +26,7 @@ export function DecisionStages({ stages }: { stages: Stage[] }) {
               <span className="stage-main">
                 <span className="stage-h">
                   <b>
-                    {stage.number}. {stage.label}
+                    {stage.code} {stage.label}
                   </b>
                   <em>{STAGE_STATUS_LABEL[stage.status]}</em>
                 </span>

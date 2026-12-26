@@ -15,6 +15,12 @@ export const MAX_DISTANCE = 24000;
 export const CITY_CENTRE: FocusPoint = { x: -1.4, z: 0 };
 /** Direction from the target to the camera: a sunlit angle that every view starts from. */
 export const VIEW_DIRECTION: readonly [number, number, number] = [0.55, 0.62, 0.78];
+/** A steeper angle for following a vehicle, so the houses along the street do not hide it. */
+export const FOLLOW_DIRECTION: readonly [number, number, number] = [0.42, 0.9, 0.6];
+/** The lowest view, in radians from straight above: the camera stays over the ground. */
+export const MAX_POLAR = 1.45;
+/** How far from the middle of the city the camera may look, in metres. The street data ends at 16 km. */
+export const REACH = 15000;
 
 /**
  * Store zoom against distance in metres. The pairs at 56, 2200, 2550 and 3300 are views of the approved
@@ -77,8 +83,9 @@ export const easeOut = (t: number) => 1 - (1 - Math.min(1, Math.max(0, t))) ** 3
 
 const D = VIEW_DIRECTION.map((v) => v / Math.hypot(...VIEW_DIRECTION));
 const FORWARD = D.map((v) => -v);
-/** Screen right, up and the length of "up" on the ground, for a camera that looks along FORWARD with y up. */
-const RIGHT = [-FORWARD[2], 0, FORWARD[0]];
+/** Screen right, up and the length of "up" on the ground, for a camera that looks along FORWARD with y up. Right and up have length 1. */
+const FLAT = Math.hypot(FORWARD[0], FORWARD[2]);
+const RIGHT = [-FORWARD[2] / FLAT, 0, FORWARD[0] / FLAT];
 const UP = [-RIGHT[2] * FORWARD[1], RIGHT[2] * FORWARD[0] - RIGHT[0] * FORWARD[2], RIGHT[0] * FORWARD[1]];
 const UP_GROUND = Math.hypot(UP[0], UP[2]);
 export const TAN_V = Math.tan((21 * Math.PI) / 180); // the camera has a vertical field of view of 42 degrees
@@ -139,7 +146,7 @@ export function fitView(points: readonly Pt[], o: FitOptions): CameraGoal {
     return { goal, fits };
   };
   let last: CameraGoal = { x: CITY_CENTRE.x * 1000, z: CITY_CENTRE.z * 1000, distance: MAX_DISTANCE };
-  for (let distance = 600; distance < MAX_DISTANCE * 1.03; distance *= 1.03) {
+  for (let distance = 240; distance < MAX_DISTANCE * 1.03; distance *= 1.03) {
     const d = Math.min(distance, MAX_DISTANCE);
     const { goal, fits } = centred(d);
     last = goal;

@@ -36,3 +36,18 @@ export function describeUnit(unit: ExecutionUnit) {
       return name + ' · ' + unit.phase;
   }
 }
+
+const PHASE_TEXT: Record<string, string> = {
+  assigned: 'Assigned, about to leave',
+  dispatched: 'Leaving the station',
+  travelling: 'Driving to the incident',
+  arrived: 'Arrived at the incident',
+  responding: 'Working at the incident',
+  resolved: 'Work finished',
+  returning: 'Driving back to the station',
+  released: 'Back at the station',
+  cancelled: 'Stopped: check the decision',
+  route_unavailable: 'No road route: cannot leave',
+};
+/** What a unit does now, in a few words. */
+export const phaseText = (phase: string) => PHASE_TEXT[phase] ?? '';

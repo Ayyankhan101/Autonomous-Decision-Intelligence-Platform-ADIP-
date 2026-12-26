@@ -4,12 +4,13 @@ import { streets } from '../../data/streets';
 import { finalize, pointAlong, type Finalized } from '../ops/opsRouter';
 import { C } from './gfx';
 import type { VehicleKit } from './vehicles';
-import { ROAD_WIDTH_M as W, rnd } from './world';
+import { rnd, streetWidth } from './world';
 
 interface Way {
   forward: Finalized;
   back: Finalized;
   width: number;
+  oneway: boolean;
 }
 interface Car {
   route: Finalized;
@@ -39,7 +40,7 @@ export class Traffic {
       const forward = finalize(path);
       const back = finalize(path.slice().reverse());
       if (!forward || !back || forward.total <= 0.12 || Math.abs(path[0].x) >= 6.5 || Math.abs(path[0].z) >= 4.2) continue;
-      ways.push({ forward, back, width: W[s.cls] });
+      ways.push({ forward, back, width: streetWidth(s), oneway: !!s.oneway });
     }
     const total = ways.reduce((sum, w) => sum + w.forward.total, 0);
     const make = (kind: string, n: number, colours: string[], vmin: number, vmax: number) => {
@@ -55,11 +56,12 @@ export class Traffic {
             break;
           }
         }
+        const outer = rnd(i + 0.21) > 0.5;
         list.push({
-          route: rnd(i + 0.33) > 0.5 ? way.back : way.forward,
+          route: rnd(i + 0.33) > 0.5 && !way.oneway ? way.back : way.forward,
           d: rnd(i + 0.77) * way.forward.total,
           v: (vmin + rnd(i + 0.11) * (vmax - vmin)) / 1000,
-          off: way.width >= 16 ? 2.7 + (rnd(i + 0.21) > 0.5 ? 3.4 : 0) : way.width / 4,
+          off: way.oneway ? (way.width / 4) * (outer ? 1 : -1) : way.width >= 16 ? 2.7 + (outer ? 3.4 : 0) : way.width / 4,
         });
         mesh.setColorAt(i, C(colours[Math.floor(rnd(i + 0.5) * colours.length)]));
       }

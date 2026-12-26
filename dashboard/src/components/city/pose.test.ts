@@ -17,9 +17,9 @@ describe('pose blending (port of useRoadPose)', () => {
     const state = newBlend();
     stepBlend(state, { key: 'a', target: 100 }, 0.016);
     // a new sample arrives: start from where the unit is drawn now
-    const first = stepBlend(state, { key: 'a', target: 200 }, 0.7)!;
+    const first = stepBlend(state, { key: 'a', target: 200 }, BLEND_SECONDS / 2)!;
     expect(first).toBeCloseTo(150, 5);
-    expect(stepBlend(state, { key: 'a', target: 200 }, 0.7)).toBeCloseTo(200, 5);
+    expect(stepBlend(state, { key: 'a', target: 200 }, BLEND_SECONDS / 2)).toBeCloseTo(200, 5);
   });
 
   it('never draws a unit beyond the latest sample', () => {
@@ -48,6 +48,18 @@ describe('pose blending (port of useRoadPose)', () => {
     // a third sample before the second is reached
     const next = stepBlend(state, { key: 'a', target: 300 }, BLEND_SECONDS / 2)!;
     expect(next).toBeCloseTo(70 + (300 - 70) / 2, 5);
+  });
+
+  it('is longer than the time between two polls, so a vehicle does not stop between samples', () => {
+    expect(BLEND_SECONDS).toBeGreaterThan(1.5);
+  });
+
+  it('holds a vehicle where it is drawn while the simulation is paused', () => {
+    const state = newBlend();
+    stepBlend(state, { key: 'a', target: 100 }, 0.016);
+    const drawn = stepBlend(state, { key: 'a', target: 200 }, 0.5)!;
+    expect(stepBlend(state, { key: 'a', target: 200 }, 0)).toBe(drawn);
+    expect(stepBlend(state, { key: 'a', target: 200 }, 0.5)).toBeGreaterThan(drawn);
   });
 
   it('jumps when the key changes (new decision, session or phase)', () => {

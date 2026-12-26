@@ -151,8 +151,8 @@
 
 /* ---------- dashboard ---------- */
 .px.dash {
-  display: grid; gap: 14px; height: 100%; max-width: 1800px; min-height: 0; padding: 14px 18px 16px;
-  grid-template: auto minmax(0, auto) minmax(150px, 1fr) / minmax(0, 1fr) 360px;
+  display: grid; gap: 14px; max-width: 1800px; padding: 14px 18px 16px;
+  grid-template: auto auto auto / minmax(0, 1fr) 360px;
 
   & .facts { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, 1fr); overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--card);
     & button { display: grid; align-content: start; gap: 1px; padding: 10px 16px; border-left: 1px solid var(--line); text-align: left; cursor: pointer; }
@@ -161,9 +161,8 @@
     & strong { font-size: 22px; line-height: 1.3; font-variant-numeric: tabular-nums; } & strong small { font-size: 14px; font-weight: 600; }
     & strong.none { color: var(--soft); font-size: 15px; line-height: 28px; }
   }
-  & .panel { display: flex; flex-direction: column; min-height: 0; }
-  & .panel-b { flex: 1; align-content: start; overflow: auto; }
-  & .attention { grid-area: 2 / 1; } & .activity { grid-area: 3 / 1; } & .health { grid-area: 2 / 2 / 4 / 3; }
+  & .panel-b > .link { justify-self: start; }
+  & .attention { grid-area: 2 / 1; } & .activity { grid-area: 3 / 1; } & .health { grid-area: 2 / 2 / 4 / 3; align-self: start; }
 
   & .attention {
     & li { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
@@ -194,7 +193,10 @@
   }
   & .map-stage { position: relative; flex: 1; min-height: 0; & > .ops-view-shell { min-height: 0 !important; height: 100%; border-radius: 0; } & > p { padding: 20px; } }
   & .map-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 8px 12px; }
-  & .legend { display: grid; gap: 2px; color: light-dark(#2b3c56, #c3d1e3); font-size: 12px;
+  /* These lists open upwards, over the map: below the row the card would cut them off. */
+  & .map-foot .route-note > div { top: auto; bottom: 100%; max-height: 260px; overflow: auto; }
+  & .legend-note { font-size: 12px; color: light-dark(#2b3c56, #b6cae0); & summary { padding: 6px; font-weight: 600; cursor: pointer; } & p { padding: 0 6px; } &[open] { flex-basis: 100%; } }
+  & .legend { display: grid; gap: 2px; padding: 2px 6px 4px; color: light-dark(#2b3c56, #c3d1e3); font-size: 12px;
     & div { display: flex; flex-wrap: wrap; gap: 2px 12px; } & dt { min-width: 54px; color: var(--soft); } & dd { display: flex; align-items: center; gap: 5px; } & i { font-style: normal; }
     & .sign { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; color: #0b0f19; font-weight: 800; line-height: 1; } & .dot { width: 9px; height: 9px; border-radius: 2px; }
   }
@@ -289,7 +291,7 @@
   .px.dash { grid-template-columns: minmax(0, 1fr) 300px; }
 }
 @media (max-width: 900px), (max-height: 559px) {
-  .px.dash { display: grid; grid-template: none; grid-template-columns: minmax(0, 1fr); height: auto; }
+  .px.dash { display: grid; grid-template: none; grid-template-columns: minmax(0, 1fr); }
   .px.dash :is(.facts, .attention, .activity, .health) { grid-area: auto; }
   .px.dash .facts { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
   .px.ops { grid-template-columns: minmax(0, 1fr); height: auto; }
