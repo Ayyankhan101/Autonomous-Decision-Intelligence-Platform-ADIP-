@@ -69,6 +69,15 @@ class Journey:
         )
 
 
+def policy_approved(record):
+    """MODEL_DEGRADED covers two cases: Laya was missing and the rules decided (approved), or
+    a model failed and the case waits for a person (not approved)."""
+    return record.state == "AUTO_APPROVED" or (
+        record.state == "MODEL_DEGRADED"
+        and "R-MODEL-FAILURE-HOLD-01" not in record.matched_rules
+    )
+
+
 def approved(record, history):
     if record is None or record.dry_run:
         return False
@@ -78,11 +87,11 @@ def approved(record, history):
             if item.incident_id != record.incident_id or item.dry_run:
                 continue
             if item.state != "OVERRIDE_ACTIVE":
-                return item.state in ("AUTO_APPROVED", "MODEL_DEGRADED")
+                return policy_approved(item)
             if not item.override or item.override.override_type != "CHANGE_PRIORITY":
                 return bool(item.override and item.override.override_type == "ASSIGN_RESOURCES")
         return False
-    return record.state in ("AUTO_APPROVED", "MODEL_DEGRADED")
+    return policy_approved(record)
 
 
 class Execution:

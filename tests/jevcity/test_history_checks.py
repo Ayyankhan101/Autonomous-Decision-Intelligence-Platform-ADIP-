@@ -25,7 +25,7 @@ EXPECTED = {
     "data_quality": (P, P, R, N, N, P, P, N),
     "critical_two_signals": (P, P, P, P, P, P, P, P),
     "critical_one_signal": (P, P, P, F, F, P, P, P),
-    "critical_lowered_by_data_quality": (P, P, R, F, P, P, P, N),
+    "critical_lowered_by_data_quality": (P, P, R, P, P, P, P, N),
     "laya_asks_for_a_person": (P, P, P, N, N, R, P, N),
     "laya_unsure": (P, P, P, N, N, R, P, N),
     "low_confidence": (P, P, P, N, N, P, R, N),
@@ -45,10 +45,7 @@ FIRED = {
         3: "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
         4: "R-LAYA-CRITICAL-BLOCKED-INSUFFICIENT-SIGNALS-01",
     },
-    "critical_lowered_by_data_quality": {
-        2: "R-DATA-QUALITY-HOLD-01",
-        3: "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
-    },
+    "critical_lowered_by_data_quality": {2: "R-DATA-QUALITY-HOLD-01"},
     "laya_asks_for_a_person": {5: "R-LAYA-HUMAN-REVIEW-SUGGESTED-01"},
     "laya_unsure": {5: "R-LAYA-LOW-ANSWER-CONFIDENCE-01"},
     "low_confidence": {6: "R-LOW-CONFIDENCE-HOLD-01"},
@@ -158,6 +155,30 @@ def test_the_text_of_a_blocked_critical_says_what_is_true(records):
     # severity said Critical and one signal reached it: the count is the reason
     assert "only 1 of 3" in _detail(records, "critical_one_signal", 4)
     assert "severity" not in _detail(records, "critical_one_signal", 4).replace("severity model said Critical", "")
+
+
+def test_an_older_record_that_named_the_two_signal_rule_for_bad_data_still_reads_right(records):
+    # until December 2026 policy wrote this rule when only the data quality lowered the priority
+    record = records["critical_lowered_by_data_quality"]
+    old = record.model_copy(
+        update={"matched_rules": [*record.matched_rules, "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01"]}
+    )
+    check = policy_checks(old)[3]
+    assert check.result == F and "data-quality" in check.detail
+
+
+def test_a_kept_unit_is_not_described_as_sent_by_this_decision():
+    engine = engine_with()
+    first = report(engine)
+    sim = engine.simulation
+    sim.clock.tick()
+    sim.append_replay(sim.reports_for(first.incident_id)[0].model_copy(
+        update={"event_id": "evt-again", "simulated_time": sim.clock.now}
+    ))
+    (second,) = engine.process_pending()
+    assert second.assigned_resource_ids == first.assigned_resource_ids != []
+    check = policy_checks(second)[7]
+    assert check.result == N and "stays from an earlier decision" in check.detail
 
 
 def test_a_value_just_under_a_limit_is_not_printed_as_the_limit():

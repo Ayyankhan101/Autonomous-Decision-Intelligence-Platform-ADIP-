@@ -22,6 +22,11 @@ AVAILABILITY_RECOVERY = 0.05
 RATE_WINDOW_SECONDS = 120
 RATE_LIMIT = 3
 SYBIL_CLUSTER_MIN = 4
+# Names the console itself reports under (Report an incident, the presenter, the demo
+# seed). One person enters many separate incidents there in a short time, so the burst rule
+# would count normal use as an attack. Contradictions still lower their trust. The caller
+# chooses source_id, so this is no weaker than sending each report under a new name.
+CONSOLE_SOURCES = frozenset({"sensor-dashboard-01", "operator-01", "demo-seed"})
 
 
 class TrustRegistry:
@@ -66,7 +71,7 @@ class TrustRegistry:
                 and report.reported_attributes.severity != primary_sev
                 and report.event_id != primary.event_id
             )
-            if len(window) > RATE_LIMIT:
+            if len(window) > RATE_LIMIT and src not in CONSOLE_SOURCES:
                 self.veracity[src] = max(0.0, self.veracity[src] - RATE_PENALTY)
             elif disagrees and cluster and src in new_in_batch:
                 self.veracity[src] = max(0.0, self.veracity[src] - SYBIL_DISAGREE_PENALTY)

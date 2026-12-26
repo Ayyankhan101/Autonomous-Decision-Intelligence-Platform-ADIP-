@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
+import pytest
+
 from jevcity.ingestion.trust import (
+    CONSOLE_SOURCES,
     FLAG_THRESHOLD,
     RATE_LIMIT,
     TRUST_GATE,
@@ -195,6 +198,36 @@ def test_rate_burst_penalises_single_source(client, engine):
         )
     assert reg.veracity["burst-source"] < FLAG_THRESHOLD
     assert "burst-source" in reg.flagged()
+
+
+@pytest.mark.parametrize("source", sorted(CONSOLE_SOURCES))
+def test_reports_entered_at_the_console_are_not_a_burst(client, engine, source):
+    """One operator types many separate incidents; the later ones get the same decision."""
+    _start(client)
+    decisions = []
+    for _ in range(RATE_LIMIT + 3):
+        body = client.post("/api/simulation/incident", json={
+            "incident_type": "traffic_spike", "zone": "central", "severity": "moderate",
+            "source_id": source,
+        }).json()
+        decisions.append(engine.decisions[body["decision_ids"][0]])
+    assert engine.trust.veracity[source] == 1.0
+    assert {d.priority.value for d in decisions} == {decisions[0].priority.value}
+    assert not any("R-TRUST-DOWNWEIGHT-01" in d.matched_rules for d in decisions)
+
+
+def test_doubtful_sources_cannot_cancel_a_dispatch_unseen(client, engine):
+    """MEDIUM lowered to LOW would send no unit, so a person decides instead."""
+    _start(client)
+    for _ in range(RATE_LIMIT + 3):
+        body = client.post("/api/simulation/incident", json={
+            "incident_type": "fire", "zone": "central", "severity": "moderate",
+            "source_id": "roadside-7",
+        }).json()
+    record = engine._latest_decision(body["incident_id"])
+    assert "R-TRUST-DOWNWEIGHT-01" in record.matched_rules
+    assert (record.priority.value, record.state.value) == ("LOW", "HOLD_FOR_HUMAN")
+    assert any("a person must decide" in reason for reason in record.reasons)
 
 
 def test_trust_reset_on_session_reset(client, engine):

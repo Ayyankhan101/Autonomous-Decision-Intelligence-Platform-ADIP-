@@ -208,7 +208,10 @@ class SimulationState:
         return seed.incident_id, fake_sources
 
     def append_replay(self, event: EventEnvelope) -> None:
-        """Register one pre-recorded event (plan Phase 1 replay path)."""
+        """Register one pre-recorded or feed event (plan Phase 1 replay path). The same event
+        delivered again is dropped: it is not a second report."""
+        if any(e.event_id == event.event_id for e in self.reports_for(event.incident_id)):
+            return
         self.raw_events.append(event.model_dump(mode="json"))
         self.events.append(event)
         self._register_incident(event)
@@ -226,7 +229,8 @@ class SimulationState:
 
     def _register_incident(self, event: EventEnvelope) -> None:
         existing = self.incidents.get(event.incident_id)
-        if existing is None:
+        # The placeholder of an unreadable report gives way to the first readable one.
+        if existing is None or existing.validation_status == ValidationStatus.HARD_REJECTED:
             self.incidents[event.incident_id] = IncidentRecord(
                 incident_id=event.incident_id,
                 incident_type=event.incident_type,

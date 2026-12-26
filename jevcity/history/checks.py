@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from jevcity.decision_engine.guardrail import policy as rules
+from jevcity.decision_engine.guardrail.allocate import KEPT_REASON
 from jevcity.decision_engine.guardrail.confidence import (
     LAYA_ANSWER_CONFIDENCE_GATE,
     OVERALL_GATE,
@@ -194,11 +195,10 @@ def _critical_signals(record: DecisionRecord, matched: set[str]) -> _Outcome:
             rules.R_INV5,
         )
     if severity_crossed:
-        return (
-            "passed",
-            f"The severity model said Critical and {count} of 3 model signals agree (two are needed).",
-            None,
-        )
+        text = f"The severity model said Critical and {count} of 3 model signals agree (two are needed)."
+        if rules.R_DQ_HOLD in matched and record.priority == Priority.HIGH:
+            text += " Policy lowered it to High for another reason: the data-quality check flagged this report."
+        return "passed", text, None
     return "not_applicable", "The severity model did not say Critical, so this rule had nothing to limit.", None
 
 
@@ -285,6 +285,17 @@ def _free_count(record: DecisionRecord, unit_type) -> str:
 
 
 def _unit_free(record: DecisionRecord, matched: set[str], held: bool) -> _Outcome:
+    kept = [
+        u.resource_id
+        for u in (record.unit_review.units if record.unit_review else [])
+        if u.selected and u.reason == KEPT_REASON
+    ]
+    if kept:
+        return (
+            "not_applicable",
+            f"{', '.join(kept)} stays from an earlier decision on this incident, so no other unit was compared.",
+            None,
+        )
     if held:
         return (
             "not_applicable",

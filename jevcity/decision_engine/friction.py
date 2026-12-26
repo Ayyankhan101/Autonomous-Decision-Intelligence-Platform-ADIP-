@@ -66,8 +66,9 @@ def assess(
     assign_types: list[ResourceType] | None = None,
     type_substitution: str | None = None,
     input_rejected: bool = False,
+    confirm_units: list[str] | None = None,
 ) -> FrictionAssessment:
-    """`assign_types`, `type_substitution`, `input_rejected`: for ASSIGN_RESOURCES only, what
+    """`assign_types` to `confirm_units`: for ASSIGN_RESOURCES only, what
     the assignment will really dispatch (see JevCityEngine._operator_plan), so the warning
     does not describe Laya's types when the policy table's are used."""
     raise_priority = _is_priority_raise(decision, new_priority)
@@ -121,6 +122,13 @@ def assess(
             warning = (
                 "HIGH RISK: the input was rejected, so no unit would be assigned; "
                 "confirm the reviewed incident and operator context."
+            )
+        elif confirm_units:
+            projected["confirm_units"] = ",".join(confirm_units)
+            warning = (
+                f"HIGH RISK: this confirms {', '.join(confirm_units)}, which an earlier "
+                "decision gave this incident; no further unit would be sent. Confirm the "
+                "reviewed incident and operator context."
             )
         else:
             # when Laya's types were replaced, the types shown are the table's, not Laya's

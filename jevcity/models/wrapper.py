@@ -3,6 +3,7 @@ containment, measured latency, status + model version on every call."""
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FuturesTimeout
 from typing import Any
@@ -19,9 +20,18 @@ def _timed_call(fn: Any, args: tuple, kwargs: dict, timeout_s: float) -> Any:
 
 
 class ModelWrapper:
-    def __init__(self, inner: Any, *, timeout_s: float = _DEFAULT_TIMEOUT_S) -> None:
+    def __init__(
+        self,
+        inner: Any,
+        *,
+        timeout_s: float = _DEFAULT_TIMEOUT_S,
+        usable: Callable[[str | None], bool] = lambda prediction: True,
+    ) -> None:
+        """`usable`: whether the guardrail can read this prediction. An answer it cannot read
+        is a failed model, not a value to guess."""
         self.inner = inner
         self.timeout_s = timeout_s
+        self.usable = usable
 
     @property
     def name(self) -> str:
@@ -47,6 +57,14 @@ class ModelWrapper:
                 error_code="MODEL_EXCEPTION",
                 latency_ms=(time.perf_counter() - t0) * 1000,
             )
+        if not isinstance(out, ModelOutput) or (
+            out.status == ModelStatus.OK and not self.usable(out.prediction)
+        ):
+            return ModelOutput.failed(
+                self.name, self.version, ModelStatus.ERROR,
+                error_code="MODEL_BAD_OUTPUT",
+                latency_ms=(time.perf_counter() - t0) * 1000,
+            )
         return out.model_copy(
             update={"latency_ms": round((time.perf_counter() - t0) * 1000, 3)}
         )
@@ -67,7 +85,10 @@ class AnomalyWrapper:
 
     def predict(self, *args: Any, **kwargs: Any) -> AnomalyOutput:
         try:
-            return _timed_call(self.inner.predict, args, kwargs, self.timeout_s)
+            out = _timed_call(self.inner.predict, args, kwargs, self.timeout_s)
+            if not isinstance(out, AnomalyOutput):
+                raise TypeError(f"anomaly model returned {type(out).__name__}")
+            return out
         except Exception:  # includes FuturesTimeout (a TimeoutError subclass)
             return AnomalyOutput(
                 data_quality_anomaly=True,

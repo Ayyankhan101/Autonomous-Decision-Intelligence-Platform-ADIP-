@@ -5,7 +5,13 @@ Severity label = documented mapping of the primary report's severity hint
 (minor->LOW, moderate->MEDIUM, severe->HIGH; severe with >=2 injuries -> CRITICAL).
 Traffic label = approved heuristic `traffic_delta` (sign-off item 3 / ERRATA C5).
 dq_label = 1 iff any report carries quality_hints.injection_mode (bad-data modes).
-Split rule: row index % 5 == 0 -> held-out (shared by loader, eval)."""
+Split rule: row index % 5 == 0 -> held-out (shared by loader, eval).
+
+The rows are frozen, because the models are trained on them. Their history shares (`zone_share`,
+`type_share`) also count the placeholders of unreadable reports, which the engine left out from
+December 2026 on. That changes only those two shares, in 50 of 350 rows, and the held-out results
+stay the same; retraining on the new shares would raise the situational flag rate on clean rows
+from 0.18 to 0.33. So `_shares_v1` keeps the first definition for this file only."""
 from __future__ import annotations
 
 import argparse
@@ -55,14 +61,26 @@ class _StubTraffic(_StubSeverity):
                            confidence=0.5, latency_ms=0.0)
 
 
+def _shares_v1(incidents: dict, report) -> dict:
+    prior = [inc for key, inc in incidents.items() if key != report.incident_id]
+    if not prior:
+        return {"zone_share": 0.0, "type_share": 0.0}
+    return {
+        "zone_share": sum(inc.zone == report.location.zone for inc in prior) / len(prior),
+        "type_share": sum(inc.incident_type == report.incident_type for inc in prior) / len(prior),
+    }
+
+
 class _ProbeAnomaly:
     name = "probe"
     version = "0"
 
-    def __init__(self, rows: list[dict]) -> None:
+    def __init__(self, rows: list[dict], incidents: dict) -> None:
         self.rows = rows
+        self.incidents = incidents
 
     def predict(self, features, reports, validation, contradictions) -> AnomalyOutput:
+        features = {**features, **_shares_v1(self.incidents, reports[0])}
         hint = features.get("severity_hint") or "moderate"
         injuries = features.get("injuries_reported") or 0
         if hint == "severe" and injuries >= 2:
@@ -91,7 +109,7 @@ def generate() -> list[dict]:
         sim = SimulationState(SeedConfig(session_seed, scenario_seed))
         sim.start(session_seed, scenario_seed)
         engine = JevCityEngine(sim, severity=_StubSeverity(), traffic=_StubTraffic(),
-                               anomaly=_ProbeAnomaly(rows))
+                               anomaly=_ProbeAnomaly(rows, sim.incidents))
         plan: list[tuple] = []
         for i, hint in enumerate(HINTS):
             for j, itype in enumerate(TYPES):
