@@ -11,7 +11,7 @@ import threading
 import time
 from collections import OrderedDict
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated
 
@@ -161,6 +161,10 @@ def build_engine(
         audit=AuditLog(audit_path),
         service_radius_km=service_radius_km,
     )
+
+
+# Least time between two runs of POST /api/feeds/refresh.
+FEED_REFRESH_MIN_SECONDS = 30.0
 
 
 class _RateLimiter:
@@ -359,6 +363,21 @@ def create_app(
     def _decisions_for(incident_id: str) -> list[DecisionRecord]:
         return [d for d in engine.decision_history if d.incident_id == incident_id]
 
+    # The last decision that was made before the Laya mode was switched (None: none yet).
+    # `last_laya_status` looks only at decisions after it, so it never says that the model of the
+    # new mode answered when only the old one did. A reset empties the history: the mark is then
+    # not in it any more, and every decision counts, which is right, as they all came later.
+    laya_switched_after: dict[str, DecisionRecord | None] = {"decision": None}
+
+    def _last_laya_status() -> str | None:
+        # Not every decision asks Laya: a report that failed the input checks does not.
+        for decision in reversed(engine.decision_history):
+            if decision is laya_switched_after["decision"]:
+                return None
+            if decision.laya:
+                return decision.laya.status.value
+        return None
+
     # --- read endpoints -------------------------------------------------
 
     @app.get("/api/state", response_model=StatePayload)
@@ -378,10 +397,7 @@ def create_app(
             ),
             available_resources=sim.pool.counts_available_by_type(),
             laya_mode=engine.adapter.mode.value,
-            # Not every decision asks Laya: a report that failed the input checks does not.
-            last_laya_status=next(
-                (d.laya.status.value for d in reversed(engine.decision_history) if d.laya), None
-            ),
+            last_laya_status=_last_laya_status(),
             vision_mode=vision_analyzer.mode.value,
             feed_mode=feed_mode,
             policy_position=engine.policy_position,
@@ -682,6 +698,8 @@ def create_app(
         previous = engine.adapter.mode
         if req.mode != previous:
             engine.adapter = LayaAdapter(mode=req.mode)
+            history = engine.decision_history
+            laya_switched_after["decision"] = history[-1] if history else None
         return LayaModeResponse(previous_mode=previous, mode=req.mode)
 
     # --- What-If (Invariants 6, 15) ------------------------------------
@@ -719,7 +737,20 @@ def create_app(
             weather_feed = next(
                 (p for p in feed_manager.pollers if p.name == "weather"), None
             )
-            if weather_feed is not None and getattr(weather_feed, "last_snapshot", None):
+            weather_status = next((st for st in statuses if st.name == "weather"), None)
+            # The last reading counts only while the weather feed is ok and its last poll is
+            # inside two cycles (the rule that the advisories follow): an old reading must not
+            # look current after the feed has failed.
+            weather_fresh = (
+                weather_status is not None
+                and weather_status.ok
+                and weather_status.last_poll is not None
+                and datetime.now(UTC)
+                < weather_status.last_poll + timedelta(seconds=2 * feed_manager.cycle_seconds)
+            )
+            if weather_fresh and weather_feed is not None and getattr(
+                weather_feed, "last_snapshot", None
+            ):
                 weather = WeatherSnapshot(**weather_feed.last_snapshot)
         return FeedsResponse(
             mode=feed_mode,
@@ -729,10 +760,27 @@ def create_app(
             advisories=advisories,
         )
 
+    refresh_lock = threading.Lock()
+    last_refresh: list[float | None] = [None]  # time.monotonic() of the last run
+
     @app.post("/api/feeds/refresh", response_model=FeedRefreshResponse)
     def refresh_feeds() -> FeedRefreshResponse:
         if feed_manager is None:
             raise HTTPException(409, "feeds not running (JEVCITY_FEED_MODE=mock)")
+        # The public sources throttle or block an address that asks too often (GDELT already does),
+        # so a run is refused, with no outside request, until the pause is over. Taken under the
+        # lock before the poll starts, so that two calls at the same moment run one poll.
+        with refresh_lock:
+            now = time.monotonic()
+            if last_refresh[0] is not None and now - last_refresh[0] < FEED_REFRESH_MIN_SECONDS:
+                wait = math.ceil(FEED_REFRESH_MIN_SECONDS - (now - last_refresh[0]))
+                raise HTTPException(
+                    429,
+                    f"feeds are refreshed at most once in {FEED_REFRESH_MIN_SECONDS:g} seconds; "
+                    f"try again in {wait} s",
+                    headers={"Retry-After": str(wait)},
+                )
+            last_refresh[0] = now
         ingested, errors = feed_manager.poll_once()
         return FeedRefreshResponse(events_ingested=ingested, feed_errors=errors)
 

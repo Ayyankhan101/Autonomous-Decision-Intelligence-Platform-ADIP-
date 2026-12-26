@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -128,3 +130,167 @@ def test_an_empty_token_variable_stops_the_start(images, monkeypatch, value):
 
 def test_an_unset_token_variable_is_still_open_dev_mode(images, engine):
     assert TestClient(create_app(engine)).get("/api/state").status_code == 200
+
+
+# --- dashboard-2 (server part): the last Laya status belongs to the mode that gave it ------------
+
+
+def test_last_laya_status_is_empty_until_the_next_decision_in_the_new_mode(engine):
+    client = TestClient(create_app(engine))
+    incident = {"incident_type": "fire", "zone": "north"}
+    assert client.post("/api/simulation/incident", json=incident).status_code == 200
+    assert client.get("/api/state").json()["last_laya_status"] == "ok"
+
+    assert client.post("/api/simulation/laya-mode", json={"mode": "live"}).status_code == 200
+    state = client.get("/api/state").json()
+    assert state["laya_mode"] == "live" and state["decision_count"] == 1
+    assert state["last_laya_status"] is None  # the mock answered, not the live model
+
+    # the same mode again changes nothing; going back clears it again
+    client.post("/api/simulation/laya-mode", json={"mode": "live"})
+    client.post("/api/simulation/laya-mode", json={"mode": "mock"})
+    assert client.get("/api/state").json()["last_laya_status"] is None
+
+    assert client.post("/api/simulation/incident", json=incident).status_code == 200
+    assert client.get("/api/state").json()["last_laya_status"] == "ok"
+    # the dashboard bundle says the same
+    assert client.get("/api/dashboard").json()["state"]["last_laya_status"] == "ok"
+
+
+def test_last_laya_status_after_a_reset_counts_the_new_decisions(engine):
+    client = TestClient(create_app(engine))
+    incident = {"incident_type": "fire", "zone": "north"}
+    client.post("/api/simulation/incident", json=incident)
+    client.post("/api/simulation/laya-mode", json={"mode": "live"})
+    client.post("/api/simulation/laya-mode", json={"mode": "mock"})
+    client.post("/api/simulation/reset", json={})
+    assert client.get("/api/state").json()["last_laya_status"] is None
+    client.post("/api/simulation/incident", json=incident)
+    assert client.get("/api/state").json()["last_laya_status"] == "ok"
+
+
+# --- platform-6 / platform-10: the weather chip and the refresh button ------------------------------
+
+
+def _live_app(monkeypatch, handler):
+    """A live-mode app whose only feed is the weather feed, over a fake transport."""
+    import httpx
+
+    from jevcity.feeds import FeedManager, WeatherFeed
+    from jevcity.schemas import FeedMode
+    from jevcity.simulation.state import SimulationState
+
+    monkeypatch.delenv("RELIEFWEB_APPNAME", raising=False)
+    monkeypatch.setenv("JEVCITY_FEED_MODE", "live")
+    transport = httpx.Client(transport=httpx.MockTransport(handler))
+    manager = FeedManager([WeatherFeed(transport)], SimulationState(), client=transport)
+    monkeypatch.setattr(manager, "start", lambda: None)
+    monkeypatch.setattr("jevcity.api.app.FeedManager", lambda **kwargs: manager)
+    engine = build_engine(feed_mode=FeedMode.LIVE)
+    return TestClient(create_app(engine)), manager, engine
+
+
+def _weather_json(rain_mm: float) -> dict:
+    return {"current": {"time": "2026-12-26T10:00", "interval": 900, "temperature_2m": 31.0,
+                        "precipitation": rain_mm, "wind_speed_10m": 12.0, "weather_code": 65}}
+
+
+def test_weather_is_shown_only_while_its_feed_is_ok_and_fresh(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    import httpx
+
+    state = {"up": True}
+
+    def handler(request):
+        return httpx.Response(200, json=_weather_json(2.5)) if state["up"] else httpx.Response(503)
+
+    client, manager, engine = _live_app(monkeypatch, handler)
+    try:
+        manager.poll_once()
+        fresh = client.get("/api/feeds").json()
+        assert fresh["weather"]["flood_risk"] is True  # 2.5 mm in 15 minutes is heavy rain
+        assert fresh["feeds"][0]["ok"] is True
+
+        # the source goes down: the circuit opens after three failures
+        state["up"] = False
+        for _ in range(3):
+            manager._health["weather"]._held_until = 0
+            manager.poll_once()
+        down = client.get("/api/feeds").json()
+        assert down["feeds"][0]["ok"] is False
+        assert down["weather"] is None  # an old reading must not look current
+        assert down["advisories"] == []
+
+        # the source is back
+        state["up"] = True
+        manager._health["weather"]._held_until = 0
+        manager.poll_once()
+        assert client.get("/api/feeds").json()["weather"]["flood_risk"] is True
+
+        # ok, but the last poll is older than two cycles (the rule of `context_snapshot`)
+        old = datetime.now(timezone.utc) - timedelta(seconds=2 * manager.cycle_seconds + 5)
+        manager._health["weather"].last_poll = old
+        assert client.get("/api/feeds").json()["weather"] is None
+    finally:
+        engine.audit.close()
+
+
+def test_a_second_refresh_within_30_seconds_makes_no_outside_request(monkeypatch):
+    import httpx
+
+    calls = []
+
+    def handler(request):
+        calls.append(1)
+        return httpx.Response(200, json=_weather_json(0.0))
+
+    client, manager, engine = _live_app(monkeypatch, handler)
+    try:
+        first = client.post("/api/feeds/refresh")
+        assert first.status_code == 200
+        made = len(calls)
+        assert made >= 1
+        second = client.post("/api/feeds/refresh")
+        assert second.status_code == 429
+        assert 1 <= int(second.headers["retry-after"]) <= 30
+        assert "30 seconds" in second.json()["detail"]
+        assert len(calls) == made  # no request left the machine
+
+        # after the pause it runs again
+        monkeypatch.setattr("jevcity.api.app.FEED_REFRESH_MIN_SECONDS", 0.05)
+        time.sleep(0.1)
+        assert client.post("/api/feeds/refresh").status_code == 200
+        assert len(calls) > made
+    finally:
+        engine.audit.close()
+
+
+def test_two_refreshes_at_the_same_moment_run_one_poll(monkeypatch):
+    import httpx
+
+    calls = []
+    gate = threading.Event()
+
+    def handler(request):
+        calls.append(1)
+        gate.wait(2)
+        return httpx.Response(200, json=_weather_json(0.0))
+
+    client, manager, engine = _live_app(monkeypatch, handler)
+    try:
+        answers = []
+        threads = [threading.Thread(target=lambda: answers.append(
+            client.post("/api/feeds/refresh").status_code)) for _ in range(2)]
+        for thread in threads:
+            thread.start()
+        deadline = time.time() + 2
+        while not answers and time.time() < deadline:  # the second call is refused at once
+            time.sleep(0.01)
+        gate.set()
+        for thread in threads:
+            thread.join(3)
+        assert sorted(answers) == [200, 429]
+        assert len(calls) == 1
+    finally:
+        engine.audit.close()

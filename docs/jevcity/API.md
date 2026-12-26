@@ -80,7 +80,7 @@ store; `Cache-Control: public, max-age=86400` only with sign-in off and no token
 | GET | `/api/resources` | `ResourceListResponse` — every row carries `availability_source: "simulation"` (unit status and availability are simulated; no dispatch or vehicle-location feed is connected), so a client can label it. The dashboard bundle's `resources` slice carries it too |
 | GET | `/api/audit?limit=100` | `AuditListResponse` — entries newest-first |
 | GET | `/api/dashboard?audit_limit=100` | `DashboardPayload` — combined poll bundle: `state` + `incidents` + `decisions` + `resources` + `audit` in one response (optimization: 5 round trips → 1). `audit_limit` is 1 to 1000. With `include_execution=true` the answer also holds `execution`, the snapshot that `POST /api/simulation/execution` returns |
-| GET | `/api/feeds` | `FeedsResponse` — live-feed health (per-feed ok/fail/counts), current weather snapshot, latest ReliefWeb advisories (workstream B1; empty when `JEVCITY_FEED_MODE=mock`) |
+| GET | `/api/feeds` | `FeedsResponse` — live-feed health (per-feed ok/fail/counts), current weather snapshot (`null` unless the weather feed is ok and its last poll is less than two cycles old), latest ReliefWeb advisories (workstream B1; empty when `JEVCITY_FEED_MODE=mock`) |
 
 ## Simulation controls
 
@@ -151,7 +151,7 @@ types were replaced. A route-reviewed override (the evidence workbench's
 
 | Method | Path | Body / notes |
 |--------|------|--------------|
-| POST | `/api/feeds/refresh` | — force one synchronous poll cycle across all feeds; response `FeedRefreshResponse {events_ingested, feed_errors}`. **409** when `JEVCITY_FEED_MODE=mock`. |
+| POST | `/api/feeds/refresh` | — force one synchronous poll cycle across all feeds; response `FeedRefreshResponse {events_ingested, feed_errors}`. **409** when `JEVCITY_FEED_MODE=mock`. **429** with `Retry-After` when the last run was less than 30 seconds ago: no outside request is made, because the public sources throttle an address that asks too often. |
 
 Feeds (all free, no API key): Open-Meteo weather (flood-risk flag and advisory at
 ≥7.5 mm/h), USGS seismic (bbox-filtered M≥4.0), GDACS orange/red floods and
@@ -440,6 +440,10 @@ server that runs the app has to set it from the proxy.
 `audit_write_failed` (optional, default `false`): turns `true` while the append-only
 audit log rejects a write (engine catches the error instead of 500-ing); the dashboard
 shows the AUDIT WRITE FAILED banner. Cleared by the next successful write or `/api/simulation/reset`.
+
+`last_laya_status` is the status of the last decision that asked Laya, counted only from decisions made after the
+last switch of the Laya mode: right after `POST /api/simulation/laya-mode` changes the mode it is `null`, until the next
+decision in the new mode.
 
 `GET /api/dashboard` wraps the object above under `state` alongside the four list
 slices (`incidents`, `decisions`, `resources`, `audit`), contract in
