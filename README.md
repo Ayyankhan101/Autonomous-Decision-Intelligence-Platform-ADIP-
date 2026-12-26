@@ -24,6 +24,7 @@ the same laya-mlx platform, per `JevCity_Implementation_Plan_Revised_v2_Laya.doc
   attached to incidents as **evidence, not authority** (soft flag
   `severity_mismatch_vision`, dashboard card, sim-clock audit entry; guardrail and
   ML triad unchanged). Live mode needs `uv sync --extra vision`.
+- Development history: [`docs/KANBAN.md`](docs/KANBAN.md) (Kanban board with real dates and links to each pull request)
 - Docs: [`docs/jevcity/USER_GUIDE.md`](docs/jevcity/USER_GUIDE.md) (operator guide — what it is, who it's for, how to drive it, current status),
   [`docs/jevcity/PHASE0_SIGNOFF.md`](docs/jevcity/PHASE0_SIGNOFF.md) (22-item gate),
   [`ERRATA.md`](docs/jevcity/ERRATA.md) (plan-vs-repo resolutions),
