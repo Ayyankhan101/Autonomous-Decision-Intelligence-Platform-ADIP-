@@ -40,7 +40,7 @@ pnpm test       # vitest (pure logic: routing, KPIs, theme, decision selection)
 ```
 
 The API mounts `dist/` at `/` when it exists (`StaticFiles`), so a plain
-`uvicorn jevcity.api.app:app --port 8200` serves the built dashboard with no extra
+`uvicorn jevcity.api.app:app --no-proxy-headers --port 8200` serves the built dashboard with no extra
 process. The API has 43 routes; each one names its permission in
 `ROUTES` in `jevcity/api/access.py` — the mount never adds `/api/*` routes.
 

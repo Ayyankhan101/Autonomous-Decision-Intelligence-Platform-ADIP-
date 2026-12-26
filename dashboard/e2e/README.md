@@ -20,7 +20,7 @@ resets the simulation and signs a human override, so keep it away from your real
 
 ```bash
 (cd dashboard && pnpm build)
-JEVCITY_AUDIT_PATH=/tmp/e2e-audit.db uv run uvicorn jevcity.api.app:app --port 8200
+JEVCITY_AUDIT_PATH=/tmp/e2e-audit.db uv run uvicorn jevcity.api.app:app --no-proxy-headers --port 8200
 ```
 
 Then, in another terminal:
@@ -61,9 +61,11 @@ unit as an operator if needed, resolve the incident in the dialog, then check th
 available again, a second resolve returns 409 and the audit chain verifies. It reads the
 incident id from the API, so it works on an audit log that already holds incidents.
 
-CI runs `npm test`, `npm run test:report` and, with the OSRM secret, `npm run test:route`. The other scripts are run by
+CI runs `npm test`, `npm run test:report`, `npm run test:trust`, `npm run test:history`, `npm run test:civic` and, with the
+OSRM secret, `npm run test:route`. The other scripts are run by
 hand with `node <name>.mjs` against a throwaway API. Set both `BASE` and `THROWAWAY_MOCK_BASE` to its address, because
-some scripts read only one of them. `access.mjs` also needs `ACCESS_USER` and `ACCESS_PASSWORD`. The scripts: `access.mjs` (sign-in and roles), `execution.mjs`,
+some scripts read only one of them. `access.mjs` also needs `ACCESS_USER` and `ACCESS_PASSWORD`,
+and a fresh server for each run: it makes wrong sign-in tries on purpose, and the server refuses more than 20 in 5 minutes. The scripts: `access.mjs` (sign-in and roles), `execution.mjs`,
 `guided.mjs` (the Presenter), `history.mjs` (Decision History), `trust.mjs` (Trust & Audit) and `resolve.mjs`.
 
 ## What `npm test` covers

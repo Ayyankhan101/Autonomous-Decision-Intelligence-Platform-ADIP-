@@ -182,11 +182,14 @@ describe('audit records', () => {
         entry(4, 'POLICY_POSITION_SWITCHED', null),
         entry(3, 'DECISION_EMITTED', 'a', { decision_id: 'dec-a' }),
         entry(2, 'INCIDENT_RESOLVED', 'a', { decision_id: 'dec-a' }),
+        entry(5, 'INCIDENT_RESOLVED', 'a', { decision_id: 'dec-a', actor: 'system' }),
+        entry(6, 'REPORT_REJECTED', 'a', { decision_id: 'dec-a', actor: 'system' }),
         entry(1, 'OVERRIDE_APPLIED', 'a', { decision_id: 'dec-a' }),
         entry(0, 'OVERRIDE_APPLIED', 'a', { decision_id: 'dec-of-an-older-run' }),
       ],
     });
     expect(notices.filter((notice) => notice.kind === 'audit').map((notice) => notice.title)).toEqual([
+      'A new report could not be read',
       'op-1 changed the policy position',
       'op-1 closed an incident',
       'op-1 signed a decision',

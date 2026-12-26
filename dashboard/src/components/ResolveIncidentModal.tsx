@@ -16,6 +16,8 @@ const RESOLVE_FOCUS_FALLBACK_IDS = ['human-review-heading', 'app-main'] as const
 
 interface ResolveIncidentModalProps {
   incident: IncidentRecord;
+  /** The newest decision of the case, if it has one. */
+  decisionId?: string;
   onClose: () => void;
   onResolved: (result: ResolveIncidentResponse) => void;
 }
@@ -27,6 +29,7 @@ interface ResolveIncidentModalProps {
  */
 export const ResolveIncidentModal: React.FC<ResolveIncidentModalProps> = ({
   incident,
+  decisionId,
   onClose,
   onResolved,
 }) => {
@@ -37,6 +40,8 @@ export const ResolveIncidentModal: React.FC<ResolveIncidentModalProps> = ({
   const [operatorId, setOperatorId] = useState(DEFAULT_OPERATOR_ID);
   const who = signed?.username ?? operatorId;
   const [reason, setReason] = useState('');
+  // The one on screen when the dialog opened: a decision that came later is one that this person has not read.
+  const [seenDecisionId] = useState(decisionId);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -88,6 +93,7 @@ export const ResolveIncidentModal: React.FC<ResolveIncidentModalProps> = ({
       const result = await api.resolveIncident(incident.incident_id, {
         operator_id: who.trim(),
         reason: reason.trim(),
+        decision_id: seenDecisionId,
       });
       resolvedRef.current = true;
       onResolved(result);

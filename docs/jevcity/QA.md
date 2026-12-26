@@ -104,7 +104,8 @@ Cleanup-pass fixes:
 
 - **Dashboard no longer trips the rate limit.** It polled about 80 requests/min against a
   limit of 60. It now polls the `/api/dashboard` bundle every 1.5 s and `/api/feeds` every
-  30 s, and honours `Retry-After` on a 429 instead of flagging the API unreachable.
+  30 s, and honours `Retry-After` on a 429 instead of flagging the API unreachable. Since
+  26 December it also says that the figures are waiting, so old figures do not look current.
 - **Live feeds actually start.** The feed daemon is now started and stopped by the app's
   lifespan (live mode only); `/api/feeds` reports real thread liveness.
 - **Decision ids survive a restart.** The counter is seeded from the highest id in the

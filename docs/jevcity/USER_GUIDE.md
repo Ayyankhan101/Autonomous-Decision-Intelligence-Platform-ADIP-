@@ -156,8 +156,9 @@ Key ideas:
 
 ## Quick start
 
-Prereqs: Python 3.13, [`uv`](https://docs.astral.sh/uv/), and for the dashboard
-build path Node 20+ with `pnpm` (optional — prebuilt assets are served by the API).
+Prereqs: Python 3.11 or newer, [`uv`](https://docs.astral.sh/uv/), and Node 20+ with `pnpm` for the
+dashboard. The repository holds no prebuilt dashboard, so build it once:
+`cd dashboard && pnpm install && pnpm build`. Without it the API runs alone.
 
 ```bash
 # 1. Start the API (serves the dashboard too, when dashboard/dist exists)
@@ -361,18 +362,18 @@ Runtime modes (Settings → Vision Analysis Engine, or `POST /api/vision/mode`):
 Every row below is reproducible from a checked-in artifact — commands in the
 [Contributor appendix](#contributor-appendix).
 
-| Dimension | Status (October 2026) |
+| Dimension | Status (December 2026) |
 |---|---|
 | **Scope** | Phases 0–7 complete: pipeline, eval runner, serving, JevCity vertical slice, Command Center dashboard, demo runbook |
 | **Tests** | model-free suite (`uv run pytest`, ~12 s) + a small model tier (live-checkpoint and vision smokes, `-m model`); run it for the current count |
 | **API** | **43 routes** on port 8200 — each one and its permission: `ROUTES` in `jevcity/api/access.py` |
 | **QA** | 4 black-box/browser loops + deeper pass (ECO switch, live-vision fail-closed, upload idempotency) — all clean; findings F-B1…F-B13 closed ([`QA.md`](QA.md)) |
 | **Delivery** | PRs **#18–28** merged: backlog cleared, user-journey + deeper QA passes, suite/polling optimizations (parallel test waves, combined `GET /api/dashboard` poll bundle, latest-decision index, hidden-tab pause) |
-| **Decision latency** | 61.6–93.6 ms per 3-question Laya decision on M1 Pro (`benchmarks/results/*.json`) — `laya-mlx==0.2.0`, in-process |
+| **Decision latency** | median 244 ms per Laya decision with JevCity's checkpoint (held-out evaluation, [`LAYA_MODEL_CARD.md`](LAYA_MODEL_CARD.md)). The 61.6–93.6 ms in `benchmarks/results/*.json` belong to the ticket model of the base platform |
 | **Dashboard polling** | 1 request per 1.5 s (`GET /api/dashboard` bundle); pauses while the tab is hidden |
 | **Determinism** | Seeds 42/7, sim-clock epoch `2026-09-27T10:00Z`, no host wall-clock anywhere in scoring paths |
-| **Honest gates** | Severity accuracy/ECE gate intentionally **left failing** at measured values ([ERRATA C4](ERRATA.md)); confidence treated as uncalibrated by contract |
-| **Runtime footprint** | No external services: ML triad, Laya (mlx), audit, API all local. The browser asks one other host: OpenStreetMap's tile servers, for the 2D map (they see the visitor's address and the area viewed). Fonts are served by the app (`dashboard/public/fonts`). The dashboard's scripts and styles are about 575 KB gzipped in all chunks (`vite build`, 26 December 2026) |
+| **Honest gates** | Laya's accuracy/ECE gate intentionally **left failing** at measured values ([ERRATA C4](ERRATA.md)); confidence treated as uncalibrated by contract |
+| **Runtime footprint** | ML triad, Laya (mlx), audit and API all run locally. In mock mode the server calls no outside service; live mode reads the public feeds. The browser asks one other host: OpenStreetMap's tile servers, for the 2D map (they see the visitor's address and the area viewed). Fonts are served by the app (`dashboard/public/fonts`). The dashboard's scripts and styles are about 575 KB gzipped in all chunks (`vite build`, 26 December 2026) |
 
 Known limitations (all documented, none silent): Laya confidence is uncalibrated
 until fixture-measured; `live` modes need optional extras; the plan document's

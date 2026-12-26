@@ -87,6 +87,11 @@ describe('what happens now', () => {
       ).text;
     const approved = { override: { override_type: 'ASSIGN_RESOURCES', operator_id: 'op-1', reason: 'Caller confirmed.' } };
 
+    it('does not name the simulation as a person who closed it', () => {
+      const text = closed({ decision: approved }, [], { actor: 'system', reason: 'Work at the scene finished.' } as AuditEntry);
+      expect(text).toBe('The simulated response ended, so the case closed by itself.');
+    });
+
     it('gives the reason of the person who closed it', () => {
       expect(closed({ decision: approved }, [], { actor: 'op-2', reason: 'Units are back.' } as AuditEntry)).toBe('op-2: Units are back.');
       const dismissed = { override: { override_type: 'DISMISS_INCIDENT', operator_id: 'op-1', reason: 'Duplicate call.' } };

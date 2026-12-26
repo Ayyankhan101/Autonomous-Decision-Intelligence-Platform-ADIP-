@@ -446,7 +446,7 @@ function unitsStep({ decision, row }: HistoryDetail): TraceStep {
 }
 
 function outcomeStep({ row, trip, closed_at, audit, case_rows }: HistoryDetail): TraceStep {
-  const closer = audit.find((entry) => entry.action === 'INCIDENT_RESOLVED')?.actor;
+  const closer = audit.find((entry) => entry.action === 'INCIDENT_RESOLVED' && entry.actor !== 'system')?.actor;
   const dismisser = case_rows.find((item) => item.override_type === 'DISMISS_INCIDENT')?.override_by;
   const actor =
     row.closed_how === 'responded'

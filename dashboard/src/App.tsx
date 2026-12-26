@@ -454,6 +454,7 @@ function DashboardApp() {
           <ResolveIncidentModal
             key={resolveTarget.incident_id}
             incident={resolveTarget}
+            decisionId={cases.find((item) => item.incident.incident_id === resolveTarget.incident_id)?.decision?.decision_id}
             onClose={() => setResolveTargetId(null)}
             onResolved={(result) => {
               showToast(formatResolveSuccess(result));

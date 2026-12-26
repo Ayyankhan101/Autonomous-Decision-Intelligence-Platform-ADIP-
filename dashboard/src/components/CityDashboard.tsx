@@ -48,19 +48,25 @@ interface CityDashboardProps {
 const ACTIVITY: Record<string, { icon: typeof FileText; text: (entry: AuditEntry) => string }> = {
   DECISION_EMITTED: { icon: FileText, text: (e) => outcome[e.after_state as DecisionState] ?? 'Decision recorded' },
   OVERRIDE_APPLIED: { icon: UserCheck, text: (e) => `${e.actor} changed the decision` },
-  INCIDENT_RESOLVED: { icon: LockKeyhole, text: (e) => `Closed by ${e.actor}` },
+  INCIDENT_RESOLVED: {
+    icon: LockKeyhole,
+    text: (e) => (e.actor === 'system' ? 'Closed when the simulated response ended' : `Closed by ${e.actor}`),
+  },
   POLICY_POSITION_SWITCHED: { icon: Settings2, text: () => 'Policy position changed' },
   VISION_ATTACHED: { icon: Image, text: () => 'Image evidence added' },
+  REPORT_REJECTED: { icon: FileText, text: () => 'A new report could not be read' },
+  RECORDS_LOST: { icon: FileText, text: () => 'Audit records could not be written' },
+  LAYA_MODE_SWITCHED: { icon: Settings2, text: () => 'Source of the AI advice changed' },
+  VISION_MODE_SWITCHED: { icon: Settings2, text: () => 'Source of the image reading changed' },
 };
 
 const count = (amount: number, noun: string) => `${amount} ${noun}${amount === 1 ? '' : 's'}`;
 
-/** A simulated trip leaves no audit record, also when it closes the case, so its events are added here. */
+/** The steps of a simulated trip leave no audit record, so they are added here. The close at its end does leave one. */
 const MOVES: Partial<Record<string, string>> = {
   dispatched: 'left the station',
   arrived: 'arrived',
   route_unavailable: 'has no road route',
-  resolved: 'finished',
 };
 
 function recentActivity({ auditEntries, state }: OpsSnapshot, cases: Case[]) {
