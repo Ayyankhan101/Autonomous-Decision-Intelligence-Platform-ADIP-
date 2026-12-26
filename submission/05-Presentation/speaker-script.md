@@ -32,11 +32,11 @@ Good morning, and thank you for your time. We are Muhammad Ayyan Khan and Zarghu
 
 ## Slide 2: The rule (0:35, ends 1:10)
 
-The project follows one rule. The AI proposes. Fixed rules decide. A person can overrule. The AI is a small model called Laya. It runs on our own laptop and gives advice on each report. The decision comes from sixteen fixed rules. There is no AI inside them, so the same input always gives the same decision. An operator can overrule the rules, but only with a name and a reason. The city is a simulated Peshawar. All incidents are invented.
+The project follows one rule. The AI proposes. Fixed rules decide. A person can overrule. The AI is a small model called Laya. It runs on our own laptop and gives advice on each report. The decision comes from eighteen fixed rules. There is no AI inside them, so the same input always gives the same decision. An operator can overrule the rules, but only with a name and a reason. The city is a simulated Peshawar. All incidents are invented.
 
 ## Slide 3: The path of one report (0:45, ends 1:55)
 
-Every report enters the same path of six steps. One: the format is checked. A broken report is rejected at once. Two: reports of the same incident are compared. Three: three small models estimate the severity, the traffic and the quality of the data. Four: Laya gives its advice. Five: the eighteen rules decide. Six: a unit is chosen and the decision is recorded. There are three main results. A unit is sent, but only if every rule passes. Or the case is held for a person. Or the report is rejected. And if Laya fails, the rules go on without it.
+Every report enters the same path of six steps. One: the format is checked. A broken report is rejected at once. Two: reports of the same incident are compared. Three: three small models estimate the severity, the traffic and the quality of the data. Four: Laya gives its advice. Five: the rules decide. Six: a unit is chosen and the decision is recorded. There are three main results. A unit is sent, but only if every rule passes. Or the case is held for a person. Or the report is rejected. And if Laya fails, the rules go on without it.
 
 ## Slide 4: The system runs (1:45, ends 3:40)
 
@@ -82,7 +82,7 @@ The person stays in charge. An operator can overrule the rules. For a small chan
 
 ## Slide 7: The audit chain (0:35, ends 5:15)
 
-Every decision is written to a log. Entries can only be added. The database refuses to change or delete one. Each entry also carries a fingerprint of the entry before it. So if somebody edits an old entry, the chain breaks, and a check finds it. This page can even test that on an edited copy. We call the log tamper-evident, not tamper-proof. A person who can write to the whole file could rebuild the whole chain.
+Every decision is written to a log. Entries can only be added. The database refuses to change or delete one. Each entry also carries a fingerprint of the entry before it. So if somebody edits an old entry, the chain breaks, and a check finds it. Our Trust and Audit page can even test that on an edited copy. We call the log tamper-evident, not tamper-proof. A person who can write to the whole file could rebuild the whole chain.
 
 ## Slide 8: The main experiment (1:05, ends 6:20)
 
@@ -162,7 +162,7 @@ No. It is a test. It shows that these 50 reports were stopped, in three settings
 In that run all 40 reports shared one fleet. The scripted adviser asks for a person as soon as no ambulance is free. So the number measured the order of the reports, not the guardrail. In the new experiment the simulation restarts before every report.
 
 **7. Who could rewrite the audit log?**
-Anyone who can write to the database file. The database refuses to change or delete single entries, and each entry holds a SHA-256 hash of the one before. So a single edit is found. But a person with full access can rebuild the whole chain. That is why we say tamper-evident, not tamper-proof. A real system would store the newest hash in a second place that this person cannot reach. One more detail: the slide shows 900 records, the clip 909 and the report 878. The slide and the clip come from the local demo database at two moments, the report from the online one.
+Anyone who can write to the database file. The database refuses to change or delete single entries, and each entry holds a SHA-256 hash of the one before. So a single edit is found. But a person with full access can rebuild the whole chain. That is why we say tamper-evident, not tamper-proof. A real system would store the newest hash in a second place that this person cannot reach. One more detail: the clip shows 909 records and the report 878. The clip comes from the local demo database, the report from the online one.
 
 **8. Is every action written to the log before it happens?**
 No. When a person acts on a case, the entry is written first, and if the write fails nothing changes. An automatic decision, or a switch of the policy position or the adviser mode, is written right after. If that write fails, the dashboard shows a warning, and the next entry names what is missing. Our earlier report said "every action". That was wrong, and we corrected it.
@@ -227,7 +227,7 @@ AI assistants read the whole code for security and logic and listed 91 points. N
 
 ## Explain it from memory: ten facts
 
-1. **The rule.** The AI (Laya) proposes. 16 fixed rules decide. A person can overrule with a name and a reason.
+1. **The rule.** The AI (Laya) proposes. 18 fixed rules decide. A person can overrule with a name and a reason.
 2. **The six steps.** Format check, compare reports, three small models, Laya's advice, the rules, unit and record.
 3. **The main result.** 50 unsafe reports, 3 settings, a unit was sent for 0, 0 and 0. 40 held, 10 rejected.
 4. **The other half.** 40 ordinary reports: a unit for 40 (no adviser), 40 (scripted), 0 (real Laya).
