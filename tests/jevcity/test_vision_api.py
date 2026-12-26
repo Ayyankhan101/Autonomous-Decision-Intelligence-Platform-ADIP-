@@ -200,8 +200,6 @@ def test_state_reports_vision_mode():
 
 # --- evidence survives later uploads; stray files are cleared (platform-11, platform-12) -------
 
-import pytest  # noqa: E402
-
 from vision.store import ImageStore as _RealImageStore  # noqa: E402
 
 
