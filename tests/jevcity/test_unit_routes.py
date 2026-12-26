@@ -39,7 +39,7 @@ def test_fastest_returned_alternative_and_no_mutation(client, engine, monkeypatc
                 {"geometry": geometry, "distance": 2000, "duration": 200},
             ],
         })
-    monkeypatch.setattr("jevcity.api.unit_routes.httpx.get", fake_get)
+    monkeypatch.setattr("jevcity.routing.road_get", fake_get)
     response = client.get(url)
     assert response.status_code == 200
     result = response.json()
@@ -57,7 +57,7 @@ def test_unassigned_unit_does_not_contact_provider(client, engine, monkeypatch):
     monkeypatch.setenv("JEVCITY_OSRM_URL", "https://router.invalid")
     def unexpected(*args, **kwargs):
         raise AssertionError("provider must not be contacted")
-    monkeypatch.setattr("jevcity.api.unit_routes.httpx.get", unexpected)
+    monkeypatch.setattr("jevcity.routing.road_get", unexpected)
     response = client.get("/api/incidents/route-test/routes/amb-02")
     assert response.json()["status"] == "unavailable"
     assert client.get("/api/incidents/missing/routes/amb-01").status_code == 404
@@ -75,7 +75,7 @@ def test_stale_assignment_is_discarded(client, engine, monkeypatch):
                 "distance": 1000, "duration": 200,
             }],
         })
-    monkeypatch.setattr("jevcity.api.unit_routes.httpx.get", fake_get)
+    monkeypatch.setattr("jevcity.routing.road_get", fake_get)
     result = client.get(url).json()
     assert result["status"] == "unavailable"
     assert result["geometry"] is None
@@ -86,5 +86,5 @@ def test_provider_failure_is_explicit(client, engine, monkeypatch):
     monkeypatch.setenv("JEVCITY_OSRM_URL", "https://router.invalid")
     def fake_get(url, **kwargs):
         raise httpx.ConnectError("offline")
-    monkeypatch.setattr("jevcity.api.unit_routes.httpx.get", fake_get)
+    monkeypatch.setattr("jevcity.routing.road_get", fake_get)
     assert client.get(url).json()["status"] == "unavailable"

@@ -115,7 +115,7 @@ def router(monkeypatch):
         )
 
     monkeypatch.setenv("JEVCITY_OSRM_URL", "https://router.invalid")
-    monkeypatch.setattr("jevcity.routing.httpx.get", fake_get)
+    monkeypatch.setattr("jevcity.routing.road_get", fake_get)
     return state
 
 
@@ -137,7 +137,7 @@ def test_no_router_configured_keeps_the_zone_rule(client, engine, monkeypatch):
     def unexpected(*args, **kwargs):
         raise AssertionError("no router is configured")
 
-    monkeypatch.setattr("jevcity.routing.httpx.get", unexpected)
+    monkeypatch.setattr("jevcity.routing.road_get", unexpected)
     record = _decide(client, engine)
 
     assert record.unit_review.ranking == "zone_then_id"

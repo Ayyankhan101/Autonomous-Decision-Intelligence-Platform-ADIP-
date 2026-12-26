@@ -120,8 +120,10 @@ With `JEVCITY_OSRM_URL` set, the allocator takes the free unit with the shortest
 estimated road time, then the lowest unit ID; units without an estimate rank last.
 Without a router, or when it gives no usable answer, it takes a free unit in the
 incident's zone, then the lowest unit ID. The ECO position always takes the highest eco
-score. Road times come from one OSRM `table` request per decision (1 s timeout, cached
-per trip, 30 s pause after a connection failure), are free-flow estimates without live
+score. Road times come from one OSRM `table` request per decision (1 s in total for the
+whole answer, not 1 s per read; an answer over 1 MB is refused; cached per trip; 30 s pause
+after any failure of the router: no answer in time, too large, an error status or a reply
+that cannot be trusted; a position off the road map is not a failure), are free-flow estimates without live
 traffic, and are computed from simulated or static station positions, not live GPS.
 Unit availability is simulated.
 
@@ -460,7 +462,9 @@ endpoint for a currently assigned or busy resource on an active incident.
 The server sends coordinates to an operator-configured OSRM driving endpoint
 (`JEVCITY_OSRM_URL`, e.g. an approved self-hosted service). There is no default
 external provider. Do not configure a third-party provider for sensitive
-incident locations without authorization.
+incident locations without authorization. A preview gets 5 s in total and an answer of
+at most 4 MB, and it shares the 30 s pause with the decisions: after a failure of the
+router the preview answers `unavailable` at once instead of asking again.
 
 The result selects the lowest estimated duration among returned alternatives
 for that unit; it does not claim a globally fastest route or reassign resources.

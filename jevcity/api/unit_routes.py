@@ -8,8 +8,14 @@ import httpx
 from fastapi import HTTPException
 from pydantic import BaseModel, Field, ValidationError
 
+from jevcity import routing
 from jevcity.decision_engine.engine import JevCityEngine
 from jevcity.routing import INCIDENT_SPREAD, UNIT_SPREAD, osrm_url, point
+
+# Previews run outside the engine lock, so they may wait longer than a decision does. The route
+# geometry is larger than a table of travel times.
+PREVIEW_TIMEOUT_S = 5.0
+PREVIEW_MAX_BYTES = 4_000_000
 
 class RoadGeometry(BaseModel):
     type: Literal["LineString"]
@@ -84,13 +90,18 @@ def preview_route(
     if not base:
         result.reason = "Road routing provider is not configured"
         return result
+    # The same back-off as the decisions: a router that has just failed is left alone.
+    estimator = getattr(engine, "travel_times", None)
+    if estimator is not None and estimator.cooling_down():
+        result.reason = "Road routing provider unavailable or invalid response"
+        return result
     coords = ";".join(f"{lon},{lat}" for lon, lat in (snap.start, snap.end))
     try:
-        response = httpx.get(
+        response = routing.road_get(
             f"{base}/route/v1/driving/{coords}",
             params={"overview": "full", "geometries": "geojson",
                     "alternatives": "true", "steps": "false", "radiuses": "1000;1000"},
-            timeout=5.0, follow_redirects=False,
+            deadline_s=PREVIEW_TIMEOUT_S, max_bytes=PREVIEW_MAX_BYTES,
         )
         response.raise_for_status()
         payload = response.json()
@@ -106,6 +117,8 @@ def preview_route(
             raise ValueError("Invalid route coordinates")
         best = min(routes, key=lambda route: (route.duration, route.distance))
     except (httpx.HTTPError, ValueError, ValidationError, TypeError):
+        if estimator is not None:
+            estimator.mark_failed()
         result.reason = "Road routing provider unavailable or invalid response"
         return result
     # Network IO must not hold the engine lock. Discard results if the
