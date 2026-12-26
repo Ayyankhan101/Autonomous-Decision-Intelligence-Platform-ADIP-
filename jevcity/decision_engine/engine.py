@@ -59,7 +59,13 @@ from jevcity.schemas.resources import IncidentRecord
 
 from . import friction
 from .guardrail.allocate import allocate_for_incident, keep_units, operator_types
-from .guardrail.policy import R_INPUT_REJECT, R_MODEL_FAILURE, DecisionContext, decide
+from .guardrail.policy import (
+    R_INPUT_REJECT,
+    R_MODEL_FAILURE,
+    R_OPERATOR_PRIORITY,
+    DecisionContext,
+    decide,
+)
 from .laya_adapter.adapter import LayaAdapter
 from .laya_adapter.questions import QUESTIONS_VERSION
 from .laya_adapter.state_builder import build_state
@@ -128,6 +134,8 @@ class JevCityEngine:
         # Called under the lock with every record that is kept, so the history misses none.
         # What-If and dry runs never get here. It must not raise.
         self.on_record: Callable[[DecisionRecord], None] | None = None
+        # incident_id → length of decision_history when a closed case was decided again
+        self._reopened_at: dict[str, int] = {}
         self._latest_by_incident: dict[str, DecisionRecord] = {}
         self._latest_cached_len = 0
         self.validation_by_event: dict[str, ValidationResult] = {}
@@ -329,6 +337,13 @@ class JevCityEngine:
             self.simulation.incidents[incident_id], DecisionState.MODEL_DEGRADED,
             R_MODEL_FAILURE, ModelStatus.ERROR, "decision_error", reasons,
         )
+        priority, _ = self._operator_standing(self.simulation.incidents[incident_id])
+        if priority is not None:
+            record = record.model_copy(update={
+                "priority": priority,
+                "matched_rules": [*record.matched_rules, R_OPERATOR_PRIORITY],
+                "reasons": [*reasons, f"A person set {priority.value} priority and it stays."],
+            })
         return record.model_copy(update={
             "dry_run": dry_run,
             "policy_position": policy_position or self.policy_position,
@@ -457,6 +472,8 @@ class JevCityEngine:
         incident: IncidentRecord,
     ) -> DecisionRecord:
         before = incident.lifecycle.value
+        if incident.lifecycle == IncidentLifecycle.RESOLVED:
+            self._reopened_at[incident.incident_id] = len(self.decision_history)
         self._index(record)
         self._advance_lifecycle(incident, record)
         self._append_audit(record, before)
@@ -825,7 +842,9 @@ class JevCityEngine:
         newest = True  # of the actions that are not a priority change
         if incident.lifecycle == IncidentLifecycle.RESOLVED:
             return None, None
-        for item in reversed(self.decision_history):
+        # what a person decided before the case was closed ended with it
+        since = self._reopened_at.get(incident.incident_id, 0)
+        for item in reversed(self.decision_history[since:]):
             if item.incident_id != incident.incident_id or item.override is None:
                 continue
             kind = item.override.override_type
@@ -1191,6 +1210,7 @@ class JevCityEngine:
         self.trust = TrustRegistry()
         self.decisions.clear()
         self.decision_history.clear()
+        self._reopened_at.clear()
         self._latest_by_incident.clear()
         self._latest_cached_len = 0
         # both validation views are cleared together so they can never drift apart

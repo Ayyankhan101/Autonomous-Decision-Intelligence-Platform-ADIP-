@@ -66,7 +66,7 @@ Authors: Muhammad Ayyan Khan (286 of the 333 commits up to 25 December) and Zarg
 
 ## Evidence
 
-- This package was unzipped into an empty folder on 26 December and tested after `git init`: 1,742 tests passed and one was skipped, because the dashboard was not built. That makes the 1,743 of the final report with the dashboard built. Lint is clean.
+- This package was unzipped into an empty folder on 26 December and tested after `git init`: 1,746 tests passed and one was skipped, because the dashboard was not built. That makes the 1,747 of the final report with the dashboard built. Lint is clean.
 - Seven more tests need the real model and are left out by `-m 'not model'`. They passed in continuous integration on pull request 79.
 - On pull request 79 all test jobs passed. The Python dependency audit did not: known issues in lightgbm and pillow have no fixed release yet, and one in transformers has a fix that is not yet adopted.
 

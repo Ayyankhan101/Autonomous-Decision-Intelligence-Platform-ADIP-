@@ -12,7 +12,7 @@ The code described here is the final code of 26 December: `main` after pull requ
 | Contributors | Muhammad Ayyan Khan 286 commits, Zarghuna Farman 43 (5 to 21 December, mostly dashboard), dependabot 4. No merged pull request has a recorded review | `git shortlog -sn origin/main`; GitHub |
 | November gap | last October commit 23 October, next commit 2 December | same log |
 | Merged pull requests | 64 | GitHub |
-| Python | about 40,300 lines tracked, of which about 12,500 in `jevcity/` and 17,600 in `tests/` | `git ls-files '*.py' \| xargs wc -l` |
+| Python | about 40,400 lines tracked, of which about 12,500 in `jevcity/` and 17,700 in `tests/` | `git ls-files '*.py' \| xargs wc -l` |
 | Dashboard TypeScript | about 30,700 lines, about 24,200 without tests and data files | same, `dashboard/src` |
 | API routes | 33 method and path pairs in the frozen ledger, plus ten history, sign-in and audit-chain routes; 43 entries in the permission table (40 protected, 3 public) | `FROZEN_ROUTES` in `tests/jevcity/test_audit_phase4.py`; `jevcity/api/access.py` |
 | Plan | Phase 0 weeks 1 to 4, Phase 1 weeks 5 to 10, Phase 2 weeks 11 to 16 | `BLUEPRINT.md`, section 11 |
@@ -21,7 +21,7 @@ The code described here is the final code of 26 December: `main` after pull requ
 
 | Claim | Value | Source |
 | --- | --- | --- |
-| Backend tests, model-free | 1,743 passed, 7 deselected (the 7 need the Laya checkpoint) | `uv run pytest -m 'not model'`, local run on the final code, 26 December. The same run gave 1,502 before the correction of 25 December, 1,506 with it (pull request 79) and 1,509 before the audit |
+| Backend tests, model-free | 1,747 passed, 7 deselected (the 7 need the Laya checkpoint) | `uv run pytest -m 'not model'`, local run on the final code, 26 December. The same run gave 1,502 before the correction of 25 December, 1,506 with it (pull request 79) and 1,509 before the audit |
 | Tests with the real checkpoint | 7 passed. Four use JevCity's Laya: one fixture evaluation and three live smoke tests. One is the ticket evaluation of the base platform. Two are vision tests that passed without a model, because the vision model is not installed in CI; they are now skipped there | GitHub, pull request 79, job "Native MLX checkpoint evaluation" |
 | Portable run on three systems | 1,214 passed on macOS and Ubuntu, 1,212 on Windows | GitHub, pull request 79 |
 | Dashboard unit tests | 613 in 51 files; lint, type check and build pass | local run on the final code, 26 December. Pull request 79 had 576 in 46 files |

@@ -178,7 +178,7 @@ There are two ways to run the system. The online demo (\url{https://jevcity-tau.
 
 %--------------------------------------------------------------------
 \section{Engineering Practice and Verification}\label{sec:eng}
-The backend is Python with FastAPI and Pydantic schemas; the dashboard is React with TypeScript. The repository has about 40\,300 lines of Python (about 12\,500 in the application package and 17\,600 in tests) and about 30\,700 lines of TypeScript. Work was planned in three phases over 16 weeks. Up to pull request 78 (25 December 2026) the history has 333 commits, the first on 23 September, and 64 merged pull requests.
+The backend is Python with FastAPI and Pydantic schemas; the dashboard is React with TypeScript. The repository has about 40\,400 lines of Python (about 12\,500 in the application package and 17\,700 in tests) and about 30\,700 lines of TypeScript. Work was planned in three phases over 16 weeks. Up to pull request 78 (25 December 2026) the history has 333 commits, the first on 23 September, and 64 merged pull requests.
 
 Every pull request runs continuous integration (CI): lint, model-free tests, a portable run on three operating systems, dashboard tests, a browser run, a run with the real Laya checkpoint on Apple silicon, and dependency audits. The public API is frozen by a ledger test of 33 method and path pairs, and ten more routes must each have a row in the permission table, so a new route needs a deliberate change. The evaluation gates for Laya (accuracy 0.70, ECE 0.15) are also fixed by tests.
 
@@ -192,7 +192,7 @@ Table~\ref{tab:verify} gives the evidence. One check is red: the Python dependen
 \toprule
 Check & Result \\
 \midrule
-Backend tests, model-free & 1\,743 passed; 7 need the model and run separately\\
+Backend tests, model-free & 1\,747 passed; 7 need the model and run separately\\
 Tests with real Laya & 1 evaluation and 3 smoke tests passed; a missed gate only warns\\
 Three operating systems & PR 79: 1\,214 pass on macOS and Ubuntu, 1\,212 on Windows\\
 Dashboard unit tests & 613 in 51 files; lint and build pass\\

@@ -16,12 +16,12 @@
 {\renewcommand{\arraystretch}{1.15}\setlength{\tabcolsep}{0pt}%
 \newcommand{\kpi}[2]{\begin{minipage}[t]{0.235\linewidth}\centering{\head\bfseries\fontsize{17}{20}\selectfont\color{navy}#1}\\[1pt]{\head\scriptsize\color{muted}#2}\end{minipage}}%
 \colorbox{soft}{\begin{minipage}{\dimexpr\linewidth-2\fboxsep}\vspace{6pt}
-\kpi{4 of 5}{objectives met, 1 partly met}\hfill\kpi{0 of 50}{unsafe reports received a unit}\hfill\kpi{1,743}{backend tests pass}\hfill\kpi{1}{check still fails}\vspace{7pt}
+\kpi{4 of 5}{objectives met, 1 partly met}\hfill\kpi{0 of 50}{unsafe reports received a unit}\hfill\kpi{1,747}{backend tests pass}\hfill\kpi{1}{check still fails}\vspace{7pt}
 \end{minipage}}}\par\vspace{5pt}
 
 The system is built, tested and running. The main experiment gave the result that the project aimed for: no unit was sent to any of 50 unsafe reports, with or without the AI adviser. Four things did not go to plan, and this report states them: no work was committed for 39 days (24 October to 1 December); the AI adviser (Laya) misses its accuracy gate; one objective is only partly met; and one automatic check, the dependency audit, fails on the last code change (PR 79). Of the 5 objectives, 4 are met and 1 is partly met. All five deliverables exist in the submission folder. Rehearsal remains.
 
-\textbf{Verification on the final code.} 1,743 backend tests pass on the final code; 7 more need the Laya checkpoint and passed on GitHub (PR 79). The dashboard has 613 unit tests and 76 browser checks, and they pass. On PR 79 the backend also passed on macOS, Ubuntu and Windows, with the required job and all test jobs. \textbf{One check fails:} the Python dependency audit. The packages lightgbm and pillow have known issues without a fixed release; transformers has a fix that is not installed yet.
+\textbf{Verification on the final code.} 1,747 backend tests pass on the final code; 7 more need the Laya checkpoint and passed on GitHub (PR 79). The dashboard has 613 unit tests and 76 browser checks, and they pass. On PR 79 the backend also passed on macOS, Ubuntu and Windows, with the required job and all test jobs. \textbf{One check fails:} the Python dependency audit. The packages lightgbm and pillow have known issues without a fixed release; transformers has a fix that is not installed yet.
 
 \section{Plan against actual}
 Up to 25 December the project has 333 commits and 64 merged pull requests (PR). The chart shows the planned phases and the commits per calendar week.

@@ -489,6 +489,52 @@ def test_a_new_report_keeps_the_priority_that_a_person_set(client, engine):
     assert latest.assigned_resource_ids == first.assigned_resource_ids
 
 
+@pytest.mark.parametrize("broken", ["model", "decision"])
+def test_a_failed_decision_keeps_the_priority_that_a_person_set(
+    client, engine, monkeypatch, broken
+):
+    _start(client)
+    incident_id = _report(client)["incident_id"]
+    first = engine._latest_decision(incident_id)
+    assert _override(client, first.decision_id, "CHANGE_PRIORITY", new_priority="CRITICAL",
+                     break_glass=True).status_code == 200
+
+    def fail(*args, **kwargs):
+        raise RuntimeError("broken")
+
+    if broken == "model":
+        monkeypatch.setattr(engine.severity.inner, "predict", fail)
+    else:
+        monkeypatch.setattr(engine, "decide_for", fail)
+    _again(engine, incident_id)
+    engine.process_pending()
+
+    latest = engine._latest_decision(incident_id)
+    assert latest.state == DecisionState.MODEL_DEGRADED and latest.priority == "CRITICAL"
+    assert latest.lineage.clause_id == HOLD_RULE
+    assert latest.assigned_resource_ids == first.assigned_resource_ids
+
+
+@pytest.mark.parametrize("kind, extra", [
+    ("ESCALATE_TO_HUMAN", {}),
+    ("CHANGE_PRIORITY", {"new_priority": "CRITICAL", "break_glass": True}),
+])
+def test_what_a_person_decided_ends_when_the_case_is_closed(client, engine, kind, extra):
+    _start(client)
+    incident_id = _report(client)["incident_id"]
+    first = engine._latest_decision(incident_id)
+    assert _override(client, first.decision_id, kind, **extra).status_code == 200
+    engine.resolve_incident(incident_id, operator_id="op-1", reason="crew left the scene")
+
+    for _ in range(2):  # the first report opens the case again
+        _again(engine, incident_id)
+        engine.process_pending()
+        latest = engine._latest_decision(incident_id)
+        assert latest.state == DecisionState.AUTO_APPROVED
+        assert latest.priority == first.priority
+        assert not {r for r in latest.matched_rules if r.startswith("R-OPERATOR-")}
+
+
 def test_a_confirmed_unit_goes_on_from_where_it_stopped(client, engine):
     execution = client.app.state.execution
     _start(client)

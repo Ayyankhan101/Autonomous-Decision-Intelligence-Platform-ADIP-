@@ -153,6 +153,10 @@ def decide(ctx: DecisionContext) -> DecisionRecord:
         names = ", ".join(failed) if failed else "anomaly_detector"
         reasons.append(f"Model failure ({names}); routed to human review (MODEL_DEGRADED).")
         state_priority = _priority_or_low(ctx.severity)
+        if ctx.operator_priority is not None:
+            state_priority = ctx.operator_priority
+            rules.append(R_OPERATOR_PRIORITY)
+            reasons.append(f"A person set {state_priority.value} priority and it stays.")
         return _finalize(base, DecisionState.MODEL_DEGRADED, state_priority,
                          DecisionSource.HUMAN_REQUIRED, rules=rules, reasons=reasons,
                          allocation=None, overall=overall)
