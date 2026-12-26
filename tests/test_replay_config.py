@@ -71,6 +71,13 @@ def test_a_changed_checkpoint_revision_is_reported_as_another_configuration(clie
     assert _replay(client, decision_id).status_code == 409
 
 
+def test_a_changed_dtype_is_reported_as_another_configuration(client, monkeypatch):
+    decision_id = _decide(client)
+    monkeypatch.setattr("serving.pipeline.DTYPE", "bfloat16")
+
+    assert _replay(client, decision_id).status_code == 409
+
+
 def test_a_tampered_row_under_the_same_configuration_is_still_an_integrity_failure(client):
     decision_id = _decide(client)
     _edit_row(client, "UPDATE decisions SET decision_json=? WHERE decision_id=?",
@@ -83,7 +90,7 @@ def test_a_tampered_row_under_the_same_configuration_is_still_an_integrity_failu
 
 
 def test_the_row_stores_the_configuration_that_made_it(client):
-    from adip.config import CHECKPOINT_REVISION, DEPT_TEMPERATURE, REFUND_TEMPERATURE
+    from adip.config import CHECKPOINT_REVISION, DEPT_TEMPERATURE, DTYPE, REFUND_TEMPERATURE
     from adip.questions import question_set_sha256
 
     decision_id = _decide(client)
@@ -95,6 +102,7 @@ def test_the_row_stores_the_configuration_that_made_it(client):
     assert config["refund_temperature"] == REFUND_TEMPERATURE
     assert config["questions_sha256"] == question_set_sha256()
     assert config["checkpoint_revision"] == CHECKPOINT_REVISION
+    assert config["dtype"] == DTYPE
 
 
 def test_an_old_row_without_a_stamp_is_judged_by_its_payload_version(client):

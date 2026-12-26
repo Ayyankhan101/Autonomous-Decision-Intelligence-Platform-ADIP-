@@ -198,6 +198,7 @@ def config_stamp() -> dict:
     return {
         "checkpoint": CHECKPOINT,
         "checkpoint_revision": CHECKPOINT_REVISION,
+        "dtype": DTYPE,
         "dept_temperature": DEPT_TEMPERATURE,
         "refund_temperature": REFUND_TEMPERATURE,
         "payload_version": PAYLOAD_VERSION,
