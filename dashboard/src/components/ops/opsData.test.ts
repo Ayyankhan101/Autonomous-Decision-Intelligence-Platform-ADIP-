@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { IncidentRecord, Resource } from '../../types/api';
+import type { DecisionRecord, IncidentRecord, Resource } from '../../types/api';
 import {
   deriveKpis,
   LIFECYCLE_STAGES,
@@ -102,6 +102,17 @@ describe('deriveKpis', () => {
       [],
     );
     expect(k.guardrailHolds).toBe(2); // i1 + i2, NOT 3
+  });
+
+  it('guardrail holds leaves out a held case that was closed', () => {
+    const held = (decision_id: string, incident_id: string) =>
+      ({ decision_id, incident_id, state: 'HOLD_FOR_HUMAN' }) as unknown as DecisionRecord;
+    const k = deriveKpis(
+      [inc({ incident_id: 'i1', lifecycle: 'resolved' }), inc({ incident_id: 'i2', lifecycle: 'active' })],
+      [held('d1', 'i1'), held('d2', 'i2')],
+      [],
+    );
+    expect(k.guardrailHolds).toBe(1);
   });
 });
 

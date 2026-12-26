@@ -63,6 +63,8 @@
   .px.present .p-main:not(.solo) { grid-template-columns: minmax(0, 1fr); }
   .px.present .p-menu { display: grid; }
   .px.present .p-top { flex-wrap: wrap; }
+  /* With `min-width: 0` the clock text shrank to nothing next to the view switch, instead of moving to its own line. */
+  .px.present .p-clock { flex: 1 1 auto; min-width: max-content; }
   .px.present .p-map { flex: none; height: 46vh; min-height: 320px; }
   .px.present .solo .p-map { height: 68vh; min-height: 460px; }
   .px.present .p-side { border-top: 1px solid var(--line); border-left: 0; }

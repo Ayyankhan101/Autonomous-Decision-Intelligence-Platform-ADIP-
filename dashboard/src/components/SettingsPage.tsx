@@ -71,6 +71,10 @@ export function SettingsPage({ state, feeds, visionStatus, isConnected, isRefres
         <div className="feed-tools">
           <ContextStrip feeds={feeds} />
         </div>
+        <p className="soft">
+          The 2D map loads its tiles from OpenStreetMap (tile.openstreetmap.org), also with mock feeds. OpenStreetMap sees your address and the area on
+          the map. The fonts and every other file come from this app.
+        </p>
       </Panel>
       <HealthPanel />
       <RolesPanel />

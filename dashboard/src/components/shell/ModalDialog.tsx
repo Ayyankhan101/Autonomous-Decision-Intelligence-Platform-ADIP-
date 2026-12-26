@@ -6,6 +6,10 @@ interface ModalDialogProps {
   /** The id of the heading inside. It names the dialog. */
   titleId: string;
   onClose: () => void;
+  /** While true, Escape and a click on the backdrop do not close it. For a form that is being signed. */
+  locked?: boolean;
+  /** False for a form with text in it: a click outside must not throw the text away. Escape and the buttons still close it. */
+  backdropCloses?: boolean;
   className?: string;
   children: ReactNode;
 }
@@ -14,7 +18,7 @@ interface ModalDialogProps {
  * The native modal `<dialog>`: it keeps the focus inside, closes on Escape, and gives the focus back to the
  * button that opened it. The content is only built while the dialog is open, so it starts fresh every time.
  */
-export function ModalDialog({ open, titleId, onClose, className = '', children }: ModalDialogProps) {
+export function ModalDialog({ open, titleId, onClose, locked = false, backdropCloses = true, className = '', children }: ModalDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const pressedOnBackdrop = useRef(false);
 
@@ -36,19 +40,24 @@ export function ModalDialog({ open, titleId, onClose, className = '', children }
       ref={dialog}
       className={`px sh-dialog ${className}`}
       aria-labelledby={titleId}
-      // The form behind (override, resolve) listens for Escape on the document. This dialog is the one that Escape closes.
+      // A form behind this dialog (the resolve form) listens for Escape on the document. This dialog is the one that Escape closes.
       onKeyDown={(event) => {
         if (event.key === 'Escape') event.stopPropagation();
       }}
+      // Escape asks to close first. A browser may close it anyway when Escape is pressed again, so a locked dialog opens again.
+      onCancel={(event) => {
+        if (locked) event.preventDefault();
+      }}
       onClose={() => {
-        if (open) onClose();
+        if (open && locked) dialog.current?.showModal();
+        else if (open) onClose();
       }}
       // A click that starts inside (to select text) and ends on the backdrop must not close it.
       onPointerDown={(event) => {
         pressedOnBackdrop.current = event.target === event.currentTarget;
       }}
       onClick={(event) => {
-        if (pressedOnBackdrop.current && event.target === event.currentTarget) dialog.current?.close();
+        if (backdropCloses && !locked && pressedOnBackdrop.current && event.target === event.currentTarget) dialog.current?.close();
       }}
     >
       {open && children}

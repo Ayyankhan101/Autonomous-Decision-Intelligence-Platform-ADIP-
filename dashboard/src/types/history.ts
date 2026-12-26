@@ -171,17 +171,19 @@ export interface ChainRow {
   entry: AuditEntry | null;
   /** Null when the damaged row has none that can be read. */
   entry_id: string | null;
-  /** `after_break`: an earlier record is broken, so this one cannot be proven. */
-  result: 'ok' | 'broken' | 'after_break';
+  /** `after_break`: an earlier record is broken, so this one cannot be proven. Null for a role that may not verify. */
+  result: 'ok' | 'broken' | 'after_break' | null;
 }
 
 export interface ChainResponse {
-  ok: boolean;
+  /** Null for a role that may not verify: the server gives it no verdict, and it is not checked. */
+  ok: boolean | null;
   entry_count: number;
   broken_at: number | null;
   /** The newest record that the history has seen is not in the audit file. The links alone cannot show that. */
   newest_seen_missing: boolean;
-  checked_at: string;
+  /** Null when no check was made for this role. */
+  checked_at: string | null;
   /** Newest first. */
   rows: ChainRow[];
   total: number;

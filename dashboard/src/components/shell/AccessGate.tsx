@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessContext, type AccessState } from '../../hooks/useAccess';
+import { clearRead } from '../../lib/notifications';
 import { gateChange, gateProblem, mayRecheck } from '../../lib/roles';
 import { SIGN_IN_EVENT } from '../../services/api';
 import { accessApi } from '../../services/history';
@@ -115,7 +116,11 @@ export function AccessGate({ children }: { children: ReactNode }) {
   }, [recheck]);
 
   const signOut = useCallback(async () => {
+    const now = latest.current;
+    const username = now.kind === 'ready' ? (now.access.user?.username ?? null) : null;
     const access = await accessApi.logout();
+    // The browser can be shared: what this person has read must not stay in it.
+    if (username) clearRead(undefined, username);
     setGate({ kind: 'ready', access: signedOut(access), notice: 'You are signed out.' });
   }, []);
 

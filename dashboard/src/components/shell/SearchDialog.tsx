@@ -41,7 +41,7 @@ export function SearchDialog({ open, onOpen, onClose, cases, resources, onOpenDe
     const onKey = (event: KeyboardEvent) => {
       if (!isSearchShortcut(event, { mac: isMac(), inField: isTextField(event.target) })) return;
       // A form that is open (with text typed into it) must not be covered by this dialog. A menu may be.
-      // The override and resolve forms are `div`s with role="dialog", the report form is a native dialog.
+      // The resolve form is a `div` with role="dialog". The override and report forms are native dialogs.
       if (!latest.current.open && document.querySelector('dialog[open]:not(.sh-pop), [role="dialog"]:not(dialog)')) return;
       event.preventDefault();
       latest.current.onOpen();

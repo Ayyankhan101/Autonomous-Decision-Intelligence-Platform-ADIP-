@@ -24,7 +24,9 @@ Some pages have tabs. Decision History has Decisions and Reports. Trust & Audit 
 Policy checks, Fairness and Audit chain. `?tab=` names a tab, `?record=<uid>` opens one stored decision, and
 `?case=<incident id>` opens the newest stored record of that incident in the current run. Search (Ctrl+K, or
 Cmd+K on a Mac), Help for the page in view, the notification bell and the account menu are in the header. The
-Presenter has no header, so they are in its sidebar.
+Presenter has no header, so they are in its sidebar. The sidebar is a rail of icons. Under the pointer or the keyboard
+focus it opens over the page without moving it, and **Pin sidebar open** gives it its own room. On a phone it is a
+drawer that Escape closes.
 
 ## Rules for every page
 
@@ -32,6 +34,12 @@ Presenter has no header, so they are in its sidebar.
 - Each recommendation says what, why, what it is based on, what else was possible, its limits, and if a
   person must approve it. A score never appears without its meaning.
 - Say when data is simulated or a model runs in mock mode. Unit positions are never GPS.
+- The status of an engine belongs to the mode that is selected now. After a switch, the page says that the mode has not
+  answered yet, and never shows the status of the earlier mode.
+- Call the audit log append-only, and say that a later change to a record would be detected. Never call it immutable.
+- A role that may not verify the audit chain gets no result of the check. The page says "Not checked", never
+  "Verified" or "Broken".
+- Where feed data is shown, credit its source: Open-Meteo (CC BY 4.0) for weather and the GDELT Project for news leads.
 - A form or a record that a person opened stays on its incident. If that incident closes, or a newer
   decision replaces the one on screen, the form says so and cannot be signed.
 - Colour never carries a meaning alone. Red is critical, amber waits for a person, green is ready or
@@ -201,6 +209,9 @@ Each row is a gap that a page works around today. The page shows nothing in its 
 
 - Local use only. This is a simulation: units, positions, trips and travel times are simulated, and no report reaches
   a real emergency service. Nothing here says that it is ready for real emergencies.
+- The browser asks one other host: OpenStreetMap's tile servers, for the 2D map (City Operations and the Presenter).
+  They see the visitor's address and the area on the map. Fonts are served by the app (`dashboard/public/fonts`), so
+  no font is fetched from another host. Settings says this.
 - Serve it from one process on a trusted network. The audit file, the history file and the accounts file are SQLite
   files on that machine. The default accounts file is `jevcity/audit/accounts.db`, and
   `JEVCITY_ACCOUNTS_PATH` and `JEVCITY_HISTORY_PATH` move them. Sign-in is on only with `JEVCITY_LOGIN=1`.

@@ -17,6 +17,14 @@ function advisoryUrl(value?: string | null): string | undefined {
   }
 }
 
+/** The time of a feed answer in UTC, like every other time on screen. */
+function retrievedAt(value: string): string {
+  const iso = new Date(Date.parse(value)).toISOString();
+  return `${iso.slice(0, 10)} ${iso.slice(11, 19)} UTC`;
+}
+
+const CREDIT_LINK = { target: '_blank', rel: 'noopener noreferrer', className: 'underline hover:text-slate-300' } as const;
+
 function weatherLabel(tempC: number | null | undefined): string {
   if (tempC == null) return '—';
   return `${tempC}°C`;
@@ -56,6 +64,7 @@ export const ContextStrip: React.FC<ContextStripProps> = ({ feeds }) => {
     item.source === 'gdacs' || all.findIndex((other) => other.source === item.source) === index
   );
 
+  const shownGdelt = advisories.some((item) => item.source === 'gdelt');
   const hasAny = weather || gdacs?.ok || gdeltFailed || gdeltEmpty || reliefwebUnconfigured || advisories.length;
   if (!hasAny) {
     return (
@@ -99,7 +108,7 @@ export const ContextStrip: React.FC<ContextStripProps> = ({ feeds }) => {
           )}
           <span className="uppercase tracking-wider">GDACS</span>
           {gdacs.ok ? (
-            <span>· {gdacs.total_events} alert{gdacs.total_events === 1 ? '' : 's'}</span>
+            <span>· {gdacs.events_last_poll} alert{gdacs.events_last_poll === 1 ? '' : 's'} in the last check</span>
           ) : (
             <span>· unavailable</span>
           )}
@@ -130,13 +139,41 @@ export const ContextStrip: React.FC<ContextStripProps> = ({ feeds }) => {
             <span>{item.source?.toUpperCase()}</span>
             {stale && <strong className="text-amber-300">Stale · cached</strong>}
             {item.retrieved_at && Number.isFinite(Date.parse(item.retrieved_at)) && (
-              <time dateTime={item.retrieved_at}>Retrieved {new Date(item.retrieved_at).toLocaleString()}</time>
+              <time dateTime={item.retrieved_at}>Retrieved {retrievedAt(item.retrieved_at)}</time>
             )}
             <span className="max-w-[300px] truncate">{item.title}</span>
             {href && <ExternalLink className="w-3 h-3" />}
           </a>
         );
       })}
+
+      {/* Open-Meteo asks for this credit (CC BY 4.0). GDELT asks to be cited with a link. */}
+      {(weather || shownGdelt) && (
+        <p className="w-full text-slate-500" data-testid="feed-credits">
+          {weather && (
+            <span>
+              Weather data by{' '}
+              <a href="https://open-meteo.com/" {...CREDIT_LINK}>
+                Open-Meteo.com
+              </a>{' '}
+              (
+              <a href="https://creativecommons.org/licenses/by/4.0/" {...CREDIT_LINK}>
+                CC BY 4.0
+              </a>
+              ).{' '}
+            </span>
+          )}
+          {shownGdelt && (
+            <span>
+              News data:{' '}
+              <a href="https://www.gdeltproject.org/" {...CREDIT_LINK}>
+                the GDELT Project
+              </a>
+              .
+            </span>
+          )}
+        </p>
+      )}
     </div>
   );
 };

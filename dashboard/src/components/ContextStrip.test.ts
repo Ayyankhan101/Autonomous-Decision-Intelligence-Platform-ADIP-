@@ -73,3 +73,60 @@ test('a quiet GDELT poll and unconfigured ReliefWeb are distinguishable', () => 
   expect(html).toContain('GDELT · no regional matches');
   expect(html).toContain('ReliefWeb · not configured');
 });
+
+const text = (html: string) => html.replace(/<[^>]*>/g, '');
+
+test('the GDACS chip counts the alerts of the last check, not a sum over every poll', () => {
+  // The same two alerts were found on each of eight polls.
+  const html = renderToStaticMarkup(createElement(ContextStrip, { feeds: {
+    mode: 'live', running: true, advisories: [],
+    feeds: [{ name: 'gdacs', ok: true, consecutive_failures: 0, events_last_poll: 2, total_events: 16 }],
+  } }));
+  expect(text(html)).toContain('2 alerts in the last check');
+  expect(text(html)).not.toContain('16');
+  const one = renderToStaticMarkup(createElement(ContextStrip, { feeds: {
+    mode: 'live', running: true, advisories: [],
+    feeds: [{ name: 'gdacs', ok: true, consecutive_failures: 0, events_last_poll: 1, total_events: 9 }],
+  } }));
+  expect(text(one)).toContain('1 alert in the last check');
+});
+
+test('weather data is credited to Open-Meteo, with the licence and a link', () => {
+  const html = renderToStaticMarkup(createElement(ContextStrip, { feeds: {
+    mode: 'live', running: true, feeds: [], advisories: [],
+    weather: { temperature_c: 31, flood_risk: false },
+  } }));
+  expect(text(html)).toContain('Weather data by Open-Meteo.com (CC BY 4.0)');
+  expect(html).toContain('href="https://open-meteo.com/"');
+  expect(html).toContain('href="https://creativecommons.org/licenses/by/4.0/"');
+});
+
+test('news leads are credited to the GDELT Project, with a link, only where they are shown', () => {
+  const shown = renderToStaticMarkup(createElement(ContextStrip, { feeds: {
+    mode: 'live', running: true, feeds: [],
+    advisories: [{ source: 'gdelt', title: 'Unverified news lead' }],
+  } }));
+  expect(text(shown)).toContain('News data: the GDELT Project');
+  expect(shown).toContain('href="https://www.gdeltproject.org/"');
+  const none = renderToStaticMarkup(createElement(ContextStrip, { feeds: {
+    mode: 'live', running: true, feeds: [], advisories: [{ source: 'gdacs', title: 'Red flood alert' }],
+  } }));
+  expect(text(none)).not.toContain('GDELT Project');
+  expect(text(none)).not.toContain('Open-Meteo');
+});
+
+test('credit links open in a new tab without sending the page address', () => {
+  const html = renderToStaticMarkup(createElement(ContextStrip, { feeds: {
+    mode: 'live', running: true, feeds: [], advisories: [{ source: 'gdelt', title: 'Lead' }], weather: { flood_risk: false },
+  } }));
+  const credit = html.slice(html.indexOf('data-testid="feed-credits"'));
+  expect(credit.match(/rel="noopener noreferrer"/g)?.length).toBe(3);
+});
+
+test('the time that a feed item was retrieved is written in UTC', () => {
+  const html = renderToStaticMarkup(createElement(ContextStrip, { feeds: {
+    mode: 'live', running: true, feeds: [],
+    advisories: [{ source: 'eonet', title: 'Regional event', retrieved_at: '2026-12-25T21:09:01Z' }],
+  } }));
+  expect(text(html)).toContain('Retrieved 2026-12-25 21:09:01 UTC');
+});

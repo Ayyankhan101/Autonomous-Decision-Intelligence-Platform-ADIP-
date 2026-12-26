@@ -20,7 +20,7 @@ import type {
   AuditEntry,
 } from '../../types/api';
 import { DECISION_STATE_THEME, PRIORITY_COLOR } from '../../theme/colors';
-import { currentDecisions } from '../../lib/decisions';
+import { currentDecisions, openDecisions } from '../../lib/decisions';
 
 export const LIFECYCLE_STAGES: IncidentLifecycle[] = [
   'detected',
@@ -131,8 +131,9 @@ export function deriveKpis(
   const auto = current.filter((d) => d.state === 'AUTO_APPROVED').length;
   const autoApprovalRate = current.length === 0 ? null : auto / current.length;
 
+  // a held case that was closed is not waiting for anybody
   const heldIncidentIds = new Set(
-    current
+    openDecisions(decisions, incidents)
       .filter(
         (d) =>
           d.state === 'HOLD_FOR_HUMAN' ||

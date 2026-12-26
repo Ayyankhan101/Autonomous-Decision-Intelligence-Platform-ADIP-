@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, ShieldAlert, WifiOff } from 'lucide-react';
+import { AlertTriangle, Info, ShieldAlert, WifiOff } from 'lucide-react';
 import { AppSidebar } from './components/AppSidebar';
 import { CityDashboard } from './components/CityDashboard';
 import { CityOperations, type SideView } from './components/CityOperations';
@@ -25,6 +25,7 @@ import { useDismissOpenMenus } from './hooks/useDismissOpenMenus';
 import { openUrl } from './hooks/usePageParams';
 import { LandingPage } from './landing/LandingPage';
 import { NO_FILTERS, buildCases, type CaseFilters } from './lib/cases';
+import { visionStatusFor } from './lib/engine';
 import { overrideBlock } from './lib/overrideTarget';
 import { formatResolveSuccess } from './lib/resolveIncident';
 import { pageUrl, type Destination } from './lib/search';
@@ -60,6 +61,7 @@ function DashboardApp() {
     selectReportedIncident,
     isConnected,
     lastError,
+    throttled,
     isRefreshing,
     newIds,
     feeds,
@@ -190,7 +192,8 @@ function DashboardApp() {
     });
   }, [activeTab, caseId, selectedIncidentId, setSelectedIncidentId, incidents, resources]);
 
-  const latestVisionStatus = incidents.findLast((incident) => incident.vision)?.vision?.facts.status ?? null;
+  // The status of an image answer from another mode says nothing about the mode that is selected now.
+  const latestVisionStatus = visionStatusFor(incidents, state?.vision_mode);
 
   const handleTogglePlayPause = async () => {
     if (!state) return;
@@ -263,6 +266,12 @@ function DashboardApp() {
               <strong>BACKEND UNREACHABLE:</strong> The figures below are the last ones received. Check that the JevCity
               backend is running. {lastError && `(${lastError})`}
             </span>
+          </div>
+        )}
+        {isConnected && throttled && (
+          <div className="app-banner is-quiet" role="status">
+            <Info size={16} aria-hidden />
+            <span>Updates are slowed down by the request limit. The figures may be a few seconds old.</span>
           </div>
         )}
         {!presenter && playPauseError && (

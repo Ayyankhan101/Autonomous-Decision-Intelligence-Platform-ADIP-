@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import { Activity, Box, History, LayoutDashboard, MapPinned, Pin, PinOff, Presentation, Settings, ShieldCheck, X } from 'lucide-react';
 import { PAGES, type DashboardTab } from '../lib/views';
@@ -31,6 +31,23 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ activeTab, setActiveTab,
   const [focusWithin, setFocusWithin] = useState(false);
   const pointerInteraction = useRef(false);
   const expanded = pinned || pointerInside || focusWithin || mobileOpen;
+
+  // The phone drawer closes on Escape, and the focus goes back to the button that opened it.
+  const closeMobile = useRef(onCloseMobile);
+  useEffect(() => {
+    closeMobile.current = onCloseMobile;
+  });
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      closeMobile.current();
+      if (opener?.isConnected) opener.focus();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [mobileOpen]);
 
   const handleMouseEnter = () => {
     if (window.matchMedia('(min-width: 901px)').matches) setPointerInside(true);

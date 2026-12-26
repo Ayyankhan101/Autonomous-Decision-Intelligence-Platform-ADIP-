@@ -99,7 +99,7 @@ export function TrustPage(props: { version: number }) {
         {tab === 'trace' && <Trace version={version} record={params.record} onPick={(record) => setParams({ record })} />}
         {tab === 'checks' && <ChecksTab version={version} />}
         {tab === 'fairness' && <Fairness version={version} />}
-        {tab === 'chain' && <Chain />}
+        {tab === 'chain' && <Chain version={version} />}
       </div>
       <p className="soft">
         Only the audit chain can show that records were changed after they were written. The decision history is a convenience copy. Vehicles, positions and trips in
