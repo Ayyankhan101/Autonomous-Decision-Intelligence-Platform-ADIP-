@@ -48,6 +48,12 @@
   & .sh-general { display: grid; gap: 4px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--soft); font-size: 13px; }
 }
 
+/* A form that brings its own look: the override form. The dialog only keeps it centred, and dims the page behind it. */
+.px.sh-dialog.sh-bare {
+  width: min(32rem, calc(100vw - 2rem)); max-height: none; overflow: visible; border: 0; border-radius: 0; background: none; color: inherit; font: inherit;
+  &::backdrop { background: rgb(0 0 0 / .7); backdrop-filter: blur(4px); }
+}
+
 /* search */
 .px.sh-dialog .sh-search-in {
   display: flex; align-items: center; gap: 10px; padding: 2px 44px 2px 12px; border: 1px solid var(--line2); border-radius: 10px; background: light-dark(#ffffff, #0b1423);

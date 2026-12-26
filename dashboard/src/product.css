@@ -2,7 +2,11 @@
    `.px`, so the older pages keep their own styles. The shell rules at the top are shared. */
 
 /* ---------- shell ---------- */
-.app-sidebar.is-expanded { width: 224px; flex-basis: 224px; }
+.app-sidebar { --rail: 72px; --open: 224px; }
+.app-sidebar.is-expanded { width: var(--open); flex-basis: var(--open); }
+/* Open only because the pointer or the focus is on it: the sidebar lies over the page. Its place in the row stays the
+   width of the rail (the margin takes back what the open sidebar is wider), so the page does not move. Pinned, it takes its own room. */
+.app-sidebar.is-expanded:not(.is-pinned):not(.mobile-open) { margin-right: calc(var(--rail) - var(--open)); z-index: 1100; box-shadow: 10px 0 30px light-dark(rgba(24, 45, 85, .18), rgba(0,0,0,.45)); }
 .nav-item.active::before { display: none; }
 .nav-copy strong { font-size: 13.5px; }
 .nav-copy small { color: light-dark(#485a74, #93a4bb); font-size: 12px; }
