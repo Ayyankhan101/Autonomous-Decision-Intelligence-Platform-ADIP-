@@ -217,8 +217,7 @@ def test_a_body_that_lies_about_its_length_is_still_counted(lenient):
     r = lenient.post(
         "/api/simulation/incident", content=body, headers={**JSON, "content-length": "20"}
     )
-    # the client library refuses to send a wrong length, or the app counts the real bytes
-    assert r.status_code in (400, 413, 422)
+    assert r.status_code == 413  # the app counts the bytes that arrive, not the header
 
 
 def test_a_small_chunked_body_still_reaches_the_route(lenient, engine):
