@@ -46,7 +46,9 @@ def test_a_hosted_session_lasts_two_hours(tmp_path):
         "salt": salt.hex(), "hash": digest.hex(),
     }]}
     env = {
-        "PATH": os.environ.get("PATH", ""), "PYTHONPATH": str(ROOT), "PYTHONDONTWRITEBYTECODE": "1",
+        # Windows cannot open a socket without SYSTEMROOT, so only this app's own settings are left out.
+        **{name: value for name, value in os.environ.items() if not name.startswith(("JEVCITY_", "ADIP_"))},
+        "PYTHONPATH": str(ROOT), "PYTHONDONTWRITEBYTECODE": "1",
         "TMPDIR": str(tmp_path),  # the copy of the demo makes its working folder here
         "JEVCITY_DEMO_ACCESS": json.dumps(access),
     }
