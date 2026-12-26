@@ -35,7 +35,8 @@ Vision-evidence routes
 PNG/JPEG/WebP by magic bytes, extraction runs synchronously in the request),
 `GET /api/images/{image_id}/facts`, `GET /api/images/{image_id}/raw`
 (original bytes for dashboard thumbnails; 404 if evicted from the in-memory
-store), `POST /api/incidents/{incident_id}/images`
+store; the store keeps 50 images and evicts the oldest, but never one that an incident
+cites: when all 50 are cited the upload answers `409`), `POST /api/incidents/{incident_id}/images`
 (attach — evidence on the incident record + `VISION_ATTACHED` audit entry),
 `POST /api/vision/mode` (hot-swap `mock | cache | live`).
 
@@ -441,7 +442,7 @@ endpoints (asserted in `test_dashboard_bundle_matches_single_endpoints`).
 ## Errors
 
 - `404` unknown incident/decision/sandbox/override target, or unknown unit on a route preview
-- `409` What-If with no open incident (none yet, or all resolved); resolve, any override, an override impact preview, or bad-data injection aimed at an already-resolved incident
+- `409` an image upload when the store is full and every stored image is cited by an incident; What-If with no open incident (none yet, or all resolved); resolve, any override, an override impact preview, or bad-data injection aimed at an already-resolved incident
 - `422` schema violations (empty override actor/reason, blank resolve actor/reason, override reason over 1000 chars, bad enums, out-of-range fields, `source_id` over 64 chars). The body is always JSON-safe `{"detail": [...]}`: `NaN`, `Infinity` and `-Infinity` in a request are rejected with 422 and echoed back as strings, never a 500
 - `503` an operator action (override, resolve, evidence attach) could not be audited, so it was not applied. Also a history read when the history file is behind or unreadable, and a sign-in when sign-in is busy
 - `401` no valid bearer token (sign-in off and `ADIP_API_TOKEN` set), or nobody is signed in (sign-in on)

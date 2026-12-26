@@ -20,6 +20,13 @@ def _memory_audit(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _images_in_tmp(monkeypatch, tmp_path):
+    """Uploaded pictures go to a temporary folder. The app clears stray image files in its folder
+    when it starts, so a test must never point it at the folder that a running server uses."""
+    monkeypatch.setattr("jevcity.api.app.VISION_IMAGES", tmp_path / "images")
+
+
+@pytest.fixture(autouse=True)
 def _rate_limit_off(monkeypatch):
     """Tests make unbounded sequential calls per client; limit tests opt in
     by setting JEVCITY_RATE_LIMIT themselves before building the app."""

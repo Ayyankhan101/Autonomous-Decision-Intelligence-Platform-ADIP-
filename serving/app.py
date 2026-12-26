@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import threading
 import uuid
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -32,12 +33,21 @@ from .pipeline import DecisionService, replay
 
 AUDIT_DB = Path(__file__).resolve().parent / "audit.db"
 
-app = FastAPI(title="ADIP Decision Service", version="0.1.0-phase0")
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    # The picture registry is in memory: files that an earlier run left have no entry any more.
+    _image_store().clear_orphans()
+    yield
+
+
+app = FastAPI(title="ADIP Decision Service", version="0.1.0-phase0", lifespan=_lifespan)
 install_json_safe_validation_handler(app)
 svc = DecisionService(audit_path=AUDIT_DB)
 
 _VISION = VisionAnalyzer()
-_STORE_ROOT = Path(__file__).resolve().parent.parent / "datasets" / "vision" / "images"
+# Its own folder: the JevCity app keeps its pictures in datasets/vision/images and clears that
+# folder when it starts.
+_STORE_ROOT = Path(__file__).resolve().parent.parent / "datasets" / "vision" / "serving-images"
 _STORE = ImageStore(_STORE_ROOT)  # one in-process registry per app
 
 

@@ -89,7 +89,7 @@ from jevcity.simulation.replay import load_recording, stream
 from jevcity.simulation.seeds import SeedConfig
 from jevcity.simulation.state import SimulationState
 from vision.analyzer import VisionAnalyzer
-from vision.store import ImageStore, decode_b64, sniff_mime
+from vision.store import ImageStore, ImageStoreFull, decode_b64, sniff_mime
 
 
 def _laya_mode_from_env() -> LayaMode:
@@ -243,6 +243,9 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
+        # The picture registry is in memory: files that an earlier run left have no entry and
+        # no way to be reached again.
+        image_store.clear_orphans()
         stop = threading.Event()
         driver = threading.Thread(target=drive, args=(stop,), daemon=True, name="jevcity-ticks")
         driver.start()
@@ -314,7 +317,13 @@ def create_app(
     SANDBOX_STORE_MAX = 50
     sandbox_store: dict[str, WhatIfResult] = {}
     vision_analyzer = VisionAnalyzer(mode=VisionMode.MOCK)
-    image_store = ImageStore(VISION_IMAGES)
+
+    def cited_images() -> set[str]:
+        """The pictures that incidents cite now; the store never removes these."""
+        return {i.vision.image_id for i in engine.simulation.incidents.values()
+                if i.vision is not None}
+
+    image_store = ImageStore(VISION_IMAGES, cited=cited_images, guard=engine.lock)
 
     feed_manager: FeedManager | None = None
     reliefweb_configured = bool(os.environ.get("RELIEFWEB_APPNAME", "").strip())
@@ -731,7 +740,10 @@ def create_app(
         if mime is None:
             raise HTTPException(status_code=422,
                                 detail="unrecognized image format (PNG/JPEG/WebP only)")
-        image_id = image_store.put(data, mime)
+        try:
+            image_id = image_store.put(data, mime)
+        except ImageStoreFull as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
         facts = vision_analyzer.analyze(data, image_path=image_store.path(image_id))
         image_store.set_facts(image_id, facts)
         return UploadResponse(image_id=image_id, mime=mime, facts=facts)
