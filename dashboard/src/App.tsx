@@ -25,6 +25,7 @@ import { useDismissOpenMenus } from './hooks/useDismissOpenMenus';
 import { openUrl } from './hooks/usePageParams';
 import { LandingPage } from './landing/LandingPage';
 import { NO_FILTERS, buildCases, type CaseFilters } from './lib/cases';
+import { visionStatusFor } from './lib/engine';
 import { overrideBlock } from './lib/overrideTarget';
 import { formatResolveSuccess } from './lib/resolveIncident';
 import { pageUrl, type Destination } from './lib/search';
@@ -190,7 +191,8 @@ function DashboardApp() {
     });
   }, [activeTab, caseId, selectedIncidentId, setSelectedIncidentId, incidents, resources]);
 
-  const latestVisionStatus = incidents.findLast((incident) => incident.vision)?.vision?.facts.status ?? null;
+  // The status of an image answer from another mode says nothing about the mode that is selected now.
+  const latestVisionStatus = visionStatusFor(incidents, state?.vision_mode);
 
   const handleTogglePlayPause = async () => {
     if (!state) return;

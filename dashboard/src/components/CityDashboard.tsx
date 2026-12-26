@@ -22,6 +22,7 @@ import {
   type Case,
   type CaseFilters,
 } from '../lib/cases';
+import { adviserLine } from '../lib/engine';
 import { ofThisRun } from '../lib/notifications';
 import { whatNow } from '../lib/now';
 import { outcome } from '../lib/story';
@@ -128,7 +129,7 @@ export function CityDashboard({ cases, snapshot, feeds, isConnected, onShow, onO
       label: 'Average travel time',
       value: travel ? duration(travel.seconds) : live ? 'Not available' : 'No data yet',
       note: travel
-        ? `Dispatch to arrival, ${travel.journeys} simulated ${travel.journeys === 1 ? 'trip' : 'trips'}`
+        ? `Start of trip to arrival, ${travel.journeys} simulated ${travel.journeys === 1 ? 'trip' : 'trips'}`
         : live
           ? 'No vehicle tracking is connected'
           : 'No simulated trip has finished',
@@ -260,7 +261,7 @@ function SystemHealth({ state, feeds, isConnected }: { state: StatePayload | nul
     }
   };
 
-  const laya = state?.last_laya_status;
+  const adviser = state ? adviserLine(state.laya_mode, state.last_laya_status) : null;
   const workingFeeds = feeds?.feeds.filter((feed) => feed.ok).length ?? 0;
   let audit: [Level, string] = ['off', 'Not checked since this page opened.'];
   if (state?.audit_write_failed) audit = ['bad', 'A record could not be written. The log may be incomplete.'];
@@ -280,10 +281,8 @@ function SystemHealth({ state, feeds, isConnected }: { state: StatePayload | nul
     ],
     [
       'Laya adviser',
-      !state ? 'off' : laya && laya !== 'ok' ? 'warn' : state.laya_mode === 'live' ? 'ok' : 'off',
-      !state
-        ? 'No data yet.'
-        : `${state.laya_mode === 'mock' ? 'Mock answers, not a live model' : state.laya_mode === 'cache' ? 'Stored answers' : 'Live model'}. ${laya ? `Last answer: ${laya.replaceAll('_', ' ')}.` : 'Not used yet.'}`,
+      adviser?.level ?? 'off',
+      adviser?.text ?? 'No data yet.',
     ],
     [
       'Image analysis',

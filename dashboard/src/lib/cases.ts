@@ -284,15 +284,16 @@ export interface TravelAverage {
 }
 
 /**
- * Mean simulated time from dispatch to arrival, measured from the recorded events. A journey that
- * was cancelled or is still under way has no arrival and does not count.
+ * Mean simulated time from the start of the trip to arrival, measured from the recorded events. This is the
+ * "Travel" figure of the Reports page, so both pages give one time for one trip. A journey that was cancelled or is
+ * still under way has no arrival and does not count.
  */
 export function averageTravel(execution?: ExecutionSnapshot | null): TravelAverage | null {
   const started = new Map<string, number>();
   const times: number[] = [];
   for (const event of execution?.events ?? []) {
     const journey = event.decision_id + '/' + event.resource_id;
-    if (event.phase === 'dispatched') started.set(journey, Date.parse(event.time));
+    if (event.phase === 'travelling') started.set(journey, Date.parse(event.time));
     const from = started.get(journey);
     if (event.phase === 'arrived' && from !== undefined) {
       times.push((Date.parse(event.time) - from) / 1000);

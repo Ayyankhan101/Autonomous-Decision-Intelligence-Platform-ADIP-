@@ -14,6 +14,7 @@ import {
   Users,
   RefreshCw,
 } from 'lucide-react';
+import { adviserStatusWord } from '../lib/engine';
 import { api } from '../services/api';
 import { useActionToast } from '../hooks/useActionToast';
 import { ToastBanner } from './ToastBanner';
@@ -210,7 +211,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
           <Brain className="w-3.5 h-3.5 text-teal-400" />
           <span>LayA Advice Model</span>
         </h4>
-        <div className="engine-status-line"><span>Current mode</span><strong>{layaMode}</strong><span className={`engine-status ${layaMode === 'mock' ? 'mock' : layaStatus === 'ok' ? 'good' : layaStatus === 'error' || layaStatus === 'unavailable' ? 'bad' : layaStatus ? 'warn' : ''}`}>{layaMode === 'mock' ? 'Mock' : layaStatus === 'ok' ? 'Active' : layaStatus ?? 'Status unavailable'}</span></div>
+        <div className="engine-status-line"><span>Current mode</span><strong>{layaMode}</strong><span className={`engine-status ${layaMode === 'mock' ? 'mock' : layaStatus === 'ok' ? 'good' : layaStatus === 'error' || layaStatus === 'unavailable' ? 'bad' : layaStatus ? 'warn' : ''}`}>{layaMode === 'mock' ? 'Mock' : layaStatus === 'ok' ? 'Active' : adviserStatusWord(layaStatus)}</span></div>
         <div className="flex gap-2">
           <select
             value={modeTarget}
