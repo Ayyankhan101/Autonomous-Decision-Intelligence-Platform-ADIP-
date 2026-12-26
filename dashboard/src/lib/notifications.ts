@@ -190,7 +190,7 @@ const READ_LIMIT = 500;
 export type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
 /** Reading `localStorage` throws when the browser blocks it. */
-function browserStore(): Store | null {
+function browserStore(): Storage | null {
   try {
     return globalThis.localStorage ?? null;
   } catch {
@@ -204,6 +204,15 @@ export function loadRead(store: Store | null = browserStore(), user: string | nu
     return new Set(Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : []);
   } catch {
     return new Set();
+  }
+}
+
+/** Signing out removes the marks of that person. They name incidents and records that this person read, and the browser is shared. */
+export function clearRead(store: Pick<Storage, 'removeItem'> | null = browserStore(), user: string | null = null): void {
+  try {
+    store?.removeItem(readKey(user));
+  } catch {
+    // Nothing more can be done.
   }
 }
 

@@ -6,6 +6,7 @@ import {
   announcement,
   deriveNotifications,
   dropEnded,
+  clearRead,
   loadRead,
   readKey,
   saveRead,
@@ -252,8 +253,30 @@ describe('order and size', () => {
 describe('read marks', () => {
   const fake = () => {
     const data: Record<string, string> = {};
-    return { data, getItem: (key: string) => data[key] ?? null, setItem: (key: string, value: string) => void (data[key] = value) };
+    return {
+      data,
+      getItem: (key: string) => data[key] ?? null,
+      setItem: (key: string, value: string) => void (data[key] = value),
+      removeItem: (key: string) => void delete data[key],
+    };
   };
+
+  it('removes the marks of the person who signs out, and only theirs', () => {
+    const store = fake();
+    saveRead(new Set(['inc-00001', 'sha256:abc']), store, 'alice');
+    saveRead(new Set(['b']), store, 'bob');
+    saveRead(new Set(['c']), store);
+    clearRead(store, 'alice');
+    expect(Object.keys(store.data)).not.toContain(readKey('alice'));
+    expect(loadRead(store, 'alice').size).toBe(0);
+    expect([...loadRead(store, 'bob')]).toEqual(['b']);
+    expect([...loadRead(store)]).toEqual(['c']);
+  });
+
+  it('does not fail when the browser refuses the storage', () => {
+    expect(() => clearRead(null, 'alice')).not.toThrow();
+    expect(() => clearRead({ removeItem: () => { throw new Error('blocked'); } }, 'alice')).not.toThrow();
+  });
 
   it('keeps what was read and finds it again', () => {
     const store = fake();

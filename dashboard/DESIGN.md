@@ -27,7 +27,7 @@ Extracted from `src/index.css`, `src/theme/colors.ts`, and existing dashboard co
 
 ### Typography and spacing
 
-- UI/body: existing Manrope system stack (`--font-sans`).
+- UI/body: existing Manrope system stack (`--font-sans`). The font files are served by the app (`public/fonts`, `src/fonts.css`), never from another host.
 - Numeric/technical labels: existing compact monospace role and tabular numerals.
 - Base spacing unit: 4px; use multiples of 4px for new layout values.
 - Existing body copy and section labels remain the source of typography scale; new headings use clear 1.25x-or-greater hierarchy.
