@@ -12,7 +12,7 @@ JEVCITY_FEED_MODE=mock JEVCITY_AUDIT_PATH=:memory: .venv/bin/uvicorn jevcity.api
 1. Visit [Presenter](http://127.0.0.1:8200/dashboard?mode=presenter). Click **A: Verified emergency**. This starts a new session and enables execution for **all eligible assignments in the session**. The scenario submits a severe fire at a fixed simulated point in the north zone (34.0325, 71.5679). The normal model, LAYA adapter and policy determine the result. Read the runtime label. Mock LAYA does not demonstrate native inference.
 2. If approved, watch the unit follow the route, switch to **2D**, pause and resume, or change the speed. **B: Reports disagree** shows a hold: no unit moves, and a person signs the decision in the panel.
 3. The unit remains occupied through the return leg. Resolution applies to the incident. Release applies to a specific vehicle. Use the simulation timeline in **Decision History** for recorded transitions and **Trust & Audit** for decision evidence and the separate server verification action.
-4. In Operations, use **City Operations** or **3D City View**, **Simulation Director** and **Enable simulated travel**. Start/resume the session to advance it. Reset clears execution and turns continuous ticking off. A fresh start also replaces the session.
+4. On the other pages, press **PAUSED · START** in the header. It starts the clock and simulated travel together. **Start Simulation** and **Resume Simulation** in Settings do the same. Reset clears execution and turns continuous ticking off. A fresh start also replaces the session.
 
 ## Implementation and boundaries
 

@@ -65,7 +65,8 @@ describe('what happens now', () => {
   });
 
   it('explains why no movement is shown', () => {
-    expect(now('assigned', { units: [unit] }).text).toContain('Simulated travel is off');
+    // It names no button: the Presenter has no header, and some roles may not start the simulation.
+    expect(now('assigned', { units: [unit] }).text).toBe('Simulated travel is off, so nothing moves until someone starts the simulation.');
     expect(now('assigned', { units: [unit] }, true).text).toContain('No vehicle tracking is connected');
     const blocked = { resource_id: 'fire-01', category: 'fire_truck', phase: 'route_unavailable' };
     const stuck = now('stuck', { units: [unit], movement: [blocked] });

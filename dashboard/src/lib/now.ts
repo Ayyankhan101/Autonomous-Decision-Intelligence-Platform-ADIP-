@@ -84,7 +84,7 @@ export function whatNow(
     case 'assigned': {
       let text = state?.feed_mode === 'live'
         ? 'No vehicle tracking is connected, so movement is not shown.'
-        : 'Simulated travel is off, so movement is not shown. You can turn it on in Settings.';
+        : 'Simulated travel is off, so nothing moves until someone starts the simulation.';
       if (movement.length) text = paused || 'Simulated dispatch follows in a moment.';
       // The backend plans no trip after some signed decisions, so this must not promise one.
       else if (state?.execution?.enabled) text = 'No simulated trip has started. If none starts, close the case when the response is done.';

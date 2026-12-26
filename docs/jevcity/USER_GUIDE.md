@@ -169,8 +169,7 @@ Open **http://localhost:8200** (the landing page) and choose the dashboard, or o
 **http://localhost:8200/dashboard**. The dashboard opens on the Dashboard page.
 
 ```bash
-# 2. Settings → Simulation and AI engines: press "Start Simulation" if it is offered
-#    (seeds 42 / 7 are pre-filled)
+# 2. Header: press "PAUSED · START". This starts the clock and simulated travel.
 # 3. City Operations → Report incident → What happened: Fire, How serious: Severe,
 #    Zone: North → Send report
 ```
@@ -231,9 +230,12 @@ Reports are set by the simulation and say nothing about a real service.
 
 ## How to run an incident lifecycle
 
-1. **Start a session** — Settings → Start Simulation (or `POST /api/simulation/start` with
-   `{session_seed, scenario_seed}`). Note: `start()` **resets** state; to pause
-   and come back, use Pause → Resume (resume keeps the session).
+1. **Start the simulation** — press **PAUSED · START** in the header. With mock feeds this starts the clock and
+   simulated travel, so units drive, and a case closes by itself when its response ends. Press **RUNNING** to
+   pause. A paused session takes no new report. Travel stays on until a reset. To start a new session with
+   chosen seeds, use Settings → Start Simulation (or `POST /api/simulation/start` with
+   `{session_seed, scenario_seed}`). Note: `start()` **resets** state, and resume keeps the session. The API's
+   start and resume do not turn travel on; the dashboard does that with `POST /api/simulation/execution`.
 2. **Report an incident** — City Operations → **Report incident**. Severity is a hint; the ML
    triad + guardrail compute the real priority. "Add a second report that disagrees"
    exercises correlation; contradictory reports route to human review instead of

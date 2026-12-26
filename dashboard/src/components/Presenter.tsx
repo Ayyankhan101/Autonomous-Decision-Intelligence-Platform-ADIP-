@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState, type MouseEve
 import { Box, Check, ChevronLeft, ChevronRight, CircleAlert, Clock, LocateFixed, Map as MapIcon, Maximize, Menu, Minimize, Minus, Pause, Play, RotateCcw } from 'lucide-react';
 import { useCan } from '../hooks/useAccess';
 import { useIncidentDetail } from '../hooks/useIncidentDetail';
+import { clockMoves } from '../lib/clock';
 import { assessedRecord, auditOf, comparisonRecord, decidedPriority, judgedRecord, reportsDisagree, type Case } from '../lib/cases';
 import {
   DISPATCH,
@@ -320,7 +321,7 @@ export function Presenter(props: PresenterProps) {
   };
   const keep = useCallback(() => {}, []);
 
-  let clockText = state?.running ? 'Clock running' : 'Clock paused';
+  let clockText = clockMoves(state) ? 'Clock running' : 'Clock paused';
   if (!isConnected) clockText = 'Disconnected';
   else if (controls && item && !state?.running && !stopped) clockText = 'Clock held for this story';
 
@@ -329,7 +330,7 @@ export function Presenter(props: PresenterProps) {
   else if (clock.lost === 'changed' && own) hint = 'The clock was changed outside the Presenter. Press Play to control it again.';
   else if (holding) hint = 'The clock is held. Press Play or Next to let the unit move.';
   else if (running && state?.running && next === at && at >= DISPATCH) hint = 'The unit is working. Next opens when this stage is done.';
-  else if (item && !own && !closed && at >= DISPATCH && state && !state.running) hint = 'The simulation clock is paused, so nothing moves.';
+  else if (item && !own && !closed && at >= DISPATCH && state && !clockMoves(state)) hint = 'The simulation clock is paused, so nothing moves.';
 
   const others = cases.filter(({ incident }) => incident.incident_id !== show?.id);
   // After a mouse click the button gives the focus back, so Space plays and pauses again.

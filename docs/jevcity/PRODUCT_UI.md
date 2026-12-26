@@ -146,7 +146,7 @@ for example "Stage 4 of 7: Decision, part 2 of 2".
 - In live mode the Presenter cannot move vehicles and does not touch the clock. A scenario then only adds its reports.
   A paused session accepts no reports, so the page asks for the clock to be resumed in Settings.
 - If the browser is closed by force while the Presenter holds the clock, the simulation can stay paused. Click
-  **PAUSED** in the header of another page to start it again. That button needs the `simulate` permission.
+  **PAUSED · START** in the header of another page to start it again. That button needs the `simulate` permission.
 - A report without a point on the map gets a place near the centre of its zone, and the record does not say
   if a person chose the place. A simulated unit drives to the nearest point on a road that its station can reach, at
   most 350 m from the place. If there is none, the unit stays "assigned but cannot move". In a check of all 20

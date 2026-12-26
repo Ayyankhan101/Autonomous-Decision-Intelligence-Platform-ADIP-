@@ -22,6 +22,8 @@ import type { InjectionMode } from '../types/api';
 
 interface SimulationControlsProps {
   running: boolean;
+  /** Starts the clock again, with simulated travel. */
+  onResume: () => Promise<void>;
   sessionSeed: number;
   scenarioSeed: number;
   incidentCount: number;
@@ -38,6 +40,7 @@ interface SimulationControlsProps {
 
 export const SimulationControls: React.FC<SimulationControlsProps> = ({
   running,
+  onResume,
   sessionSeed,
   scenarioSeed,
   incidentCount,
@@ -85,10 +88,12 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
         await api.pauseSimulation();
         text = 'Simulation paused';
       } else if (hasSessionData) {
-        await api.resumeSimulation();
+        await onResume();
         text = 'Simulation resumed';
       } else {
         await api.startSimulation({ session_seed: sSeed, scenario_seed: rSeed });
+        // A new session starts with travel off, and its clock would stand still.
+        if (!isLive) await api.setExecutionSpeed(4);
         text = 'Simulation started';
       }
       onRefresh();
