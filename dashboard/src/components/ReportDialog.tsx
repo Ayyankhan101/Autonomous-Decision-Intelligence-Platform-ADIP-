@@ -135,7 +135,7 @@ export function ReportDialog({ open, point, travelOn, onChoosePoint, onClearPoin
                 </button>
                 <p className="soft">
                   Without one, the backend estimates a place near the centre of the zone.
-                  {travelOn && ' The simulation often finds no road to that place.'}
+                  {travelOn && ' The simulated unit then usually stops on the nearest road.'}
                 </p>
               </>
             )}

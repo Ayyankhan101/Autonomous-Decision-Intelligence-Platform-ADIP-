@@ -37,7 +37,10 @@
 .map-options details>div {display:grid;gap:8px;padding:5px}
 .map-options input {accent-color:#0ea5e9}
 .map-fit {position:absolute;top:10px;right:10px;z-index:500;background:light-dark(#f3f6fb, #0b0f19);color:light-dark(#12203a, #e2e8f0);border:1px solid #64748b;border-radius:6px;padding:6px 10px}
-.map-group {background:light-dark(#e8eef7, #142640);color:light-dark(#12203a, #fff);border:2px solid light-dark(#036771, #67e8f9);border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:800}
+.map-group i {display:grid;place-items:center;width:30px;height:30px;box-sizing:border-box;border:4px solid;border-radius:50%;background:#0b1422;color:#fff;font:800 13px/1 'Manrope',sans-serif;font-style:normal}
+.map-zone-name {text-align:center;pointer-events:none;color:var(--map-label);text-shadow:0 0 3px var(--map-halo),0 0 3px var(--map-halo),0 0 3px var(--map-halo);font:500 12px/18px 'Manrope',sans-serif;white-space:nowrap}
+.map-zone-name b {font-weight:700}
+.map-picking .leaflet-marker-icon {pointer-events:none!important}
 .route-note {position:relative;color:light-dark(#2b3c56, #b6cae0);font-size:12px}
 .route-note>div {top:100%;bottom:auto;left:0;max-width:min(300px,80vw);width:300px;padding:12px;line-height:1.7;z-index:40}
 .twin-inline button:disabled{opacity:.5;cursor:not-allowed}

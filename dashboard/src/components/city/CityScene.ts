@@ -7,12 +7,12 @@
  */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { pointAlong } from '../ops/opsRouter';
 import type { CityLayers, OpsQuality } from '../ops/opsStore';
 import { Buildings } from './buildings';
-import { FLY_SECONDS, MAX_DISTANCE, MIN_DISTANCE, VIEW_DIRECTION, easeOut, zoomedDistance, type CameraGoal } from './camera';
+import { FLY_SECONDS, FOLLOW_DIRECTION, MAX_DISTANCE, MAX_POLAR, MIN_DISTANCE, REACH, TAN_V, VIEW_DIRECTION, easeOut, zoomedDistance, type CameraGoal } from './camera';
 import { Effects } from './effects';
 import { PAINT, disposeTree, ribbon } from './gfx';
+import { arrange, type Label } from './labels';
 import type { CityModel, UnitModel } from './model';
 import { judgeFrame, frameGap, newPerf } from './perf';
 import { placeUnit } from './place';
@@ -24,8 +24,10 @@ import { LIGHT_BAR, VehicleKit } from './vehicles';
 import type { WorldPlan } from './world';
 
 export interface SceneHooks {
-  /** A person moved the camera by hand: following stops. */
+  /** A person moved the camera to another place by hand: following stops. Turning and zooming do not stop it. */
   onUserCamera: () => void;
+  /** A person clicked a vehicle, or something else (null). */
+  onPick: (unit: string | null) => void;
   /** The graphics context is gone. */
   onProblem: (error: Error) => void;
   /** This computer draws slowly: the quality went down, or motion is limited to one frame a second. */
@@ -34,8 +36,10 @@ export interface SceneHooks {
 export interface SceneOptions {
   /** The element that gets the canvas. It must have a size. */
   host: HTMLElement;
-  /** The element whose children are the labels. Each child has data-x, data-y, data-z (km, km, m) or data-unit. */
+  /** The element whose children are the labels: see `place()`. */
   labels: HTMLElement;
+  /** Holds the canvas and the labels and gets the mouse, so a drag that starts on a label moves the camera too. */
+  stage: HTMLElement;
   plan: WorldPlan;
   quality: OpsQuality;
   hooks: SceneHooks;
@@ -44,10 +48,24 @@ export interface SceneOptions {
 interface UnitView {
   group: THREE.Group;
   lamps: THREE.Mesh[];
+  /** On the ground under a vehicle that is on a trip or selected. */
+  ring: THREE.Mesh;
   blend: BlendState;
   model: UnitModel;
+  /** Metres, at its real size. */
+  length: number;
+  /** Null before it was drawn once. */
+  parked: boolean | null;
+  /** What is left of the way between the kerb and the lane, 1 to 0, so a vehicle pulls out and does not jump. */
+  shift: number;
+  shiftX: number;
+  shiftZ: number;
+  /** Where it was drawn last, in pixels, and its length there. Null when it is not in the picture. */
+  seen: { x: number; y: number; px: number } | null;
 }
+export type DragMode = 'turn' | 'move';
 interface Flight {
+  seconds: number;
   p: THREE.Vector3;
   d: number;
   dir: THREE.Vector3;
@@ -55,6 +73,14 @@ interface Flight {
   fromP: THREE.Vector3;
   fromO: THREE.Vector3;
 }
+
+/** A vehicle that matters is drawn at least this long, in pixels, until that is more than MAX_SCALE times its real size. */
+const READABLE_PX = 58;
+const MAX_SCALE = 3;
+/** Under this length a vehicle cannot be recognised, and a badge stands in for it. */
+const BADGE_PX = 20;
+/** A press that moves less than this is a click. */
+const CLICK_PX = 5;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -77,6 +103,14 @@ export class CityScene {
   private model: CityModel | null = null;
   private layers: CityLayers = { routes: true, traffic: false, trees: true, names: true };
   private follow: string | null = null;
+  /** The person has turned the camera: views keep that direction until the next "Whole city". */
+  private turned = false;
+  /** The next change of the target comes from the wheel, not from moving the view. */
+  private wheeled = false;
+  /** What the last frame looked at, and from where: a difference is the hand of the person. */
+  private readonly wasTarget = new THREE.Vector3();
+  private readonly wasFacing = new THREE.Vector3();
+  private press: { x: number; y: number; moved: boolean } | null = null;
   private fly: Flight | null = null;
   private reduced = false;
   private running = false;
@@ -99,6 +133,8 @@ export class CityScene {
   private perf = newPerf();
   /** False when the person chose the quality by hand. */
   private mayLower = true;
+  /** Frames that are not judged: the first ones build the shaders, on a fast computer too. */
+  private warmUp = 3;
 
   private readonly o: SceneOptions;
 
@@ -116,7 +152,7 @@ export class CityScene {
     const canvas = this.canvas;
     canvas.tabIndex = 0;
     canvas.setAttribute('role', 'application');
-    canvas.setAttribute('aria-label', '3D city view. Arrow keys move the camera. Plus and minus zoom.');
+    canvas.setAttribute('aria-label', '3D city view. Arrow keys move the camera. Shift and arrow keys turn it. Plus and minus zoom.');
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     const R = this.renderer;
     R.shadowMap.type = THREE.PCFShadowMap;
@@ -128,8 +164,9 @@ export class CityScene {
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.6;
 
-    this.controls = new OrbitControls(this.camera, canvas);
-    Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.09, maxPolarAngle: 1.45, minDistance: MIN_DISTANCE, maxDistance: MAX_DISTANCE, zoomToCursor: false });
+    this.controls = new OrbitControls(this.camera, o.stage);
+    // Moving the view slides over the ground. The wheel zooms to the place under the cursor.
+    Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.09, maxPolarAngle: MAX_POLAR, minDistance: MIN_DISTANCE, maxDistance: MAX_DISTANCE, screenSpacePanning: false, zoomToCursor: true });
     this.controls.addEventListener('start', this.onStart);
     this.controls.addEventListener('change', this.request);
     this.controls.addEventListener('end', this.request);
@@ -151,6 +188,10 @@ export class CityScene {
     document.addEventListener('visibilitychange', this.onVisibility);
     canvas.addEventListener('webglcontextlost', this.onLost);
     canvas.addEventListener('keydown', this.onKey);
+    o.stage.addEventListener('pointerdown', this.onPress);
+    o.stage.addEventListener('pointermove', this.onMove);
+    o.stage.addEventListener('wheel', this.onWheel, { capture: true, passive: true });
+    o.stage.addEventListener('click', this.onClick, true);
     this.applyQuality(o.quality);
   }
 
@@ -212,32 +253,81 @@ export class CityScene {
 
   setFollow(id: string | null) {
     this.follow = id;
+    this.controls.zoomToCursor = !id; // a vehicle that is followed stays in the middle
     this.request();
   }
 
-  /** Flies to a view, or jumps when `instant`, when motion is reduced, or when a flight would take this computer many seconds. */
-  goTo(goal: CameraGoal, instant = false) {
-    const to = new THREE.Vector3(goal.x, 0, goal.z);
-    const dir = new THREE.Vector3(...VIEW_DIRECTION).normalize();
-    if (instant || this.reduced || this.perf.crawl) {
-      this.controls.target.copy(to);
-      this.camera.position.copy(to).addScaledVector(dir, goal.distance);
-      this.fly = null;
-    } else {
-      this.fly = { p: to, d: goal.distance, dir, t: 0, fromP: this.controls.target.clone(), fromO: this.camera.position.clone().sub(this.controls.target) };
-    }
-    this.request();
+  /**
+   * Flies to a view. `home` turns the camera back to the usual direction; otherwise it keeps the direction that
+   * the person gave it. `follow`: the view is that of a vehicle.
+   */
+  goTo(goal: CameraGoal, { instant = false, home = false, follow = false } = {}) {
+    if (home) this.turned = false;
+    this.settle();
+    const dir = this.turned ? this.direction() : new THREE.Vector3(...(follow ? FOLLOW_DIRECTION : VIEW_DIRECTION)).normalize();
+    this.flyTo(new THREE.Vector3(goal.x, 0, goal.z), goal.distance, dir, FLY_SECONDS, instant);
   }
 
   /** Moves the camera nearer (factor < 1) or farther (factor > 1) from what it looks at. */
   zoomBy(factor: number) {
-    this.fly = null;
-    this.follow = null;
-    this.o.hooks.onUserCamera();
-    const o = this.camera.position.clone().sub(this.controls.target);
-    o.setLength(zoomedDistance(o.length(), factor));
-    this.camera.position.copy(this.controls.target).add(o);
+    const { p, d, dir } = this.heading();
+    this.flyTo(p, zoomedDistance(d, factor), dir, 0.3);
+  }
+
+  /** Turns the camera around what it looks at, and up or down, in radians. */
+  turnBy(angle: number, tilt = 0) {
+    const { p, d, dir } = this.heading();
+    const s = new THREE.Spherical().setFromVector3(dir);
+    s.theta += angle;
+    s.phi = clamp(s.phi + tilt, 0.02, MAX_POLAR);
+    this.turned = true;
+    this.flyTo(p, d, new THREE.Vector3().setFromSpherical(s), 0.35);
+  }
+
+  /** What the left button and one finger do. The right button and two fingers do the other. */
+  setDrag(mode: DragMode) {
+    const { ROTATE, PAN, DOLLY } = THREE.MOUSE;
+    this.controls.mouseButtons = mode === 'turn' ? { LEFT: ROTATE, MIDDLE: DOLLY, RIGHT: PAN } : { LEFT: PAN, MIDDLE: DOLLY, RIGHT: ROTATE };
+    this.controls.touches = mode === 'turn' ? { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN } : { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
+  }
+
+  private direction() {
+    return this.camera.position.clone().sub(this.controls.target).normalize();
+  }
+
+  /** The view that the camera has, or the one that it is flying to. */
+  private heading() {
+    if (this.fly) return { p: this.fly.p, d: this.fly.d, dir: this.fly.dir };
+    return { p: this.controls.target.clone(), d: this.camera.position.distanceTo(this.controls.target), dir: this.direction() };
+  }
+
+  /** Jumps when `instant`, when motion is reduced, or when a flight would take this computer many seconds. */
+  private flyTo(p: THREE.Vector3, d: number, dir: THREE.Vector3, seconds: number, instant = false) {
+    if (instant || this.reduced || this.perf.crawl) {
+      this.controls.target.copy(p);
+      this.camera.position.copy(p).addScaledVector(dir, d);
+      this.fly = null;
+      this.mark();
+    } else this.fly = { p, d, dir, seconds, t: 0, fromP: this.controls.target.clone(), fromO: this.camera.position.clone().sub(this.controls.target) };
     this.request();
+  }
+
+  private mark() {
+    this.wasTarget.copy(this.controls.target);
+    this.wasFacing.copy(this.direction());
+  }
+
+  /** Ends the gliding stop of the last drag, so it does not push the next view. */
+  private settle() {
+    const { controls, camera } = this;
+    const p = camera.position.clone();
+    const t = controls.target.clone();
+    const damping = controls.enableDamping;
+    controls.enableDamping = false;
+    controls.update();
+    controls.enableDamping = damping;
+    camera.position.copy(p);
+    controls.target.copy(t);
   }
 
   dispose() {
@@ -248,6 +338,10 @@ export class CityScene {
     document.removeEventListener('visibilitychange', this.onVisibility);
     this.canvas.removeEventListener('webglcontextlost', this.onLost);
     this.canvas.removeEventListener('keydown', this.onKey);
+    this.o.stage.removeEventListener('pointerdown', this.onPress);
+    this.o.stage.removeEventListener('pointermove', this.onMove);
+    this.o.stage.removeEventListener('wheel', this.onWheel, true);
+    this.o.stage.removeEventListener('click', this.onClick, true);
     this.controls?.removeEventListener('start', this.onStart);
     this.controls?.removeEventListener('change', this.request);
     this.controls?.removeEventListener('end', this.request);
@@ -291,7 +385,7 @@ export class CityScene {
 
   /** The time between two frames that follow each other tells how fast this computer draws. */
   private judgeSpeed(now: number) {
-    if (!this.last || (this.perf.crawl && !this.cameraBusy)) return;
+    if (!this.last || (this.perf.crawl && !this.cameraBusy) || this.warmUp-- > 0) return;
     const crawl = this.perf.crawl;
     const { lower } = judgeFrame(this.perf, now - this.last, this.quality, this.mayLower);
     if (lower) {
@@ -316,10 +410,58 @@ export class CityScene {
 
   private readonly onStart = () => {
     this.fly = null;
-    this.follow = null;
-    this.o.hooks.onUserCamera();
     this.request();
   };
+
+  /** The person moved the view to another place. */
+  private leave() {
+    this.follow = null;
+    this.controls.zoomToCursor = true;
+    this.o.hooks.onUserCamera();
+  }
+
+  private readonly onPress = (event: PointerEvent) => {
+    this.press = { x: event.clientX, y: event.clientY, moved: false };
+    // The controls have taken the pointer. A button of a label needs it back to get its click.
+    if (event.target instanceof Element && event.target.closest('button') && this.o.stage.hasPointerCapture(event.pointerId)) this.o.stage.releasePointerCapture(event.pointerId);
+  };
+
+  private readonly onMove = (event: PointerEvent) => {
+    if (event.buttons) {
+      if (this.press && Math.hypot(event.clientX - this.press.x, event.clientY - this.press.y) >= CLICK_PX) this.press.moved = true;
+    } else this.o.stage.style.cursor = this.unitAt(event) ? 'pointer' : 'grab';
+  };
+
+  private readonly onWheel = () => {
+    this.wheeled = true;
+  };
+
+  /** The end of a drag is not a click, neither on a label nor on a vehicle. */
+  private readonly onClick = (event: MouseEvent) => {
+    if (!event.detail) return; // Enter or Space on a label: no press of the mouse belongs to it
+    const moved = this.press?.moved;
+    this.press = null;
+    if (moved) {
+      event.stopPropagation();
+      event.preventDefault();
+    } else if (!(event.target instanceof Element && event.target.closest('button'))) this.o.hooks.onPick(this.unitAt(event));
+  };
+
+  /** The vehicle under the mouse. */
+  private unitAt(event: MouseEvent): string | null {
+    const box = this.canvas.getBoundingClientRect();
+    let best: string | null = null;
+    let least = Infinity;
+    for (const [id, { seen }] of this.units) {
+      if (!seen || seen.px < 8) continue;
+      const d = Math.hypot(event.clientX - box.left - seen.x, event.clientY - box.top - seen.y);
+      if (d < least && d < Math.max(14, seen.px * 0.6)) {
+        least = d;
+        best = id;
+      }
+    }
+    return best;
+  }
 
   private readonly onLost = (event: Event) => {
     event.preventDefault();
@@ -330,6 +472,13 @@ export class CityScene {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     const cam = this.camera.position;
     const tgt = this.controls.target;
+    if (event.shiftKey && event.key.startsWith('Arrow')) {
+      event.preventDefault();
+      event.stopPropagation(); // the Presenter listens to the arrow keys too
+      const turn = { ArrowLeft: [-0.26, 0], ArrowRight: [0.26, 0], ArrowUp: [0, -0.17], ArrowDown: [0, 0.17] }[event.key];
+      if (turn) this.turnBy(turn[0], turn[1]);
+      return;
+    }
     const step = cam.distanceTo(tgt) * 0.1;
     const ahead = new THREE.Vector3(tgt.x - cam.x, 0, tgt.z - cam.z).normalize();
     const side = new THREE.Vector3(-ahead.z, 0, ahead.x);
@@ -359,14 +508,14 @@ export class CityScene {
         return;
     }
     event.preventDefault();
-    event.stopPropagation(); // the Presenter listens to the arrow keys too
-    this.fly = null;
-    this.follow = null;
-    this.o.hooks.onUserCamera();
+    event.stopPropagation();
     if (move.lengthSq()) {
+      this.fly = null;
       move.multiplyScalar(step);
       cam.add(move);
       tgt.add(move);
+      this.mark();
+      this.leave();
     }
     this.request();
   };
@@ -383,6 +532,7 @@ export class CityScene {
 
   private applyQuality(quality: OpsQuality) {
     this.quality = quality;
+    this.warmUp = 3;
     const s = qualitySettings(quality, window.devicePixelRatio || 1);
     const R = this.renderer;
     const switched = R.shadowMap.enabled !== s.shadows;
@@ -417,28 +567,40 @@ export class CityScene {
     // A unit outside the shadow area changes no shadow.
     const reachNow = Math.min(1500, Math.max(130, (cam.position.distanceTo(tgt) * 1.25)));
     this.tick++;
+    let panned = this.wasTarget.distanceToSquared(tgt) > 1e-4;
+    let turned = this.direction().dot(this.wasFacing) < 1 - 1e-9;
     if (!still) this.clock += dt;
 
     // Units: drawn between two server samples only. Nothing moves while the simulation is stopped.
     for (const view of this.units.values()) {
       const u = view.model;
-      let point = u.point;
-      if (u.blend && !this.reduced && this.running) {
-        const distance = stepBlend(view.blend, u.blend, dt);
-        if (distance !== null) {
-          const p = pointAlong(u.blend.track, distance);
-          point = { x: p.x, z: p.z, heading: p.heading };
-        }
-      } else stepBlend(view.blend, null, dt);
-      if (blending(view.blend)) busy = true;
-      const place = placeUnit(point, u);
       const g = view.group;
-      if (g.position.x !== place.x || g.position.z !== place.z) {
-        g.position.set(place.x, 0, place.z);
-        if (Math.hypot(place.x - tgt.x, place.z - tgt.z) < reachNow) this.shadowDirty = true;
+      const km = stepBlend(view.blend, this.reduced ? null : u.blend, this.running ? dt : 0) ?? u.km;
+      if (this.running && blending(view.blend)) busy = true;
+      // Far away a vehicle that matters is drawn larger than it is, so it can still be seen.
+      const marked = u.onTrip || u.selected || u.followed;
+      const scale = marked ? clamp(READABLE_PX / (view.length * this.pixels(cam.position.distanceTo(g.position))), 1, MAX_SCALE) : 1;
+      const place = placeUnit(u, km, view.length * scale);
+      if (view.parked !== place.parked) {
+        view.shiftX = g.position.x - place.x;
+        view.shiftZ = g.position.z - place.z;
+        view.shift = view.parked === null || this.reduced || Math.hypot(view.shiftX, view.shiftZ) > 150 ? 0 : 1;
+        view.parked = place.parked;
       }
-      // Far away a vehicle on a trip is drawn larger, so it can still be found.
-      g.scale.setScalar(u.onTrip ? clamp(cam.position.distanceTo(g.position) / 210, 1, 2.6) : 1);
+      if (view.shift > 0) {
+        view.shift = Math.max(0, view.shift - dt / 1.6);
+        busy = true;
+      }
+      const ease = view.shift * view.shift * (3 - 2 * view.shift);
+      const x = place.x + view.shiftX * ease;
+      const z = place.z + view.shiftZ * ease;
+      if (g.position.x !== x || g.position.z !== z) {
+        g.position.set(x, 0, z);
+        if (Math.hypot(x - tgt.x, z - tgt.z) < reachNow) this.shadowDirty = true;
+      }
+      g.scale.setScalar(scale);
+      view.ring.visible = marked;
+      (view.ring.material as THREE.MeshBasicMaterial).color.set(u.selected || u.followed ? '#22d3ee' : '#ffffff');
       let dh = place.heading - g.rotation.y;
       dh = Math.atan2(Math.sin(dh), Math.cos(dh));
       const k = this.reduced ? 1 : Math.min(1, dt * 7);
@@ -460,7 +622,9 @@ export class CityScene {
       if (this.fly) this.fly.p.copy(followed.group.position);
       else {
         const d = followed.group.position.clone().sub(tgt);
-        if (d.lengthSq() > 1e-6) {
+        if (d.lengthSq() > 0.01) {
+          d.multiplyScalar(this.reduced ? 1 : 1 - Math.exp(-dt * 9));
+          busy = true;
           tgt.add(d);
           cam.position.add(d);
           cameraMoved = true;
@@ -469,7 +633,7 @@ export class CityScene {
     }
     if (this.fly) {
       const f = this.fly;
-      f.t = Math.min(1, f.t + dt / FLY_SECONDS);
+      f.t = Math.min(1, f.t + dt / f.seconds);
       const e = easeOut(f.t);
       const o = f.fromO.clone().normalize().lerp(f.dir, e).normalize().multiplyScalar(Math.exp(Math.log(f.fromO.length()) * (1 - e) + Math.log(f.d) * e));
       tgt.lerpVectors(f.fromP, f.p, e);
@@ -477,9 +641,19 @@ export class CityScene {
       if (f.t >= 1) this.fly = null;
       busy = cameraMoved = true;
     }
+    const before = tgt.clone();
+    const facing = this.direction();
     if (this.controls.update()) busy = cameraMoved = true;
-    tgt.y = Math.max(0, tgt.y);
-    cam.position.y = Math.max(5, cam.position.y);
+    panned ||= before.distanceToSquared(tgt) > 1e-4;
+    turned ||= this.direction().dot(facing) < 1 - 1e-9;
+    if (turned) this.turned = true;
+    if (panned && !this.wheeled) this.leave();
+    this.wheeled = false;
+    // The camera stays over the city.
+    const out = new THREE.Vector3(clamp(tgt.x, -REACH, REACH) - tgt.x, -tgt.y, clamp(tgt.z, -REACH, REACH) - tgt.z);
+    tgt.add(out);
+    cam.position.add(out);
+    this.mark();
     this.cameraBusy = cameraMoved;
 
     const dist = cam.position.distanceTo(tgt);
@@ -550,15 +724,22 @@ export class CityScene {
       group.add(lamp);
       return lamp;
     });
+    const length = this.kit.length(unit.type);
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(length * 0.68, length * 0.8, 40).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: '#ffffff', opacity: 0.9, depthTest: false, depthWrite: false, ...PAINT }),
+    );
+    ring.renderOrder = -38;
+    group.add(ring);
     this.scene.add(group);
-    const view: UnitView = { group, lamps, blend: newBlend(), model: unit };
+    const view: UnitView = { group, lamps, ring, blend: newBlend(), model: unit, length, parked: null, shift: 0, shiftX: 0, shiftZ: 0, seen: null };
     this.units.set(unit.id, view);
     return view;
   }
 
   /** Routes are rebuilt only when they or the distance class of the camera change. */
   private drawRoutes(dist: number) {
-    const far = dist < 450 ? 1 : dist < 1100 ? 2.4 : dist < 2600 ? 5 : 11;
+    const far = dist < 450 ? 0.6 : dist < 1100 ? 2.4 : dist < 2600 ? 5 : 11;
     const list = this.model?.routes ?? [];
     const key =
       far +
@@ -570,7 +751,7 @@ export class CityScene {
     for (const r of list) {
       const pts = r.points.map((p) => [p.x * 1000, p.z * 1000]);
       const on = r.emphasised;
-      for (const [w, color, opacity] of [[on ? 5 : 4, '#ffffff', 0.9], [on ? 3.4 : 2.6, on ? '#3d78c4' : '#6d92bd', 1]] as const) {
+      for (const [w, color, opacity] of [[on ? 5 : 4, '#ffffff', 0.85], [on ? 3.4 : 2.6, on ? '#3d78c4' : '#6d92bd', 1]] as const) {
         const material = new THREE.MeshBasicMaterial({
           color,
           opacity,
@@ -591,25 +772,56 @@ export class CityScene {
     }
   }
 
-  /** Puts the labels of the view over the canvas. */
+  /** Pixels for one metre at a distance from the camera. */
+  private pixels(distance: number) {
+    return this.height / (2 * TAN_V * Math.max(1, distance));
+  }
+
+  /**
+   * Puts the labels of the view over the canvas. Each child of the label element has `data-kind`, `data-rank`
+   * (a lower one is more important) and a place: `data-unit`, or `data-x`, `data-z` (km) and `data-y` (m).
+   */
   private place() {
     const v = new THREE.Vector3();
     const cam = this.camera.position;
+    /** Where `v` is in the picture, in pixels. */
+    const onScreen = () => {
+      v.project(this.camera);
+      return v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 ? { x: ((v.x + 1) / 2) * this.width, y: ((1 - v.y) / 2) * this.height } : null;
+    };
+    for (const view of this.units.values()) {
+      const { position, scale } = view.group;
+      const px = view.length * scale.x * this.pixels(cam.distanceTo(position));
+      v.set(position.x, 1.5 * scale.x, position.z);
+      const at = onScreen();
+      view.seen = at && { ...at, px };
+    }
+    const shown: Label[] = [];
     for (const el of this.o.labels.children as unknown as HTMLElement[]) {
-      const unit = el.dataset.unit;
+      const { unit, kind, rank } = el.dataset;
+      let at: { x: number; y: number } | null = null;
       if (unit) {
-        const view = this.units.get(unit);
-        if (!view) {
-          el.style.visibility = 'hidden';
+        const seen = this.units.get(unit)?.seen;
+        if (seen && kind === 'badge' && seen.px >= BADGE_PX) {
+          // The vehicle itself can be recognised. Its badge is only for the keyboard and for screen readers: see city.css.
+          el.style.visibility = 'visible';
+          el.style.transform = `translate(${seen.x}px,${seen.y}px)`;
+          el.dataset.look = 'ghost';
           continue;
         }
-        v.set(view.group.position.x, 7 * view.group.scale.x, view.group.position.z);
-      } else v.set(+el.dataset.x! * 1000, +(el.dataset.y ?? 0), +el.dataset.z! * 1000);
-      const far = v.distanceTo(cam);
-      v.project(this.camera);
-      const ok = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && far < +(el.dataset.max || 1e9) && far > +(el.dataset.min || 0);
-      el.style.visibility = ok ? 'visible' : 'hidden';
-      if (ok) el.style.transform = `translate(${((v.x + 1) / 2) * this.width}px,${((1 - v.y) / 2) * this.height}px)`;
+        if (seen) at = { x: seen.x, y: kind === 'chip' ? seen.y - Math.max(16, seen.px * 0.45) : seen.y };
+      } else {
+        v.set(+el.dataset.x! * 1000, +(el.dataset.y ?? 0), +el.dataset.z! * 1000);
+        if (v.distanceTo(cam) < +(el.dataset.max || 1e9)) at = onScreen();
+      }
+      if (at) shown.push({ el, kind: kind as Label['kind'], rank: +(rank ?? 9), ...at });
+      else el.style.visibility = 'hidden';
+    }
+    for (const { label, look } of arrange(shown)) {
+      const { el, x, y } = label;
+      el.style.visibility = look === 'hidden' ? 'hidden' : 'visible';
+      if (el.dataset.look !== look) el.dataset.look = look;
+      el.style.transform = `translate(${x}px,${y}px)`;
     }
   }
 }

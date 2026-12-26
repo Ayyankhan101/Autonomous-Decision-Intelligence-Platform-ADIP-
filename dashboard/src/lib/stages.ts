@@ -24,6 +24,31 @@ export const STAGE_ORDER = [
 ] as const;
 export type StageKey = (typeof STAGE_ORDER)[number];
 
+/**
+ * The seven stages that every page shows. A stage with two steps has two parts: the steps of stage 4 are 4.1 and 4.2.
+ * This is the only grouping: the timeline, the counter and the lists of steps all read it.
+ */
+export const STAGE_GROUPS: { label: string; steps: StageKey[] }[] = [
+  { label: 'Report', steps: ['received'] },
+  { label: 'Verification', steps: ['checks', 'compared'] },
+  { label: 'Analysis', steps: ['assessment'] },
+  { label: 'Decision', steps: ['rules', 'approval'] },
+  { label: 'Dispatch', steps: ['units', 'dispatch'] },
+  { label: 'Travel', steps: ['response'] },
+  { label: 'Resolution', steps: ['outcome'] },
+];
+/** Where a step stands: its stage, its part of that stage, and how many parts there are. All count from 1. */
+export function stagePlace(key: StageKey) {
+  const index = STAGE_GROUPS.findIndex(({ steps }) => steps.includes(key));
+  const { label, steps } = STAGE_GROUPS[index];
+  return { stage: index + 1, label, part: steps.indexOf(key) + 1, parts: steps.length };
+}
+/** The number of a step: "3", or "4.2" for the second part of stage 4. */
+export function stageCode(key: StageKey): string {
+  const { stage, part, parts } = stagePlace(key);
+  return parts > 1 ? `${stage}.${part}` : String(stage);
+}
+
 export type StageStatus = 'done' | 'now' | 'attention' | 'wait' | 'stopped' | 'skip' | 'none';
 export const STAGE_STATUS_LABEL: Record<StageStatus, string> = {
   done: 'Done',
@@ -37,7 +62,9 @@ export const STAGE_STATUS_LABEL: Record<StageStatus, string> = {
 
 export interface Stage {
   key: StageKey;
+  /** The position among all steps, from 1. People see `code`. */
   number: number;
+  code: string;
   label: string;
   status: StageStatus;
   /** One plain sentence or two. */
@@ -78,8 +105,8 @@ const LABEL: Record<StageKey, string> = {
   rules: 'Policy rules',
   approval: 'Approval or human review',
   units: 'Units compared',
-  dispatch: 'Dispatch',
-  response: 'Response',
+  dispatch: 'Departure',
+  response: 'Travel and response',
   outcome: 'Outcome',
 };
 
@@ -455,6 +482,7 @@ export function stagesOf(item: Case, { execution, live = false, audit = [], deta
     return {
       key,
       number: index + 1,
+      code: stageCode(key),
       label: label ?? LABEL[key],
       status: state,
       text,
@@ -474,9 +502,9 @@ export const currentStage = (stages: readonly Stage[]): Stage =>
   stages[stages.length - 1];
 
 export function progressSummary(stages: readonly Stage[]): string {
-  const { number, label, status } = currentStage(stages);
+  const { code, label, status } = currentStage(stages);
   const warnings = stages.reduce((sum, stage) => sum + stage.warnings.length, 0);
-  const text = `step ${number}, ${label}, ${STAGE_STATUS_LABEL[status].toLowerCase()}`;
+  const text = `step ${code}, ${label}, ${STAGE_STATUS_LABEL[status].toLowerCase()}`;
   return warnings ? `${text}, ${plural(warnings, 'warning')}` : text;
 }
 
@@ -488,7 +516,8 @@ export function sharedTimes(stages: readonly Stage[]): string[] {
     .filter((numbers) => numbers.length > 1)
     .map((numbers) => {
       const unbroken = numbers.length > 2 && numbers[numbers.length - 1] - numbers[0] === numbers.length - 1;
-      const steps = unbroken ? `${numbers[0]} to ${numbers[numbers.length - 1]}` : list(numbers.map(String));
+      const codes = numbers.map((number) => stages[number - 1].code);
+      const steps = unbroken ? `${codes[0]} to ${codes[codes.length - 1]}` : list(codes);
       return `Steps ${steps} share one recorded time, because the whole decision is one record.`;
     });
 }

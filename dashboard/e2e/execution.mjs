@@ -36,7 +36,9 @@ try {
   const bar = page.locator('.p-bar');
   const top = page.locator('.p-top');
   const button = (name) => bar.getByRole('button', { name, exact: true });
-  const onStep = (number) => side.getByText(new RegExp(`^Step ${number} of 10`)).waitFor();
+  // The ten steps of the story, as the counter of the seven stages names them.
+  const STEPS = ['1 of 7: Report', '2 of 7: Verification, part 1', '2 of 7: Verification, part 2', '3 of 7: Analysis', '4 of 7: Decision, part 1', '4 of 7: Decision, part 2', '5 of 7: Dispatch, part 1', '5 of 7: Dispatch, part 2', '6 of 7: Travel', '7 of 7: Resolution'];
+  const onStep = (number) => side.getByText(new RegExp(`^Stage ${STEPS[number - 1]}`)).waitFor();
   const start = async (index) => {
     await page.locator('.p-cards button').nth(index).click();
     await onStep(1);
@@ -57,7 +59,8 @@ try {
   assert.equal(unit.resource_id, 'fire-01');
   assert.equal(unit.phase, 'travelling');
   assert.ok(unit.eta_s > 0 && unit.route.length > 1);
-  const left = `about ${Math.round(unit.eta_s)} s`;
+  const seconds = Math.round(unit.eta_s);
+  const left = seconds < 60 ? `about ${seconds} s` : `about ${Math.floor(seconds / 60)} min${seconds % 60 ? ` ${seconds % 60} s` : ''}`;
   await side.getByText(left).first().waitFor();
   await shot('map');
   await top.getByRole('button', { name: '3D' }).click();
@@ -108,7 +111,11 @@ try {
   assert.equal(after.resources.resources.find((r) => r.resource_id === unit.resource_id).status, 'available');
   assert.equal(after.incidents.incidents[0].lifecycle, 'resolved');
   assert.deepEqual(after.decisions, paused.decisions);
-  assert.deepEqual(after.audit, paused.audit);
+  // The one new record is the end of the response. The records of the decision stay as they were.
+  const known = new Set(paused.audit.entries.map((entry) => entry.entry_id));
+  const added = after.audit.entries.filter((entry) => !known.has(entry.entry_id));
+  assert.deepEqual(added.map(({ action, actor }) => [action, actor]), [['INCIDENT_RESOLVED', 'system']]);
+  assert.deepEqual(after.audit.entries.filter((entry) => known.has(entry.entry_id)), paused.audit.entries);
   // A closed case can still be read from the start.
   await bar.locator('.p-line button').filter({ hasText: 'Report' }).click();
   await onStep(1);

@@ -19,18 +19,25 @@ The raw Overpass response is not committed. To regenerate:
 
 ```
 [out:json][timeout:60];
-way["highway"~"^(motorway|trunk|primary|secondary|tertiary)$"](33.95,71.45,34.06,71.62);
+way["highway"~"^(motorway|trunk|primary|secondary|tertiary)(_link)?$"](33.95,71.45,34.06,71.68);
 out geom;
 ```
 
 Save the JSON (e.g. `overpass.json`), then:
 
 ```bash
-bun tools/gen_peshawar_roads.mjs overpass.json dashboard/src/data/peshawarRoads.ts
+node tools/gen_peshawar_roads.mjs overpass.json dashboard/src/data/peshawarRoads.ts
 ```
 
 The script projects to scene units around the Peshawar centre (lat 34.008, lon 71.578, scale 95)
-and clips to the scene square; re-running with a newer extract changes the committed file.
+and clips to the scene square; re-running with a newer extract changes the committed file. It keeps
+every vertex and rounds to whole metres. Two roads are connected only when they share the exact point,
+so do not simplify or round further: the simulated units would lose their routes.
+
+With `peshawarLocal.json` as the output, the script adds the local streets of the extract that the file
+does not have yet, and changes no other row. `dashboard/src/data/GEODATA.md` has the query and the dates.
+`tests/jevcity/test_roads.py` checks that the roads are still one network and that places near the centre
+of each zone still have a route.
 
 ## Rebuilding `report.pdf`
 

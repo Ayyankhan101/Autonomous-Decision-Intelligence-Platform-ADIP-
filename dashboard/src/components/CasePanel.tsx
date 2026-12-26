@@ -7,9 +7,9 @@ import { assessedRecord, auditOf, comparisonRecord, disagreements, reportsDisagr
 import { CONFIDENCE_GATE, explainCase, list, ruleText, typeName, unitName } from '../lib/explain';
 import { whatNow } from '../lib/now';
 import { isUnreadable, reportLines, reportedAt, warningText } from '../lib/reports';
-import { MODELS_READ, progressSummary, stagesOf } from '../lib/stages';
+import { MODELS_READ, progressSummary, stageCode, stagesOf } from '../lib/stages';
 import { outcome, words } from '../lib/story';
-import { clockTime, distance, duration } from '../lib/time';
+import { clockTime, tripLeft } from '../lib/time';
 import { NO_PERMISSION, checkSummary } from '../lib/trust';
 import { historyApi } from '../services/history';
 import type { DecisionRecord, OverrideType, Priority } from '../types/api';
@@ -193,7 +193,7 @@ export function NowBox({ item, snapshot, onOverride, onCloseIncident, onFollow, 
           <div className="trip" key={unit.resource_id}>
             <progress max={1} value={unit.progress!} aria-label={`${unit.resource_id} simulated journey`} />
             <small>
-              {unitName(unit.resource_id, unit.category)}: about {duration(unit.eta_s!)}, {distance(unit.remaining_m ?? 0)} left
+              {unitName(unit.resource_id, unit.category)}: {tripLeft(unit.remaining_m ?? 0, unit.eta_s)}
             </small>
           </div>
         ))}
@@ -582,7 +582,7 @@ export function Reports({
           );
         })}
       </ol>
-      {firstOnly && <p className="soft">This is the first report. Step 3 shows every report of this incident.</p>}
+      {firstOnly && <p className="soft">This is the first report. Step {stageCode('compared')} shows every report of this incident.</p>}
       {!firstOnly && detail.reports.length === 1 && <p className="soft">One report. No second source confirms it.</p>}
       {!firstOnly && refused > 0 && (
         <p className="soft">{refused === 1 ? '1 more report' : `${refused} more reports`} failed the input checks and {refused === 1 ? 'is' : 'are'} not shown.</p>

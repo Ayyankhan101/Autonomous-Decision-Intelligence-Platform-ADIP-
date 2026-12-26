@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { ZONE_GEO } from '../../data/peshawarZones';
 import { projectLL, zoneCentroidXZ } from '../ops/opsData';
 import { MAX_ZOOM, MIN_ZOOM, OLD_CITY, OLD_CITY_ZOOM } from '../ops/opsStore';
-import { CITY_CENTRE, MAX_DISTANCE, MIN_DISTANCE, cameraGoal, distanceForZoom, fitView, project, zoomedDistance } from './camera';
+import { CITY_CENTRE, MAX_DISTANCE, MIN_DISTANCE, VIEW_DIRECTION, cameraGoal, distanceForZoom, fitView, project, zoomedDistance } from './camera';
+import * as THREE from 'three';
 
 describe('distanceForZoom: the store zoom (larger is closer) as a distance in metres', () => {
   it('hits the values of the approved mockup', () => {
@@ -149,5 +150,21 @@ describe('cameraGoal with a fitted whole city', () => {
     expect(cameraGoal({ focusPoint: null, zoneFocus: null, zoom: 56 }, fit)).toBe(fit);
     expect(cameraGoal({ focusPoint: { x: 0, z: 0 }, zoneFocus: null, zoom: 56 }, fit)).not.toBe(fit);
     expect(cameraGoal({ focusPoint: null, zoneFocus: 'north', zoom: 120 }, fit)).not.toBe(fit);
+  });
+});
+
+describe('project: a point of the ground on the screen', () => {
+  it('agrees with the camera of the scene', () => {
+    const goal = { x: 300, z: -200, distance: 700 };
+    const camera = new THREE.PerspectiveCamera(42, 1.6, 2, 42000);
+    camera.position.set(...VIEW_DIRECTION).normalize().multiplyScalar(goal.distance).add(new THREE.Vector3(goal.x, 0, goal.z));
+    camera.lookAt(goal.x, 0, goal.z);
+    camera.updateMatrixWorld();
+    for (const [x, z] of [[0.1, -0.3], [0.6, 0.1], [0.3, -0.2]]) {
+      const real = new THREE.Vector3(x * 1000, 0, z * 1000).project(camera);
+      const ours = project(goal, { x, z }, 1.6);
+      expect(ours.x).toBeCloseTo(real.x, 5);
+      expect(ours.y).toBeCloseTo(real.y, 5);
+    }
   });
 });

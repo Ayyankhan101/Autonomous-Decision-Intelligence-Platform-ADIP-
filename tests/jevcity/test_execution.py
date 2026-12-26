@@ -1,5 +1,6 @@
 """Exercise real mock-mode evaluations and the same execution clock as the scheduler."""
 
+import math
 from copy import deepcopy
 import pytest
 
@@ -32,7 +33,13 @@ def test_lifecycle(engine, run, category, unit):
     run.tick(3)
     j = run.trips[unit]
     assert j.phase == "travelling" and j.distance == 12
-    assert all(b in run.roads.graph[a] for a, b in zip(j.path, j.path[1:], strict=False))
+    # every part of the way is a mapped road; the last part can end between two road points
+    *way, end = j.path
+    assert all(b in run.roads.graph[a] for a, b in zip(way, way[1:], strict=False))
+    assert any(
+        math.dist(way[-1], end) + math.dist(end, b) == pytest.approx(length, abs=1.5)
+        for b, length in run.roads.graph[way[-1]].items()
+    )
     sim = engine.simulation
     sim.pause()
     held = run.snapshot()
@@ -74,9 +81,9 @@ def test_lifecycle(engine, run, category, unit):
 
 
 def test_unreachable(engine, run):
-    # Inside the service area (so the location guardrail does not hold it) but 3.7 km from the
-    # nearest road in the local street graph. Not (0, 0): that is held for human review.
-    report(engine, lat=34.007, lon=71.675)
+    # Inside the service area (so the location guardrail does not hold it) but more than 350 m from
+    # the nearest road in the local street graph. Not (0, 0): that is held for human review.
+    report(engine, lat=34.0, lon=71.68)
     run.tick(1000)
     assert run.trips["fire-03"].phase == "route_unavailable"
     assert engine.simulation.pool.get("fire-03").status == "assigned"

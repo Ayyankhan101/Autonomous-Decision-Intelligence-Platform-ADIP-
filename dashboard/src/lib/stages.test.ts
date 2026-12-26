@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AuditEntry, DecisionRecord, ExecutionSnapshot, IncidentDetail, IncidentRecord, OverrideType, Resource } from '../types/api';
 import { buildCases, comparisonRecord, disagreements } from './cases';
-import { STAGE_ORDER, currentStage, progressSummary, sharedTimes, stagesOf, type StageInput, type StageKey } from './stages';
+import { STAGE_GROUPS, STAGE_ORDER, currentStage, progressSummary, sharedTimes, stagesOf, type StageInput, type StageKey } from './stages';
 
 const POLICY_TIME = '2026-09-27T10:01:00Z';
 const incident = (more: Partial<IncidentRecord> = {}) =>
@@ -100,7 +100,17 @@ const run = (setup: Setup) =>
 const states = (setup: Setup) => build(setup).map((stage) => stage.status).join(' ');
 const everything = (setup: Setup) => build(setup).flatMap((stage) => [stage.text, ...stage.facts, ...stage.warnings]).join(' ');
 
-describe('the ten stages of a case', () => {
+describe('the seven stages', () => {
+  it('hold every step once, in the order of the backend', () => {
+    expect(STAGE_GROUPS).toHaveLength(7);
+    expect(STAGE_GROUPS.flatMap((group) => group.steps)).toEqual([...STAGE_ORDER]);
+  });
+  it('give each step its number', () => {
+    expect(build({}).map((stage) => stage.code)).toEqual(['1', '2.1', '2.2', '3', '4.1', '4.2', '5.1', '5.2', '6', '7']);
+  });
+});
+
+describe('the steps of a case', () => {
   it('follow the order in which the backend works', () => {
     expect(STAGE_ORDER.indexOf('rules')).toBeLessThan(STAGE_ORDER.indexOf('units'));
     expect(build({ history: [record()] }).map((stage) => stage.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
@@ -117,7 +127,7 @@ describe('the ten stages of a case', () => {
     const stages = build(setup);
     expect(currentStage(stages).key).toBe('approval');
     expect(run(setup).compared.warnings).toEqual(['The reports disagree about the injuries. Neither is treated as false.']);
-    expect(progressSummary(stages)).toBe('step 6, Human review, needs attention, 1 warning');
+    expect(progressSummary(stages)).toBe('step 4.2, Human review, needs attention, 1 warning');
   });
 
   it('keep the hold of policy next to the approval of a person, each with its own time', () => {
@@ -195,9 +205,9 @@ describe('the ten stages of a case', () => {
 describe('recorded times', () => {
   it('say which steps share the one time of the decision', () => {
     expect(sharedTimes(build({ history: [record()], held: [reserved] }))).toEqual([
-      'Steps 2 to 7 share one recorded time, because the whole decision is one record.',
+      'Steps 2.1 to 5.1 share one recorded time, because the whole decision is one record.',
     ]);
-    expect(sharedTimes(build({ history: [held(), signed('ASSIGN_RESOURCES')], held: [reserved] }))[0]).toContain('Steps 2 to 5 ');
+    expect(sharedTimes(build({ history: [held(), signed('ASSIGN_RESOURCES')], held: [reserved] }))[0]).toContain('Steps 2.1 to 4.1 ');
     expect(sharedTimes(build({}))).toEqual([]);
   });
 

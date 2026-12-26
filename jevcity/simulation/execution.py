@@ -218,9 +218,7 @@ class Execution:
             station = self.stations[uid]
             path = ()
             if station in self.roads.graph and inc.lat is not None and inc.lon is not None:
-                target = self.roads.nearest(project(inc.lat, inc.lon), 350, station)
-                if target is not None:
-                    path = self.roads.path(station, target)
+                path = self.roads.route(station, project(inc.lat, inc.lon))
             trip = Journey(uid, inc.incident_id, d.decision_id, station, path, self.clock.now)
             self.trips[uid] = trip
             self.change(trip, "assigned")

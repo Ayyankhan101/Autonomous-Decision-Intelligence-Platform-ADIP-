@@ -18,7 +18,7 @@ import type {
 } from '../types/api';
 import { ZONE_GEO, PESHAWAR_CENTER, jitteredPosition } from '../data/peshawarZones';
 import { latestDecisionByIncident } from '../lib/decisions';
-import { UNIT_COLORS, incidentMark } from '../theme/colors';
+import { UNIT_COLORS, incidentMark, type IncidentMark } from '../theme/colors';
 
 interface PeshawarMapProps {
   frameRoute?:boolean;
@@ -44,6 +44,28 @@ const UNIT_SHAPES: Record<ResourceType, string> = {
   traffic_management_unit: '▬',
 };
 
+/** The most urgent first: it gives a group of incidents its colour. */
+const URGENCY='C!?HPM–L×'
+/** Below this zoom the units that wait at the stations of a zone are a number beside its name. */
+const STREET_ZOOM=14
+/** Pixels between two pins at which they would cover each other. */
+const PIN_GAP=24
+
+function pixelsApart([lat,lon]:[number,number],[lat2,lon2]:[number,number],zoom:number){
+ const perDegree=256*2**zoom/360
+ return Math.hypot((lon-lon2)*perDegree,(lat-lat2)*perDegree/Math.cos(lat*Math.PI/180))
+}
+
+/** The point of the zone's upper edge above its middle. The name goes there, away from the units and the incidents. */
+function zoneTop(polygon:[number,number][],lon:number):[number,number]{
+ let top=-90
+ polygon.forEach(([lat,x],n)=>{
+  const [lat2,x2]=polygon[(n+1)%polygon.length]
+  if(x!==x2&&(x-lon)*(x2-lon)<=0)top=Math.max(top,lat+(lat2-lat)*(lon-x)/(x2-x))
+ })
+ return [top,lon]
+}
+
 function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
@@ -56,23 +78,24 @@ function incidentIcon(inc: IncidentRecord, decision: DecisionRecord | undefined,
     : isNew
       ? 'box-shadow:0 0 0 2px rgba(34,211,238,.9), 0 0 14px rgba(34,211,238,.6);'
       : 'box-shadow:0 0 8px ' + color + '66;';
+  const size = selected ? 32 : 22;
   const pulse = inc.lifecycle!=='resolved' && decision?.priority === 'CRITICAL' ? 'animation:jev-pulse 1.4s ease-in-out infinite;' : '';
   return L.divIcon({
     className: '',
-    iconSize: [22, 22],
-    iconAnchor: [11, 11],
-    html: `<div title="${escapeHtml(inc.incident_id)}" style="width:22px;height:22px;display:flex;align-items:center;justify-content:center;border-radius:9999px;background:${color};color:#0b0f19;font:800 12px/1 'Manrope',sans-serif;border:2px solid #0b0f19;${ring}${pulse}">${mark?.letter??''}</div>`,
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
+    html: `<div title="${escapeHtml(inc.incident_id)}" style="width:${size}px;height:${size}px;display:flex;align-items:center;justify-content:center;border-radius:9999px;background:${color};color:#0b0f19;font:800 ${selected ? 16 : 12}px/1 'Manrope',sans-serif;border:2px solid #0b0f19;${ring}${pulse}">${mark?.letter??''}</div>`,
   });
 }
 
-function unitIcon(res: Resource): L.DivIcon {
+function unitIcon(res: Resource, size: number): L.DivIcon {
   const color = UNIT_COLORS[res.status] ?? '#94a3b8';
   const shape = UNIT_SHAPES[res.type] ?? '■';
   return L.divIcon({
     className: '',
-    iconSize: [14, 14],
-    iconAnchor: [7, 7],
-    html: `<div title="${escapeHtml(res.resource_id)}" style="width:14px;height:14px;display:flex;align-items:center;justify-content:center;color:${color};font-size:11px;line-height:1;text-shadow:0 0 6px ${color};background:#0b0f19cc;border:1px solid ${color}55;border-radius:3px;">${shape}</div>`,
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
+    html: `<div title="${escapeHtml(res.resource_id)}" style="width:${size}px;height:${size}px;display:flex;align-items:center;justify-content:center;color:${color};font-size:${Math.round(size*0.72)}px;line-height:1;background:#0b0f19;border:1px solid ${color};border-radius:4px;">${shape}</div>`,
   });
 }
 
@@ -128,17 +151,11 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
  const [error,setError]=useState('')
  const selection=useOpsStore(s=>s.selection)
  const quiet=useOpsStore(s=>s.quietRoutes)
- const ownRoute=(r:Journey)=>!quiet && r.incident===selectedIncidentId
+ const untold=useOpsStore(s=>s.untold)
+ const ownRoute=(r:Journey)=>r.incident===selectedIncidentId
  const located=(r:Resource|IncidentRecord)=>!live || (r.lat!=null && r.lon!=null)
- const visibleRoutes=[...(travel?.journeys.values()??[])].filter(r=>routes && r.track && (fleet==='all'||resources.some(u=>u.resource_id===r.id&&u.type===fleet)))
+ const visibleRoutes=[...(travel?.journeys.values()??[])].filter(r=>routes && r.track && !(quiet && ownRoute(r)) && (fleet==='all'||resources.some(u=>u.resource_id===r.id&&u.type===fleet)))
  const [zoom,setZoom]=useState(12)
- const groups=new Map<string,IncidentRecord[]>()
- for(const i of incidents.filter(located)){
- const [lat,lon]=markerPos(i.zone,i.incident_id,i.lat,i.lon)
- const cell=2**zoom/32
- const key=zoom>=15||selectedIncidentId===i.incident_id?i.incident_id:Math.round(lat*cell)+'/'+Math.round(lon*cell)
- groups.set(key,[...(groups.get(key)??[]),i])
- }
  const pick=(lat:number,lon:number)=>{
  const zone=ZONE_GEO.find(z=>z.polygon.reduce((inside,[y,x],n,a)=>{
  const [yy,xx]=a[(n+1)%a.length]
@@ -155,14 +172,41 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
 
   const decisionByIncident = useMemo(() => latestDecisionByIncident(decisions), [decisions]);
 
+  const markOf = (inc: IncidentRecord) => {
+    const decision = inc.incident_id === untold ? undefined : decisionByIncident.get(inc.incident_id);
+    return inc.lifecycle === 'resolved' ? undefined : incidentMark(decision?.priority, decision?.state);
+  };
+  const urgency = (inc: IncidentRecord) => {
+    const at = URGENCY.indexOf(markOf(inc)?.letter ?? ' ');
+    return at < 0 ? URGENCY.length : at;
+  };
+  // Pins that would cover each other become one sign, except the open case and at street level.
+  const groups: IncidentRecord[][] = [];
+  for (const inc of incidents.filter(located).sort((a, b) => urgency(a) - urgency(b))) {
+    const at = markerPos(inc.zone, inc.incident_id, inc.lat, inc.lon);
+    const near = zoom < 15 && inc.incident_id !== selectedIncidentId && groups.find(([first]) => first.incident_id !== selectedIncidentId && pixelsApart(markerPos(first.zone, first.incident_id, first.lat, first.lon), at, zoom) < PIN_GAP);
+    if (near) near.push(inc);
+    else groups.push([inc]);
+  }
+
+  // A unit that works on a case is always drawn. Waiting units are counted beside the zone name until the map is close.
+  const units = resources.filter((r) => located(r) && (fleet === 'all' || r.type === fleet));
+  const waits = (r: Resource) => zones && zoom < STREET_ZOOM && (r.status === 'available' || r.status === 'offline') && !travel?.journeys.has(r.resource_id) && selection?.id !== r.resource_id;
+  const zoneText = (zone: Zone) => {
+    const waiting = units.filter((r) => r.zone === zone && waits(r));
+    const ready = waiting.filter((r) => r.status === 'available').length;
+    const parts: [number, string][] = [[incidentByZone.get(zone) ?? 0, 'open'], [ready, 'ready'], [waiting.length - ready, 'offline']];
+    return parts.filter(([count]) => count > 0).map(([count, word]) => ` · ${count} ${word}`).join('');
+  };
+
   const zoneFill = (zoneId: Zone): { color: string; fillColor: string; weight: number; fillOpacity: number } => {
     const count = incidentByZone.get(zoneId) ?? 0;
     const fillColor = `var(--map-zone-${Math.min(count, 3)})`;
-    return { color: 'var(--map-line)', fillColor, weight: 1.2, fillOpacity: 0.45 };
+    return { color: 'var(--map-line)', fillColor, weight: 1.2, fillOpacity: 0.22 };
   };
 
   return (
-    <div style={{ position: 'relative', height: '100%', width: '100%' }}>
+    <div className={picking ? 'map-picking' : undefined} style={{ position: 'relative', height: '100%', width: '100%' }}>
     <MapContainer
       center={PESHAWAR_CENTER}
       zoom={12}
@@ -184,13 +228,13 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
       {zones && ZONE_GEO.map((z) => (
         <Marker
           key={`label-${z.id}`}
-          position={z.centroid}
+          position={zoneTop(z.polygon, z.centroid[1])}
           interactive={false}
           icon={L.divIcon({
             className: '',
-            iconSize: [140, 32],
-            iconAnchor: [70, 16],
-            html: `<div style="text-align:center;pointer-events:none;color:var(--map-label);text-shadow:0 1px 3px var(--map-halo);"><div style="font:600 12px 'Manrope',sans-serif;">${z.name}</div><div style="font:400 12px 'Manrope',sans-serif;">${incidentByZone.has(z.id) ? `${incidentByZone.get(z.id)} open` : ''}</div></div>`,
+            iconSize: [240, 18],
+            iconAnchor: [120, -3],
+            html: `<div class="map-zone-name"><b>${z.name}</b>${zoneText(z.id)}</div>`,
           })}
         />
       ))}
@@ -202,28 +246,28 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
         incident={incidents.find(item=>item.incident_id===selectedIncidentId && located(item))}
       />}
       {visibleRoutes.map(r=> <React.Fragment key={r.id}>
-        <Polyline positions={r.track!.path.map(unproject)} pathOptions={{color:ownRoute(r)?'#0891b2':'#64748b',weight:ownRoute(r)?5:3,dashArray:r.source==='Street sketch'?'6 5':undefined}}>
+        <Polyline positions={r.track!.path.map(unproject)} pathOptions={{color:ownRoute(r)?'#0891b2':'#64748b',weight:ownRoute(r)?5:2,opacity:ownRoute(r)?1:.6,dashArray:r.source==='Street sketch'?'6 5':undefined}}>
          <Tooltip sticky>{r.id} · {r.source} · estimated path</Tooltip>
         </Polyline>
-        <CircleMarker center={unproject(r.track!.path[0])} radius={4}><Tooltip>{r.id} · route origin</Tooltip></CircleMarker>
+        {ownRoute(r) && <CircleMarker center={unproject(r.track!.path[0])} radius={5} pathOptions={{color:'#0891b2',fillOpacity:1}}><Tooltip>{r.id} · route origin</Tooltip></CircleMarker>}
       </React.Fragment>)}
-      {resources.filter(r=>located(r)&&(fleet==='all'||r.type===fleet)).map(r=>{
+      {units.filter(r=>!waits(r)).map(r=>{
         const pos=travel?.journeys.get(r.resource_id)?.point
-        return <Marker key={r.resource_id} position={pos?unproject(pos):markerPos(r.zone,r.resource_id,r.lat,r.lon,.006)} icon={unitIcon(r)}
+        return <Marker key={r.resource_id} position={pos?unproject(pos):markerPos(r.zone,r.resource_id,r.lat,r.lon,.006)} icon={unitIcon(r,selection?.id===r.resource_id?26:r.status==='available'||r.status==='offline'?14:20)}
           eventHandlers={{click:()=>useOpsStore.getState().select({kind:'resource',id:r.resource_id})}}
           zIndexOffset={selection?.id===r.resource_id?250:-100}>
           <Tooltip permanent={selection?.id===r.resource_id} key={String(selection?.id===r.resource_id)}>{r.resource_id} · {RESOURCE_TYPE_LABEL[r.type]} · {r.status} {travel?.execution?.enabled?'· simulated location':pos?'· estimated':''}</Tooltip>
         </Marker>})}
-      {[...groups.entries()].map(([key,items])=>{
+      {groups.map(items=>{
         const inc=items[0]
-        if(items.length>1)return <Cluster key={key} items={items}/>
+        if(items.length>1)return <Cluster key={inc.incident_id} items={items} mark={markOf(inc)}/>
         return (
         <Marker
           key={inc.incident_id}
           position={markerPos(inc.zone, inc.incident_id, inc.lat, inc.lon)}
           icon={incidentIcon(
             inc,
-            decisionByIncident.get(inc.incident_id),
+            inc.incident_id===untold?undefined:decisionByIncident.get(inc.incident_id),
             newIncidentIds?.includes(inc.incident_id) ?? false,
             inc.incident_id === selectedIncidentId,
           )}
@@ -245,10 +289,10 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
   );
 };
 
-function Cluster({items}:{items:IncidentRecord[]}){
+function Cluster({items,mark}:{items:IncidentRecord[];mark?:IncidentMark}){
  const map=useMap()
  const i=items[0],position=markerPos(i.zone,i.incident_id,i.lat,i.lon)
- return <Marker position={position} icon={L.divIcon({className:'map-group',iconSize:[30,30],html:String(items.length)})} eventHandlers={{click:()=>map.setView(position,Math.min(16,map.getZoom()+2))}}><Tooltip>{items.length} incidents · Zoom in</Tooltip></Marker>
+ return <Marker position={position} zIndexOffset={150} icon={L.divIcon({className:'map-group',iconSize:[30,30],html:`<i style="border-color:${mark?.color??'#94a3b8'}">${items.length}</i>`})} eventHandlers={{click:()=>map.setView(position,Math.min(16,map.getZoom()+2))}}><Tooltip>{items.length} incidents{mark?`, most urgent: ${mark.label}`:''} · Click to zoom in</Tooltip></Marker>
 }
 function MapEvents({onZoom,pick,selected}:{onZoom:(z:number)=>void;pick:((lat:number,lon:number)=>void)|null;selected?:IncidentRecord}){
  const map=useMapEvents({zoomend:()=>onZoom(map.getZoom()),click:e=>pick?.(e.latlng.lat,e.latlng.lng)})

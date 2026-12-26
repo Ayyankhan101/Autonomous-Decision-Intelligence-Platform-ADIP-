@@ -84,7 +84,6 @@ function input(over: Omit<Partial<CityInput>, 'snapshot'> & { snapshot?: Partial
       ...snapshot,
     },
     journeys: new Map(),
-    running: true,
     session: 3,
     selection: null,
     following: null,
@@ -258,26 +257,36 @@ describe('units', () => {
 });
 
 describe('honest movement', () => {
-  it('blends only simulated units that are travelling or returning, while the clock runs', () => {
-    const blends = (over: Partial<Journey>, running = true) =>
-      buildCityModel(input({ running, journeys: new Map([['fire-01', journey(over)]]) })).units[0].blend;
-    expect(blends({})).toEqual({ track: TRACK, key: '3/fire-01/d1/travelling', target: 0.2 * 0.5 });
-    expect(blends({ reason: 'returning' })).not.toBeNull();
-    expect(blends({}, false)).toBeNull(); // stopped: the server point as it is
-    expect(blends({ reason: 'arrived' })).toBeNull();
-    expect(blends({ reason: 'responding' })).toBeNull();
-    expect(blends({ reason: 'dispatched' })).toBeNull();
+  it('blends only trips of the simulation, towards the latest sample', () => {
+    const blends = (over: Partial<Journey>) => buildCityModel(input({ journeys: new Map([['fire-01', journey(over)]]) })).units[0].blend;
+    expect(blends({})).toEqual({ key: '3/fire-01/inc-1/out', target: 0.2 * 0.5 });
+    // Leaving, driving and arriving are one movement: the vehicle does not jump when the phase changes.
+    for (const reason of ['dispatched', 'arrived', 'responding']) expect(blends({ reason })!.key).toBe('3/fire-01/inc-1/out');
+    expect(blends({ reason: 'returning' })!.key).toBe('3/fire-01/inc-1/back');
     expect(blends({ source: 'OSRM' })).toBeNull();
     expect(blends({ track: null })).toBeNull();
   });
 
-  it('shows an arrival only when the server says the unit has arrived', () => {
-    const at = (over: Partial<Journey>) => buildCityModel(input({ journeys: new Map([['fire-01', journey(over)]]) })).units[0].atScene;
-    expect(at({ reason: 'travelling', progress: 1 })).toBe(false); // progress alone is not an arrival
-    expect(at({ reason: 'arrived' })).toBe(true);
-    expect(at({ reason: 'responding' })).toBe(true);
-    expect(at({ reason: 'resolved' })).toBe(true);
-    expect(at({ reason: 'arrived', source: 'OSRM' })).toBe(false); // an estimate does not claim it
+  it('says what the simulation says about the unit, and nothing for an estimate', () => {
+    const [unit] = buildCityModel(input({ journeys: new Map([['fire-01', journey({ progress: 1 })]]) })).units;
+    expect([unit.phase, unit.metresLeft, unit.secondsLeft]).toEqual(['travelling', 100, 30]); // progress alone is not an arrival
+    const [estimate] = buildCityModel(input({ journeys: new Map([['fire-01', journey({ source: 'OSRM', reason: 'arrived' })]]) })).units;
+    expect([estimate.phase, estimate.metresLeft, estimate.secondsLeft]).toEqual(['', null, null]);
+  });
+
+  it('gives the vehicles of one incident a place in a row', () => {
+    const resources = ['a', 'b', 'c'].map((id) => unit({ resource_id: id }));
+    const journeys = new Map([
+      ['a', journey({ id: 'a' })],
+      ['b', journey({ id: 'b' })],
+      ['c', journey({ id: 'c', incident: 'inc-9' })],
+    ]);
+    const { units } = buildCityModel(input({ snapshot: { resources }, journeys }));
+    expect(units.map((u) => [u.row, u.rows])).toEqual([
+      [0, 2],
+      [1, 2],
+      [0, 1],
+    ]);
   });
 
   it('flashes the lights while a unit is on its way or at work', () => {
@@ -308,12 +317,19 @@ describe('routes', () => {
     expect(buildCityModel(input({ journeys })).routes[0].sketch).toBe(true);
   });
 
-  it('emphasises the route of the selected incident, unless the Presenter keeps routes quiet', () => {
+  it('emphasises the route of the selected incident, and hides it until the Presenter has reached the choice of a unit', () => {
     const journeys = new Map([['fire-01', journey()]]);
     const sel = { kind: 'incident', id: 'inc-1' } as const;
     expect(buildCityModel(input({ journeys, selection: sel })).routes[0].emphasised).toBe(true);
-    expect(buildCityModel(input({ journeys, selection: sel, quiet: true })).routes[0].emphasised).toBe(false);
+    expect(buildCityModel(input({ journeys, selection: sel, quiet: true })).routes).toEqual([]);
     expect(buildCityModel(input({ journeys })).routes[0].emphasised).toBe(false);
+  });
+  it('draws an incident without a priority until the Presenter has told it', () => {
+    const [told] = buildCityModel(input({})).pins;
+    const [untold] = buildCityModel(input({ untold: 'inc-1' })).pins;
+    expect(told.letter).not.toBe('');
+    expect([untold.letter, untold.priority]).toEqual(['', null]);
+    expect(untold.color).not.toBe(told.color);
   });
 
   it('emphasises the route of the selected or followed unit', () => {

@@ -447,7 +447,7 @@ const reviewed = await heldCase('accident', 'west');
 await openCase(reviewed);
 await openSection('Progress, step by step');
 check('a case shows ten steps', (await steps.count()) === 10);
-check('a held case waits at the human review', /^6\. Human review Needs attention/.test(await stepText(6)), await stepText(6));
+check('a held case waits at the human review', /^4\.2 Human review Needs attention/.test(await stepText(6)), await stepText(6));
 check('no unit is compared before a person approves', /Not started/.test(await stepText(7)), await stepText(7));
 const signed = await post('/api/overrides', {
   operator_id: 'op-e2e',
@@ -528,6 +528,7 @@ await reportDialog.waitFor({ state: 'hidden' });
 check('Cancel gives the keyboard focus back to the report button', await reportButton.evaluate((element) => element === document.activeElement));
 
 // Colour is not the only sign of an incident on the map, and the legend explains every letter.
+await page.locator('.legend-note summary').click();
 const legendLetters = await page.locator('.legend .sign').allInnerTexts();
 const markerLetters = await page.locator('.leaflet-marker-icon [title^="inc-"]').allInnerTexts();
 check(

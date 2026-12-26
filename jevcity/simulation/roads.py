@@ -8,6 +8,7 @@ import heapq
 import json
 import math
 from functools import lru_cache
+from itertools import pairwise
 from pathlib import Path
 
 Point = tuple[int, int]
@@ -56,6 +57,36 @@ class Roads:
         )
         node = min(nodes, key=lambda p: math.dist(p, point), default=None)
         return node if node and math.dist(node, point) <= limit else None
+
+    @lru_cache(maxsize=512)
+    def route(self, start: Point, place: Point, limit: int = 350) -> tuple[Point, ...]:
+        """The way from a road node to the roadside point nearest to a place. That point can lie between
+        two nodes, so a unit stops at the place and not at the next junction. Empty when no road of the
+        same component is within the limit."""
+        best = None
+        for a, neighbors in self.graph.items():
+            if self.components[a] != self.components.get(start):
+                continue
+            for b, length in neighbors.items():
+                if a > b:
+                    continue
+                dx, dz = b[0] - a[0], b[1] - a[1]
+                t = ((place[0] - a[0]) * dx + (place[1] - a[1]) * dz) / length**2
+                t = min(1.0, max(0.0, t))
+                foot = (round(a[0] + dx * t), round(a[1] + dz * t))
+                gap = math.dist(foot, place)
+                if gap <= limit and (best is None or gap < best[0]):
+                    best = (gap, foot, a, b)
+        if best is None:
+            return ()
+        _, foot, a, b = best
+        ways = []
+        for node in (a, b):
+            path = self.path(start, node)
+            if path:
+                way = path if node == foot else (*path, foot)
+                ways.append((sum(math.dist(p, q) for p, q in pairwise(way)), way))
+        return min(ways, default=(0.0, ()))[1]
 
     @lru_cache(maxsize=256)
     def path(self, start: Point, end: Point) -> tuple[Point, ...]:

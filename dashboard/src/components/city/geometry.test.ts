@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { Buildings } from './buildings';
-import { Effects } from './effects';
+import { Effects, housePlace } from './effects';
+import { nearestStreet } from './roads';
+import { projectLL } from '../ops/opsData';
 import { ribbon } from './gfx';
 import { landmarkGeometry } from './landmarkShapes';
 import type { PinModel } from './model';
@@ -74,6 +76,16 @@ describe('effects of an incident', () => {
     expect(() => effects.animate(null)).not.toThrow();
     expect(() => effects.animate(12.5)).not.toThrow();
     effects.dispose();
+  });
+
+  it('puts the burning house at the place of the incident, and never on a street', () => {
+    // The place of the first story of the Presenter is off the street.
+    const [sx, sz] = projectLL(34.0325, 71.5679);
+    expect(housePlace(sx * 1000, sz * 1000)).toEqual([0, 0]);
+    // A place in the middle of a street: the house stands beside it.
+    const street = nearestStreet(sx * 1000, sz * 1000, 60)!;
+    const [hx, hz] = housePlace(street.x, street.z);
+    expect(Math.hypot(hx, hz)).toBeCloseTo(street.width / 2 + 9, 1);
   });
 
   it('gives every fire its own smoke', () => {

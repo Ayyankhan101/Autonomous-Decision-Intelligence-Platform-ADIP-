@@ -36,7 +36,8 @@ Done:
   Functional end-to-end was 27/29, the same two failures CI showed.
 - P1a: both end-to-end failures fixed. Functional end-to-end is 30/30 (one new check added).
   - Wheel zoom over a marker never reached the camera (markers are HTML overlays beside the canvas).
-    Fixed by `components/ops/useForwardBeaconWheel.ts`.
+    Fixed by `components/ops/useForwardBeaconWheel.ts` (removed later: the camera controls now listen on the element that
+    holds both the canvas and the labels).
   - Leaflet 1.9 timer fired after `map.remove()` (`_leaflet_pos` error) when switching 2D to 3D
     inside 250 ms. Fixed by `lib/leafletGuard*.ts` plus a non-animated incident frame.
 

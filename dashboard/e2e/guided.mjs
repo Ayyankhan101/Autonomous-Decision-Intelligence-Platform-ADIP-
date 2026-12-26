@@ -35,7 +35,9 @@ try {
   const side = page.locator('.p-side');
   const bar = page.locator('.p-bar');
   const button = (name) => bar.getByRole('button', { name, exact: true });
-  const onStep = (number) => side.getByText(new RegExp(`^Step ${number} of 10`)).waitFor();
+  // The ten steps of the story, as the counter of the seven stages names them.
+  const STEPS = ['1 of 7: Report', '2 of 7: Verification, part 1', '2 of 7: Verification, part 2', '3 of 7: Analysis', '4 of 7: Decision, part 1', '4 of 7: Decision, part 2', '5 of 7: Dispatch, part 1', '5 of 7: Dispatch, part 2', '6 of 7: Travel', '7 of 7: Resolution'];
+  const onStep = (number) => side.getByText(new RegExp(`^Stage ${STEPS[number - 1]}`)).waitFor();
   // Step 1 lasts seven seconds. On a slow computer the story can be further on before this script looks.
   const backToStart = async () => {
     await side.waitFor();
@@ -96,7 +98,29 @@ try {
   await side.getByRole('button', { name: /latest step/ }).click();
   await onStep(8);
   await shot('a-dispatch');
-  console.log('Scenario A: question, held clock, keyboard, timeline and looking back passed');
+
+  // The 3D city: a place that a person moved to stays, step after step, until the camera is given back.
+  const seg = page.locator('.p-top').getByRole('group', { name: 'View' });
+  await seg.getByRole('button', { name: '3D' }).click();
+  const canvas = page.locator('.city-canvas canvas');
+  const pin = page.locator('.city-pin[aria-pressed=true]');
+  const height = async () => (await pin.boundingBox())?.y ?? -1000;
+  await pin.waitFor();
+  const story = page.getByRole('button', { name: 'Follow the story' });
+  assert.equal(await story.count(), 0, 'the story has the camera');
+  for (let i = 0; i < 3; i++) await canvas.press('ArrowDown');
+  await story.waitFor();
+  await page.waitForTimeout(1500);
+  const moved = await height();
+  await button('Previous').click();
+  await onStep(7);
+  await page.waitForTimeout(3000);
+  assert.ok(Math.abs((await height()) - moved) < 40, 'another step does not take the camera back');
+  await story.click();
+  await until(async () => Math.abs((await height()) - moved) > 60, 'the camera goes back to the story');
+  assert.equal(await story.count(), 0);
+  await seg.getByRole('button', { name: '2D' }).click();
+  console.log('Scenario A: question, held clock, keyboard, timeline and looking back and the 3D camera passed');
 
   // --- Scenario B: two reports, a hold, and nothing that moves
   await bar.getByLabel('Scenario').selectOption('B');
@@ -171,6 +195,28 @@ try {
   await side.getByRole('table').waitFor();
   console.log('Scenario B: first report, conflict, hold, further verification and approval passed');
 
+  // --- The approved unit makes the whole journey: it leaves, drives by road, arrives, and the case closes
+  const strip = page.getByTestId('map-strip');
+  const trip = async () => (await data()).execution.units.find((unit) => unit.incident_id);
+  assert.equal((await trip()).phase, 'assigned', 'nothing has left before the departure');
+  await button('Next').click();
+  await onStep(8);
+  await button('Next').click();
+  await until(async () => (await trip())?.phase === 'travelling', 'the unit leaves after the departure');
+  await strip.getByRole('progressbar').waitFor();
+  await strip.getByText(/^about .* left$/).waitFor();
+  const first = await trip();
+  assert.ok(first.route.length > 2, 'the trip follows roads');
+  await until(async () => (await trip())?.progress > first.progress || (await trip())?.phase !== 'travelling', 'the unit makes progress');
+  await until(async () => (await data()).execution.events.some((event) => event.phase === 'arrived'), 'the unit arrives');
+  await until(async () => (await data()).incidents.incidents[0].lifecycle === 'resolved', 'the case closes after the response');
+  await chapter('Resolution').click();
+  await onStep(10);
+  await shot('b-resolved');
+  const order = (await data()).execution.events.filter((event) => event.resource_id === first.resource_id).map((event) => event.phase);
+  assert.deepEqual(order.slice(0, 6), ['assigned', 'dispatched', 'travelling', 'arrived', 'responding', 'resolved']);
+  console.log('Scenario B: departure, road travel, arrival and resolution passed');
+
   // --- Scenario B again, rejected by a person: no vehicle is ever involved
   await button('Reset').click();
   await cards.nth(1).click();
@@ -217,10 +263,10 @@ try {
   calm.on('dialog', (dialog) => dialog.accept());
   await calm.goto('/dashboard?mode=presenter');
   await calm.locator('.p-cards button').first().click();
-  await calm.getByText(/^Step 1 of 10/).waitFor();
+  await calm.getByText(/^Stage 1 of 7/).waitFor();
   await calm.locator('.p-bar').getByRole('button', { name: 'Play', exact: true }).waitFor();
   await calm.waitForTimeout(8000);
-  await calm.getByText(/^Step 1 of 10/).waitFor();
+  await calm.getByText(/^Stage 1 of 7/).waitFor();
   assert.deepEqual(errors, []);
   console.log('Leaving, small screen and reduced motion passed');
 } finally {

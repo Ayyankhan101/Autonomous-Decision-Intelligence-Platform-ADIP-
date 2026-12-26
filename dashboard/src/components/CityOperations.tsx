@@ -176,35 +176,39 @@ export function CityOperations(props: CityOperationsProps) {
         </div>
         {!city && (
           <div className="map-foot">
-            <dl className="legend" aria-label="Map legend">
-              <div>
-                <dt>Incidents</dt>
-                {INCIDENT_MARKS.map(({ letter, color, label }) => (
-                  <dd key={label}>
-                    <i className="sign" style={{ background: color }} aria-hidden>
-                      {letter}
-                    </i>
-                    {label}
-                  </dd>
-                ))}
-              </div>
-              <div>
-                <dt>Units</dt>
-                {UNIT_SHAPES.map(([mark, label]) => (
-                  <dd key={label}>
-                    <i aria-hidden>{mark}</i>
-                    {label}
-                  </dd>
-                ))}
-                {UNIT_STATUS.map(([status, label]) => (
-                  <dd key={status}>
-                    <i className="dot" style={{ background: UNIT_COLORS[status] }} aria-hidden />
-                    {label}
-                  </dd>
-                ))}
-              </div>
-            </dl>
             <RouteControls />
+            <details className="legend-note">
+              <summary>Legend</summary>
+              <dl className="legend" aria-label="Map legend">
+                <div>
+                  <dt>Incidents</dt>
+                  {INCIDENT_MARKS.map(({ letter, color, label }) => (
+                    <dd key={label}>
+                      <i className="sign" style={{ background: color }} aria-hidden>
+                        {letter}
+                      </i>
+                      {label}
+                    </dd>
+                  ))}
+                </div>
+                <div>
+                  <dt>Units</dt>
+                  {UNIT_SHAPES.map(([mark, label]) => (
+                    <dd key={label}>
+                      <i aria-hidden>{mark}</i>
+                      {label}
+                    </dd>
+                  ))}
+                  {UNIT_STATUS.map(([status, label]) => (
+                    <dd key={status}>
+                      <i className="dot" style={{ background: UNIT_COLORS[status] }} aria-hidden />
+                      {label}
+                    </dd>
+                  ))}
+                </div>
+              </dl>
+              <p>Units that wait at a station are counted beside the zone name. Zoom in to see each of them.</p>
+            </details>
           </div>
         )}
       </section>

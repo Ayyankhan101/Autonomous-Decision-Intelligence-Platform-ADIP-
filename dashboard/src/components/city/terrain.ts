@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { streets } from '../../data/streets';
 import { PAINT, ribbon } from './gfx';
-import { ROAD_WIDTH_M as W, rnd } from './world';
+import { rnd, streetWidth } from './world';
 
 /** A dash for lane marks and for routes that are only sketched. */
 export function dashTexture() {
@@ -118,15 +118,16 @@ export function buildTerrain(scene: THREE.Scene): THREE.Mesh {
   const metres = (list: typeof streets) => list.map((s) => s.pts.map(([x, z]) => [x * 1000, z * 1000]));
   const M = metres(main);
   const L = metres(local);
-  const w = main.map((s) => W[s.cls]);
+  const w = main.map(streetWidth);
   flat(scene, ribbon(L, 7.4), { color: '#b9b2a2' }, -48);
   flat(scene, ribbon(M, (i) => w[i] + 7), { color: '#c6c0b1' }, -47);
   flat(scene, ribbon(L, 4.8), { color: '#72716d' }, -46);
   flat(scene, ribbon(M, (i) => w[i] + 0.8), { color: '#dcd8cc' }, -45);
   flat(scene, ribbon(M, (i) => w[i]), { color: '#55585b' }, -44);
   const dt = dashTexture();
-  const wide = M.filter((_, i) => w[i] >= 16);
-  const narrow = M.filter((_, i) => w[i] < 16 && w[i] > 8);
+  // A one-way carriageway has one dashed line between its lanes. A wide road with both directions has a median.
+  const wide = M.filter((_, i) => w[i] >= 16 && !main[i].oneway);
+  const narrow = M.filter((_, i) => w[i] > 8 && (w[i] < 16 || main[i].oneway));
   flat(scene, ribbon(narrow, 0.28), { color: '#f1efe6', alphaMap: dt, map: dt, transparent: true, opacity: 0.85 }, -43);
   for (const s of [-1, 1]) flat(scene, ribbon(wide, 0.25, 0, s * 4.4), { color: '#f1efe6', map: dt, transparent: true, opacity: 0.8 }, -43);
   flat(scene, ribbon(wide, 1.7), { color: '#c9c5b8' }, -42);

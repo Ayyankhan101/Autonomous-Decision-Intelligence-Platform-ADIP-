@@ -96,6 +96,18 @@ function recentActivity({ auditEntries, state }: OpsSnapshot, cases: Case[]) {
     .slice(0, 30);
 }
 
+/** The page is the only thing that scrolls, so long lists start short. Cases that wait for a person are never shortened. */
+const SHORT_CASES = 5;
+const SHORT_ACTIVITY = 8;
+
+function ShowAll({ open, total, onToggle }: { open: boolean; total: number; onToggle: () => void }) {
+  return (
+    <button type="button" className="link" aria-expanded={open} onClick={onToggle}>
+      {open ? 'Show fewer' : `Show all ${total}`}
+    </button>
+  );
+}
+
 export function CityDashboard({ cases, snapshot, feeds, isConnected, onShow, onOpenCase, onGo }: CityDashboardProps) {
   const { state, resources } = snapshot;
   const open = cases.filter(isOpenCase).sort(compareCases);
@@ -107,6 +119,8 @@ export function CityDashboard({ cases, snapshot, feeds, isConnected, onShow, onO
   const live = state?.feed_mode === 'live';
   const value = (number: number) => (loaded ? number : '–');
 
+  const [allCases, setAllCases] = useState(false);
+  const [allActivity, setAllActivity] = useState(false);
   const known = new Set(cases.map((item) => item.incident.incident_id));
   const activity = recentActivity(snapshot, cases);
 
@@ -205,7 +219,8 @@ export function CityDashboard({ cases, snapshot, feeds, isConnected, onShow, onO
             {underWay.length > 0 && (
               <>
                 <h3>No action needed</h3>
-                <ul>{underWay.map(row)}</ul>
+                <ul>{(allCases ? underWay : underWay.slice(0, SHORT_CASES)).map(row)}</ul>
+                {underWay.length > SHORT_CASES && <ShowAll open={allCases} total={underWay.length} onToggle={() => setAllCases(!allCases)} />}
               </>
             )}
           </>
@@ -224,7 +239,7 @@ export function CityDashboard({ cases, snapshot, feeds, isConnected, onShow, onO
       >
         {activity.length === 0 && <p className="soft">No activity for the current incidents yet. Older records are in the audit log.</p>}
         <ol>
-          {activity.map(({ key, icon: Icon, text, incidentId, time }) => (
+          {(allActivity ? activity : activity.slice(0, SHORT_ACTIVITY)).map(({ key, icon: Icon, text, incidentId, time }) => (
             <li key={key}>
               <Icon size={15} aria-hidden />
               {incidentId && known.has(incidentId) ? (
@@ -238,6 +253,7 @@ export function CityDashboard({ cases, snapshot, feeds, isConnected, onShow, onO
             </li>
           ))}
         </ol>
+        {activity.length > SHORT_ACTIVITY && <ShowAll open={allActivity} total={activity.length} onToggle={() => setAllActivity(!allActivity)} />}
       </Panel>
 
       <SystemHealth state={state} feeds={feeds} isConnected={isConnected} />

@@ -76,6 +76,13 @@ export class VehicleKit {
     return g;
   }
 
+  /** Metres from the front to the back. */
+  length(kind: string) {
+    const g = this.geometry(kind);
+    if (!g.boundingBox) g.computeBoundingBox();
+    return g.boundingBox!.max.z - g.boundingBox!.min.z;
+  }
+
   dispose() {
     for (const g of this.cache.values()) g.dispose();
     this.cache.clear();
