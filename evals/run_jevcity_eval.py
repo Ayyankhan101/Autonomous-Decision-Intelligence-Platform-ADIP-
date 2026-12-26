@@ -5,6 +5,7 @@ Gates (ERRATA C4, frozen): accuracy >= 0.70, ECE <= 0.15.
 accuracy = mean of the three per-question accuracies over fixtures.
 ECE (15 bins) pooled over all three answers: confidence = answer_confidence
 (derived top-of-distribution, ERRATA C2), paired with that answer's correctness.
+The gate is this pooled number, not the largest per-question ECE; both are in the report.
 
 Usage:
   uv run python evals/run_jevcity_eval.py --selftest
@@ -98,13 +99,33 @@ def score_answers(normalized: dict, expected: dict) -> dict[str, tuple[float, bo
     return out
 
 
-def aggregate(per_question: dict) -> dict:
-    accs = [q["accuracy"] for q in per_question.values()]
-    eces = [q["ece"] for q in per_question.values()]
-    return {
-        "accuracy": round(statistics.fmean(accs), 4),
-        "ece": round(statistics.fmean(eces), 4),
+def score_pass(predictions: list[dict | None]) -> tuple[dict, dict]:
+    """Per-question accuracy and ECE, and the overall numbers that the gate reads.
+
+    `predictions` holds one `score_answers` result per fixture, or None when the model gave
+    no usable answer (counted as wrong at confidence 0). Overall accuracy is the mean of the
+    per-question accuracies; overall ECE is pooled over all answers."""
+    per_question: dict[str, dict] = {}
+    pooled_conf: list[float] = []
+    pooled_ok: list[bool] = []
+    for key in QUESTION_KEYS:
+        pairs = [p[key] for p in predictions if p is not None]
+        missing = sum(1 for p in predictions if p is None)
+        conf = [c for c, _ in pairs] + [0.0] * missing
+        ok = [o for _, o in pairs] + [False] * missing
+        per_question[key] = {
+            "accuracy": round(statistics.fmean(1.0 if o else 0.0 for o in ok), 4),
+            "ece": ece(conf, ok),
+            "n": len(ok),
+        }
+        pooled_conf.extend(conf)
+        pooled_ok.extend(ok)
+    overall = {
+        "accuracy": round(
+            statistics.fmean(q["accuracy"] for q in per_question.values()), 4),
+        "ece": ece(pooled_conf, pooled_ok),
     }
+    return per_question, overall
 
 
 def gates_passed(overall: dict) -> bool:
@@ -180,27 +201,7 @@ def run_eval(
         == json.dumps(all_passes[-1], sort_keys=True)
     ) if repeats > 1 else None
 
-    first = all_passes[0]
-    per_question: dict[str, dict] = {}
-    pooled_conf: list[float] = []
-    pooled_ok: list[bool] = []
-    for key in QUESTION_KEYS:
-        pairs = [p[key] for p in first if p is not None]
-        missing = sum(1 for p in first if p is None)
-        conf = [c for c, _ in pairs] + [0.0] * missing
-        ok = [o for _, o in pairs] + [False] * missing
-        per_question[key] = {
-            "accuracy": round(statistics.fmean(1.0 if o else 0.0 for o in ok), 4),
-            "ece": ece(conf, ok),
-            "n": len(ok),
-        }
-        pooled_conf.extend(conf)
-        pooled_ok.extend(ok)
-    overall = {
-        "accuracy": round(
-            statistics.fmean(q["accuracy"] for q in per_question.values()), 4),
-        "ece": ece(pooled_conf, pooled_ok),
-    }
+    per_question, overall = score_pass(all_passes[0])
     passed = gates_passed(overall) and (deterministic is not False)
     report = {
         "schema": "jevcity.eval.v1",
@@ -270,11 +271,18 @@ def run_selftest() -> int:
     scores = score_answers(normalized.answers, expected)
     assert scores["priority"][1] is True
     assert scores["needs_human_review"][1] is True
-    perfect = {"priority": {"accuracy": 0.8, "ece": 0.1},
-               "needs_human_review": {"accuracy": 0.7, "ece": 0.2},
-               "recommended_resource_type": {"accuracy": 0.9, "ece": 0.1}}
-    overall = aggregate(perfect)
-    assert overall["accuracy"] == 0.8
+    # the same code as the real run, on a case where pooling and averaging differ
+    rows = [{key: (0.8, ok) for key, ok in zip(QUESTION_KEYS, flags)} for flags in (
+        (True, True, True), (True, True, True), (False, True, True), (False, True, False))]
+    per_question, overall = score_pass(rows)
+    assert [q["ece"] for q in per_question.values()] == [0.3, 0.2, 0.05]
+    assert overall == {"accuracy": 0.75, "ece": 0.05}
+    try:
+        ece([1.0000001], [False])
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("ece accepted a confidence above 1")
     assert gates_passed(overall) is True
     assert gates_passed({"accuracy": 0.69, "ece": 0.1}) is False
     assert gates_passed({"accuracy": 0.9, "ece": 0.16}) is False

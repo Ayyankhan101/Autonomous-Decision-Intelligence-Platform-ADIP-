@@ -120,7 +120,12 @@ def confusion(y_true: list[str], y_pred: list[str]) -> dict:
 
 
 def ece(confidences: list[float], corrects: list[bool], bins: int = ECE_BINS) -> float:
-    """Expected calibration error over equal-width bins on [0,1]."""
+    """Expected calibration error over equal-width bins on [0,1].
+
+    A confidence outside [0, 1] (or NaN) is an error: dropping it from the bins while
+    keeping it in the divisor would report a smaller error than the data has."""
+    if any(not 0.0 <= c <= 1.0 for c in confidences):
+        raise ValueError("confidence outside [0, 1]")
     if not confidences:
         return 0.0
     n = len(confidences)
