@@ -42,8 +42,8 @@ class TrustRegistry:
         self._recent_times: dict[str, list[datetime]] = defaultdict(list)
 
     def observe(self, reports: list[EventEnvelope]) -> None:
-        if not reports:
-            return
+        if all(r.event_id in self._observed_events for r in reports):
+            return  # nothing new: a re-optimisation or a comparison looks at the same reports
         primary = min(reports, key=lambda e: e.simulated_time)
         primary_sev = primary.reported_attributes.severity
         present = {r.source_id for r in reports}

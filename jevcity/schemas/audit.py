@@ -66,13 +66,19 @@ class AuditEntry(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     entry_id: str
-    timestamp: datetime
+    timestamp: datetime = Field(description="Simulated time")
+    recorded_at: datetime | None = Field(
+        default=None, description="Real time of the write; None in entries from before December 2026"
+    )
     actor: str = Field(min_length=1, description="operator_id or 'system'")
     action: str = Field(min_length=1)
     reason: str = Field(default="", max_length=2000)
     before_state: str | None = None
     after_state: str | None = None
     decision_id: str | None = None
+    new_decision_id: str | None = Field(
+        default=None, description="The record that an override put in place of decision_id"
+    )
     incident_id: str | None = None
     policy_version: str | None = None
     model_versions: dict[str, str] = Field(default_factory=dict)

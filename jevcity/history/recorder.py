@@ -82,6 +82,7 @@ class HistoryRecorder:
         self._last_error: str | None = None
         self._capture_error: str | None = None
         self._tracked_run: str | None = None
+        self._marked_tip = engine.audit.tip
         self._sync_run()
         engine.on_record = self._on_record
 
@@ -235,6 +236,10 @@ class HistoryRecorder:
                 self._sync_run()
                 self._capture_trips()
                 self._capture_cases()
+                if self.engine.audit.tip != self._marked_tip:
+                    # also for an audit entry that gives no history row, such as a policy switch
+                    self._mark_run(self.run)
+                    self._marked_tip = self.engine.audit.tip
         except Exception as exc:
             self._note_capture_error(exc)
 
@@ -369,8 +374,11 @@ class HistoryRecorder:
         except Exception:
             newest = None
         for row in batch.runs.values():
-            # an empty audit has no record that the run could have seen
-            row["audit_hash"] = None if newest == GENESIS else newest
+            # An empty audit has no record that the run could have seen. A hash that is no longer
+            # in the audit file is never replaced: it is the proof that records were removed.
+            seen = self.store.audit_hash(row["run"])
+            lost = bool(seen) and not chain.audit_has_hash(audit, seen)
+            row["audit_hash"] = None if newest == GENESIS or lost else newest
         for case in batch.cases.values():
             if not case.get("confirm_person"):
                 continue

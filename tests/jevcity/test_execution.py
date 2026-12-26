@@ -62,7 +62,13 @@ def test_lifecycle(engine, run, category, unit):
         "returning",
         "released",
     ]
-    assert engine.decision_history == history and engine.audit.entries() == audit
+    # the trip changes no decision; its end is one record, made by the system
+    closed, *before = engine.audit.entries()
+    assert engine.decision_history == history and before == audit
+    assert (closed.action, closed.actor, closed.incident_id) == (
+        "INCIDENT_RESOLVED", "system", d.incident_id)
+    assert (closed.before_state, closed.after_state) == ("active", "resolved")
+    assert unit in closed.reason
     with pytest.raises(ValueError):
         run.change(j, "arrived")
 

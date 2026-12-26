@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from datetime import UTC, datetime
 
-from jevcity.audit.log import AUDIT_ROWS_SQL, GENESIS, verify_rows
+from jevcity.audit.log import GENESIS, verify_rows
 from jevcity.schemas import AuditEntry, ChainResponse, ChainRow, CopyTestResponse
 
 SHOWN = 40  # characters of a changed value that a person is shown
@@ -22,18 +22,6 @@ class EmptyChain(Exception):
 
 class UnknownPosition(Exception):
     """The chain has no record at that position."""
-
-
-def audit_rows(audit) -> list[tuple]:
-    with audit._lock:
-        conn = audit._conn
-        previous = conn.text_factory
-        # Bytes that are not valid text in a damaged row must show as a broken record, not stop the read.
-        conn.text_factory = lambda raw: raw.decode("utf-8", "backslashreplace")
-        try:
-            return conn.execute(AUDIT_ROWS_SQL).fetchall()
-        finally:
-            conn.text_factory = previous
 
 
 def audit_last_hash(audit) -> str:
@@ -90,11 +78,12 @@ def audit_entries(audit, decision_ids: list[str], newest_hash: str | None) -> li
 
 
 def audit_resolved_at(audit, incident_id: str) -> datetime | None:
-    """Simulated time of the newest INCIDENT_RESOLVED entry of this incident, if there is one."""
+    """Simulated time of the newest INCIDENT_RESOLVED entry that a person made for this incident,
+    if there is one."""
     with audit._lock:
         row = audit._conn.execute(
             "SELECT timestamp FROM audit_log WHERE incident_id = ? AND action = 'INCIDENT_RESOLVED' "
-            "ORDER BY rowid DESC LIMIT 1",
+            "AND actor != 'system' ORDER BY rowid DESC LIMIT 1",
             (incident_id,),
         ).fetchone()
     return datetime.fromisoformat(row[0]) if row else None

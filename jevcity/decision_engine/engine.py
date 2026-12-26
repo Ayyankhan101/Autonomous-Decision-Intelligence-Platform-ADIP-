@@ -296,7 +296,7 @@ class JevCityEngine:
                 timestamp=self.simulation.clock.now,
             )
         except Exception:
-            self.audit_write_failed = True
+            self._audit_lost("REPORT_REJECTED")
 
     def _decide_or_hold(
         self,
@@ -305,6 +305,7 @@ class JevCityEngine:
         pool,
         dry_run: bool = False,
         policy_position: PolicyPosition | None = None,
+        answers: dict | None = None,
     ) -> DecisionRecord:
         """decide_for, but an unexpected error holds this one incident for a person instead
         of losing it and every other incident of the batch (Invariant 4)."""
@@ -312,7 +313,7 @@ class JevCityEngine:
         try:
             return self.decide_for(
                 incident_id, pool=pool, adapter=self.adapter, dry_run=dry_run,
-                policy_position=policy_position,
+                policy_position=policy_position, answers=answers,
             )
         except Exception:
             _log.exception("deciding %s failed; held for a person", incident_id)
@@ -341,8 +342,19 @@ class JevCityEngine:
         adapter: LayaAdapter,
         dry_run: bool = False,
         policy_position: PolicyPosition | None = None,
+        answers: dict | None = None,
     ) -> DecisionRecord:
-        """Pure decision computation against `pool` (live or sandbox). No persistence."""
+        """Pure decision computation against `pool` (live or sandbox). No persistence.
+
+        `answers` keeps what the models and Laya said, for a second call on the same facts:
+        a comparison of two policy positions asks them once."""
+        def once(who: str, ask: Callable):
+            if answers is None:
+                return ask()
+            if who not in answers:
+                answers[who] = ask()
+            return answers[who]
+
         incident = self.simulation.incidents[incident_id]
         reports = self.simulation.reports_for(incident_id)
         validation = self._validation_for(incident_id, reports)
@@ -363,11 +375,11 @@ class JevCityEngine:
                 exclude_id=incident_id,
             ),
         )
-        severity_out = self.severity.predict(features)
-        traffic_out = self.traffic.predict(features)
-        anomaly_out = self.anomaly.predict(
+        severity_out = once("severity", lambda: self.severity.predict(features))
+        traffic_out = once("traffic", lambda: self.traffic.predict(features))
+        anomaly_out = once("anomaly", lambda: self.anomaly.predict(
             features, reports, validation, correlation.contradictions
-        )
+        ))
 
         competing = sum(
             1
@@ -392,7 +404,7 @@ class JevCityEngine:
             available_ambulances=pool.available_count(ResourceType.AMBULANCE),
             active_competing_incidents=competing,
         )
-        laya_response: NormalizedLayaResponse = adapter.ask(state)
+        laya_response: NormalizedLayaResponse = once("laya", lambda: adapter.ask(state))
 
         self._counter += 1
         record = decide(
@@ -439,9 +451,10 @@ class JevCityEngine:
         record: DecisionRecord,
         incident: IncidentRecord,
     ) -> DecisionRecord:
+        before = incident.lifecycle.value
         self._index(record)
         self._advance_lifecycle(incident, record)
-        self._append_audit(record, incident)
+        self._append_audit(record, before)
         return record
 
     @staticmethod
@@ -465,7 +478,7 @@ class JevCityEngine:
     def _append_audit(
         self,
         record: DecisionRecord,
-        incident: IncidentRecord,
+        before: str,
     ) -> None:
         """Audit failure must not crash the live path — flag it so the state payload
         surfaces an audit-write-failed banner (phase-5 UI state) instead of a 500."""
@@ -475,7 +488,7 @@ class JevCityEngine:
                 actor="system",
                 action="DECISION_EMITTED",
                 reason="; ".join(record.reasons)[:1900],
-                before_state=incident.lifecycle.value,
+                before_state=before,
                 after_state=record.state.value,
                 decision_id=record.decision_id,
                 incident_id=record.incident_id,
@@ -492,9 +505,41 @@ class JevCityEngine:
                 timestamp=self.simulation.clock.now,
             )
         except Exception:
-            self.audit_write_failed = True
+            self._audit_lost("DECISION_EMITTED", record.decision_id)
         else:
             self.audit_write_failed = False
+
+    def _audit_lost(self, action: str, decision_id: str | None = None) -> None:
+        self.audit_write_failed = True
+        self.audit.note_unwritten(action, decision_id)
+
+    def audit_event(self, *, action: str, actor: str = "system", **fields) -> None:
+        """Record something that has already happened. A failed write is flagged, not raised."""
+        try:
+            self.audit.append(
+                actor=actor, action=action, timestamp=self.simulation.clock.now, **fields
+            )
+        except Exception:
+            self._audit_lost(action)
+
+    def audit_session_end(self, *, actor: str, what: str) -> None:
+        """Start and Reset drop every open case and free every unit: say so, before they do."""
+        still_open = [
+            i for i in self.simulation.incidents.values()
+            if i.lifecycle != IncidentLifecycle.RESOLVED
+            and i.validation_status != ValidationStatus.HARD_REJECTED
+        ]
+        units = sorted(
+            r.resource_id for r in self.simulation.pool.all()
+            if r.status in (ResourceStatus.ASSIGNED, ResourceStatus.BUSY)
+        )
+        if still_open or units:
+            self.audit_event(
+                actor=actor,
+                action="SESSION_ENDED",
+                reason=f"{what}: {len(still_open)} open case(s) ended; "
+                f"units released: {', '.join(units) or 'none'}"[:1900],
+            )
 
     # --- overrides (Invariant 7) ----------------------------------------
 
@@ -578,6 +623,11 @@ class JevCityEngine:
         self.refuse_if_resolved(original.incident_id)
         if req.override_type == OverrideType.CHANGE_PRIORITY and req.new_priority is None:
             raise ValueError("CHANGE_PRIORITY requires new_priority")
+        if req.override_type == OverrideType.OVERRIDE_AUTOMATION_HOLD and approved(
+            original, self.decision_history
+        ):
+            # it would stop the units that this decision sent
+            raise ValueError("there is no hold to lift: this decision is already approved")
         # new_priority is meaningful only for CHANGE_PRIORITY: a stray value on any
         # other override type must not be graded as a priority raise (preview parity).
         effective_new = (
@@ -667,6 +717,7 @@ class JevCityEngine:
                 before_state=original.state.value,
                 after_state=DecisionState.OVERRIDE_ACTIVE.value,
                 decision_id=original.decision_id,
+                new_decision_id=override_record.decision_id,
                 incident_id=original.incident_id,
                 policy_version=original.policy_version,
                 laya=AuditLayaMetadata.from_laya_block(
@@ -920,9 +971,11 @@ class JevCityEngine:
             base = copy.deepcopy(self.simulation.pool)
             for rid in self._units_kept(inc.incident_id, base):
                 base.release(rid)
+            answers: dict = {}
             prev_rec, new_rec = (
                 self._decide_or_hold(
-                    inc.incident_id, pool=copy.deepcopy(base), dry_run=True, policy_position=p
+                    inc.incident_id, pool=copy.deepcopy(base), dry_run=True, policy_position=p,
+                    answers=answers,
                 )
                 for p in (previous, position)
             )
@@ -958,20 +1011,16 @@ class JevCityEngine:
 
         # state is already switched and re-optimised decisions are audited one by one,
         # so a failure here is flagged for the banner (like DECISION_EMITTED), not a 500
-        try:
-            self.audit.append(
-                actor=actor,
-                action="POLICY_POSITION_SWITCHED",
-                reason=(
-                    f"{previous.value} -> {position.value}; "
-                    f"affected_decisions={len(affected)}; reoptimised={reoptimised}"
-                ),
-                before_state=previous.value,
-                after_state=position.value,
-                timestamp=self.simulation.clock.now,
-            )
-        except Exception:
-            self.audit_write_failed = True
+        self.audit_event(
+            actor=actor,
+            action="POLICY_POSITION_SWITCHED",
+            reason=(
+                f"{previous.value} -> {position.value}; "
+                f"affected_decisions={len(affected)}; reoptimised={reoptimised}"
+            ),
+            before_state=previous.value,
+            after_state=position.value,
+        )
         return {
             "previous_position": previous,
             "position": position,

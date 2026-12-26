@@ -217,7 +217,7 @@ def test_human_override_after_laya_carries_laya_metadata(monkeypatch):
         OverrideRequest(
             operator_id="op-9",
             decision_id=record.decision_id,
-            override_type=OverrideType.OVERRIDE_AUTOMATION_HOLD,
+            override_type=OverrideType.ESCALATE_TO_HUMAN,
             reason="incident commander assumes control",
         )
     )
@@ -295,7 +295,7 @@ def test_override_not_applied_when_audit_write_fails(client, engine, monkeypatch
         json={
             "operator_id": "op-1",
             "decision_id": decision_id,
-            "override_type": "OVERRIDE_AUTOMATION_HOLD",
+            "override_type": "ESCALATE_TO_HUMAN",
             "reason": "commander takes control",
         },
     )

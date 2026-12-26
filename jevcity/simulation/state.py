@@ -2,7 +2,7 @@
 Owns the session seed story (plan Phase 1) and powers every simulation control endpoint."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime
 
 from jevcity.schemas import (
     EventEnvelope,
@@ -50,7 +50,8 @@ class SimulationState:
     def reset(self, config: SeedConfig | None = None) -> None:
         self.config = config or self.config
         self.session_rng, self.scenario_rng = build_rngs(self.config)
-        self.clock = SimClock()
+        # The live fleet runs on real time, also after Start or Reset.
+        self.clock = SimClock(datetime.now(UTC)) if self._peshawar else SimClock()
         # Incident ids, like decision ids, stay monotonic across start/reset: the audit
         # chain is kept, so a new session must not reissue ids it already holds.
         previous = getattr(self, "generator", None)
@@ -212,6 +213,7 @@ class SimulationState:
         delivered again is dropped: it is not a second report."""
         if any(e.event_id == event.event_id for e in self.reports_for(event.incident_id)):
             return
+        self.generator.taken_event_ids.add(event.event_id)
         self.raw_events.append(event.model_dump(mode="json"))
         self.events.append(event)
         self._register_incident(event)

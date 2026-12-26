@@ -29,14 +29,19 @@ class EventGenerator:
         self.scenario_rng = scenario_rng
         self._event_counter = 0
         self._incident_counter = 0
+        self.taken_event_ids: set[str] = set()
+        """Ids of replayed events. A new report under one of them would be taken for a repeat."""
 
     def next_incident_id(self) -> str:
         self._incident_counter += 1
         return f"inc-{self._incident_counter:05d}"
 
     def next_event_id(self) -> str:
-        self._event_counter += 1
-        return f"evt-{self._event_counter:06d}"
+        while True:
+            self._event_counter += 1
+            event_id = f"evt-{self._event_counter:06d}"
+            if event_id not in self.taken_event_ids:
+                return event_id
 
     def make_incident(
         self,

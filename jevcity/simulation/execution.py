@@ -270,6 +270,15 @@ class Execution:
                 for j in team
             ):
                 continue
+            self.engine.audit_event(
+                action="INCIDENT_RESOLVED",
+                reason="Work at the scene finished; units on the way back: "
+                + ", ".join(inc.assigned_resource_ids),
+                before_state=inc.lifecycle.value,
+                after_state=IncidentLifecycle.RESOLVED.value,
+                incident_id=iid,
+                decision_id=team[0].decision_id,
+            )
             inc.lifecycle = IncidentLifecycle.RESOLVED
             inc.latest_simulated = now
             inc.assigned_resource_ids = []

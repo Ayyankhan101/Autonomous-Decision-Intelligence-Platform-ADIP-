@@ -190,6 +190,8 @@ def history_router(recorder: HistoryRecorder) -> APIRouter:
         throwaway audit log beside a stored history would give a false alarm."""
         recorder.flush()
         try:
+            if engine.audit.tail_missing():
+                return True
             hashes = store.run_hashes()
             wanted = [h for r, h in hashes.items() if r == recorder.run or engine.audit.path != ":memory:"]
             return bool(wanted) and not set(wanted) <= chain.audit_hashes_present(engine.audit, wanted)
@@ -241,7 +243,7 @@ def history_router(recorder: HistoryRecorder) -> APIRouter:
         q: Annotated[str | None, Query(max_length=200)] = None,
     ) -> ChainResponse:
         return chain.chain_page(
-            chain.audit_rows(engine.audit),
+            engine.audit.rows(),
             limit=limit,
             offset=offset,
             q=q,
@@ -250,7 +252,7 @@ def history_router(recorder: HistoryRecorder) -> APIRouter:
 
     @router.post("/audit/verify-copy", response_model=CopyTestResponse)
     def verify_copy(body: CopyTestRequest | None = None) -> CopyTestResponse:
-        rows = chain.audit_rows(engine.audit)
+        rows = engine.audit.rows()
         try:
             return chain.verify_copy(rows, body.position if body else None)
         except chain.EmptyChain:
