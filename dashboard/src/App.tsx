@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, ShieldAlert, WifiOff } from 'lucide-react';
+import { AlertTriangle, Info, ShieldAlert, WifiOff } from 'lucide-react';
 import { AppSidebar } from './components/AppSidebar';
 import { CityDashboard } from './components/CityDashboard';
 import { CityOperations, type SideView } from './components/CityOperations';
@@ -61,6 +61,7 @@ function DashboardApp() {
     selectReportedIncident,
     isConnected,
     lastError,
+    throttled,
     isRefreshing,
     newIds,
     feeds,
@@ -265,6 +266,12 @@ function DashboardApp() {
               <strong>BACKEND UNREACHABLE:</strong> The figures below are the last ones received. Check that the JevCity
               backend is running. {lastError && `(${lastError})`}
             </span>
+          </div>
+        )}
+        {isConnected && throttled && (
+          <div className="app-banner is-quiet" role="status">
+            <Info size={16} aria-hidden />
+            <span>Updates are slowed down by the request limit. The figures may be a few seconds old.</span>
           </div>
         )}
         {!presenter && playPauseError && (

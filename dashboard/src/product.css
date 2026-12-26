@@ -42,6 +42,7 @@
 
 .app-banner { display: flex; align-items: center; gap: 10px; padding: 8px 18px; background: light-dark(#fcebc7, #352808); color: light-dark(#725600, #ffe2a0); font-size: 13px; }
 .app-banner.is-bad { background: light-dark(#fee6e8, #451b22); color: light-dark(#8a4145, #ffc9c9); }
+.app-banner.is-quiet { background: light-dark(#e3eeff, #13294b); color: light-dark(#12203a, #dbe6f4); }
 .app-banner svg { flex: none; }
 .app-footer { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 8px 18px; border-top: 1px solid var(--app-border); color: light-dark(#485a74, #93a4bb); font-size: 12px; }
 .trust-audit-page { padding: 16px 18px 24px; }
