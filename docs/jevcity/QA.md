@@ -108,7 +108,8 @@ Cleanup-pass fixes:
 - **Live feeds actually start.** The feed daemon is now started and stopped by the app's
   lifespan (live mode only); `/api/feeds` reports real thread liveness.
 - **Decision ids survive a restart.** The counter is seeded from the highest id in the
-  durable audit log (`AuditLog.max_decision_seq`).
+  durable audit log (`AuditLog.max_decision_seq`), the ids of override records included
+  (`new_decision_id`).
 - **Audit-first overrides.** An override or evidence attach is written to the audit log
   before it takes effect; if the write fails the API returns 503 and state is unchanged.
   A failed audit write on a policy switch sets the audit-write-failed banner instead of a 500.

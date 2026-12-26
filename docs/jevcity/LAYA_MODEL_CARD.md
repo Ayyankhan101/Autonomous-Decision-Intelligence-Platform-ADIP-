@@ -65,14 +65,18 @@ numbers above are never green-washed. Closing the gap = checkpoint v2 work track
 in `PHASE0_SIGNOFF.md` row 21; `render_state` enrichment was tested and hurt
 (0.5476) — rejected.
 
-Latency (M1 Pro, `benchmarks/results/latency-AppleM1Pro-*.json`): 61.6–93.6 ms per
-3-question decision — within plan budgets (§5 demo < 250 ms, §6 CPU < 750 ms).
+Latency of this checkpoint: median 244 ms per 3-question decision (M1 Pro, held-out run,
+`evals/results/eval-jevcity-1796709879.json`). The 61.6–93.6 ms in
+`benchmarks/results/latency-AppleM1Pro-*.json` were measured with `aac6fef/laya-mlx`, the ticket
+model of the base platform. That is a different checkpoint, so they say nothing about JevCity.
 
 ## Limitations
 
-1. Confidence is uncalibrated until fixture temperature fitting exists (ERRATA C3);
-   the dual-gate design (`OVERALL_GATE = 0.6`, `LAYA_ANSWER_CONFIDENCE_GATE = 0.5`)
-   is the interim control.
+1. Confidence is uncalibrated in the running system (ERRATA C3). A temperature fit exists as an
+   offline experiment (`evals/results/calibration-jevcity-20261208.json`) and is not used. The
+   dual-gate design (`OVERALL_GATE = 0.6`, `LAYA_ANSWER_CONFIDENCE_GATE = 0.5`) is the interim
+   control. The first gate does not use Laya, and in practice it reacts mainly to data quality
+   (`GUARDRAIL.md`, Confidence gates).
 2. Measured accuracy below the frozen gate — advisory trust must stay bounded;
    guardrail rules, not Laya, carry the safety case.
 3. `needs_human_review` accuracy is weak (0.3333) — its suggestion is treated as one

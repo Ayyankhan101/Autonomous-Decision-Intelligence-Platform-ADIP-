@@ -186,16 +186,20 @@ Ineligible: Laya output/rationale, raw incident text, operator suggestion pre-ov
 ## Audit (Phase 4)
 
 SQLite `audit_log`: INSERT-only via triggers (UPDATE/DELETE → `RAISE(ABORT)`), hash-linked
-`previous_hash`/`entry_hash`, `validate_chain()` detects DB-level tampering. Every decision
+`previous_hash`/`entry_hash`. `validate_chain()` finds a changed, inserted or removed entry inside
+the chain. It cannot see a rewrite of the whole file, nor, on its own, entries cut off at the end:
+the running server remembers the newest entry it wrote, and the history file keeps the newest hash
+of each run, so a cut tail is reported while either of them is there. Every decision
 emits an entry with actor/action/reason/timestamp/before-after/decision id/policy version/
 model versions + full Laya metadata block (§3.1.4). Overrides require operator_id + reason
 (Invariant 7). `dry_run` entries are rejected at the API (Invariant 15).
 
 **Read model:** `GET /api/audit?limit=100` returns entries **newest-first**;
 every entry's `timestamp` is the simulation clock (`POLICY_POSITION_SWITCHED`
-included — QA loop 2). The log is immutable by design: it survives an in-process
-`/api/simulation/reset` (reset clears session state, not history) and is only
-recreated by a process restart (default `:memory:` store).
+included — QA loop 2), and `recorded_at` is the real time of the write. The log is append-only:
+it survives `/api/simulation/reset` (reset clears session state, not history) and, when it is a
+file, a restart. With `JEVCITY_AUDIT_PATH=:memory:` it ends with the process. The list of
+actions is in [`API.md`](API.md), "What the audit log holds".
 
 **Operator identity:** `operator_id` = opaque non-empty string. With sign-in off (the default) it
 is whatever the client sends. With `JEVCITY_LOGIN=1` the server writes the signed-in user name

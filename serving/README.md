@@ -46,7 +46,7 @@ uv run python serving/loadtest.py --rounds 4        # exit 1 if KPI/replay fails
 #   → serving/results/loadtest-<host>-<rounds>r.json
 
 # HTTP service (bearer auth only if ADIP_API_TOKEN is set)
-uv run uvicorn serving.app:app --port 8100
+uv run uvicorn serving.app:app --port 8100 --no-proxy-headers
 curl -s localhost:8100/healthz                      # open (no auth)
 curl -s -X POST localhost:8100/decide \
   -H 'content-type: application/json' \
