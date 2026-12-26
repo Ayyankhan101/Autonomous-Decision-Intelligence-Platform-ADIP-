@@ -106,7 +106,7 @@ export function whatNow(
       return { title: `${names} ${are} on scene`, text: `${paused || 'The simulated response is in progress. '}The case closes when the response ends.`, tone: 'blue' };
     case 'closed': {
       const override = decision?.override;
-      // A simulated response also closes a case when it ends, and that leaves no audit record.
+      // A simulated response also closes a case when it ends. The audit record of that has the actor "system".
       const ended = state?.execution?.events.some(
         (event) =>
           event.incident_id === item.incident.incident_id &&
@@ -115,9 +115,9 @@ export function whatNow(
           item.history.some((record) => record.decision_id === event.decision_id),
       );
       let text = 'The record of who closed it is in the audit log.';
-      if (closing) text = `${closing.actor}: ${closing.reason}`;
+      if (closing && closing.actor !== 'system') text = `${closing.actor}: ${closing.reason}`;
       else if (override?.override_type === 'DISMISS_INCIDENT') text = `${override.operator_id}: ${override.reason}`;
-      else if (ended) text = 'The simulated response ended, so the case closed by itself.';
+      else if (ended || closing) text = 'The simulated response ended, so the case closed by itself.';
       const back = movement.filter((unit) => unit.phase === 'returning').map((unit) => unitName(unit.resource_id, unit.category));
       if (back.length) text += ` ${back.join(', ')} ${back.length > 1 ? 'are' : 'is'} returning and ${back.length > 1 ? 'are' : 'is'} not free yet.`;
       return { title: 'Closed', text, tone: 'grey' };

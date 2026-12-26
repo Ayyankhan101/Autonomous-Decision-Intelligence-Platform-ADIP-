@@ -1,7 +1,7 @@
 """Feature engineering (plan §5.2): simulated-time features only, no host wall-clock."""
 from __future__ import annotations
 
-from jevcity.schemas import EventEnvelope
+from jevcity.schemas import EventEnvelope, ValidationStatus
 from jevcity.simulation.clock import SimClock
 
 
@@ -37,7 +37,11 @@ def history_features(
     *,
     exclude_id: str | None = None,
 ) -> dict:
-    prior = [inc for key, inc in incidents.items() if key != exclude_id]
+    # The record of an unreadable report is a placeholder; its type and zone mean nothing.
+    prior = [
+        inc for key, inc in incidents.items()
+        if key != exclude_id and inc.validation_status != ValidationStatus.HARD_REJECTED
+    ]
     if not prior:
         return {"zone_share": 0.0, "type_share": 0.0}
     zone_hits = sum(1 for inc in prior if inc.zone.value == zone)

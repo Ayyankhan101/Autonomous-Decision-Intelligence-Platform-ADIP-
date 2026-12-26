@@ -23,7 +23,7 @@ Without `pnpm build`, one test is skipped. Without `git init`, one test fails, b
 Start the demo with simulated data and the scripted adviser:
 
 ```
-uv run uvicorn jevcity.api.app:app --port 8200
+uv run uvicorn jevcity.api.app:app --no-proxy-headers --port 8200
 ```
 
 Then open <http://127.0.0.1:8200>. The server also serves the built dashboard. The dashboard has its own checks: `pnpm lint` and `pnpm test` in `dashboard/`.
@@ -44,7 +44,7 @@ The real model needs an Apple Silicon computer with MLX and a downloaded checkpo
 
 | Topic | Location |
 | --- | --- |
-| The guardrail: 16 rules in fixed order | `jevcity/decision_engine/guardrail/policy.py` |
+| The guardrail: 18 rules in fixed order | `jevcity/decision_engine/guardrail/policy.py` |
 | The confidence gates | `jevcity/decision_engine/guardrail/confidence.py` |
 | Choice of a unit, and the table that checks Laya's proposal | `jevcity/decision_engine/guardrail/allocate.py` |
 | How Laya is asked, with time limit and circuit breaker | `jevcity/decision_engine/laya_adapter/adapter.py` |
@@ -66,7 +66,7 @@ Authors: Muhammad Ayyan Khan (286 of the 333 commits up to 25 December) and Zarg
 
 ## Evidence
 
-- This package was unzipped into an empty folder on 26 December and tested after `git init`: 1,508 tests passed and one was skipped, because the dashboard was not built. That makes 1,509 with the dashboard built: the 1,506 of pull request 79 and three later tests of the demo recording. Lint is clean.
+- This package was unzipped into an empty folder on 26 December and tested after `git init`: 1,746 tests passed and one was skipped, because the dashboard was not built. That makes the 1,747 of the final report with the dashboard built. Lint is clean.
 - Seven more tests need the real model and are left out by `-m 'not model'`. They passed in continuous integration on pull request 79.
 - On pull request 79 all test jobs passed. The Python dependency audit did not: known issues in lightgbm and pillow have no fixed release yet, and one in transformers has a fix that is not yet adopted.
 

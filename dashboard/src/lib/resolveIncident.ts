@@ -90,7 +90,9 @@ export function resolveErrorMessage(err: unknown): string {
   const message = err instanceof Error ? err.message : String(err);
   switch (/^\[(\d{3})\]/.exec(message)?.[1]) {
     case '409':
-      return 'Incident is already resolved.';
+      return message.includes('no longer stands')
+        ? 'This case has a newer decision. Close this window, read the case again and then resolve it.'
+        : 'Incident is already resolved.';
     case '503':
       return 'Audit write failed, nothing changed.';
     case '422':

@@ -38,7 +38,7 @@ the same laya-mlx platform, per `JevCity_Implementation_Plan_Revised_v2_Laya.doc
   [`LAYA_FAILURE_MODES.md`](docs/jevcity/LAYA_FAILURE_MODES.md),
   [`PROFESSIONAL_PRACTICES.md`](docs/jevcity/PROFESSIONAL_PRACTICES.md),
   [`QA.md`](docs/jevcity/QA.md) (test-loop findings + known limitations).
-- API (port **8200**): `uvicorn jevcity.api.app:app --port 8200` — 43 endpoints
+- API (port **8200**): `uvicorn jevcity.api.app:app --port 8200 --no-proxy-headers` — 43 endpoints
   incl. simulation controls, overrides (actor+reason
   enforced, friction tiers), What-If (`dry_run`, zero live writes), vision
   evidence (upload/facts/attach/mode), and the combined `GET /api/dashboard` poll bundle.
@@ -67,7 +67,7 @@ flowchart TD
     FEAT["2 · FEATURES\nsimulated-time only"]:::stage
     ML["3 · ML TRIAD\nseverity · traffic · anomaly"]:::stage
     LAYA["4 · LAYA ADAPTER\nmock | cache | live · fail-closed"]:::stage
-    GUARD["5 · GUARDRAIL\nLaya proposes · policy decides\n16 invariants · 16 rules"]:::stage
+    GUARD["5 · GUARDRAIL\nLaya proposes · policy decides\n16 invariants · 18 rules"]:::stage
     ALLOC["6 · ALLOCATE\ngreedy · contention honest"]:::stage
     DEC["DECISION RECORD\n6 states · lineage (E3)"]:::decision
     AUDIT[("APPEND-ONLY AUDIT\nSHA-256 chain · sim clock\nGET /api/audit/verify")]:::store
@@ -126,7 +126,7 @@ flowchart TD
     S3["3 · TYPED DECISION\n~79 ms (the whole cost)"]:::stage
     S4["4 · POLICY ROUTER\n<0.1 ms"]:::stage
     S5["5 · EXPLANATION\n<0.1 ms"]:::stage
-    S6["6 · AUDIT LOG\nasync · immutable · replayable"]:::stage
+    S6["6 · AUDIT LOG\nasync · replayable"]:::stage
 
     S1 -- "regex redaction (Presidio planned)\nEMAIL / PHONE / CARD / ORDER / PERSON" --> S2
     S2 -- "rules + parity checks\nflag → never auto-decide" --> S3
@@ -340,7 +340,7 @@ flowchart TD
 
     N1 & N2 & N3 --> STORE
 
-    STORE["Postgres audit log · immutable · replayable\nPrometheus / Grafana · ECE + drift monitors"]:::store
+    STORE["Postgres audit log · replayable\nPrometheus / Grafana · ECE + drift monitors"]:::store
 
     classDef infra fill:#e8eef7,stroke:#3b6ea5,color:#111
     classDef node fill:#e8f4e8,stroke:#3a7d44,color:#111
@@ -357,7 +357,7 @@ with nodes.
 - **Serving:** FastAPI; one uvicorn worker per agent — **built and measured** (`serving/`): end-to-end **P50 79.5 ms / P95 125.8 ms** over the golden set (200-call load test: 93.7 / 256.4 ms), inside the ≤150 ms / ≤400 ms KPI; replayable SQLite WAL audit verified bit-for-bit; Prometheus `/metrics`; optional bearer auth (`ADIP_API_TOKEN`); failed calls still land in the audit table as `route=ERROR`
 - **Privacy:** regex redaction ships today (EMAIL / PHONE / CARD / ORDER / PERSON); Microsoft Presidio swap-in is Phase 1; k-anonymity on exports
 - **Storage:** SQLite (WAL) → PostgreSQL; Prometheus `/metrics` + Grafana
-- **CI:** `.github/workflows/ci.yml` — `ubuntu-latest` runs ruff + the model-free test suite and the dashboard lint + test + build on every push/PR; `macos-14` runs the strict eval (`pytest -m model`) on `main` / manual dispatch with the checkpoint cached
+- **CI:** `.github/workflows/ci.yml` — `ubuntu-latest` runs ruff + the model-free test suite and the dashboard lint + test + build on every push/PR; `macos-15` runs the model tier (`pytest -m model`) on `main`, on pull requests from this repository and on manual dispatch, with the checkpoint cached
 
 ## Build & run
 
@@ -368,13 +368,13 @@ uv run ruff check .                   # lint (E9, F)
 uv run pytest -q                      # model-free tests (addopts deselects the model-tier tests)
 uv run pytest -q -m model             # strict eval against the checkpoint (macOS + weights); incl. 2 vision live smokes
 
-uvicorn serving.app:app --port 8100   # API: /decide, /audit/{id}/replay, /healthz, /metrics
+uvicorn serving.app:app --port 8100 --no-proxy-headers   # API: /decide, /audit/{id}/replay, /healthz, /metrics
 uv run python serving/loadtest.py --rounds 4          # KPI gates (exit 1 on failure)
 uv run python evals/run_eval.py --file datasets/golden-set/golden-v2.0.json --strict --repeats 2
 uv run python benchmarks/latency_bench.py --batch-size 16 --repeats 50
 uv run python datasets/golden-set/validate.py --file datasets/golden-set/golden-v2.0.json --strict --expect 50
 
-uvicorn jevcity.api.app:app --port 8200              # JevCity API (serves dashboard/dist at /)
+uvicorn jevcity.api.app:app --port 8200 --no-proxy-headers   # JevCity API (serves dashboard/dist at /)
 cd dashboard && pnpm install && pnpm build           # dashboard → dashboard/dist
 pnpm --dir dashboard dev                             # dashboard dev server (proxies /api → :8200)
 ```
@@ -395,7 +395,7 @@ pnpm --dir dashboard dev                             # dashboard dev server (pro
 - [`evals/`](evals/README.md) — eval runner: macro-F1, ECE, Brier, confusion matrix vs the frozen golden set; calibration (`calibrate.py`, `calibrate_dept.py`) + stored per-record predictions
 - [`datasets/golden-set/`](datasets/golden-set/README.md) — triage eval dataset: schema, labeling guidelines, exemplars, validator, AI-3 QC worksheet
 - [`serving/`](serving/README.md) — Phase 0 pipeline: DecisionService, FastAPI `/decide` + `/audit/{id}/replay` + `/metrics`, load-test tool
-- [`tests/`](tests/) — model-free tests (decision rules, config↔artifact consistency, pipeline, HTTP contract, gate exit codes, JevCity invariants/API/audit/dashboard/vision) + `pytest -m model` (6 tests incl. 3 live-checkpoint smokes and 2 mlx-vlm vision smokes)
+- [`tests/`](tests/) — model-free tests (decision rules, config↔artifact consistency, pipeline, HTTP contract, gate exit codes, JevCity invariants/API/audit/dashboard/vision) + `pytest -m model` (7 tests: one JevCity fixture evaluation, 3 live-checkpoint smokes, one base-platform ticket evaluation, and 2 mlx-vlm vision smokes that need `--extra vision`)
 
 ## Attribution & licensing
 

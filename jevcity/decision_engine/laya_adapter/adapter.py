@@ -22,6 +22,7 @@ from jevcity.schemas import (
 
 from .normalize import (
     CHECKPOINT,
+    CHECKPOINT_REVISION,
     DEVICE,
     ROUTER_MODEL,
     RUNTIME,
@@ -49,7 +50,9 @@ def _live_agent() -> object:
     if agent is None:
         import laya_mlx as laya
 
-        agent = laya.load(CHECKPOINT, dtype=DTYPE, batch_size=8)
+        agent = laya.load(
+            CHECKPOINT, revision=CHECKPOINT_REVISION, dtype=DTYPE, batch_size=8
+        )
         _LIVE_AGENT["agent"] = agent
     return agent
 

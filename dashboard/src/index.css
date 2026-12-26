@@ -293,7 +293,7 @@ body {
 }
 
 /* Hover-expanded navigation and refinement panels */
-.app-sidebar { width: 72px; flex-basis: 72px; padding-inline: 10px; overflow: visible; transition: width .22s ease, flex-basis .22s ease; }
+.app-sidebar { width: 72px; flex-basis: 72px; padding-inline: 10px; overflow: visible; transition: width .22s ease, flex-basis .22s ease, margin-right .22s ease; }
 .app-sidebar.is-expanded { width: 252px; flex-basis: 252px; padding-inline: 14px; }
 .app-sidebar:not(.is-expanded) .brand-copy,
 .app-sidebar:not(.is-expanded) .nav-section-label,

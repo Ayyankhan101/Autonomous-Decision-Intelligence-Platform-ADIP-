@@ -382,6 +382,10 @@ describe('dispatch, response and outcome', () => {
       time: '2026-09-27T10:20:00Z',
       facts: ['Reason: “Fire is out.”'],
     });
+    expect(run({ incident: resolved, history: [approved], audit: [{ ...entry, actor: 'system' }] }).outcome).toMatchObject({
+      text: 'The simulated response ended, so the case closed by itself.',
+      time: '2026-09-27T10:20:00Z',
+    });
     const dismissed = run({ incident: resolved, history: [held(), signed('DISMISS_INCIDENT', { unit_review: null, assigned_resource_ids: [] })] });
     expect(dismissed.outcome).toMatchObject({ text: 'op-1 dismissed the case.', time: '2026-09-27T10:05:00Z' });
     expect(dismissed.dispatch.status).toBe('skip');

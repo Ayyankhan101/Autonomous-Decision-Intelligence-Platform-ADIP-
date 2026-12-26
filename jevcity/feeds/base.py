@@ -25,6 +25,25 @@ from jevcity.schemas import EventEnvelope, FeedAdvisory, FeedLocation, FeedStatu
 
 CIRCUIT_BREAKER_THRESHOLD = 3
 PROBE_INTERVAL_S = 300.0
+# Provider text is untrusted: no record may grow the API answer without limit.
+MAX_TITLE_CHARS = 300
+
+
+def clip(text: str, limit: int = MAX_TITLE_CHARS) -> str:
+    """Cut provider text to at most `limit` characters."""
+    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
+def unique_advisories(items: list[FeedAdvisory]) -> list[FeedAdvisory]:
+    """Drop records that repeat an earlier one, keeping the first and the order."""
+    seen: set[str] = set()
+    out: list[FeedAdvisory] = []
+    for item in items:
+        key = item.model_dump_json()
+        if key not in seen:
+            seen.add(key)
+            out.append(item)
+    return out
 
 
 def advisory_location(lat: object, lon: object, place: object) -> FeedLocation | None:
@@ -43,7 +62,7 @@ def advisory_location(lat: object, lon: object, place: object) -> FeedLocation |
     return FeedLocation(
         lat=lat if coords_ok else None,  # type: ignore[arg-type]
         lon=lon if coords_ok else None,  # type: ignore[arg-type]
-        place=name,
+        place=clip(name) if name is not None else None,
     )
 
 

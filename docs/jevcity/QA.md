@@ -104,11 +104,13 @@ Cleanup-pass fixes:
 
 - **Dashboard no longer trips the rate limit.** It polled about 80 requests/min against a
   limit of 60. It now polls the `/api/dashboard` bundle every 1.5 s and `/api/feeds` every
-  30 s, and honours `Retry-After` on a 429 instead of flagging the API unreachable.
+  30 s, and honours `Retry-After` on a 429 instead of flagging the API unreachable. Since
+  26 December it also says that the figures are waiting, so old figures do not look current.
 - **Live feeds actually start.** The feed daemon is now started and stopped by the app's
   lifespan (live mode only); `/api/feeds` reports real thread liveness.
 - **Decision ids survive a restart.** The counter is seeded from the highest id in the
-  durable audit log (`AuditLog.max_decision_seq`).
+  durable audit log (`AuditLog.max_decision_seq`), the ids of override records included
+  (`new_decision_id`).
 - **Audit-first overrides.** An override or evidence attach is written to the audit log
   before it takes effect; if the write fails the API returns 503 and state is unchanged.
   A failed audit write on a policy switch sets the audit-write-failed banner instead of a 500.
@@ -156,7 +158,6 @@ Known limits left as they are:
   state.
 - In LIVE Laya mode one decision can hold the lock for up to about 20 s (two 10 s attempts),
   blocking other writes. Mock mode is unaffected.
-- Chunked request bodies bypass the body-size cap (see `USER_GUIDE.md`).
 - A cross-origin browser's CORS preflight is rejected by the auth guard when `ADIP_API_TOKEN` is
   set. The bundled dashboard is same-origin and sends no token.
 

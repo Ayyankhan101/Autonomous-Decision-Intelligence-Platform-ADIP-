@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Bell, Boxes, Search, X } from 'lucide-react';
 import type { OpsSnapshot } from './opsData';
-import { currentDecisions } from '../../lib/decisions';
+import { openDecisions } from '../../lib/decisions';
 import { useOpsStore } from './opsStore';
 import type { Zone } from '../../types/api';
 import { IconBtn } from './opsUi';
@@ -35,8 +35,8 @@ export function OpsTopBar({ snapshot, live }: { snapshot: OpsSnapshot; live: boo
     return () => window.removeEventListener('keydown', handler);
   }, [setSearch]);
 
-  // alerts = incidents whose CURRENT decision still needs a human
-  const distinctAlerts = currentDecisions(snapshot.decisions).filter(
+  // alerts = open incidents whose CURRENT decision still needs a human
+  const distinctAlerts = openDecisions(snapshot.decisions, snapshot.incidents).filter(
     (d) => d.state === 'HOLD_FOR_HUMAN' || d.state === 'CONTENTION_ESCALATION',
   );
 

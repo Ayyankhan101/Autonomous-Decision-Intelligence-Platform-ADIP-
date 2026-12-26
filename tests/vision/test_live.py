@@ -1,6 +1,7 @@
 """Live mlx-vlm smoke — model tier: deselected by default (pytest addopts),
 run explicitly with: uv run pytest -q -m model tests/vision/test_live.py
 Requires: uv sync --extra vision"""
+import importlib.util
 from pathlib import Path
 
 import pytest
@@ -13,7 +14,13 @@ PNG = Path("fixtures/vision/scene.png").read_bytes()
 PNG_PATH = Path("fixtures/vision/scene.png")
 NOT_IMAGE_PATH = Path("fixtures/vision/not-image.txt")
 
-pytestmark = pytest.mark.model
+# Without the vision model the analyzer fails closed, and that would look like a passed model test.
+pytestmark = [
+    pytest.mark.model,
+    pytest.mark.skipif(
+        importlib.util.find_spec("mlx_vlm") is None, reason="needs: uv sync --extra vision"
+    ),
+]
 
 
 def test_live_analyze_returns_facts_or_fail_closed():

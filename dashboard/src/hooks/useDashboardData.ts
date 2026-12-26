@@ -27,6 +27,8 @@ export function useDashboardData(pollIntervalMs = 1500) {
   const [selectedIncidentId, setSelectedIncidentId] = useState<string | null>(null);
   const [isConnected, setIsConnected] = useState<boolean>(true);
   const [lastError, setLastError] = useState<string | null>(null);
+  // The server answered 429 and asked us to wait. It is reachable, but the figures on screen are not being renewed.
+  const [throttled, setThrottled] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [newIds, setNewIds] = useState<NewIds>({
     decisions: [],
@@ -92,6 +94,7 @@ export function useDashboardData(pollIntervalMs = 1500) {
       sigRef.current = sig;
       setIsConnected(true);
       setLastError(null);
+      setThrottled(false);
       setLastUpdatedAt(Date.now());
 
       // NEW-row flash: set-diff against previous poll (skip first poll: no baseline)
@@ -140,16 +143,16 @@ export function useDashboardData(pollIntervalMs = 1500) {
       }
 
       // Feeds change on a minutes scale: poll them far slower than the dashboard bundle
+      // The call is not awaited: a slow answer must not hold back the next dashboard poll.
       if (Date.now() - lastFeedsAtRef.current >= FEEDS_POLL_MS) {
         lastFeedsAtRef.current = Date.now();
-        try {
-          setFeeds(await api.getFeeds());
-        } catch (feedsErr: unknown) {
+        api.getFeeds().then(setFeeds, (feedsErr: unknown) => {
           // non-fatal: keep last snapshot; still honour a throttle
           if (feedsErr instanceof ThrottledError) {
             pausedUntilRef.current = Date.now() + feedsErr.retryAfterMs;
+            setThrottled(true);
           }
-        }
+        });
       }
     } catch (err: unknown) {
       if (mySeq !== seqRef.current) return;
@@ -157,6 +160,7 @@ export function useDashboardData(pollIntervalMs = 1500) {
         // server is reachable; back off instead of flapping UNREACHABLE
         pausedUntilRef.current = Date.now() + err.retryAfterMs;
         setLastError(err.message);
+        setThrottled(true);
         return;
       }
       setIsConnected(false);
@@ -232,6 +236,7 @@ export function useDashboardData(pollIntervalMs = 1500) {
     selectedDecision,
     isConnected,
     lastError,
+    throttled,
     isRefreshing,
     newIds,
     latencySeries,

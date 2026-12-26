@@ -48,6 +48,11 @@ describe('canSubmitResolve', () => {
 });
 
 describe('resolveErrorMessage', () => {
+  it('tells a stale decision from a closed case', () => {
+    const stale = '[409] incident INC-1 no longer stands at decision dec-1; reload and close the current case';
+    expect(resolveErrorMessage(new Error(stale))).toContain('newer decision');
+  });
+
   it('maps 409 to an already-resolved message', () => {
     expect(resolveErrorMessage(new Error('[409] incident INC-1 is already resolved'))).toBe(
       'Incident is already resolved.',

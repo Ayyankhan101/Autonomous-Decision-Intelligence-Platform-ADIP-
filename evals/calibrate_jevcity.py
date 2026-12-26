@@ -18,6 +18,7 @@ from evals.jevcity_dataset import load_manifest  # noqa: E402
 from evals.run_jevcity_eval import (  # noqa: E402
     ACC_GATE,
     CHECKPOINT,
+    CHECKPOINT_REVISION,
     DTYPE,
     ECE_GATE,
     QUESTION_KEYS,
@@ -30,7 +31,8 @@ from run_eval import ece  # noqa: E402
 
 Example = tuple[dict[str, float], str, str]
 Observation = dict[str, Example] | None
-TEMPERATURES = (0.25, 0.35, 0.5, 0.7, 1.0, 1.5, 2.0, 3.0, 4.0)
+# The first fit (2026-12-08) used (0.25 ... 4.0) and landed on both edges, so the grid is wider now.
+TEMPERATURES = (0.1, 0.15, 0.25, 0.35, 0.5, 0.7, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0, 8.0, 12.0)
 EPSILON = 1e-12
 
 
@@ -152,7 +154,9 @@ def main() -> int:
     import laya_mlx as laya
 
     question_defs = questions_for_variant(args.variant)
-    agent = laya.load(CHECKPOINT, dtype=DTYPE, batch_size=8)
+    agent = laya.load(
+        CHECKPOINT, revision=CHECKPOINT_REVISION, dtype=DTYPE, batch_size=8
+    )
     calibration_rows = manifest["datasets"]["calibration"]["rows"]
     test_rows = manifest["datasets"]["test"]["rows"]
     questions = {key: value.model_dump(mode="json") for key, value in question_defs.items()}

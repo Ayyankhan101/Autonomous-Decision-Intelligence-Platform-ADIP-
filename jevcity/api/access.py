@@ -38,7 +38,7 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
-from adip.auth import bearer_ok
+from adip.auth import bearer_ok, route_path
 from jevcity.paths import AUDIT_DB
 from jevcity.schemas.access import (
     AccessResponse,
@@ -58,6 +58,8 @@ MAX_PASSWORD = 256  # what the sign-in form accepts (`LoginRequest`)
 MAX_LOGIN_BODY = 8192
 _USERNAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")  # 64 at most, as `LoginRequest`
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+# The only other pages that may call the API from a browser: the Vite dev server of `dashboard/`.
+DEV_ORIGINS = ("http://localhost:5173", "http://127.0.0.1:5173")
 
 # scrypt: 32 MiB per hash (128 * n * r). `maxmem` must be above that.
 _SCRYPT_N, _SCRYPT_R, _SCRYPT_P = 2**15, 8, 1
@@ -423,15 +425,16 @@ class _LoginThrottle:
 
 
 def _client_key(host: str | None) -> str:
-    """Who is asking, for the throttle. An IPv6 client is its /64: one person owns billions of
-    addresses in it, and every address would otherwise get its own count."""
+    """Who is asking, for the throttle and the request limit. An IPv6 client is its /64: one person
+    owns billions of addresses in it, and every address would otherwise get its own count. A name
+    that is not an address is cut short, so that it cannot fill the memory of the table."""
     if not host:
         return "anonymous"
     host = host.split("%", 1)[0]  # a zone: fe80::1%en0
     try:
         ip = ipaddress.ip_address(host)
     except ValueError:
-        return host
+        return host[:64]
     if ip.version == 6:
         if ip.ipv4_mapped is not None:
             return str(ip.ipv4_mapped)
@@ -477,6 +480,27 @@ def _same_origin(request: Request) -> bool:
     except ValueError:
         return False
     return bool(netloc) and netloc.lower() == host.strip().lower()
+
+
+def _cross_site_write(request: Request) -> bool:
+    """True for a write that a browser sends for a page of another site: the browser says
+    `Sec-Fetch-Site: cross-site`, or sends an `Origin` that is neither the app's own host nor the
+    dev server. A page cannot change either header. A request without both (curl, a script) is not
+    refused."""
+    if request.method.upper() in _SAFE_METHODS:
+        return False
+    if request.headers.get("sec-fetch-site", "").strip().lower() == "cross-site":
+        return True
+    origin = request.headers.get("origin")
+    if origin is None:
+        return False
+    origin = origin.strip().lower()
+    host = (request.headers.get("host") or "").strip().lower()
+    try:
+        netloc = urlsplit(origin).netloc
+    except ValueError:
+        return True
+    return origin not in DEV_ORIGINS and not (netloc and netloc == host)
 
 
 def _roles() -> list[RoleInfo]:
@@ -527,6 +551,10 @@ class Access:
 
         The route is not known yet at this point, so the role is checked in `authorize`."""
         if not self.required:
+            # Open mode (no sign-in, no token): the browser of the user must not be a way in for
+            # other web pages. With a token, the token decides and a page does not have it.
+            if not os.environ.get("ADIP_API_TOKEN") and _cross_site_write(request):
+                return JSONResponse({"detail": "cross-site request refused"}, status_code=403)
             if bearer_ok(request.headers.get("authorization", "")):
                 return None
             return JSONResponse(
@@ -540,7 +568,7 @@ class Access:
             return _busy()
         request.state.identity = identity
         method = request.method.upper()
-        public = ROUTES.get((method, request.url.path)) is Level.PUBLIC
+        public = ROUTES.get((method, route_path(request.scope))) is Level.PUBLIC
         uses_cookie = identity is not None and identity.via == "cookie"
         if method not in _SAFE_METHODS and (public or uses_cookie) and not _same_origin(request):
             return JSONResponse({"detail": "cross-site request refused"}, status_code=403)
@@ -578,6 +606,13 @@ class Access:
             raise HTTPException(401, "sign in required")
         if isinstance(need, Permission) and need not in identity.permissions:
             raise HTTPException(403, f"your role does not have the '{need.value}' permission")
+
+    def allows(self, request: Request, permission: Permission) -> bool:
+        """May the caller of this request use `permission`? Everyone may with sign-in off."""
+        if not self.required:
+            return True
+        identity = getattr(request.state, "identity", None)
+        return identity is not None and permission in identity.permissions
 
     def signer(self, request: Request, given: str) -> str:
         """The name to write under a decision: the signed-in person, else the given name."""

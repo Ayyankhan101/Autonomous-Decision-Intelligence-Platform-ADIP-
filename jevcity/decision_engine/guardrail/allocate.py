@@ -88,6 +88,7 @@ class AllocationResult:
     assigned_ids: list[str] = field(default_factory=list)
     available_ids: list[str] = field(default_factory=list)
     contention: bool = False
+    tried: bool = True  # False when no unit was looked for (LOW priority, or units kept)
     requested_types: list[ResourceType] = field(default_factory=list)
     review: UnitReview | None = None
 
@@ -204,6 +205,32 @@ def _review(
     )
 
 
+KEPT_REASON = "Kept: an earlier decision on this incident assigned it."
+
+
+def keep_units(
+    pool: ResourcePool, held: list[str], types: list[ResourceType]
+) -> AllocationResult:
+    """The units an earlier decision gave this incident stay with it and no other is sent."""
+    units = [pool.get(rid) for rid in held]
+    return AllocationResult(
+        assigned_ids=list(held),
+        available_ids=[
+            r.resource_id for r in pool.available() if not types or r.type in types
+        ],
+        tried=False,
+        requested_types=list(types),
+        review=UnitReview(units=[
+            UnitAssessment(
+                resource_id=unit.resource_id, type=unit.type, zone=unit.zone,
+                status=unit.status, selected=True, reason_code="assigned",
+                reason=KEPT_REASON,
+            )
+            for unit in units if unit is not None
+        ]),
+    )
+
+
 def allocate_for_incident(
     pool: ResourcePool,
     *,
@@ -227,6 +254,7 @@ def allocate_for_incident(
         if not types or r.type in types
     ]
     if priority == Priority.LOW and not operator_request:
+        result.tried = False
         result.available_ids = [r.resource_id for r in pool.available()]
         result.review = _review(pool, types, pick=None, zone=zone, low=True)
         return result

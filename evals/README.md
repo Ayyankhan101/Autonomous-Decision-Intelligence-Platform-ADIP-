@@ -176,8 +176,8 @@ Tightening or loosening a gate = edit `adip/config.py` + this table together;
   pays ~1.1 s lazy model load (documented; add a warmup ping to healthchecks),
   and Prometheus histograms render 0 until the first post-fix observe —
   verified working after the fix. *(superseded by the 2026-09-26 load test:
-  **P50 93.7 / P95 256.4 ms** over 200 distinct-input calls (payload v3,
-stamped) — see
+  **P50 93.7 / P95 256.4 ms** over 200 calls on 50 distinct texts, 4 rounds
+  (payload v3, stamped) — see
   `serving/README.md`)*
 
 - **2026-09-26 — latest strict eval, two decision fixes (M1 Pro)**

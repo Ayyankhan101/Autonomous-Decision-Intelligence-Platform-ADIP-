@@ -217,7 +217,7 @@ def test_human_override_after_laya_carries_laya_metadata(monkeypatch):
         OverrideRequest(
             operator_id="op-9",
             decision_id=record.decision_id,
-            override_type=OverrideType.OVERRIDE_AUTOMATION_HOLD,
+            override_type=OverrideType.ESCALATE_TO_HUMAN,
             reason="incident commander assumes control",
         )
     )
@@ -271,6 +271,11 @@ def test_audit_write_failure_flags_state_without_crashing(client, engine, monkey
         json={"incident_type": "flood", "zone": "south"},
     )
     assert client.get("/api/state").json()["audit_write_failed"] is True
+    # the log still fails: the entry about the ended session is lost too, so the warning stays
+    client.post("/api/simulation/reset", json={"session_seed": 42, "scenario_seed": 7})
+    assert client.get("/api/state").json()["audit_write_failed"] is True
+
+    monkeypatch.undo()
     client.post("/api/simulation/reset", json={"session_seed": 42, "scenario_seed": 7})
     assert client.get("/api/state").json()["audit_write_failed"] is False
 
@@ -295,7 +300,7 @@ def test_override_not_applied_when_audit_write_fails(client, engine, monkeypatch
         json={
             "operator_id": "op-1",
             "decision_id": decision_id,
-            "override_type": "OVERRIDE_AUTOMATION_HOLD",
+            "override_type": "ESCALATE_TO_HUMAN",
             "reason": "commander takes control",
         },
     )

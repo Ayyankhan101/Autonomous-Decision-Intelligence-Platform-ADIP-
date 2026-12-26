@@ -274,7 +274,7 @@ export const api = {
       `${API_BASE}/incidents/${encodeURIComponent(incidentId)}/resolve`,
       {
         method: 'POST',
-        body: JSON.stringify({ operator_id: body.operator_id, reason: body.reason }),
+        body: JSON.stringify(body),
       },
     ),
 

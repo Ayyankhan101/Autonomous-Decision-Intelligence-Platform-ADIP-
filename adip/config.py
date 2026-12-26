@@ -11,6 +11,8 @@ from pathlib import Path
 
 # --- model -----------------------------------------------------------------
 CHECKPOINT = "aac6fef/laya-mlx"
+# The commit that was tested. Without it the loader takes whatever the repository holds today.
+CHECKPOINT_REVISION = "20aed815fc6acde75733882e7ec0e3f28aeb9717"
 DTYPE = "float16"
 BATCH_SIZE = 16
 
@@ -38,7 +40,7 @@ REFUND_TEMPERATURE = 0.45
 # evals/calibrate_dept.py on golden-v2.0 predictions: multiclass-Brier-optimal
 # on all 50 (T=0.6) — a proper scoring rule, same fit protocol as the refund
 # head's NLL grid. In-sample ECE 0.1629 -> 0.0981; honest OOF estimate (5-fold,
-# T refit per fold) 0.1449. Knife-edge note: ECE(T=0.55)=0.139, ECE(0.65)=0.113,
+# T refit per fold) 0.1356. Knife-edge note: ECE(T=0.55)=0.139, ECE(0.65)=0.113,
 # bootstrap 95% CI at T=0.6 [0.087, 0.246] — n=50 binning noise dominates, which
 # is why the strict gate is 0.15 and not 0.10 (D6+ renegotiation, 2026-09-26).
 # tests/test_config.py pins this to the committed artifact.
@@ -54,7 +56,7 @@ DEPT_TEMPERATURE = 0.6
 GATE_MACRO_F1 = 0.75              # interim MVP gate (post-V5 payload: 0.7698 PASS)
 GATE_ECE_DEPT = 0.15              # interim (renegotiated 0.10 -> 0.15: honest OOF
                                   # ceiling at n=50 is 0.13-0.17; T=0.6 calibrated
-                                  # in-sample 0.0981, OOF 0.1449 — both < 0.15)
+                                  # in-sample 0.0981, OOF 0.1356 — both < 0.15)
 GATE_ECE_URGENCY = 0.15           # interim (measured 0.1491)
 GATE_ECE_REFUND = 0.05            # kept strict — measured 0.0365 PASS
 GATE_URGENCY_ACCURACY = 0.55      # interim (measured 0.56 argmax; OOF threshold tuning 0.58; baseline 0.40)

@@ -63,6 +63,10 @@ AUDIT_ROWS_SQL = (
 )
 
 
+def tolerant_text(raw: bytes) -> str:
+    return raw.decode("utf-8", "backslashreplace")
+
+
 def verify_rows(rows):
     """Verify hash linkage and the SQL projection without rehashing a newer schema."""
     prev = GENESIS
@@ -97,12 +101,50 @@ class AuditLog:
         self.path = str(path)
         if self.path != ":memory:":
             Path(self.path).parent.mkdir(parents=True, exist_ok=True)
-        self._conn = sqlite3.connect(self.path, check_same_thread=False)
+        # One second: a file that another program locks must not hold the engine for long.
+        self._conn = sqlite3.connect(self.path, check_same_thread=False, timeout=1.0)
+        # Bytes that are not text in a damaged row must show as a broken record, not stop the read.
+        self._conn.text_factory = tolerant_text
         self._conn.executescript(_SCHEMA)
         self._conn.commit()
         self._counter = self._load_counter()
         self._lock = threading.Lock()
         self._last_append_ok: bool | None = None
+        self._tip = self._newest()
+        self._lost_at: int | None = None
+        self._unwritten: list[str] = []
+        self._unwritten_decision: str | None = None
+
+    def _newest(self) -> tuple[str, str] | None:
+        return self._conn.execute(
+            "SELECT entry_id, entry_hash FROM audit_log ORDER BY rowid DESC LIMIT 1"
+        ).fetchone()
+
+    def _check_tail(self) -> None:
+        """The newest record this process wrote or found must still be there, unchanged. The hash
+        chain alone cannot tell that its last records were deleted."""
+        if self._tip is None or self._lost_at is not None:
+            return
+        row = self._conn.execute(
+            "SELECT entry_hash FROM audit_log WHERE entry_id = ?", (self._tip[0],)
+        ).fetchone()
+        if row is None or row[0] != self._tip[1]:
+            count = self._conn.execute("SELECT COUNT(*) FROM audit_log").fetchone()[0]
+            self._lost_at = count + (row is None)
+
+    def tail_missing(self) -> bool:
+        """Whether records at the end were removed or changed while this process ran. It stays
+        True after the next record: only a restart by a person clears it, and then the hash in
+        the history file still tells."""
+        with self._lock:
+            self._check_tail()
+            return self._lost_at is not None
+
+    @property
+    def tip(self) -> tuple[str, str] | None:
+        """Id and hash of the newest record this process wrote or found. Once that record is
+        gone from the file, this stays at it: the history file keeps the hash as proof."""
+        return self._tip
 
     def _load_counter(self) -> int:
         # Highest issued sequence, not the row count: a log written before failed appends
@@ -115,13 +157,16 @@ class AuditLog:
     def max_decision_seq(self, prefix: str = "dec-") -> int:
         """Highest numeric suffix among audited decision ids with this prefix
         (0 when none). Lets a restarted engine continue numbering instead of
-        reissuing ids that already appear in the durable chain."""
-        row = self._conn.execute(
-            "SELECT MAX(CAST(SUBSTR(decision_id, ?) AS INTEGER)) "
-            "FROM audit_log WHERE decision_id LIKE ?",
-            (len(prefix) + 1, prefix + "%"),
-        ).fetchone()
-        return int(row[0] or 0)
+        reissuing ids that already appear in the durable chain. The id of an override
+        record is only in the payload."""
+        rows = self._conn.execute(
+            "SELECT decision_id FROM audit_log WHERE decision_id LIKE ?1 UNION ALL "
+            "SELECT CASE WHEN json_valid(payload) THEN json_extract(payload, '$.new_decision_id') "
+            "END FROM audit_log WHERE action = 'OVERRIDE_APPLIED'",
+            (prefix + "%",),
+        ).fetchall()
+        found = (str(value).removeprefix(prefix) for (value,) in rows if value is not None)
+        return max((int(tail) for tail in found if tail.isdecimal()), default=0)
 
     def max_incident_seq(self, prefix: str = "inc-") -> int:
         """Highest numeric suffix among audited incident ids with this prefix (0 when
@@ -166,11 +211,14 @@ class AuditLog:
         impact_tier: str | None = None,
         context_code: str | None = None,
         break_glass: bool = False,
+        new_decision_id: str | None = None,
     ) -> AuditEntry:
         if dry_run:
             raise ValueError("dry_run entries must never reach the live audit (Invariant 15)")
         with self._lock:
             try:
+                if self._unwritten:
+                    self._append_gap(timestamp)
                 entry = self._append_locked(
                     actor=actor,
                     action=action,
@@ -188,6 +236,7 @@ class AuditLog:
                     impact_tier=impact_tier,
                     context_code=context_code,
                     break_glass=break_glass,
+                    new_decision_id=new_decision_id,
                 )
             except Exception:
                 self._last_append_ok = False
@@ -195,38 +244,64 @@ class AuditLog:
             self._last_append_ok = True
             return entry
 
+    def note_unwritten(self, action: str, decision_id: str | None = None) -> None:
+        """Remember a record of something that did happen and could not be stored. The next
+        good write puts one RECORDS_LOST entry before its own, so the chain shows the gap."""
+        with self._lock:
+            self._unwritten.append(f"{action} {decision_id}" if decision_id else action)
+            self._unwritten_decision = decision_id or self._unwritten_decision
+
+    def _append_gap(self, timestamp: datetime | None) -> None:
+        named = "; ".join(self._unwritten[:40])
+        more = len(self._unwritten) - 40
+        self._append_locked(
+            actor="system",
+            action="RECORDS_LOST",
+            reason=f"{len(self._unwritten)} record(s) could not be written: {named}"
+            + (f"; and {more} more" if more > 0 else ""),
+            # also keeps a restart from giving this id to another decision
+            decision_id=self._unwritten_decision,
+            timestamp=timestamp,
+        )
+        self._unwritten.clear()
+        self._unwritten_decision = None
+
     def _append_locked(
         self,
         *,
         actor: str,
         action: str,
         reason: str,
-        before_state: str | None,
-        after_state: str | None,
-        decision_id: str | None,
-        incident_id: str | None,
-        policy_version: str | None,
-        model_versions: dict[str, str] | None,
-        laya: AuditLayaMetadata | None,
         timestamp: datetime | None,
-        cited_clause: str | None,
-        reason_code: str | None,
-        impact_tier: str | None,
-        context_code: str | None,
-        break_glass: bool,
+        before_state: str | None = None,
+        after_state: str | None = None,
+        decision_id: str | None = None,
+        incident_id: str | None = None,
+        policy_version: str | None = None,
+        model_versions: dict[str, str] | None = None,
+        laya: AuditLayaMetadata | None = None,
+        cited_clause: str | None = None,
+        reason_code: str | None = None,
+        impact_tier: str | None = None,
+        context_code: str | None = None,
+        break_glass: bool = False,
+        new_decision_id: str | None = None,
     ) -> AuditEntry:
+        self._check_tail()
         # Only advance the counter once the row is committed: a failed append must not burn
         # an id (a gap would collide with the next id after a restart reloads the count).
         seq = self._counter + 1
         entry = AuditEntry(
             entry_id=f"aud-{seq:06d}",
             timestamp=timestamp or datetime.now(UTC),
+            recorded_at=datetime.now(UTC),
             actor=actor,
             action=action,
             reason=reason,
             before_state=before_state,
             after_state=after_state,
             decision_id=decision_id,
+            new_decision_id=new_decision_id,
             incident_id=incident_id,
             policy_version=policy_version,
             model_versions=model_versions or {},
@@ -262,6 +337,8 @@ class AuditLog:
             self._conn.rollback()
             raise
         self._counter = seq
+        if self._lost_at is None:
+            self._tip = (entry.entry_id, entry.entry_hash)
         return entry
 
     @staticmethod
@@ -272,6 +349,8 @@ class AuditLog:
     def entries(
         self, *, limit: int = 100, decision_id: str | None = None
     ) -> list[AuditEntry]:
+        """Newest first. A damaged row, or one from a later version with fields this version does
+        not know, is left out here; the chain check and the Audit chain tab still show it."""
         if decision_id:
             rows = self._conn.execute(
                 "SELECT payload FROM audit_log WHERE decision_id = ? ORDER BY rowid DESC LIMIT ?",
@@ -281,7 +360,13 @@ class AuditLog:
             rows = self._conn.execute(
                 "SELECT payload FROM audit_log ORDER BY rowid DESC LIMIT ?", (limit,)
             ).fetchall()
-        return [AuditEntry.model_validate_json(r[0]) for r in rows]
+        entries = []
+        for (payload,) in rows:
+            try:
+                entries.append(AuditEntry.model_validate_json(payload))
+            except (ValueError, TypeError):
+                continue
+        return entries
 
     def validate_chain(self) -> bool:
         return bool(self.chain_report()["ok"])
@@ -292,10 +377,15 @@ class AuditLog:
         Returns {ok, entry_count, broken_at} — broken_at is the 1-based position of
         the first bad entry, None when intact.
         """
+        report = verify_rows(self.rows())
+        if report["ok"] and self.tail_missing():
+            return {**report, "ok": False, "broken_at": self._lost_at}
+        return report
+
+    def rows(self) -> list[tuple]:
         # Do not inspect an uncommitted row on the shared connection.
         with self._lock:
-            rows = self._conn.execute(AUDIT_ROWS_SQL).fetchall()
-        return verify_rows(rows)
+            return self._conn.execute(AUDIT_ROWS_SQL).fetchall()
 
     def close(self) -> None:
         self._conn.close()

@@ -11,7 +11,7 @@ DoD items 16 (rehearsed ≥2×), 18 (fallback recording), 29 (run with Laya disa
 |---|---|
 | Session seed | `42` |
 | Scenario seed | `7` |
-| Backend | `python -m uvicorn jevcity.api.app:app --port 8200` |
+| Backend | `python -m uvicorn jevcity.api.app:app --no-proxy-headers --port 8200` |
 | Dashboard | `pnpm dev` → `http://localhost:5173` |
 | Laya mode (graded beats) | `mock` (deterministic; switch to `live` only for the model-failure / advisory beats if rehearsed) |
 | Browser | Chromium, 1440×900, no extensions |

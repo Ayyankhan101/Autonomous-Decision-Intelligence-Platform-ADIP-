@@ -58,7 +58,7 @@ const Pick = ({ label, value, options, onChange }: { label: string; value: strin
 );
 
 /** One row of filters above everything that it scopes: both tabs read the same slice. */
-function FilterBar({ filters, onChange, onClear }: { filters: ListFilters; onChange: (patch: Partial<ListFilters>) => void; onClear: () => void }) {
+export function FilterBar({ filters, onChange, onClear }: { filters: ListFilters; onChange: (patch: Partial<ListFilters>) => void; onClear: () => void }) {
   // Typing waits for a pause. A change of the text from outside, such as "Clear filters", shows in the box at once.
   const [draft, setDraft] = useState(filters.q);
   const [seen, setSeen] = useState(filters.q);
@@ -91,11 +91,11 @@ function FilterBar({ filters, onChange, onClear }: { filters: ListFilters; onCha
         />
       </label>
       <label className="field">
-        <span>Stored from</span>
+        <span>Stored from (UTC date)</span>
         <input type="date" value={filters.from} aria-invalid={!!problem} onChange={(event) => onChange({ from: event.target.value })} />
       </label>
       <label className="field">
-        <span>Stored to</span>
+        <span>Stored to (UTC date)</span>
         <input type="date" value={filters.to} aria-invalid={!!problem} onChange={(event) => onChange({ to: event.target.value })} />
       </label>
       <Pick label="Type" value={filters.type} options={TYPES} onChange={(type) => onChange({ type: type as ListFilters['type'] })} />

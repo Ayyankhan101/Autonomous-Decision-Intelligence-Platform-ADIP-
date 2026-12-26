@@ -30,7 +30,7 @@ def build_state(
     active_competing_incidents: int,
 ) -> LayaState:
     return LayaState(
-        incident_id=incident_id,
+        incident_id=_clean_free_text(incident_id),
         incident_type=primary.incident_type,
         zone=primary.location.zone,
         simulated_time=primary.simulated_time,

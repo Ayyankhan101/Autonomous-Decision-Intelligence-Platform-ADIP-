@@ -40,11 +40,18 @@ never automatically promoted into an incident.
   returned alternative by estimated duration. This is not live traffic or GPS.
 
 Start a local isolated demonstration with
-`JEVCITY_FEED_MODE=live JEVCITY_AUDIT_PATH=:memory: uv run --locked --python 3.13 uvicorn jevcity.api.app:app --port 8200`.
+`JEVCITY_FEED_MODE=live JEVCITY_AUDIT_PATH=:memory: uv run --locked --python 3.13 uvicorn jevcity.api.app:app --no-proxy-headers --port 8200`.
 Check `GET /api/feeds`, use `POST /api/feeds/refresh`, inspect decisions and audit.
 Do not infer source health solely from a green fixture test. Do not label a cached
 or recorded event as current. Duplicate provider event IDs within a session are
 ignored; advisories never enter the incident queue.
+
+Provider records are untrusted. One malformed record (wrong type, missing or
+non-finite number) is skipped and the rest of the reply is kept; only a reply that is
+not a list of records fails the poll. A record repeated in one reply is shown once.
+Only plain `http` and `https` links are kept, in every feed, and a title or place name
+is cut to 300 characters. A pause that a provider asks for with `Retry-After` is
+capped at one hour.
 
 ## Remaining access and evidence
 

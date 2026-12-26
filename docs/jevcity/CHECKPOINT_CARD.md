@@ -22,8 +22,8 @@ Plan §Phase 6 ("Checkpoint card"). Reproducibility record for the pinned weight
 
 - Cache path: `~/.cache/huggingface/hub` (HF standard layout, offline after first
   pull — demo needs no internet).
-- CI: `.github/workflows/ci.yml` macos job restores cache keyed
-  `hf-aac6fef-laya-mlx-${{ runner.os }}`; strict eval tier `pytest -m "model and not
+- CI: `.github/workflows/ci.yml` macos job restores a cache whose key names the pinned
+  revisions. The loader asks for the exact revision, so other cached weights are not used; strict eval tier `pytest -m "model and not
   laya_live"`, live smoke tier `pytest -m laya_live`.
 - Loaded lazily by `LayaAdapter` only in `LIVE` mode; `MOCK`/`CACHE` modes never
   touch the checkpoint (fallback ladder item 19).

@@ -6,7 +6,7 @@ Endpoints:
   GET  /healthz            -> liveness
   GET  /metrics           -> Prometheus (stage histograms, route counters)
 
-Run: uv run uvicorn serving.app:app --port 8100   (add --extra vision for live vision)
+Run: uv run uvicorn serving.app:app --no-proxy-headers --port 8100   (add --extra vision for live vision)
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import threading
 import uuid
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -21,9 +22,10 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
-from adip.auth import bearer_ok
+from adip.auth import bearer_ok, check_token_env, route_path
 from adip.validation import install_json_safe_validation_handler
 from adip.questions import PAYLOAD_VERSION
+from jevcity.api.body_limit import JSON_BODY_LIMIT, BodyLimit
 from vision.analyzer import VisionAnalyzer
 from vision.schema import UploadRequest, UploadResponse
 from vision.store import ImageStore, decode_b64, sniff_mime
@@ -32,12 +34,24 @@ from .pipeline import DecisionService, replay
 
 AUDIT_DB = Path(__file__).resolve().parent / "audit.db"
 
-app = FastAPI(title="ADIP Decision Service", version="0.1.0-phase0")
+check_token_env()  # an empty token must stop the start, not leave the API open
+
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    # The picture registry is in memory: files that an earlier run left have no entry any more.
+    _image_store().clear_orphans()
+    yield
+
+
+app = FastAPI(title="ADIP Decision Service", version="0.1.0-phase0", lifespan=_lifespan)
 install_json_safe_validation_handler(app)
 svc = DecisionService(audit_path=AUDIT_DB)
 
 _VISION = VisionAnalyzer()
-_STORE_ROOT = Path(__file__).resolve().parent.parent / "datasets" / "vision" / "images"
+# Its own folder: the JevCity app keeps its pictures in datasets/vision/images and clears that
+# folder when it starts.
+_STORE_ROOT = Path(__file__).resolve().parent.parent / "datasets" / "vision" / "serving-images"
 _STORE = ImageStore(_STORE_ROOT)  # one in-process registry per app
 
 
@@ -60,13 +74,25 @@ def _authorized(request: Request) -> bool:
 
 @app.middleware("http")
 async def auth_middleware(request: Request, call_next):
-    if request.url.path in ("/healthz", "/metrics") or _authorized(request):
+    if route_path(request.scope) in ("/healthz", "/metrics") or _authorized(request):
         return await call_next(request)
     return JSONResponse(
         {"detail": "missing or invalid bearer token"},
         status_code=401,
         headers={"WWW-Authenticate": "Bearer"},
     )
+
+
+class _ServingBodyLimit(BodyLimit):
+    """Every route here takes JSON; only the image upload carries a picture (base64)."""
+
+    def limit_for(self, scope) -> int:
+        upload = scope["method"] == "POST" and route_path(scope) == "/images"
+        return self.image_limit if upload else self.json_limit
+
+
+# added last, so it is the outermost layer: a body over the limit is never read to its end
+app.add_middleware(_ServingBodyLimit, image_limit=10 * 1024 * 1024, json_limit=JSON_BODY_LIMIT)
 
 
 class DecideRequest(BaseModel):
@@ -161,8 +187,16 @@ def audit_replay(decision_id: str) -> dict:
         raise HTTPException(
             status_code=409,
             detail="decision failed (route=ERROR); nothing to replay — see stored error")
+    if result.get("config_changed"):
+        raise HTTPException(
+            status_code=409,
+            detail="decision was recorded under another configuration; replay would use "
+                   "today's settings, so there is no integrity result for this row")
     if not result["matches"]:
-        raise HTTPException(status_code=500, detail="REPLAY MISMATCH — audit integrity broken")
+        detail = "REPLAY MISMATCH — audit integrity broken"
+        if not result["config_recorded"]:
+            detail += " (this row has no configuration record, so a changed setting cannot be ruled out)"
+        raise HTTPException(status_code=500, detail=detail)
     return {"decision_id": decision_id, "replay_verified": True,
             "decision": result["stored"]}
 

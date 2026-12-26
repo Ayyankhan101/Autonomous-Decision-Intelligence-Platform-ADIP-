@@ -10,8 +10,10 @@ from urllib.parse import urlparse
 import httpx
 
 from jevcity.schemas import FeedAdvisory
-from .base import FeedError
+from .base import FeedError, clip, unique_advisories
 
+# A server may ask for a pause, but not for an unlimited one.
+MAX_RETRY_AFTER_S = 3600.0
 EONET_URL = "https://eonet.gsfc.nasa.gov/api/v3/events"
 GDELT_URL = "https://api.gdeltproject.org/api/v2/doc/doc"
 FLOOD_URL = "https://flood-api.open-meteo.com/v1/flood"
@@ -54,9 +56,9 @@ class _ContextFeed:
 
     def _rows(self, data, key):
         rows = data.get(key)
-        if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
+        if not isinstance(rows, list):
             raise FeedError(f"{self.name}: invalid {key}")
-        return rows
+        return [row for row in rows if isinstance(row, dict)]  # one bad row never fails a poll
 
 
 class EonetFeed(_ContextFeed):
@@ -69,10 +71,14 @@ class EonetFeed(_ContextFeed):
             title = event.get("title")
             if not isinstance(title, str) or not title.strip():
                 continue
-            dates = [_timestamp(g.get("date")) for g in event.get("geometry", []) if isinstance(g, dict)]
+            geometry = event.get("geometry")
+            if not isinstance(geometry, list):
+                geometry = []
+            dates = [_timestamp(g.get("date")) for g in geometry if isinstance(g, dict)]
             published = max((dt for dt in dates if dt is not None), default=None)
-            out.append(FeedAdvisory(title=f"NASA EONET regional hazard: {title}",
+            out.append(FeedAdvisory(title=clip(f"NASA EONET regional hazard: {title}"),
                                     url=_url(event.get("link")), published=published))
+        out = unique_advisories(out)
         self.advisories = out
         return out
 
@@ -85,7 +91,7 @@ def _retry_delay(value: str) -> float:
             delay = parsedate_to_datetime(value).timestamp() - time()
     except (ValueError, TypeError, OverflowError, OSError):
         delay = 0
-    return max(5.0, delay)
+    return min(MAX_RETRY_AFTER_S, max(5.0, delay))
 
 
 class GdeltNewsFeed(_ContextFeed):
@@ -127,7 +133,7 @@ class GdeltNewsFeed(_ContextFeed):
             if not isinstance(title, str) or not title.strip() or not url or url in seen:
                 continue
             seen.add(url)
-            out.append(FeedAdvisory(title=f"Unverified news lead: {title}", url=url,
+            out.append(FeedAdvisory(title=clip(f"Unverified news lead: {title}"), url=url,
                                     published=_timestamp(article.get("seendate"))))
         self._backoff = 5.0
         self.advisories = out

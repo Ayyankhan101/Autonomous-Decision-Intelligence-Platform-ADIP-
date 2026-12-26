@@ -41,6 +41,7 @@ sys.path.insert(0, str(REPO_ROOT))
 from adip.config import (
     BATCH_SIZE,
     CHECKPOINT,
+    CHECKPOINT_REVISION,
     DEPT_TEMPERATURE,
     DTYPE,
     GATE_DECISION_P50_MS,
@@ -119,7 +120,12 @@ def confusion(y_true: list[str], y_pred: list[str]) -> dict:
 
 
 def ece(confidences: list[float], corrects: list[bool], bins: int = ECE_BINS) -> float:
-    """Expected calibration error over equal-width bins on [0,1]."""
+    """Expected calibration error over equal-width bins on [0,1].
+
+    A confidence outside [0, 1] (or NaN) is an error: dropping it from the bins while
+    keeping it in the divisor would report a smaller error than the data has."""
+    if any(not 0.0 <= c <= 1.0 for c in confidences):
+        raise ValueError("confidence outside [0, 1]")
     if not confidences:
         return 0.0
     n = len(confidences)
@@ -245,7 +251,9 @@ def run_eval(path: Path, repeats: int, batch_size: int, strict: bool,
 
     print(f"loading checkpoint (batch_size={batch_size}) ...")
     t0 = time.perf_counter()
-    agent = laya.load(CHECKPOINT, dtype=DTYPE, batch_size=batch_size)
+    agent = laya.load(
+        CHECKPOINT, revision=CHECKPOINT_REVISION, dtype=DTYPE, batch_size=batch_size
+    )
     print(f"loaded in {time.perf_counter() - t0:.1f}s; evaluating {len(records)} records x{repeats} pass(es)")
 
     # two full passes for determinism + latency samples

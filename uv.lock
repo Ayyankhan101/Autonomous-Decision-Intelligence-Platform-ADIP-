@@ -28,7 +28,9 @@ dependencies = [
 
 [package.optional-dependencies]
 research = [
+    { name = "catboost" },
     { name = "lightgbm" },
+    { name = "pandas" },
     { name = "xgboost", version = "3.2.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "xgboost", version = "3.4.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
 ]
@@ -46,11 +48,13 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "catboost", marker = "extra == 'research'", specifier = ">=1.2.10" },
     { name = "fastapi", specifier = ">=0.115" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "laya-mlx", specifier = "==0.2.0" },
     { name = "lightgbm", marker = "extra == 'research'", specifier = ">=4.7.0" },
     { name = "mlx-vlm", marker = "extra == 'vision'", specifier = ">=0.4" },
+    { name = "pandas", marker = "extra == 'research'", specifier = ">=3.1.2" },
     { name = "pydantic", specifier = ">=2.7" },
     { name = "scikit-learn", specifier = ">=1.9.1" },
     { name = "uvicorn", specifier = ">=0.30" },

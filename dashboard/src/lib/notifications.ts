@@ -88,6 +88,10 @@ const SIGNED: Record<string, (actor: string) => string> = {
   OVERRIDE_APPLIED: (actor) => `${actor} signed a decision`,
   INCIDENT_RESOLVED: (actor) => `${actor} closed an incident`,
   POLICY_POSITION_SWITCHED: (actor) => `${actor} changed the policy position`,
+  LAYA_MODE_SWITCHED: (actor) => `${actor} changed the source of the AI advice`,
+  VISION_MODE_SWITCHED: (actor) => `${actor} changed the source of the image reading`,
+  REPORT_REJECTED: () => 'A new report could not be read',
+  RECORDS_LOST: () => 'Audit records could not be written',
 };
 
 function systemNotices({ state, feeds, isConnected }: NoticeInput, session: number): Notice[] {
@@ -133,8 +137,8 @@ export function deriveNotifications(input: NoticeInput): Notice[] {
       to: { kind: 'unit', id: unit.resource_id },
     }));
   const audit: Notice[] = ofThisRun(input.auditEntries, input.cases)
-    // A record of a sandbox run did not happen to the live case.
-    .filter((entry) => entry.action in SIGNED && !entry.dry_run)
+    // A record of a sandbox run did not happen to the live case. A simulated response that ends its case needs no one.
+    .filter((entry) => entry.action in SIGNED && !entry.dry_run && !(entry.action === 'INCIDENT_RESOLVED' && entry.actor === 'system'))
     .slice(0, AUDIT_LIMIT)
     .map((entry) => ({
       id: `audit:${entry.entry_hash}`,
@@ -190,7 +194,7 @@ const READ_LIMIT = 500;
 export type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
 /** Reading `localStorage` throws when the browser blocks it. */
-function browserStore(): Store | null {
+function browserStore(): Storage | null {
   try {
     return globalThis.localStorage ?? null;
   } catch {
@@ -204,6 +208,15 @@ export function loadRead(store: Store | null = browserStore(), user: string | nu
     return new Set(Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : []);
   } catch {
     return new Set();
+  }
+}
+
+/** Signing out removes the marks of that person. They name incidents and records that this person read, and the browser is shared. */
+export function clearRead(store: Pick<Storage, 'removeItem'> | null = browserStore(), user: string | null = null): void {
+  try {
+    store?.removeItem(readKey(user));
+  } catch {
+    // Nothing more can be done.
   }
 }
 

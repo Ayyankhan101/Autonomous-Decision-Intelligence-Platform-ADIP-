@@ -204,21 +204,25 @@ class AnalyticsResponse(_Model):
 
 
 class ChainRow(_Model):
-    """`after_break`: an earlier record is broken, so this one cannot be proven."""
+    """`after_break`: an earlier record is broken, so this one cannot be proven. `result` is null
+    when the role that asked may not run the check (no `verify` permission): nothing was checked."""
 
     position: int = Field(ge=1)
     entry: AuditEntry | None = Field(
         default=None, description="Null when the stored record can no longer be read."
     )
     entry_id: str | None = Field(default=None, description="Null when the stored id is missing.")
-    result: Literal["ok", "broken", "after_break"]
+    result: Literal["ok", "broken", "after_break"] | None
 
 
 class ChainResponse(_Model):
-    ok: bool
+    """`ok`, `broken_at` and `checked_at` are null when the role that asked has no `verify`
+    permission: the check did not run, and the rows carry no `result`."""
+
+    ok: bool | None
     entry_count: int = Field(ge=0)
     broken_at: int | None = None
-    checked_at: datetime
+    checked_at: datetime | None
     rows: list[ChainRow] = Field(default_factory=list, description="Newest first.")
     total: int = Field(ge=0)
     newest_seen_missing: bool = Field(

@@ -1,9 +1,9 @@
 """Event envelope (plan §3.1, Phase 1). Frozen contract."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .enums import IncidentType, InjectionMode, SeverityHint, Zone
 
@@ -58,3 +58,10 @@ class EventEnvelope(BaseModel):
     reported_attributes: ReportedAttributes
     context: EventContext = Field(default_factory=EventContext)
     quality_hints: QualityHints = Field(default_factory=QualityHints)
+
+    @field_validator("simulated_time", "ingest_time")
+    @classmethod
+    def _in_utc(cls, value: datetime) -> datetime:
+        """One clock for all reports: a time without an offset is read as UTC, so reports
+        can always be ordered and the hour feature does not depend on the offset."""
+        return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)

@@ -256,6 +256,69 @@ def test_equity_may_raise_to_critical_with_two_signals():
     assert "R-EQUITY-UNSERVED-01" in record.matched_rules
 
 
+# --- the record says what happened ------------------------------------
+
+
+def _laya_says_critical(severity, traffic, anomaly):
+    answer = LayaAdapter(mode=LayaMode.MOCK).ask(_demo_state(severity, traffic, anomaly))
+    return _canned_laya(answer, priority="CRITICAL", ac=0.95, review=False)
+
+
+def test_a_data_quality_downgrade_does_not_claim_missing_signals():
+    record = decide(
+        _ctx(
+            severity=FixedSeverity("CRITICAL", 0.9),
+            traffic=FixedTraffic(0.9, 0.9),
+            anomaly=_ok_anomaly(
+                score=0.6, dq_anomaly=True, situational=True, reasons=["contradictory_reports"],
+            ),
+        )
+    )
+    assert record.priority == Priority.HIGH
+    assert "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01" not in record.matched_rules
+    assert any("CRITICAL to HIGH" in reason for reason in record.reasons)
+
+
+def test_the_deciding_rule_of_an_approval_is_the_approval():
+    severity, traffic, anomaly = FixedSeverity("MEDIUM", 0.9), FixedTraffic(0.1, 0.9), _ok_anomaly()
+    laya = _laya_says_critical(severity, traffic, anomaly)
+    record = decide(_ctx(severity=severity, traffic=traffic, anomaly=anomaly, laya=laya))
+    assert record.state == DecisionState.AUTO_APPROVED and record.assigned_resource_ids
+    assert record.lineage.clause_id == "R-AUTO-APPROVE-01"
+
+
+def test_every_policy_rule_has_a_place_in_the_precedence_list():
+    from jevcity.decision_engine.guardrail import policy
+    from jevcity.decision_engine.lineage import _CLAUSE_PRECEDENCE
+
+    rules = {v for k, v in vars(policy).items() if k.startswith("R_") and isinstance(v, str)}
+    assert len(rules) == 18
+    assert rules <= set(_CLAUSE_PRECEDENCE)
+    assert len(_CLAUSE_PRECEDENCE) == len(set(_CLAUSE_PRECEDENCE))
+
+
+def test_a_low_case_records_no_unit_search():
+    ctx = _ctx(
+        severity=FixedSeverity("LOW", 0.9), traffic=FixedTraffic(0.1, 0.9), anomaly=_ok_anomaly()
+    )
+    ctx.policy_position = PolicyPosition.ECO
+    record = decide(ctx)
+    assert record.priority == Priority.LOW and record.assigned_resource_ids == []
+    assert "R-ECO-ELECTRIC-FIRST-01" not in record.matched_rules
+    assert "resource_scarcity" not in [t.label for t in record.lineage.terms]
+
+
+def test_a_critical_case_does_not_say_critical_was_blocked():
+    severity, traffic = FixedSeverity("HIGH", 0.95), FixedTraffic(0.9, 0.9)
+    anomaly = _ok_anomaly(situational=True)
+    laya = _laya_says_critical(severity, traffic, anomaly)
+    ctx = _ctx(severity=severity, traffic=traffic, anomaly=anomaly, laya=laya)
+    ctx.policy_position = PolicyPosition.EQUITY  # raises HIGH to CRITICAL in the North zone
+    record = decide(ctx)
+    assert record.priority == Priority.CRITICAL
+    assert "R-LAYA-CRITICAL-BLOCKED-INSUFFICIENT-SIGNALS-01" not in record.matched_rules
+
+
 # --- Invariant 9/10: Laya cannot bypass or force CRITICAL ------------
 
 

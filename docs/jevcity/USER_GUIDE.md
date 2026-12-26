@@ -32,7 +32,7 @@ Preparing a demo? See [`DEMO_RUNBOOK.md`](DEMO_RUNBOOK.md).
 Run against real free public feeds (no API key):
 
 ```bash
-JEVCITY_FEED_MODE=live uv run uvicorn jevcity.api.app:app --port 8200
+JEVCITY_FEED_MODE=live uv run uvicorn jevcity.api.app:app --no-proxy-headers --port 8200
 ```
 
 For everything live at once (feeds, local OSRM road routing, live Laya) with free resources only, run `scripts/run_live.sh`; what is live and what stays simulated is in [`LIVE_MODE.md`](LIVE_MODE.md).
@@ -40,7 +40,7 @@ For everything live at once (feeds, local OSRM road routing, live Laya) with fre
 What changes in live mode:
 
 - **Header**: wall-clock PKT (UTC+5) replaces simulated clock; cyan LIVE badge; seeds hidden.
-- **Outside feeds** (Settings page): weather chip (temp/precip/flood risk), GDACS chip and every GDACS alert, plus one headline from each other advisory source.
+- **Outside feeds** (Settings page): weather chip (temp/precip/flood risk), GDACS chip (the alerts of the last check, not a sum over every poll) and every GDACS alert, plus one headline from each other advisory source. The page credits the data where it shows it: "Weather data by Open-Meteo.com (CC BY 4.0)" and "News data: the GDELT Project", each with a link.
 - **Incident stream**: operator reports only. Every live source (Open-Meteo rain, GDACS floods and earthquakes, USGS, ReliefWeb) is a context-only advisory and never becomes an incident.
 - **Station coords**: 17 Peshawar units at real Rescue 1122 / fire-station / police-post coords (static until real GPS telemetry available).
 - **Report incident** (City Operations): the person's report goes through the same validation + trust path.
@@ -56,7 +56,7 @@ The audit store is durable by default: `build_engine` writes a SQLite hash chain
 
 ### Bearer token (API clients only)
 
-Setting `ADIP_API_TOKEN` makes every `/api/*` call require `Authorization: Bearer <token>` (constant-time compare; unset = open dev mode). The bundled dashboard does **not** send that header (a token baked into a browser bundle is not a secret), so with the token set and sign-in off, a person cannot use the UI: it opens a page that says a person cannot sign in here. For people, turn on sign-in (next section). Then the token stays for programs, and it has every permission.
+Setting `ADIP_API_TOKEN` makes every `/api/*` call require `Authorization: Bearer <token>` (constant-time compare; unset = open dev mode; a variable that is set but empty, or only spaces, stops the start with a message). The bundled dashboard does **not** send that header (a token baked into a browser bundle is not a secret), so with the token set and sign-in off, a person cannot use the UI: it opens a page that says a person cannot sign in here. For people, turn on sign-in (next section). Then the token stays for programs, and it has every permission.
 
 ### Sign-in and roles
 
@@ -67,7 +67,7 @@ To turn it on, make an account on the command line, then start the server with `
 ```bash
 # asks for the password twice (10 to 256 characters)
 uv run python -m jevcity.api.access add <user-name> --role admin --name "Full Name"
-JEVCITY_LOGIN=1 uv run uvicorn jevcity.api.app:app --port 8200
+JEVCITY_LOGIN=1 uv run uvicorn jevcity.api.app:app --no-proxy-headers --port 8200
 ```
 
 - `--role` is one of `admin`, `manager`, `operator`, `reviewer`, `auditor`. `--name` is the name that the app shows
@@ -81,7 +81,7 @@ JEVCITY_LOGIN=1 uv run uvicorn jevcity.api.app:app --port 8200
 - Any value of `JEVCITY_LOGIN` other than `1`, `0` or empty stops the start-up, so a typo such as `true` cannot leave
   the app open.
 
-The first thing a person sees is the sign-in page. A session lasts 12 hours, and **Sign out** is in the account
+The first thing a person sees is the sign-in page. A session lasts 12 hours (2 hours on the public Vercel demo, where **Sign out** ends it only on the copy of the server that got the request), and **Sign out** is in the account
 menu. Five wrong tries for one name from one address within five minutes, or twenty from one address, make the page
 wait; it shows how long. The count is kept in the memory of the server process.
 
@@ -110,7 +110,7 @@ local simulation. Nothing here makes the system ready for real emergencies.
 
 ### Guard limits (rate limit + body cap)
 
-`/api/*` runs through one guard: declared `Content-Length` over `JEVCITY_MAX_BODY_BYTES` (default 10 MiB) → **413** before buffering; then a per-client token bucket `JEVCITY_RATE_LIMIT` (requests/min per client IP, default 180) → **429** with `Retry-After`; then sign-in or bearer auth (§above). `JEVCITY_RATE_LIMIT=0` disables the limiter. Non-`/api` paths skip all three. Chunked bodies without `Content-Length` bypass the 413 gate (documented residual risk); the upload payload itself stays capped inside `decode_b64` (PNG/JPEG/WebP ≤ 5 MB).
+`/api/*` runs through one guard: a body over 64 KiB (a picture upload: over `JEVCITY_MAX_BODY_BYTES`, default 10 MiB) → **413**, by `Content-Length` and also by the bytes that arrive; then a per-client token bucket `JEVCITY_RATE_LIMIT` (requests/min per client IP, default 180) → **429** with `Retry-After`; then sign-in or bearer auth (§above). `JEVCITY_RATE_LIMIT=0` disables the limiter. Non-`/api` paths skip all three. The upload payload itself is also capped inside `decode_b64` (PNG/JPEG/WebP ≤ 5 MB).
 
 ---
 
@@ -156,12 +156,13 @@ Key ideas:
 
 ## Quick start
 
-Prereqs: Python 3.13, [`uv`](https://docs.astral.sh/uv/), and for the dashboard
-build path Node 20+ with `pnpm` (optional — prebuilt assets are served by the API).
+Prereqs: Python 3.11 or newer, [`uv`](https://docs.astral.sh/uv/), and Node 20+ with `pnpm` for the
+dashboard. The repository holds no prebuilt dashboard, so build it once:
+`cd dashboard && pnpm install && pnpm build`. Without it the API runs alone.
 
 ```bash
 # 1. Start the API (serves the dashboard too, when dashboard/dist exists)
-uv run uvicorn jevcity.api.app:app --port 8200
+uv run uvicorn jevcity.api.app:app --no-proxy-headers --port 8200
 ```
 
 Open **http://localhost:8200** (the landing page) and choose the dashboard, or open
@@ -183,7 +184,7 @@ chain (Trust & Audit → Audit chain). That is the whole pipeline, end to end. W
 Prefer live development mode with hot reload:
 
 ```bash
-uv run uvicorn jevcity.api.app:app --port 8200   # terminal 1
+uv run uvicorn jevcity.api.app:app --no-proxy-headers --port 8200   # terminal 1
 cd dashboard && pnpm install && pnpm dev         # terminal 2 → :5173, proxies /api
 ```
 
@@ -197,13 +198,13 @@ come from GPS, and no report reaches a real emergency service.
 
 | Page | What it is for |
 |---|---|
-| **Dashboard** | Five numbers (active incidents, high or critical, waiting for a person, units ready, average simulated travel time). Select one to open the matching list. **Needs attention** puts the cases that wait for a person first. **Recent activity** lists what was recorded for the current incidents. |
+| **Dashboard** | Five numbers (active incidents, high or critical, waiting for a person, units ready, average simulated travel time from the start of a trip to its arrival, the same "Travel" time as in Reports). Select one to open the matching list. **Needs attention** puts the cases that wait for a person first. **Recent activity** lists what was recorded for the current incidents. |
 | **City Operations** | A map (2D Map or 3D City), the lists of incidents and fleet with filters, **Report incident**, and the case panel for the case you open. |
 | **3D City View** | The city in 3D, full width. Drag to turn it, right-drag to move it, scroll to zoom. The **View** panel has Whole city, Old city, what to show (Routes, Background traffic (illustrative), Trees, Place names), the graphics quality, the open incidents, the units on a trip (select one to follow it) and full screen. The scene is a simplified drawing: roads and old-city outlines come from OpenStreetMap, and other buildings, heights, trees and traffic are illustrative. Do not use it to find a route. On a computer without a graphics chip the 3D city starts at low quality, opening it can take several seconds, and the Presenter starts on the 2D map. |
 | **Presenter** | One report told as a story, step by step, on the real decision engine. Choose **A: Verified emergency** or **B: Reports disagree**, or follow any incident of the session. Space plays or pauses, and the arrow keys change the step. A scenario starts a new session and needs the `simulate` and `report` permissions. |
-| **Decision History** | Tab **Decisions**: every stored decision, with search and filters (dates, type, zone, policy result, human decision, case state, source, "This run only" on by default), a record page for each row, and export of the matching rows as CSV or JSON. Tab **Reports**: counts and simulated times as charts, each with a table view. |
+| **Decision History** | Tab **Decisions**: every stored decision, with search and filters (stored dates, which are UTC dates, type, zone, policy result, human decision, case state, source, "This run only" on by default), a record page for each row, and export of the matching rows as CSV or JSON. Tab **Reports**: counts and simulated times as charts, each with a table view. |
 | **Trust & Audit** | Tabs **Overview** (what protects a decision, and the state of each safeguard), **Decision trace** (one decision from report to outcome, and who acted), **Policy checks** (how often each of the eight checks passed, asked for a person or failed), **Fairness** (counts for each zone, no verdict), **Audit chain** (the check of every hash, and the test on an edited copy). |
-| **Settings** | The simulation and the AI engines (Laya and vision mode), simulated travel and its speed, policy position, outside feeds, system health (refreshed every 30 seconds while the page is open) and the table of roles. |
+| **Settings** | The simulation and the AI engines (Laya and vision mode; an engine's status is shown only for the mode that is selected now, and after a switch the page says that the mode has not answered yet), simulated travel and its speed, policy position, outside feeds (with a note that the 2D map loads its tiles from OpenStreetMap), system health (refreshed every 30 seconds while the page is open) and the table of roles. |
 
 In a case, three things stay apart: the classifier's rating, Laya's advice (a proposal) and the policy decision.
 A person's signature is a fourth part, and it never rewrites what policy decided. Decision History is a
@@ -221,7 +222,7 @@ Reports are set by the simulation and say nothing about a real service.
   units that were sent, units that cannot move or are offline, a lost backend, a failed audit write, a failed Laya answer, feeds that
   failed their last polls, and the newest signed decisions and closed incidents of this run. Every item is worked
   out from the data the page already holds, so it is gone when it stops being true. Which items you have read is
-  kept in the browser, for each person when sign-in is on.
+  kept in the browser, for each person when sign-in is on, and removed when that person signs out.
 - **Account** (header) shows who is signed in, the role, what the role may and may not do, and **Sign out**. With
   sign-in off it says "Open demo".
 - On the Presenter these four are in the sidebar, because that page has no header.
@@ -249,8 +250,10 @@ Reports are set by the simulation and say nothing about a real service.
    - `HIGH` — you must acknowledge impact (`impact_ack`) and cite a context code.
    - `BREAK_GLASS` (e.g. raising a life-safety priority) — explicit
      `break_glass` flag required.
-   The dialog shows the impact preview (`POST /api/overrides/impact`) — it is a dry
-   run that never mutates anything and tells you which tier you will hit. A case with a unit
+   The dialog is a modal window: the page behind it is inert, Tab stays inside it, and Escape closes it (not while
+   the signature is being sent). A click outside does not close it, so a typed reason is not lost by a slip. It shows the impact preview (`POST /api/overrides/impact`) — it is a dry
+   run that never mutates anything and tells you which tier you will hit. It calls the audit log append-only: a later
+   change to a record would be detected. A case with a unit
    on its way shows **Close incident** instead, which closes it and frees its units.
 5. **Verify the trail** — Trust & Audit → Audit chain, or `GET /api/audit?limit=50`
    (newest-first). Entries are append-only and hash-chained. Decision History lists
@@ -302,7 +305,7 @@ snapshotted and restored, so residue in the live system is zero.
    and a `severity_mismatch_vision` soft flag when the photo disagrees with the
    reported severity.
 3. Facts attach to the incident as evidence — `VISION_ATTACHED` audit entry,
-   sim-clock timestamped. The guardrail does not change; evidence informs the
+   sim-clock timestamped, under the name of the signed-in person (else `system`), with the image hash in the reason. The guardrail does not change; evidence informs the
    human, it does not decide.
 
 Runtime modes (Settings → Vision Analysis Engine, or `POST /api/vision/mode`):
@@ -318,9 +321,12 @@ Runtime modes (Settings → Vision Analysis Engine, or `POST /api/vision/mode`):
 ## How to verify the audit trail
 
 - **UI:** Trust & Audit → **Audit chain** — newest-first list with actor, action, target and hash, and a
-  search box. The page checks the whole chain when it opens. **Verify all records** checks it again, and
+  search box. For a role with the `verify` permission, the page checks the whole chain when it opens; for a role
+  without it (the Operator) the server does not check, and the page says "Not checked". **Verify all records** checks it again, and
   **Test with an edited copy** changes one record in a copy in memory and shows that the check finds it; the
-  stored records are not changed. Both buttons need the `verify` permission when sign-in is on. A valid chain
+  stored records are not changed. Both buttons need the `verify` permission when sign-in is on, and a role without it gets no
+  result of the check: the page says "Not checked". The page checks again when new records arrive or when the backend is
+  back after it could not be reached. A valid chain
   shows that records were not changed after they were written. It does not show that a decision was right. If
   the page shows "Records missing", the newest record that the history saw is no longer in the audit file: records
   were removed from the end, or the file was replaced. The hash check alone cannot show that.
@@ -342,7 +348,7 @@ Runtime modes (Settings → Vision Analysis Engine, or `POST /api/vision/mode`):
 | Stale numbers after backend restart | Sim session reset server-side | Press **Refresh Data** (Settings) or the refresh button in the header, or reload; polling also self-heals within 1.5 s |
 | Nobody can sign in, or the sign-in page says the name or password is not right | Sign-in is on and no account exists, or a wrong name or password | Make an account with the command (see "Sign-in and roles"). After five wrong tries the page waits |
 | A button is switched off with a reason beside it | The signed-in role lacks the permission | Sign in as a role that has it, or ask the person who runs the server |
-| `403` "cross-site request refused" behind a proxy | The proxy changed the `Host` header, and the browser sent no `Sec-Fetch-Site` header | Pass `Host` on unchanged (see `PRODUCT_UI.md`, "Deployment") |
+| `403` "cross-site request refused" behind a proxy | The proxy changed the `Host` header. With sign-in on, this matters when the browser sent no `Sec-Fetch-Site` header; with sign-in off and no token, the `Origin` of every write must equal `Host` (or be the Vite dev server on port 5173) | Pass `Host` on unchanged (see `PRODUCT_UI.md`, "Deployment") |
 | Decision History or a record answers "The history is behind" (503) | The history file could not be written or read | Check disk space and permissions of the history file (`JEVCITY_HISTORY_PATH`, or next to the audit file); the rows wait in memory and are written when it works again |
 | AUDIT WRITE FAILED banner | Audit log write rejected (disk/permissions) | Fix the host issue, then trigger any write or `/api/simulation/reset`; banner clears on next successful append |
 | `live` vision mode shows `unavailable` | MLX vision extras not installed | `uv sync --extra vision`; mode hot-swaps, no restart needed |
@@ -356,18 +362,18 @@ Runtime modes (Settings → Vision Analysis Engine, or `POST /api/vision/mode`):
 Every row below is reproducible from a checked-in artifact — commands in the
 [Contributor appendix](#contributor-appendix).
 
-| Dimension | Status (October 2026) |
+| Dimension | Status (December 2026) |
 |---|---|
 | **Scope** | Phases 0–7 complete: pipeline, eval runner, serving, JevCity vertical slice, Command Center dashboard, demo runbook |
 | **Tests** | model-free suite (`uv run pytest`, ~12 s) + a small model tier (live-checkpoint and vision smokes, `-m model`); run it for the current count |
 | **API** | **43 routes** on port 8200 — each one and its permission: `ROUTES` in `jevcity/api/access.py` |
 | **QA** | 4 black-box/browser loops + deeper pass (ECO switch, live-vision fail-closed, upload idempotency) — all clean; findings F-B1…F-B13 closed ([`QA.md`](QA.md)) |
 | **Delivery** | PRs **#18–28** merged: backlog cleared, user-journey + deeper QA passes, suite/polling optimizations (parallel test waves, combined `GET /api/dashboard` poll bundle, latest-decision index, hidden-tab pause) |
-| **Decision latency** | 61.6–93.6 ms per 3-question Laya decision on M1 Pro (`benchmarks/results/*.json`) — `laya-mlx==0.2.0`, in-process |
+| **Decision latency** | median 244 ms per Laya decision with JevCity's checkpoint (held-out evaluation, [`LAYA_MODEL_CARD.md`](LAYA_MODEL_CARD.md)). The 61.6–93.6 ms in `benchmarks/results/*.json` belong to the ticket model of the base platform |
 | **Dashboard polling** | 1 request per 1.5 s (`GET /api/dashboard` bundle); pauses while the tab is hidden |
 | **Determinism** | Seeds 42/7, sim-clock epoch `2026-09-27T10:00Z`, no host wall-clock anywhere in scoring paths |
-| **Honest gates** | Severity accuracy/ECE gate intentionally **left failing** at measured values ([ERRATA C4](ERRATA.md)); confidence treated as uncalibrated by contract |
-| **Runtime footprint** | No external services: ML triad, Laya (mlx), audit, API all local; dashboard bundle ≈ 96 KB gzipped |
+| **Honest gates** | Laya's accuracy/ECE gate intentionally **left failing** at measured values ([ERRATA C4](ERRATA.md)); confidence treated as uncalibrated by contract |
+| **Runtime footprint** | ML triad, Laya (mlx), audit and API all run locally. In mock mode the server calls no outside service; live mode reads the public feeds. The browser asks one other host: OpenStreetMap's tile servers, for the 2D map (they see the visitor's address and the area viewed). Fonts are served by the app (`dashboard/public/fonts`). The dashboard's scripts and styles are about 575 KB gzipped in all chunks (`vite build`, 26 December 2026) |
 
 Known limitations (all documented, none silent): Laya confidence is uncalibrated
 until fixture-measured; `live` modes need optional extras; the plan document's

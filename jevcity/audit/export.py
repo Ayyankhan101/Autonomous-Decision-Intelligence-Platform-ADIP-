@@ -12,7 +12,7 @@ from pathlib import Path
 
 from jevcity.schemas import AuditEntry
 
-from .log import AUDIT_ROWS_SQL, GENESIS, payload_hash, verify_rows
+from .log import AUDIT_ROWS_SQL, GENESIS, payload_hash, tolerant_text, verify_rows
 
 
 class AuditExportError(RuntimeError):
@@ -29,8 +29,11 @@ def export_entries(db_path: str | Path) -> list[AuditEntry]:
         raise AuditExportError(f"audit database not found: {path}")
     # as_uri quotes filenames containing literal '?' or '#'.
     conn = sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True)
+    conn.text_factory = tolerant_text
     try:
         rows = conn.execute(AUDIT_ROWS_SQL).fetchall()
+    except sqlite3.Error as exc:
+        raise AuditExportError(f"audit database cannot be read: {exc}") from exc
     finally:
         conn.close()
     report = verify_rows(rows)

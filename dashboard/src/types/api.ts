@@ -378,10 +378,12 @@ export interface OverrideApplyResponse {
   override: OverrideRecord;
 }
 
-/** Body of `POST /api/incidents/{incident_id}/resolve`; both fields must be non-empty. */
+/** Body of `POST /api/incidents/{incident_id}/resolve`; the operator and the reason must be non-empty. */
 export interface ResolveIncidentRequest {
   operator_id: string; // 1-120 chars
   reason: string; // 1-1000 chars
+  /** The decision that the person saw. The server answers 409 when the case has a newer one. */
+  decision_id?: string;
 }
 
 /** 200 reply of the resolve route: the incident and the units released back to `available`. */

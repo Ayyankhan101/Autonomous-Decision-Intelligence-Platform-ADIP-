@@ -12,19 +12,9 @@ def overall_confidence(
     traffic_confidence: float | None,
     data_quality_score: float,
 ) -> float:
-    dq_confidence = 1.0 - data_quality_score
-    parts = [
-        p
-        for p in (
-            severity_confidence,
-            traffic_confidence,
-            dq_confidence,
-        )
-        if p is not None
-    ]
-    if not parts:
-        return 0.0
-    return min(parts)
+    """The lowest of the three. A model that gives no confidence counts as 0: it must not
+    pass the gate by saying nothing."""
+    return min(severity_confidence or 0.0, traffic_confidence or 0.0, 1.0 - data_quality_score)
 
 
 def critical_signal_count(

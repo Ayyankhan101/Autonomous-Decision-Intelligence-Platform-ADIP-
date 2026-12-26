@@ -168,7 +168,7 @@ export function DecisionList({
           Next
         </button>
       </nav>
-      <p className="soft">Times are from the simulation clock. Stored from and Stored to filter by the real date on which a record was stored.</p>
+      <p className="soft">Times are from the simulation clock. Stored from and Stored to filter by the real UTC date on which a record was stored. The UTC date can differ from your own date by some hours.</p>
     </>
   );
 }

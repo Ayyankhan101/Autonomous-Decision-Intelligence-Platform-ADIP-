@@ -31,6 +31,9 @@ TRANSITIONS = {
     "cancelled": set(),
 }
 
+# Phases a hold can interrupt and a person can continue: the unit still works for the case.
+ON_DUTY = ("assigned", "dispatched", "travelling", "arrived", "responding", "route_unavailable")
+
 
 @dataclass
 class Journey:
@@ -42,6 +45,7 @@ class Journey:
     since: datetime
     phase: str = "assigned"
     distance: float = 0.0
+    stopped: str | None = None  # the phase a hold interrupted, while the unit stays reserved
 
     def __post_init__(self):
         self.set_path(self.path)
@@ -69,6 +73,15 @@ class Journey:
         )
 
 
+def policy_approved(record):
+    """MODEL_DEGRADED covers two cases: Laya was missing and the rules decided (approved), or
+    a model failed and the case waits for a person (not approved)."""
+    return record.state == "AUTO_APPROVED" or (
+        record.state == "MODEL_DEGRADED"
+        and "R-MODEL-FAILURE-HOLD-01" not in record.matched_rules
+    )
+
+
 def approved(record, history):
     if record is None or record.dry_run:
         return False
@@ -78,11 +91,11 @@ def approved(record, history):
             if item.incident_id != record.incident_id or item.dry_run:
                 continue
             if item.state != "OVERRIDE_ACTIVE":
-                return item.state in ("AUTO_APPROVED", "MODEL_DEGRADED")
+                return policy_approved(item)
             if not item.override or item.override.override_type != "CHANGE_PRIORITY":
                 return bool(item.override and item.override.override_type == "ASSIGN_RESOURCES")
         return False
-    return record.state in ("AUTO_APPROVED", "MODEL_DEGRADED")
+    return policy_approved(record)
 
 
 class Execution:
@@ -137,12 +150,13 @@ class Execution:
     def change(self, j, phase):
         old = j.phase
         if phase == "assigned":
-            if old != "assigned":
+            if old != "assigned" and phase != j.stopped:
                 raise ValueError("Invalid assignment")
         elif phase not in TRANSITIONS[old] and not (
             phase == "cancelled" and old not in ("released", "cancelled")
-        ):
+        ) and not (old == "cancelled" and phase == j.stopped):
             raise ValueError(f"Invalid transition {old} to {phase}")
+        j.stopped = old if phase == "cancelled" and old in ON_DUTY else None
         j.phase = phase
         j.since = self.clock.now
         self.sequence += 1
@@ -193,7 +207,13 @@ class Execution:
                     prior.decision_id = d.decision_id
                     continue
                 self.change(prior, "cancelled")
+            if prior and unit.assigned_incident_id != prior.incident_id:
+                prior.stopped = None  # given back meanwhile: the next trip starts at the station
             if not valid:
+                continue
+            if prior and prior.stopped and prior.incident_id == inc.incident_id:
+                prior.decision_id = d.decision_id
+                self.change(prior, prior.stopped)  # a person confirmed it: go on from there
                 continue
             station = self.stations[uid]
             path = ()
@@ -261,6 +281,15 @@ class Execution:
                 for j in team
             ):
                 continue
+            self.engine.audit_event(
+                action="INCIDENT_RESOLVED",
+                reason="Work at the scene finished; units on the way back: "
+                + ", ".join(inc.assigned_resource_ids),
+                before_state=inc.lifecycle.value,
+                after_state=IncidentLifecycle.RESOLVED.value,
+                incident_id=iid,
+                decision_id=team[0].decision_id,
+            )
             inc.lifecycle = IncidentLifecycle.RESOLVED
             inc.latest_simulated = now
             inc.assigned_resource_ids = []

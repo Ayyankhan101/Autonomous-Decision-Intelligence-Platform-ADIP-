@@ -65,6 +65,10 @@ export function chainVerdict(chain: ChainResponse | null, error: string | null =
       ? { tone: 'grey', word: 'Not checked', title: 'The check did not run', text: error }
       : { tone: 'grey', word: 'Not checked', title: 'Not checked yet', text: 'Run the check to compare every hash.' };
   }
+  // A role that may not verify gets no verdict from the server. That is not a good result, and not a broken one.
+  if (chain.ok === null || chain.checked_at === null) {
+    return { tone: 'grey', word: 'Not checked', title: 'Not checked', text: 'Your role cannot check the audit chain, so it gets no result. Ask a reviewer, an auditor or a manager.' };
+  }
   const checked = `Checked ${stamp(chain.checked_at)}.`;
   if (chain.ok && chain.newest_seen_missing) {
     return {
@@ -104,6 +108,7 @@ export function chainVerdict(chain: ChainResponse | null, error: string | null =
 /** Green only while the whole chain is intact: a broken chain leaves nothing green. */
 export function chainRowStatus(row: ChainRow, chain: ChainResponse, stale = false): Status {
   if (row.entry === null) return { tone: 'red', word: 'Cannot be read' };
+  if (chain.ok === null || row.result === null) return { tone: 'grey', word: 'Not checked' };
   if (row.result === 'broken') return { tone: 'red', word: 'Does not match' };
   if (row.result === 'after_break') return { tone: 'red', word: 'After the break' };
   return { tone: chain.ok && !chain.newest_seen_missing && !stale ? 'green' : 'grey', word: 'Matches' };
@@ -441,7 +446,7 @@ function unitsStep({ decision, row }: HistoryDetail): TraceStep {
 }
 
 function outcomeStep({ row, trip, closed_at, audit, case_rows }: HistoryDetail): TraceStep {
-  const closer = audit.find((entry) => entry.action === 'INCIDENT_RESOLVED')?.actor;
+  const closer = audit.find((entry) => entry.action === 'INCIDENT_RESOLVED' && entry.actor !== 'system')?.actor;
   const dismisser = case_rows.find((item) => item.override_type === 'DISMISS_INCIDENT')?.override_by;
   const actor =
     row.closed_how === 'responded'

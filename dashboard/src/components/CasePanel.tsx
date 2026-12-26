@@ -162,8 +162,9 @@ export function NowBox({ item, snapshot, onOverride, onCloseIncident, onFollow, 
   // A presented trip closes the case when it ends, so a close button there would only cut the story short.
   const ends = presenting && movement.length > 0 && status !== 'stuck';
   const responding = status === 'assigned' || status === 'travelling' || status === 'on_scene' || status === 'stuck';
-  // Approving again adds a unit to the ones that are already reserved, so it is not offered here.
-  const canSend = waiting && item.units.length === 0;
+  // On a held case that still has its unit, an approval confirms that unit. The backend sends no second one.
+  const confirms = status === 'held' && item.units.length > 0;
+  const canSend = waiting && (item.units.length === 0 || confirms);
   // A button that the role may not use stays visible and says why. The server refuses the request as well.
   const mayDecide = useCan('decide');
   const mayClose = useCan('resolve');
@@ -199,7 +200,7 @@ export function NowBox({ item, snapshot, onOverride, onCloseIncident, onFollow, 
       <div className="row">
         {canSend && decision && (
           <button type="button" className={'btn' + (status === 'no_dispatch' ? '' : ' primary')} onClick={() => onOverride('ASSIGN_RESOURCES')} {...decide}>
-            {SEND[status] ?? 'Try to send a unit'}
+            {confirms ? 'Approve and keep the unit' : (SEND[status] ?? 'Try to send a unit')}
           </button>
         )}
         {(waiting || status === 'rejected') && decision && (
@@ -257,7 +258,7 @@ export function PeopleSteps({ history, audit }: { history: DecisionRecord[]; aud
       override ? [{ key: decision_id, what: DID[override.override_type], who: override.operator_id, why: override.reason, at: override.timestamp }] : [],
     ),
     ...audit
-      .filter((entry) => entry.action === 'INCIDENT_RESOLVED')
+      .filter((entry) => entry.action === 'INCIDENT_RESOLVED' && entry.actor !== 'system')
       .map((entry) => ({ key: entry.entry_id, what: 'Closed the incident', who: entry.actor, why: entry.reason, at: entry.timestamp })),
   ];
   if (!steps.length) return null;

@@ -83,3 +83,33 @@ def test_replay_still_matches_with_vision_evidence(client, audit_db):
     from serving.pipeline import replay
     result = replay(r.json()["decision_id"], audit_path=audit_db)
     assert result["matches"] is True
+
+
+def test_serving_keeps_its_pictures_in_a_folder_of_its_own():
+    """Two apps that share a folder and clear it at start would remove each other's evidence."""
+    from jevcity.paths import VISION_IMAGES
+    from serving import app as appmod
+
+    assert appmod._STORE_ROOT != VISION_IMAGES
+    assert appmod._STORE_ROOT.parent == VISION_IMAGES.parent
+
+
+def test_starting_serving_clears_its_own_stray_image_files_only(tmp_path, monkeypatch):
+    from serving import app as appmod
+    from vision.store import ImageStore
+
+    root = tmp_path / "images"
+    root.mkdir()
+    stray = root / f"{'b' * 64}.png"
+    stray.write_bytes(b"x")
+    other = root / "notes.txt"
+    other.write_bytes(b"x")
+    neighbour = tmp_path / f"{'c' * 64}.png"
+    neighbour.write_bytes(b"x")
+    monkeypatch.setattr(appmod, "_STORE", ImageStore(root))
+
+    with TestClient(appmod.app):
+        pass
+
+    assert not stray.exists()
+    assert other.exists() and neighbour.exists()

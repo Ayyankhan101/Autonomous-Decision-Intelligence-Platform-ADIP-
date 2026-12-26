@@ -94,7 +94,11 @@ def _filters(
     )
 
 
-def history_router(recorder: HistoryRecorder) -> APIRouter:
+def history_router(
+    recorder: HistoryRecorder, can_verify: Callable[[Request], bool] = lambda request: True
+) -> APIRouter:
+    """`can_verify(request)`: may this caller run the checks of the audit chain (the `verify`
+    permission)? Without it, the chain page is returned without any check or verdict."""
     router = APIRouter(prefix="/api")
     engine, store = recorder.engine, recorder.store
 
@@ -190,6 +194,8 @@ def history_router(recorder: HistoryRecorder) -> APIRouter:
         throwaway audit log beside a stored history would give a false alarm."""
         recorder.flush()
         try:
+            if engine.audit.tail_missing():
+                return True
             hashes = store.run_hashes()
             wanted = [h for r, h in hashes.items() if r == recorder.run or engine.audit.path != ":memory:"]
             return bool(wanted) and not set(wanted) <= chain.audit_hashes_present(engine.audit, wanted)
@@ -236,21 +242,23 @@ def history_router(recorder: HistoryRecorder) -> APIRouter:
 
     @router.get("/audit/chain", response_model=ChainResponse)
     def audit_chain(
+        request: Request,
         limit: Annotated[int, Query(ge=1, le=500)] = 50,
         offset: Annotated[int, Query(ge=0, le=MAX_OFFSET)] = 0,
         q: Annotated[str | None, Query(max_length=200)] = None,
     ) -> ChainResponse:
         return chain.chain_page(
-            chain.audit_rows(engine.audit),
+            engine.audit.rows(),
             limit=limit,
             offset=offset,
             q=q,
             newest_seen_missing=_newest_seen_missing(),
+            verify=can_verify(request),
         )
 
     @router.post("/audit/verify-copy", response_model=CopyTestResponse)
     def verify_copy(body: CopyTestRequest | None = None) -> CopyTestResponse:
-        rows = chain.audit_rows(engine.audit)
+        rows = engine.audit.rows()
         try:
             return chain.verify_copy(rows, body.position if body else None)
         except chain.EmptyChain:

@@ -16,19 +16,28 @@ _PRIORITY_WEIGHT = {
     Priority.LOW: 0.25,
 }
 
+# What decided the outcome comes first: a rejection, then whatever held the case, then a
+# shortage, then what moved the priority or replaced Laya, then the approval. The last two
+# only describe the record and never decided it.
 _CLAUSE_PRECEDENCE = [
     "R-INPUT-REJECT-01",
     "R-MODEL-FAILURE-HOLD-01",
+    "R-OPERATOR-STOP-HOLD-01",
     "R-DATA-QUALITY-HOLD-01",
     "R-LOW-CONFIDENCE-HOLD-01",
     "R-LOCATION-OUTSIDE-SERVICE-AREA-01",
-    "R-CONTENTION-ESCALATE-01",
-    "R-LAYA-CRITICAL-BLOCKED-INSUFFICIENT-SIGNALS-01",
-    "R-LAYA-FALLBACK-POLICY-ONLY-01",
-    "R-LAYA-MODEL-DEGRADED-01",
     "R-LAYA-LOW-ANSWER-CONFIDENCE-01",
     "R-LAYA-HUMAN-REVIEW-SUGGESTED-01",
+    "R-CONTENTION-ESCALATE-01",
+    "R-OPERATOR-PRIORITY-01",
+    "R-TRUST-DOWNWEIGHT-01",
+    "R-INV-5-CRITICAL-NEEDS-TWO-SIGNALS-01",
+    "R-EQUITY-UNSERVED-01",
+    "R-LAYA-FALLBACK-POLICY-ONLY-01",
+    "R-LAYA-MODEL-DEGRADED-01",
     "R-AUTO-APPROVE-01",
+    "R-ECO-ELECTRIC-FIRST-01",
+    "R-LAYA-CRITICAL-BLOCKED-INSUFFICIENT-SIGNALS-01",
 ]
 
 

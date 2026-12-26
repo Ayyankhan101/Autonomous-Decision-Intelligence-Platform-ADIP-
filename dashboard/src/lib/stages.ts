@@ -424,7 +424,7 @@ export function stagesOf(item: Case, { execution, live = false, audit = [], deta
     const back = movement.filter((unit) => unit.phase === 'returning').map(({ resource_id, category }) => ({ resource_id, type: category }));
     const returning = back.length > 0 && `${names(back)} ${are(back)} returning and not free yet.`;
     const entry = audit.find((record) => record.action === 'INCIDENT_RESOLVED');
-    if (entry) return { status: 'done', text: `${entry.actor} closed the case.`, time: entry.timestamp, facts: [`Reason: “${entry.reason}”`, returning] };
+    if (entry && entry.actor !== 'system') return { status: 'done', text: `${entry.actor} closed the case.`, time: entry.timestamp, facts: [`Reason: “${entry.reason}”`, returning] };
     const override = decision?.override;
     if (override?.override_type === 'DISMISS_INCIDENT')
       return {
@@ -433,8 +433,8 @@ export function stagesOf(item: Case, { execution, live = false, audit = [], deta
         time: override.timestamp,
         facts: [`Reason: “${override.reason}”`, returning],
       };
-    const finished = last('resolved');
-    if (finished) return { status: 'done', text: 'The simulated response ended, so the case closed by itself.', time: finished.time, facts: [returning] };
+    const finished = last('resolved')?.time ?? entry?.timestamp;
+    if (finished) return { status: 'done', text: 'The simulated response ended, so the case closed by itself.', time: finished, facts: [returning] };
     return { status: 'done', text: 'The case is closed. Who closed it is not among the newest audit records.', facts: [returning] };
   };
 

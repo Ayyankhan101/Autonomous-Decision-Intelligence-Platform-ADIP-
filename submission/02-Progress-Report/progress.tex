@@ -16,12 +16,12 @@
 {\renewcommand{\arraystretch}{1.15}\setlength{\tabcolsep}{0pt}%
 \newcommand{\kpi}[2]{\begin{minipage}[t]{0.235\linewidth}\centering{\head\bfseries\fontsize{17}{20}\selectfont\color{navy}#1}\\[1pt]{\head\scriptsize\color{muted}#2}\end{minipage}}%
 \colorbox{soft}{\begin{minipage}{\dimexpr\linewidth-2\fboxsep}\vspace{6pt}
-\kpi{4 of 5}{objectives met, 1 partly met}\hfill\kpi{0 of 50}{unsafe reports received a unit}\hfill\kpi{1,506}{backend tests pass}\hfill\kpi{1}{check still fails}\vspace{7pt}
+\kpi{4 of 5}{objectives met, 1 partly met}\hfill\kpi{0 of 50}{unsafe reports received a unit}\hfill\kpi{1,747}{backend tests pass}\hfill\kpi{1}{check still fails}\vspace{7pt}
 \end{minipage}}}\par\vspace{5pt}
 
 The system is built, tested and running. The main experiment gave the result that the project aimed for: no unit was sent to any of 50 unsafe reports, with or without the AI adviser. Four things did not go to plan, and this report states them: no work was committed for 39 days (24 October to 1 December); the AI adviser (Laya) misses its accuracy gate; one objective is only partly met; and one automatic check, the dependency audit, fails on the last code change (PR 79). Of the 5 objectives, 4 are met and 1 is partly met. All five deliverables exist in the submission folder. Rehearsal remains.
 
-\textbf{Verification on the final code.} 1,506 backend tests pass on PR 79; 7 more need the Laya checkpoint and pass on GitHub. The dashboard has 576 unit tests and 76 browser checks, and they pass. The backend also passes on macOS, Ubuntu and Windows. There the required job and all test jobs pass. \textbf{One check fails:} the Python dependency audit. The packages lightgbm and pillow have known issues without a fixed release; transformers has a fix that is not installed yet.
+\textbf{Verification on the final code.} 1,747 backend tests pass on the final code; 7 more need the Laya checkpoint and passed on GitHub (PR 79). The dashboard has 613 unit tests and 76 browser checks, and they pass. On PR 79 the backend also passed on macOS, Ubuntu and Windows, with the required job and all test jobs. \textbf{One check fails:} the Python dependency audit. The packages lightgbm and pillow have known issues without a fixed release; transformers has a fix that is not installed yet.
 
 \section{Plan against actual}
 Up to 25 December the project has 333 commits and 64 merged pull requests (PR). The chart shows the planned phases and the commits per calendar week.
@@ -62,9 +62,9 @@ Up to 25 December the project has 333 commits and 64 merged pull requests (PR). 
 \midrule
 2, first item: incident response (JevCity) & 2 Dec onwards & \emph{Started nine weeks early.} 28 Sep: JevCity begun. 30 Sep: Laya with guardrail (PR~6), override and audit log (PR~7). 8--13 Oct: dashboard, map and feeds (PR~8--42). 22--23 Oct: access token, lasting audit store, request limits (PR~45--47). & Core done by 23 Oct\\
 \midrule
-1: hardening & 21 Oct -- 1 Dec & Tests were already required on every pull request (PR~5, 30 Sep). The rest of this window is the gap: last commit 23 Oct, next commit 2 Dec. & Mostly lost. Not built: larger database, more languages\\
+1: hardening & 21 Oct -- 1 Dec & Tests were already required on every pull request (PR~5, 30 Sep). The rest of this window is the gap: last commit 23 Oct, next commit 2 Dec. & Mostly lost. Not built: larger database, more languages, fairness evaluation with counterfactual probes\\
 \midrule
-2: extension & 2 Dec -- 12 Jan (deadline in week 14) & 3 Dec: clean-up and review fixes (PR~48, 60). 8 Dec: Laya evaluation (PR~67). 12 Dec: scope cut to one incident demo. 14--17 Dec: road routes, live feeds, unit choice by road time (PR~70--75). 25 Dec: service-area rule and live-mode hardening (PR~76), new interface, decision history and sign-in (PR~77), light and dark mode (PR~78). & Use case done. Not built: fine-tuning, packaging\\
+2: extension & 2 Dec -- 12 Jan (deadline in week 14) & 3 Dec: clean-up and review fixes (PR~48, 60). 8 Dec: Laya evaluation (PR~67). 12 Dec: scope cut to one incident demo. 14--17 Dec: road routes, live feeds, unit choice by road time (PR~70--75). 25 Dec: frontend preview (PR~68), service-area rule and live-mode hardening (PR~76), new interface, decision history and sign-in (PR~77), light and dark mode (PR~78). & Use case done. Not built: fine-tuning, packaging\\
 \midrule
 Close-out & 21 -- 27 Dec & 22 Dec: first versions of all documents. 25 Dec: a claim-by-claim check of our documents against the code, run with a separate AI assistant; the main experiment; one code correction; rewritten documents. & In progress\\
 \end{longtable}}
@@ -85,9 +85,9 @@ The effect: 191 of the 333 commits (57\%) fall in the last 24 days, and four pul
 {\small\begin{longtable}{L{2.6cm}L{2.2cm}L{10.9cm}}
 \hrow\hd{Objective} & \hd{Status} & \hd{Evidence}\hend
 \endhead
-O1 Guardrail & \st{Met} (for the tested set) & 16 named rules. Experiment of 25 December: 50 unsafe reports (20 contradictions, 20 outside the service area, 10 malformed) in three adviser settings (none, mock, real Laya): a unit was sent for 0, 0 and 0. In every setting 40 were held for a person and 10 rejected. A hostile note changed 0 of 40 decisions. Limit: synthetic reports made by the authors; 50 cases are no proof.\\
+O1 Guardrail & \st{Met} (for the tested set) & 18 named rules. Experiment of 25 December: 50 unsafe reports (20 contradictions, 20 outside the service area, 10 malformed) in three adviser settings (none, mock, real Laya): a unit was sent for 0, 0 and 0. In every setting 40 were held for a person and 10 rejected. A hostile note changed 0 of 40 decisions. Limit: synthetic reports made by the authors; 50 cases are no proof.\\
 \midrule
-O2 Accountability & \st{Partly met} & Met for actions on a case: an override or a close is written to the log first, and if the write fails nothing changes. Not met for automatic decisions and policy switches: they are written right after, and a failed write raises a warning on the dashboard. A switch of adviser mode is not logged. The chain check passes (878 entries in the demo history). The log shows later edits but cannot stop a rewrite of the whole file.\\
+O2 Accountability & \st{Partly met} & Met for actions on a case: an override or a close is written to the log first, and if the write fails nothing changes. Not met for automatic decisions and switches of policy or adviser mode: they are written right after, a failed write raises a warning, and the next entry names what is missing. The chain check passes (878 entries in the demo history). The log shows later edits but cannot stop a rewrite of the whole file.\\
 \midrule
 O3 Honest evaluation & \st{Met}; Laya \st{misses} the gates & Gates: accuracy 0.70, ECE 0.15. Held-out test of 36 states: accuracy 0.630, ECE 0.346. Fixture of 84 states: 0.567 and 0.320. The gates were not changed. Consequence: with real Laya, all 40 ordinary reports were held for a person (0 units sent), against 40 with no adviser and 40 with the mock.\\
 \midrule
@@ -109,7 +109,9 @@ A statement in our own report was wrong & ``Every action is written first to the
 \midrule
 Defect found on 25 December & The automatic path sent the kind of unit that Laya proposed without checking that it suits the incident. In a test, a traffic unit was sent to a fire. A failing test was written first, then the fix: a fixed table now replaces an unsuitable kind on both paths. Laya still chooses among suitable kinds. Four new tests. The correction was merged on 26 December (PR 79).\\
 \midrule
-Known and still open & If the real Laya times out, its holds vanish and the rules alone send units. The service-area rule is skipped when a model has failed (no unit is sent on that path). After a policy change an old unit list can stay on a held case. One process only. The East zone has no road link, so the Fairness tab says ``Not enough data'' and gives no verdict.\\
+Security and logic audit of 26 December & AI assistants read the whole code and listed 91 points: none critical, one high. The high one: after three quick reports typed at the console, a moderate emergency was approved at low priority with no unit. Confirmed defects were corrected with tests that fail on the old code, and the main experiment was repeated with the same result.\\
+\midrule
+Known and still open & If the real Laya times out, its holds vanish and the rules alone send units. The service-area rule is skipped when a model has failed (no unit is sent on that path). One process only. The simulated road graph is broken into parts: 153 of 200 test dispatches found no route, and the East zone is never reached. The Fairness tab says ``Not enough data''.\\
 \end{longtable}}
 
 \section{What was learned}

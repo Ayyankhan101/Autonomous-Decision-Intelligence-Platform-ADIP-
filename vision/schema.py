@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 MAX_IMAGE_BYTES = 5_000_000
 MAX_B64_CHARS = 7_000_000
@@ -82,6 +82,14 @@ class UploadRequest(BaseModel):
 
     image_b64: str = Field(min_length=1, max_length=MAX_B64_CHARS)
     filename: str | None = Field(default=None, max_length=255)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _few_fields(cls, data):
+        # One error, not one for each of the many unknown keys that fit in an image-sized body.
+        if isinstance(data, dict) and len(data) > 8:
+            raise ValueError("too many fields")
+        return data
 
 
 class UploadResponse(BaseModel):

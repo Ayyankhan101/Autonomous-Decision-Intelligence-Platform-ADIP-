@@ -29,12 +29,14 @@ scope limits are stated honestly instead of papered over.
   `test_audit_phase4.py`).
 - **Human actions are attributable**: overrides require non-empty `operator_id` and
   `reason` (Invariant 7, API 422, `test_override_entry_records_actor_and_reason`).
-- **The record cannot be rewritten**: append-only SQLite triggers (Invariant 8:
-  update/delete → ABORT), hash-linked chain with tamper detection
-  (`test_update_blocked_by_trigger`, `test_delete_blocked_by_trigger`,
-  `test_chain_detects_payload_tamper`), exportable via `python -m jevcity.audit.export`.
-- **Routes are frozen**: exactly 33 API endpoints (method and path pairs), enforced in CI
-  (`test_frozen_routes_preserved_with_dashboard`).
+- **The record shows a later edit**: SQLite triggers refuse update and delete (Invariant 8),
+  and a hash chain finds a changed entry (`test_update_blocked_by_trigger`,
+  `test_delete_blocked_by_trigger`, `test_chain_detects_payload_tamper`). A rewrite of the whole
+  file is not detected. Export: `python tools/export_audit.py`.
+- **Routes are frozen**: a ledger test fixes 33 method and path pairs
+  (`test_route_set_is_frozen_and_audit_is_read_only`). Ten more (sign-in, history, audit chain)
+  must each have a row in the permission table (`test_every_route_of_the_app_has_a_row`): 43 in
+  total. CI runs both.
 - **Failures are recorded, not hidden**: model errors/timestamps/statuses land in
   the same audit trail (`test_audit_phase4.py`); C4 evaluation gate failure is
   reported as a warning in CI, never suppressed (green-wash policy).
@@ -52,20 +54,19 @@ scope limits are stated honestly instead of papered over.
 - **Uncertainty escalates instead of acting**: `CONTENTION_ESCALATION` when
   resources are short, `MODEL_DEGRADED` on upstream failure (Inv 4), CRITICAL
   blocked without two independent signals (Inv 5) — all human-routing states.
-- **What-If stays sandboxed**: isolated Laya cache namespace, no live audit writes,
-  `dry_run=true` marked (`test_whatif.py`, Inv 6/15) — operators can rehearse
-  without contaminating the record.
+- **The What-If route stays sandboxed**: isolated Laya cache namespace, no live audit writes,
+  `dry_run=true` marked (`test_whatif.py`, Inv 6/15). The dashboard no longer has a What-if page.
 
 ## Privacy
 
 - **No personal data in scope**: incidents are synthetic (types, zones, counts);
   no names, IDs, contact details, or location traces of persons exist in the schema
   — nothing to redact (honest scope statement, not a claim of anonymization).
-- **Untrusted text never reaches the model raw**: incident notes are stripped of
-  control characters and bounded to 64 printable chars before entering any model
-  state (Invariant 16, `test_adversarial_free_text_is_cleaned_and_bounded`,
-  `test_notes_never_reach_state_or_render`); adversarial instructions in notes are
-  treated as data by anomaly/policy (`test_adversarial_notes_flagged_not_followed`).
+- **Untrusted text never reaches the model raw**: the text of a note never enters the Laya
+  state (Invariant 16, `test_notes_never_reach_state_or_render`). The two other text fields are
+  stripped of control characters and cut to 64 characters
+  (`test_adversarial_free_text_is_cleaned_and_bounded`). The data-quality model sees only that a
+  note is present, never what it says (`test_adversarial_notes_flagged_not_followed`).
 - **Audit reasons contain machine-generated strings** (rule IDs, model outputs,
   template text) — not raw free-text reports.
 - **Model inputs are minimized**: compact `LayaState` only (state-builder fields),
@@ -81,7 +82,8 @@ scope limits are stated honestly instead of papered over.
 2. Confidence uncalibrated (ERRATA C3); dual gates are interim mitigation.
 3. Single pinned checkpoint, English-only, float16; `laya-serve` sidecar claims
    unverified (ERRATA C1).
-4. Synthetic-only incidents and labels from a baseline-proposer rubric — no
+4. Synthetic-only incidents and labels generated from JevCity policy — no
    real-city validation, no fairness measurement.
-5. No production auth/scaling/deployment (plan §1 explicitly out of scope).
+5. Sign-in exists and a public mock demo is hosted. Neither is hardened for production, and
+   scaling is out of scope (plan §1).
 6. Cross-zone resource-arrival parity unmeasured (see fairness note).

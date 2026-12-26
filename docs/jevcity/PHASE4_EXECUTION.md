@@ -6,7 +6,7 @@ From the repository root with the existing Python and dashboard dependencies ins
 
 ```bash
 (cd dashboard && npm run build)
-JEVCITY_FEED_MODE=mock JEVCITY_AUDIT_PATH=:memory: .venv/bin/uvicorn jevcity.api.app:app --host 127.0.0.1 --port 8200
+JEVCITY_FEED_MODE=mock JEVCITY_AUDIT_PATH=:memory: .venv/bin/uvicorn jevcity.api.app:app --no-proxy-headers --host 127.0.0.1 --port 8200
 ```
 
 1. Visit [Presenter](http://127.0.0.1:8200/dashboard?mode=presenter). Click **A: Verified emergency**. This starts a new session and enables execution for **all eligible assignments in the session**. The scenario submits a severe fire at a fixed simulated point in the north zone (34.0325, 71.5679). The normal model, LAYA adapter and policy determine the result. Read the runtime label. Mock LAYA does not demonstrate native inference.

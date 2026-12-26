@@ -303,13 +303,18 @@ class OverrideRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    operator_id: str = Field(min_length=1)
+    # Trimmed like the close request below: the audit never records a blank actor or reason.
+    operator_id: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)
+    ]
     decision_id: str = Field(min_length=1)
     override_type: OverrideType
     # 1000, not the audit entry's 2000: the audit reason also carries the route/release
     # notes appended on top of this text, and an overlong reason must be a 422 for the
     # client, not a 503 "audit write failed".
-    reason: str = Field(min_length=1, max_length=1000)
+    reason: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)
+    ]
     new_priority: Priority | None = None
     cited_clause: str | None = Field(default=None, max_length=120)
     reason_code: OverrideReasonCode | None = None
@@ -334,6 +339,12 @@ class ResolveIncidentRequest(BaseModel):
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)
     ] = Field(
         description="Audit reason; the released-unit note is appended to it (audit cap 2000).",
+    )
+    decision_id: str | None = Field(
+        default=None,
+        min_length=1,
+        description="The decision on screen when the person closed the case. A 409 when the case "
+        "has a newer one, or when a new run has given the incident id to another case.",
     )
 
 

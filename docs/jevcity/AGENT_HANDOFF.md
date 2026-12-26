@@ -70,7 +70,7 @@ Inspect freshly generated eval JSON and C4 thresholds; portable sklearn evaluati
 
 Use an isolated test instance, never reset a user's active service or production audit database. Build dashboard first. In separate terminals:
 ```sh
-JEVCITY_FEED_MODE=mock JEVCITY_AUDIT_PATH=:memory: JEVCITY_RATE_LIMIT=0 uv run --locked --python 3.13 uvicorn jevcity.api.app:app --host 127.0.0.1 --port 8200
+JEVCITY_FEED_MODE=mock JEVCITY_AUDIT_PATH=:memory: JEVCITY_RATE_LIMIT=0 uv run --locked --python 3.13 uvicorn jevcity.api.app:app --no-proxy-headers --host 127.0.0.1 --port 8200
 ```
 ```sh
 cd dashboard/e2e
@@ -85,7 +85,7 @@ For real road routing use a controlled OSRM deployment with OpenStreetMap Pakist
 ## 6. Live mode and presentation flow
 
 ```sh
-JEVCITY_FEED_MODE=live JEVCITY_AUDIT_PATH=:memory: uv run --locked --python 3.13 uvicorn jevcity.api.app:app --host 127.0.0.1 --port 8200
+JEVCITY_FEED_MODE=live JEVCITY_AUDIT_PATH=:memory: uv run --locked --python 3.13 uvicorn jevcity.api.app:app --no-proxy-headers --host 127.0.0.1 --port 8200
 ```
 Inspect GET /api/feeds, POST /api/feeds/refresh, GET /api/dashboard, decisions and GET /api/audit/verify. Show provenance and timestamps. Use a labeled recorded real-event replay when the live regional feed is quiet (capture and validate a real event first; do not relabel mock data as recorded). Show incident, validation, severity/confidence, LayA advice, deterministic safety decision, resource allocation, route and audit. Units/availability/movement are simulated; station coordinates static. Real operational Rescue 1122 access and GPS are not available. Native model inference requires Apple Silicon unless separately ported and validated. Do not claim production emergency readiness.
 

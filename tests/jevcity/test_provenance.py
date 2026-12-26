@@ -99,13 +99,17 @@ def test_gdacs_record_without_a_country_does_not_invent_a_place():
     # ... and does not leak into the structured field
 
 
-def test_gdacs_non_finite_coordinate_drops_the_location_not_the_poll():
+def test_gdacs_non_finite_coordinate_drops_the_record_not_the_poll():
+    # NaN gives no distance to filter on (and the old title read "nankm from Peshawar"), so the
+    # record is skipped; the other alert in the same reply stays.
     body = _gdacs({"country": "PK"}, coords=(float("nan"), 33.9))
+    body["features"].append(_gdacs({"alertId": "FL2", "country": "PK"})["features"][0])
     text = json.dumps(body)  # json.dumps writes NaN, and httpx parses it back
     client = _client(lambda req: httpx.Response(200, content=text,
                                                 headers={"content-type": "application/json"}))
     (advisory,) = GdacsFeed(client).poll()
-    assert advisory.location is None or advisory.location.lat is None
+    assert "nan" not in advisory.title.lower()
+    assert advisory.location is not None and advisory.location.lat == 33.9
     assert advisory.incident_inferred is False
 
 

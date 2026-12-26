@@ -159,6 +159,19 @@
           "title": "Model Versions",
           "type": "object"
         },
+        "new_decision_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The record that an override put in place of decision_id",
+          "title": "New Decision Id"
+        },
         "policy_version": {
           "anyOf": [
             {
@@ -193,7 +206,22 @@
           ],
           "default": null
         },
+        "recorded_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Real time of the write; None in entries from before December 2026",
+          "title": "Recorded At"
+        },
         "timestamp": {
+          "description": "Simulated time",
           "format": "date-time",
           "title": "Timestamp",
           "type": "string"

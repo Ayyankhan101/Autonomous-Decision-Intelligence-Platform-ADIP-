@@ -1,6 +1,6 @@
 # JevCity API (plan §5 — frozen endpoint list)
 
-Base: `http://localhost:8200` · run: `uvicorn jevcity.api.app:app --port 8200`
+Base: `http://localhost:8200` · run: `uvicorn jevcity.api.app:app --no-proxy-headers --port 8200`
 JSON Schema exports (dashboard contract): `schemas/*.json` via `python -m jevcity.schemas.export`.
 
 The 16 plan-frozen endpoints below are unchanged; **additive** endpoints (17 in
@@ -35,8 +35,11 @@ Vision-evidence routes
 PNG/JPEG/WebP by magic bytes, extraction runs synchronously in the request),
 `GET /api/images/{image_id}/facts`, `GET /api/images/{image_id}/raw`
 (original bytes for dashboard thumbnails; 404 if evicted from the in-memory
-store), `POST /api/incidents/{incident_id}/images`
-(attach — evidence on the incident record + `VISION_ATTACHED` audit entry),
+store; `Cache-Control: public, max-age=86400` only with sign-in off and no token set, else
+`private, no-store`; the store keeps 50 images and evicts the oldest, but never one that an
+incident cites: when all 50 are cited the upload answers `409`), `POST /api/incidents/{incident_id}/images`
+(attach — evidence on the incident record + `VISION_ATTACHED` audit entry; the actor is the signed-in person, else
+`system`, and the reason holds the image hash as `image=<sha256>`),
 `POST /api/vision/mode` (hot-swap `mock | cache | live`).
 
 ## Ids and configuration
@@ -79,7 +82,7 @@ store), `POST /api/incidents/{incident_id}/images`
 | GET | `/api/resources` | `ResourceListResponse` — every row carries `availability_source: "simulation"` (unit status and availability are simulated; no dispatch or vehicle-location feed is connected), so a client can label it. The dashboard bundle's `resources` slice carries it too |
 | GET | `/api/audit?limit=100` | `AuditListResponse` — entries newest-first |
 | GET | `/api/dashboard?audit_limit=100` | `DashboardPayload` — combined poll bundle: `state` + `incidents` + `decisions` + `resources` + `audit` in one response (optimization: 5 round trips → 1). `audit_limit` is 1 to 1000. With `include_execution=true` the answer also holds `execution`, the snapshot that `POST /api/simulation/execution` returns |
-| GET | `/api/feeds` | `FeedsResponse` — live-feed health (per-feed ok/fail/counts), current weather snapshot, latest ReliefWeb advisories (workstream B1; empty when `JEVCITY_FEED_MODE=mock`) |
+| GET | `/api/feeds` | `FeedsResponse` — live-feed health (per-feed ok/fail/counts), current weather snapshot (`null` unless the weather feed is ok and its last poll is less than two cycles old), latest ReliefWeb advisories (workstream B1; empty when `JEVCITY_FEED_MODE=mock`) |
 
 ## Simulation controls
 
@@ -120,8 +123,10 @@ With `JEVCITY_OSRM_URL` set, the allocator takes the free unit with the shortest
 estimated road time, then the lowest unit ID; units without an estimate rank last.
 Without a router, or when it gives no usable answer, it takes a free unit in the
 incident's zone, then the lowest unit ID. The ECO position always takes the highest eco
-score. Road times come from one OSRM `table` request per decision (1 s timeout, cached
-per trip, 30 s pause after a connection failure), are free-flow estimates without live
+score. Road times come from one OSRM `table` request per decision (1 s in total for the
+whole answer, not 1 s per read; an answer over 1 MB is refused; cached per trip; 30 s pause
+after any failure of the router: no answer in time, too large, an error status or a reply
+that cannot be trusted; a position off the road map is not a failure), are free-flow estimates without live
 traffic, and are computed from simulated or static station positions, not live GPS.
 Unit availability is simulated.
 
@@ -150,7 +155,7 @@ types were replaced. A route-reviewed override (the evidence workbench's
 
 | Method | Path | Body / notes |
 |--------|------|--------------|
-| POST | `/api/feeds/refresh` | — force one synchronous poll cycle across all feeds; response `FeedRefreshResponse {events_ingested, feed_errors}`. **409** when `JEVCITY_FEED_MODE=mock`. |
+| POST | `/api/feeds/refresh` | — force one synchronous poll cycle across all feeds; response `FeedRefreshResponse {events_ingested, feed_errors}`. **409** when `JEVCITY_FEED_MODE=mock`. **429** with `Retry-After` when the last run was less than 30 seconds ago: no outside request is made, because the public sources throttle an address that asks too often. |
 
 Feeds (all free, no API key): Open-Meteo weather (flood-risk flag and advisory at
 ≥7.5 mm/h), USGS seismic (bbox-filtered M≥4.0), GDACS orange/red floods and
@@ -170,7 +175,7 @@ API. Station coords static until real GPS telemetry is available.
 
 | Method | Path | Notes |
 |--------|------|-------|
-| POST | `/api/incidents/{incident_id}/resolve` | `ResolveIncidentRequest {operator_id, reason}` (both required; surrounding whitespace is trimmed and a blank value is **422**; `operator_id` ≤ 120 and `reason` ≤ 1000 chars after trimming, stored trimmed) → `ResolveIncidentResponse {incident_id, lifecycle: "resolved", released_resource_ids}` — closes the incident: lifecycle → `resolved`, every unit the pool holds for it → `available` (and the incident's `assigned_resource_ids` is cleared), so the unit can be dispatched to a new incident. An **`INCIDENT_RESOLVED`** audit entry (actor = `operator_id`, simulation-clock timestamp, released units in the reason) is written **before** anything changes (audit first, Invariant 7): if the write fails the response is **503** and the incident and units are untouched. **404** unknown incident, **409** already resolved. A resolved incident is not counted in `open_incident_count`, is skipped by policy re-optimisation, and its units no longer preview a route. What-If sandboxes never resolve anything. `POST /api/simulation/reset` still restores the whole pool |
+| POST | `/api/incidents/{incident_id}/resolve` | `ResolveIncidentRequest {operator_id, reason, decision_id?}` (the first two are required; surrounding whitespace is trimmed and a blank value is **422**; `operator_id` ≤ 120 and `reason` ≤ 1000 chars after trimming, stored trimmed) → `ResolveIncidentResponse {incident_id, lifecycle: "resolved", released_resource_ids}` — closes the incident: lifecycle → `resolved`, every unit the pool holds for it → `available` (and the incident's `assigned_resource_ids` is cleared), so the unit can be dispatched to a new incident. An **`INCIDENT_RESOLVED`** audit entry (actor = `operator_id`, simulation-clock timestamp, released units in the reason) is written **before** anything changes (audit first, Invariant 7): if the write fails the response is **503** and the incident and units are untouched. **404** unknown incident, **409** already resolved. A resolved incident is not counted in `open_incident_count`, is skipped by policy re-optimisation, and its units no longer preview a route. What-If sandboxes never resolve anything. `POST /api/simulation/reset` still restores the whole pool `decision_id` is optional: the newest decision the person saw. When a newer one exists (another report, a new run that reused the incident id) the answer is **409** and nothing is closed |
 | POST | `/api/overrides` | `OverrideRequest` → `OverrideApplyResponse {decision_id, override}` — the override is an immutable **new** decision (previous id keeps its original record); `decision_id` is the new OVERRIDE_ACTIVE record's id so clients can track the override chain. `operator_id` and `reason` required (**422** if empty, Invariant 7); `reason` ≤ 1000 chars (**422** above that: the audit entry's own 2000-char cap also holds the release and route notes appended to it, so an overlong reason is rejected as input, never as a **503**). **409** if the target decision was already superseded by a later override or re-optimisation (override the incident's current decision instead), and **503** if the audit write fails (the override is then not applied). Additive optional fields (enhancement 3): `cited_clause` (clause id or gap marker), `reason_code` (`POLICY_CLAUSE\|POLICY_GAP\|EXTERNAL_CONTEXT`) — both stored on the override record and the audit entry; API stays backward-compatible, dashboard enforces selection. Enhancement 4 friction: server classifies each override into `impact_tier` (`LOW\|HIGH\|BREAK_GLASS`); `HIGH` requires `impact_ack=true` + `context_code`, life-safety priority raises are `BREAK_GLASS` and require `break_glass=true` (each missing → **422**); `LOW` needs no extra fields. Tier, `context_code`, `break_glass` stored on record + audit entry. `new_priority` is honored only for `CHANGE_PRIORITY` (ignored for every other override type, so a stray value never escalates the impact tier). **`DISMISS_INCIDENT`** also resolves the incident and releases the units it holds, exactly as `/resolve` does and under the same audit-first rule: its single `OVERRIDE_APPLIED` audit entry (written before any change) names the released units, and a failed write is **503** with nothing changed. The dismissal's own decision record lists no assigned units and no `unit_review` (the earlier decisions keep them as history). An override of **any** type aimed at an already-resolved incident is **409**: its decisions still list the units it released, which may belong to another incident by now |
 | POST | `/api/overrides/impact` | `ImpactPreviewRequest` → `ImpactPreviewResponse` — dry run, never mutates state/audit; returns `tier`, human-readable `warning` with projected impact (zone, priority delta, available recommended units), and `requires_*` flags the UI turns into controls (**404** unknown decision; **409** when the decision's incident is already resolved, as the same override would be) |
 | POST | `/api/policy/position` | `PolicyPositionRequest {position: RESPONSE_TIME\|EQUITY\|ECO, reoptimise_active: bool}` → `PolicyPositionResponse {previous_position, position, objective_weights, affected_decisions, reoptimised}` — enhancement 2 policy sandbox. Switch applies to new decisions only unless `reoptimise_active=true` (then open incidents are re-decided and their units released/reassigned); writes `POLICY_POSITION_SWITCHED` audit entry; position is runtime config and persists across `/api/simulation/start` and `/reset` (only an explicit switch changes it) |
@@ -199,7 +204,7 @@ repeated for every route under "Permissions".
 | GET | `/api/history/decisions/{uid}` | signed in | — | `HistoryDetail` |
 | GET | `/api/analytics` | signed in | the filters below | `AnalyticsResponse` |
 | GET | `/api/incidents/{incident_id}/checks` | signed in | — | `PolicyChecksResponse {incident_id, decision_id, checks}` |
-| GET | `/api/audit/chain` | signed in | `limit` 1 to 500 (default 50), `offset` 0 to 1,000,000,000, `q` (up to 200 characters) | `ChainResponse {ok, entry_count, broken_at, checked_at, rows, total, newest_seen_missing}`, newest first |
+| GET | `/api/audit/chain` | signed in | `limit` 1 to 500 (default 50), `offset` 0 to 1,000,000,000, `q` (up to 200 characters) | `ChainResponse {ok, entry_count, broken_at, checked_at, rows, total, newest_seen_missing}`, newest first; `ok`, `broken_at`, `checked_at` and the row `result` are `null` for a role without `verify` |
 | POST | `/api/audit/verify-copy` | `verify` | optional body `{position}` (1 or more) | `CopyTestResponse` |
 | GET | `/api/health` | signed in | — | `HealthResponse {status, checked_at, uptime_s, checks}` |
 
@@ -218,7 +223,10 @@ role lacks the permission (see "Sign-in and permissions").
   `roles` table. With sign-in off and `ADIP_API_TOKEN` set, it is `401` without the bearer token, as every other route.
 - `POST /api/auth/login` takes `username` (1 to 64 characters) and `password` (1 to 256). It sets the cookie
   `jevcity_session`: HttpOnly, `SameSite=Strict`, path `/`, 12 hours, and `Secure` when the app sees `https`.
-  A new sign-in ends the session that the browser had before. Answers: `401` wrong user name or password (one
+  A new sign-in ends the session that the browser had before. (The public demo on Vercel runs many copies of the
+  app without a shared session store: there a session lasts 2 hours, and signing out ends it only on the copy that
+  got the request. A cookie that somebody saved works on other copies until it expires, and a new sign-in ends the
+  old session of the browser on one copy only. `deploy.sh --new-logins` ends every session.) Answers: `401` wrong user name or password (one
   text for both, so the answer does not say which); `422` a body that is not a user name and a password; `413`
   a body over 8192 bytes; `429` too many failed tries, with `Retry-After`; `503` sign-in is busy, with
   `Retry-After: 2`; `404` when sign-in is off; `403` when the request is not from the same origin. The body of
@@ -289,7 +297,9 @@ is `200` with no `decision_id` and no checks. An unknown incident is `404`.
 - `GET /api/audit/chain` recalculates every hash on every call, then returns one page, newest first. Each row has
   `position` (the place in the chain, not in the filtered list), the entry (or `null` when its stored record can no
   longer be read), the `entry_id` (`null` for a damaged row that has no stored id) and `result`: `ok`, `broken`, or
-  `after_break` (an earlier record is broken, so this one cannot be proven). `q` finds the record number, the record
+  `after_break` (an earlier record is broken, so this one cannot be proven). The check is part of the `verify`
+  permission: for a role without it (the Operator), the check does not run, and `ok`, `broken_at`, `checked_at` and
+  every `result` are `null` ("not checked"); the rows, `entry_count` and `total` are still sent. `q` finds the record number, the record
   id, the action, the actor, the decision id and the incident id. It does not search the reason text.
 - `newest_seen_missing` is true when the newest audit hash that the history has seen is not in the audit file: records
   were removed from the end, or the file was replaced. `ok` says only that the records that are there are
@@ -299,6 +309,24 @@ is `200` with no `decision_id` and no checks. An unknown incident is `404`.
   whether the change was found. The stored records are only read. Without a body it uses the middle record.
   `detected` is true only when the real chain is intact up to that record and the copy breaks there.
   `real_chain_ok` says whether the real chain is intact.
+
+### What the audit log holds
+
+| Action | Actor | Written |
+|---|---|---|
+| `DECISION_EMITTED` | `system` | right after an automatic decision takes effect |
+| `REPORT_REJECTED` | `system` | when a new report on an accepted incident cannot be read; the case stays as it was |
+| `OVERRIDE_APPLIED` | the person | before the override takes effect; `new_decision_id` is the id of the record it creates |
+| `INCIDENT_RESOLVED` | the person, or `system` | before a person's close takes effect; by `system` when the simulated response ends the case |
+| `VISION_ATTACHED` | the person, or `system` | before the picture is attached |
+| `POLICY_POSITION_SWITCHED` | the person | right after the switch |
+| `LAYA_MODE_SWITCHED`, `VISION_MODE_SWITCHED` | the person | right after a switch that changed the mode |
+| `SESSION_ENDED` | the person | when Start or Reset drops open cases or units in use; the reason lists them |
+| `RECORDS_LOST` | `system` | before the first good write after a failed one; the reason names the entries that could not be written |
+
+Pause, resume, the speed, and added test reports are not logged as actions. `timestamp` is the time in the
+simulation. `recorded_at` is the real time of the write (UTC); it is `null` in entries older than this field.
+`before_state` is the state of the case before the action.
 
 ### Health
 
@@ -326,6 +354,12 @@ start-up with an error that names the variable. With it on:
 - A write that uses the cookie, and login and logout, must come from the same origin: `Sec-Fetch-Site:
   same-origin`, or, when the browser sends none, an `Origin` that equals `Host`. Otherwise `403`
   (`cross-site request refused`). A request with the service token needs neither.
+- With sign-in off and no token (the open demo), CORS allows only `http://localhost:5173` and `http://127.0.0.1:5173`,
+  and a write that a browser sends for another site is `403` (`cross-site request refused`): `Sec-Fetch-Site:
+  cross-site`, or an `Origin` that is neither the host of the app nor one of those two. A request with neither header
+  (curl, a script) works as before. The Vite dev server must run on port 5173; its proxy forwards the `Origin` of the
+  page, so any other port is refused for writes. Reads are not refused, but the other page cannot read
+  the answer.
 - The accounts are made on the command line, not over HTTP (see `USER_GUIDE.md`). The file is
   `JEVCITY_ACCOUNTS_PATH`, default `jevcity/audit/accounts.db`, readable by its owner only.
 - The audit entry of an override, a close and a policy position switch names the signed-in user. The bodies of
@@ -402,8 +436,10 @@ simulation, the AI modes and the feeds. `verify`: run the checks of the audit ch
 
 ## Limits of the guard
 
-`/api/*` runs through one guard, in this order: a declared `Content-Length` over `JEVCITY_MAX_BODY_BYTES` (default
-10 MiB) is `413`; then the request limit `JEVCITY_RATE_LIMIT` (default 180 requests a minute for each client address)
+`/api/*` runs through one guard, in this order: a body over its limit is `413` (64 KiB for every JSON route; `POST
+/api/images` has `JEVCITY_MAX_BODY_BYTES`, default 10 MiB). A declared `Content-Length` over the limit is refused
+at once. A chunked body, or one whose length is wrong, is counted while the route reads it and stops at the first
+byte over the limit. Then the request limit `JEVCITY_RATE_LIMIT` (default 180 requests a minute for each client address)
 is `429` with `Retry-After`; then sign-in or the bearer token. `JEVCITY_RATE_LIMIT=0` turns the limit off. One open
 dashboard uses about 42 requests a minute. The client address is `request.client.host`, so behind a proxy the
 server that runs the app has to set it from the proxy.
@@ -431,6 +467,10 @@ server that runs the app has to set it from the proxy.
 audit log rejects a write (engine catches the error instead of 500-ing); the dashboard
 shows the AUDIT WRITE FAILED banner. Cleared by the next successful write or `/api/simulation/reset`.
 
+`last_laya_status` is the status of the last decision that asked Laya, counted only from decisions made after the
+last switch of the Laya mode: right after `POST /api/simulation/laya-mode` changes the mode it is `null`, until the next
+decision in the new mode.
+
 `GET /api/dashboard` wraps the object above under `state` alongside the four list
 slices (`incidents`, `decisions`, `resources`, `audit`), contract in
 `schemas/dashboard_payload.json`; slices are byte-identical to the standalone
@@ -439,12 +479,12 @@ endpoints (asserted in `test_dashboard_bundle_matches_single_endpoints`).
 ## Errors
 
 - `404` unknown incident/decision/sandbox/override target, or unknown unit on a route preview
-- `409` What-If with no open incident (none yet, or all resolved); resolve, any override, an override impact preview, or bad-data injection aimed at an already-resolved incident
-- `422` schema violations (empty override actor/reason, blank resolve actor/reason, override reason over 1000 chars, bad enums, out-of-range fields, `source_id` over 64 chars). The body is always JSON-safe `{"detail": [...]}`: `NaN`, `Infinity` and `-Infinity` in a request are rejected with 422 and echoed back as strings, never a 500
-- `503` an operator action (override, resolve, evidence attach) could not be audited, so it was not applied. Also a history read when the history file is behind or unreadable, and a sign-in when sign-in is busy
+- `409` an image upload when the store is full and every stored image is cited by an incident; What-If with no open incident (none yet, or all resolved); resolve, any override, an override impact preview, or bad-data injection aimed at an already-resolved incident
+- `422` schema violations (empty override actor/reason, blank resolve actor/reason, override reason over 1000 chars, bad enums, out-of-range fields, `source_id` over 64 chars). The body is always `{"detail": [...]}` with at most 20 entries, and each entry has only `type`, `loc` and `msg`: the rejected input is never sent back, so the answer stays small. `NaN`, `Infinity` and `-Infinity`, a lone surrogate in a string and very deep nesting are rejected with 422, never a 500
+- `503` an operator action (override, resolve, evidence attach) could not be audited, so it was not applied. A stored file that is locked or damaged gives `503` too, with a message to try again. Also a history read when the history file is behind or unreadable, and a sign-in when sign-in is busy
 - `401` no valid bearer token (sign-in off and `ADIP_API_TOKEN` set), or nobody is signed in (sign-in on)
 - `403` the role lacks the permission, the request is cross-site, or the route has no row in `ROUTES` (sign-in on)
-- `413` a declared body over `JEVCITY_MAX_BODY_BYTES`, or a sign-in body over 8192 bytes
+- `413` a body over 64 KiB (a picture upload: over `JEVCITY_MAX_BODY_BYTES`), or a sign-in body over 8192 bytes
 - `429` over the request limit (180 a minute for each client address by default), or too many failed sign-ins. Both send `Retry-After`
 
 ## Dashboard UI states (contract for Phase 5 React build)
@@ -460,7 +500,11 @@ endpoint for a currently assigned or busy resource on an active incident.
 The server sends coordinates to an operator-configured OSRM driving endpoint
 (`JEVCITY_OSRM_URL`, e.g. an approved self-hosted service). There is no default
 external provider. Do not configure a third-party provider for sensitive
-incident locations without authorization.
+incident locations without authorization. A preview gets 5 s in total and an answer of
+at most 4 MB, and it shares the 30 s pause with the decisions: after a failure of the
+router the preview answers `unavailable` at once instead of asking again. A router
+answer that says a point is off its road map (`400 NoSegment`) or that no route exists
+(`NoRoute`) is a real answer, not a failure: it does not start the pause.
 
 The result selects the lowest estimated duration among returned alternatives
 for that unit; it does not claim a globally fastest route or reassign resources.

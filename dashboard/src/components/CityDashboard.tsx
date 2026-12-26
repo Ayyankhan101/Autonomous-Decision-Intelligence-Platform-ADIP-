@@ -22,6 +22,7 @@ import {
   type Case,
   type CaseFilters,
 } from '../lib/cases';
+import { adviserLine } from '../lib/engine';
 import { ofThisRun } from '../lib/notifications';
 import { whatNow } from '../lib/now';
 import { outcome } from '../lib/story';
@@ -47,19 +48,25 @@ interface CityDashboardProps {
 const ACTIVITY: Record<string, { icon: typeof FileText; text: (entry: AuditEntry) => string }> = {
   DECISION_EMITTED: { icon: FileText, text: (e) => outcome[e.after_state as DecisionState] ?? 'Decision recorded' },
   OVERRIDE_APPLIED: { icon: UserCheck, text: (e) => `${e.actor} changed the decision` },
-  INCIDENT_RESOLVED: { icon: LockKeyhole, text: (e) => `Closed by ${e.actor}` },
+  INCIDENT_RESOLVED: {
+    icon: LockKeyhole,
+    text: (e) => (e.actor === 'system' ? 'Closed when the simulated response ended' : `Closed by ${e.actor}`),
+  },
   POLICY_POSITION_SWITCHED: { icon: Settings2, text: () => 'Policy position changed' },
   VISION_ATTACHED: { icon: Image, text: () => 'Image evidence added' },
+  REPORT_REJECTED: { icon: FileText, text: () => 'A new report could not be read' },
+  RECORDS_LOST: { icon: FileText, text: () => 'Audit records could not be written' },
+  LAYA_MODE_SWITCHED: { icon: Settings2, text: () => 'Source of the AI advice changed' },
+  VISION_MODE_SWITCHED: { icon: Settings2, text: () => 'Source of the image reading changed' },
 };
 
 const count = (amount: number, noun: string) => `${amount} ${noun}${amount === 1 ? '' : 's'}`;
 
-/** A simulated trip leaves no audit record, also when it closes the case, so its events are added here. */
+/** The steps of a simulated trip leave no audit record, so they are added here. The close at its end does leave one. */
 const MOVES: Partial<Record<string, string>> = {
   dispatched: 'left the station',
   arrived: 'arrived',
   route_unavailable: 'has no road route',
-  resolved: 'finished',
 };
 
 function recentActivity({ auditEntries, state }: OpsSnapshot, cases: Case[]) {
@@ -128,7 +135,7 @@ export function CityDashboard({ cases, snapshot, feeds, isConnected, onShow, onO
       label: 'Average travel time',
       value: travel ? duration(travel.seconds) : live ? 'Not available' : 'No data yet',
       note: travel
-        ? `Dispatch to arrival, ${travel.journeys} simulated ${travel.journeys === 1 ? 'trip' : 'trips'}`
+        ? `Start of trip to arrival, ${travel.journeys} simulated ${travel.journeys === 1 ? 'trip' : 'trips'}`
         : live
           ? 'No vehicle tracking is connected'
           : 'No simulated trip has finished',
@@ -260,7 +267,7 @@ function SystemHealth({ state, feeds, isConnected }: { state: StatePayload | nul
     }
   };
 
-  const laya = state?.last_laya_status;
+  const adviser = state ? adviserLine(state.laya_mode, state.last_laya_status) : null;
   const workingFeeds = feeds?.feeds.filter((feed) => feed.ok).length ?? 0;
   let audit: [Level, string] = ['off', 'Not checked since this page opened.'];
   if (state?.audit_write_failed) audit = ['bad', 'A record could not be written. The log may be incomplete.'];
@@ -280,10 +287,8 @@ function SystemHealth({ state, feeds, isConnected }: { state: StatePayload | nul
     ],
     [
       'Laya adviser',
-      !state ? 'off' : laya && laya !== 'ok' ? 'warn' : state.laya_mode === 'live' ? 'ok' : 'off',
-      !state
-        ? 'No data yet.'
-        : `${state.laya_mode === 'mock' ? 'Mock answers, not a live model' : state.laya_mode === 'cache' ? 'Stored answers' : 'Live model'}. ${laya ? `Last answer: ${laya.replaceAll('_', ' ')}.` : 'Not used yet.'}`,
+      adviser?.level ?? 'off',
+      adviser?.text ?? 'No data yet.',
     ],
     [
       'Image analysis',

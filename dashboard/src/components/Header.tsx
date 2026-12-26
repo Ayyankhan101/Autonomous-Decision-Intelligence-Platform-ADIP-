@@ -2,6 +2,7 @@ import type React from 'react';
 import { useEffect, useState } from 'react';
 import { Brain, ChevronDown, Clock3, Menu, Pause, RefreshCw, Wifi, WifiOff } from 'lucide-react';
 import { useCan } from '../hooks/useAccess';
+import { adviserStatusWord } from '../lib/engine';
 import { denyReason } from '../lib/roles';
 import type { StatePayload } from '../types/api';
 import { PAGES, type DashboardTab } from '../lib/views';
@@ -50,7 +51,7 @@ export const Header: React.FC<HeaderProps> = ({ state, isConnected, isRefreshing
         </div>
         {state && <details className={`header-runtime-details ${engineTone}`}>
           <summary title="Show AI service details"><Brain size={15} /><span>AI services</span><ChevronDown size={13} /></summary>
-          <div className="header-runtime-popover"><div><span>Decision engine · LAYA</span><strong>{state.laya_mode} · {status ?? 'status unavailable'}</strong></div>{state.vision_mode && <div><span>Visual analysis engine · Vision</span><strong>{state.vision_mode}</strong></div>}</div>
+          <div className="header-runtime-popover"><div><span>AI adviser · Laya</span><strong>{state.laya_mode} · {adviserStatusWord(status)}</strong></div>{state.vision_mode && <div><span>Visual analysis engine · Vision</span><strong>{state.vision_mode}</strong></div>}</div>
         </details>}
         <div className="header-clock" title={`Simulation clock${simDate ? `, ${simDate}` : ''}, and external feed mode`}><Clock3 size={15} /><span>{simDate && <span className="clock-date">{simDate} </span>}{simTime}</span><span className={`mode-tag feed-mode-tag ${live ? 'live' : ''}`} data-testid="feed-mode-label">{live ? 'LIVE FEEDS' : 'MOCK FEEDS'}</span></div>
         {!live && state && <button className={`run-toggle ${state.running ? 'running' : ''}`} type="button" onClick={onTogglePlayPause} disabled={!maySimulate} title={maySimulate ? (state.running ? 'Pause simulation' : 'Resume simulation') : denyReason([], 'simulate')}>{state.running ? <><span className="status-dot" />RUNNING</> : <><Pause size={13} />PAUSED</>}{!maySimulate && <span className="sh-sr"> {denyReason([], 'simulate')}</span>}</button>}

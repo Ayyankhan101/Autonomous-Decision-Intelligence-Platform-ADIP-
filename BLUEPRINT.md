@@ -333,8 +333,8 @@ rank candidates by edit distance and feasibility tier
 
 ### 4.7 Audit Layer
 
-- Every decision writes an immutable row: inputs (hash of redacted state), questions, full distributions, policy version, checkpoint revision, dtype, latency, fairness flags.
-- **Reproducibility:** pinned Hub revisions and weight checksums (the laya-mlx publication pipeline verifies all files against recorded hashes) mean any historical decision can be re-computed bit-for-bit on the same hardware.
+- Every decision writes a row (planned as immutable; the built table uses `INSERT OR REPLACE`, see `docs/jevcity/ERRATA.md`): inputs (hash of redacted state), questions, full distributions, policy version, checkpoint revision, dtype, latency, fairness flags.
+- **Reproducibility:** pinned Hub revisions and weight checksums (the laya-mlx publication pipeline verifies all files against recorded hashes) mean any historical decision can be re-computed bit-for-bit on the same hardware. *(Built: the loaders pass a pinned revision, and each audit row stores the configuration it was made under; replay under another configuration is refused. Weight checksums are not checked at load.)*
 - **Reports:** EU AI Act logging, GDPR Art. 22 review packets, internal fairness scorecards — generated from the audit DB, not from memory.
 
 ---
@@ -545,7 +545,7 @@ exit 0 (`eval-AppleM1Pro-20260926T073703.json`).
 | ~512-token state (2,828 chars), batch_size=1 | 374.1 ms | 375.4 ms | 49.84 ms @ 1q → ~2.5× per row |
 | **50 distinct golden tickets × 2 passes (eval runner, payload v2)** | **79.5 ms** | **125.8 ms** | what serving actually sees |
 | 50 distinct golden tickets × 2 passes (eval runner, payload v3) | 93.6 ms | 330.1 ms (under system load; p50 93.3–100.4 across same-day runs) | current gates run |
-| 200 distinct-input pipeline calls (load test, payload v3, stamped) | 93.7 ms | 256.4 ms | KPI ≤150 / ≤400 PASS (quiet machine; contended runs 174–181 ms fail) |
+| 200 pipeline calls over 50 distinct texts, 4 rounds (load test, payload v3, stamped) | 93.7 ms | 256.4 ms | KPI ≤150 / ≤400 PASS (quiet machine; contended runs 174–181 ms fail) |
 
 Serving implications: load with `batch_size ≥ 3` (collapses the 3-question triage call into one forward pass); interactive requests must keep redacted states short — full-context work belongs in batch jobs. All runs 100% deterministic; peak process RSS 934–941 MiB (matches the published 943.6 MiB model peak).
 
@@ -664,7 +664,7 @@ Multi-node fleet behind nginx; nightly fleet benchmarks; hosted-support offering
 6. CI: GitHub Actions `macos-14` arm64, unit tier only. *(done 2026-09-26 — `.github/workflows/ci.yml`: ubuntu unit tier (ruff + 58 model-free tests) on push/PR; macos-14 model tier (`pytest -m model`) on main/manual dispatch)*
 
 ### Weeks 2–4
-Follow the Phase 0 table (Section 11). Demo target: a ticket triaged end-to-end in < 150 ms P50 on a MacBook, with a replayable audit row and an honest eval report. *(measured: P50 93.7 / P95 256.4 ms over 200 distinct-input calls — target met, `serving/`)*
+Follow the Phase 0 table (Section 11). Demo target: a ticket triaged end-to-end in < 150 ms P50 on a MacBook, with a replayable audit row and an honest eval report. *(measured: P50 93.7 / P95 256.4 ms over 200 calls on 50 distinct texts, 4 rounds — target met, `serving/`)*
 
 ---
 

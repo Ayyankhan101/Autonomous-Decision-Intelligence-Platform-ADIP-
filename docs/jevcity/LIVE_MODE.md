@@ -30,7 +30,7 @@ answers, `JEVCITY_OSRM_URL=http://127.0.0.1:5000`. It binds `127.0.0.1` only. Op
 | Disaster alerts | GDACS, no key | free | live |
 | Natural events | NASA EONET, no key | free | live |
 | News context | GDELT, no key | free | live (rate limited; retries once) |
-| Map tiles | `tile.openstreetmap.org`, no key | free, light use only | live |
+| Map tiles (also in mock mode) | `tile.openstreetmap.org`, no key | free, light use only | live |
 | Laya model | local checkpoint, runs on Apple Silicon (`mps`) | free | in place |
 | ReliefWeb | needs an approved application name | free, but needs your approval request | not configured (`RELIEFWEB_APPNAME`) |
 

@@ -26,7 +26,6 @@ import argparse
 import hashlib
 import json
 import platform
-import socket
 import statistics
 import subprocess
 import sys
@@ -36,7 +35,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
-from adip.config import BATCH_SIZE, CHECKPOINT  # noqa: E402
+from adip.config import BATCH_SIZE, CHECKPOINT, CHECKPOINT_REVISION  # noqa: E402
 from adip.questions import PAYLOAD_VERSION, QUESTIONS  # noqa: E402
 from adip.stats import percentile  # noqa: E402
 
@@ -110,7 +109,6 @@ def mac_env() -> dict:
     env = {
         "machine": platform.machine(),
         "python": platform.python_version(),
-        "hostname": socket.gethostname(),
         "os": platform.platform(),
     }
     try:
@@ -142,7 +140,9 @@ def bench(batch_size: int, repeats: int, warmup: int, full_context: bool,
     import laya_mlx as laya  # deferred so --selftest needs no mlx
 
     t_load0 = time.perf_counter()
-    agent = laya.load(CHECKPOINT, dtype=dtype, batch_size=batch_size)
+    agent = laya.load(
+        CHECKPOINT, revision=CHECKPOINT_REVISION, dtype=dtype, batch_size=batch_size
+    )
     load_s = time.perf_counter() - t_load0
 
     state = STATE_FULL if full_context else STATE_SHORT

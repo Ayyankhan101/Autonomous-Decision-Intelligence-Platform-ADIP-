@@ -82,8 +82,11 @@ purely from the image sha256 (byte-deterministic — seeded demos stay identical
 daemon thread with wall-clock timeout; failures (timeout, model error, malformed
 output) fail closed to `UNAVAILABLE`/`INVALID_RESPONSE` — never guessed fields.
 Images are content-addressed on disk (`datasets/vision/images/`, gitignored,
-50-entry registry cap like the what-if store; no wall-clock timestamps anywhere in
-image metadata).
+50-entry registry cap like the what-if store, except that an image an incident cites is
+never evicted: when all 50 are cited, an upload is refused with 409; no wall-clock
+timestamps anywhere in image metadata). The registry is in memory, so the app removes
+image files that have no entry when the server starts (only the server app does this: an app built by a test or a script, as `create_app()` does by default, removes nothing); the `serving` app keeps its pictures in
+`datasets/vision/serving-images/` so that the two apps never clear each other's files.
 
 **Evidence, not authority:** facts attach post-decision via
 `POST /api/incidents/{id}/images` → `IncidentRecord.vision` (display + audit) and the
@@ -183,16 +186,20 @@ Ineligible: Laya output/rationale, raw incident text, operator suggestion pre-ov
 ## Audit (Phase 4)
 
 SQLite `audit_log`: INSERT-only via triggers (UPDATE/DELETE → `RAISE(ABORT)`), hash-linked
-`previous_hash`/`entry_hash`, `validate_chain()` detects DB-level tampering. Every decision
+`previous_hash`/`entry_hash`. `validate_chain()` finds a changed, inserted or removed entry inside
+the chain. It cannot see a rewrite of the whole file, nor, on its own, entries cut off at the end:
+the running server remembers the newest entry it wrote, and the history file keeps the newest hash
+of each run, so a cut tail is reported while either of them is there. Every decision
 emits an entry with actor/action/reason/timestamp/before-after/decision id/policy version/
 model versions + full Laya metadata block (§3.1.4). Overrides require operator_id + reason
 (Invariant 7). `dry_run` entries are rejected at the API (Invariant 15).
 
 **Read model:** `GET /api/audit?limit=100` returns entries **newest-first**;
 every entry's `timestamp` is the simulation clock (`POLICY_POSITION_SWITCHED`
-included — QA loop 2). The log is immutable by design: it survives an in-process
-`/api/simulation/reset` (reset clears session state, not history) and is only
-recreated by a process restart (default `:memory:` store).
+included — QA loop 2), and `recorded_at` is the real time of the write. The log is append-only:
+it survives `/api/simulation/reset` (reset clears session state, not history) and, when it is a
+file, a restart. With `JEVCITY_AUDIT_PATH=:memory:` it ends with the process. The list of
+actions is in [`API.md`](API.md), "What the audit log holds".
 
 **Operator identity:** `operator_id` = opaque non-empty string. With sign-in off (the default) it
 is whatever the client sends. With `JEVCITY_LOGIN=1` the server writes the signed-in user name
@@ -236,8 +243,8 @@ namespace (Inv 6/15).
 
 React + TypeScript + Vite + Tailwind app in `dashboard/`, built to `dashboard/dist` and
 served by the API at `/` (`StaticFiles` mount, skipped when `dist` is absent; `/api/*`
-routes unaffected, see [`API.md`](API.md) for the list). CORS middleware allows the Vite dev
-origin (`:5173`/`:3000`, wildcard in dev). Data layer polls the combined `GET /api/dashboard`
+routes unaffected, see [`API.md`](API.md) for the list). CORS middleware allows only the Vite dev
+server (`http://localhost:5173` and `http://127.0.0.1:5173`); no other web page may call the API from a browser. Data layer polls the combined `GET /api/dashboard`
 bundle (state, incidents, decisions, resources, audit) every **1.5 s** and `GET /api/feeds`
 every **30 s**; on HTTP 429 it honours `Retry-After` instead of flagging the API unreachable.
 That keeps a single dashboard at about 42 requests/minute. Decision History, Trust & Audit, search and
@@ -271,7 +278,8 @@ said who is signed in).
 (Invariant 7), posts to the existing `POST /api/overrides`; with sign-in on it shows the
 signed-in name instead of a field. The Audit chain tab of Trust & Audit lists records
 (actor, action, reason, the Laya metadata block, entry/previous hashes under "Details"). The
-hashes are checked by the server (`GET /api/audit/chain` recalculates them on every call), not
+hashes are checked by the server (`GET /api/audit/chain` recalculates them on every call for a role with the `verify` permission; for another role
+the check does not run and the verdict is `null`), not
 by the browser.
 
 ## History store and access layer (product interface)

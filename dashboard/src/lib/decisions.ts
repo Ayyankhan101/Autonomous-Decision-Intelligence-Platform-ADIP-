@@ -1,4 +1,4 @@
-import type { DecisionRecord } from '../types/api';
+import type { DecisionRecord, IncidentRecord } from '../types/api';
 
 /**
  * The API returns decisions append-ordered (oldest first), and an override adds a
@@ -16,4 +16,13 @@ export function latestDecisionByIncident(
 /** Current decision per incident (one entry per incident). */
 export function currentDecisions(decisions: readonly DecisionRecord[]): DecisionRecord[] {
   return [...latestDecisionByIncident(decisions).values()];
+}
+
+/**
+ * Current decision per incident, for the incidents that are still open. A case that was closed is not waiting for
+ * anybody, whatever state its last decision has. An incident that is not in the list is kept.
+ */
+export function openDecisions(decisions: readonly DecisionRecord[], incidents: readonly IncidentRecord[]): DecisionRecord[] {
+  const closed = new Set(incidents.filter((incident) => incident.lifecycle === 'resolved').map((incident) => incident.incident_id));
+  return currentDecisions(decisions).filter((decision) => !closed.has(decision.incident_id));
 }

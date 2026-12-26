@@ -20,6 +20,9 @@ from jevcity.schemas import (
 )
 
 CHECKPOINT = "aac6fef/laya-typed-decisions-mlx"
+# The commit that was tested (docs/jevcity/CHECKPOINT_CARD.md). Without it the loader takes
+# whatever the repository holds today.
+CHECKPOINT_REVISION = "f9e501c2080cc57c13d6887820329758f5351125"
 ROUTER_MODEL = "typed-decisions"
 DEVICE = "mps"
 RUNTIME = "laya-mlx"
@@ -42,8 +45,8 @@ def to_raw(result: dict) -> dict | None:
     derivation here is the contract; upstream `confidence` is intentionally
     unused so eval-measured confidences stay the derived distribution tops.
     """
-    answers = result.get("answers") or {}
     try:
+        answers = result["answers"]
         priority = answers["priority"]
         p_dist = {str(k): float(v)
                   for k, v in (priority.get("probabilities") or {}).items()}
@@ -73,7 +76,7 @@ def to_raw(result: dict) -> dict | None:
                 "distribution": r_dist,
             },
         }
-    except (KeyError, TypeError, ValueError):
+    except (AttributeError, KeyError, TypeError, ValueError):
         return None
 
 
@@ -143,7 +146,7 @@ def normalize(
             answer_confidence=float(resource_raw.get("answer_confidence", top)),
             distribution=distribution,
         )
-    except (KeyError, TypeError, ValueError) as exc:
+    except (AttributeError, KeyError, TypeError, ValueError) as exc:
         return NormalizedLayaResponse.failed(
             LayaStatus.INVALID_RESPONSE,
             runtime=RUNTIME,

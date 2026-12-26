@@ -33,7 +33,14 @@ def main():
     # Earlier benchmark scripts use sibling imports. Keep compatibility.
     if action.startswith('benchmark'):
         sys.path.insert(0, str(PACKAGE))
-    mod = importlib.import_module('.' + COMMANDS[action][0], __package__)
+    try:
+        mod = importlib.import_module('.' + COMMANDS[action][0], __package__)
+    except ModuleNotFoundError as e:
+        if (e.name or '').split('.')[0] not in ('pandas', 'catboost', 'lightgbm', 'xgboost'):
+            raise
+        print(f"'{action}' needs {e.name}. Install the research packages: "
+              "pip install 'adip[research]'", file=sys.stderr)
+        return 2
     if action in ('doctor', 'verify'):
         return mod.main(action)
     return mod.main()

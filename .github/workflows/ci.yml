@@ -19,19 +19,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
         with:
           enable-cache: true
       - name: Install (frozen lockfile)
         run: uv sync --locked
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 22
       - name: Dashboard lint + test + build (build provides dashboard/dist for the static-mount test)
         working-directory: dashboard
         run: |
-          npm install -g pnpm@10
+          npm install -g pnpm@10.34.10
           pnpm install --frozen-lockfile
           pnpm run lint
           pnpm run test
@@ -48,7 +50,7 @@ jobs:
         run: uv run pytest -q --junitxml=junit.xml
       - name: Upload junit
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: junit-unit
           path: junit.xml
@@ -69,8 +71,10 @@ jobs:
     env:
       PYTHONUTF8: "1"
     steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
         with:
           enable-cache: true
       - name: Install (frozen lockfile, Python 3.13)
@@ -82,7 +86,7 @@ jobs:
         run: uv run --locked python evals/eval_ml.py
       - name: Upload portable evaluation evidence
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: portable-backend-${{ matrix.os }}
           path: |
@@ -98,15 +102,17 @@ jobs:
     env:
       RELIEFWEB_APPNAME: ${{ vars.RELIEFWEB_APPNAME }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
       - name: Install locked dependencies
         run: uv sync --locked --python 3.13
       - name: Call actual upstream APIs
         run: uv run --locked --python 3.13 python -m tools.check_live_feeds
       - name: Upload live feed evidence
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: live-feed-report
           path: live-feed-report.json
@@ -123,16 +129,18 @@ jobs:
       JEVCITY_RATE_LIMIT: "0"
       OUT: ${{ github.workspace }}/browser-evidence
     steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
       - run: uv sync --locked --python 3.13
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 22
       - name: Build dashboard
         working-directory: dashboard
         run: |
-          npm install -g pnpm@10
+          npm install -g pnpm@10.34.10
           pnpm install --frozen-lockfile
           pnpm run build
       - name: Install browser
@@ -144,7 +152,7 @@ jobs:
         env:
           JEVCITY_OSRM_URL: ${{ secrets.JEVCITY_OSRM_URL }}
         run: |
-          uv run --locked --python 3.13 uvicorn jevcity.api.app:app --host 127.0.0.1 --port 8200 > browser-server.log 2>&1 &
+          uv run --locked --python 3.13 uvicorn jevcity.api.app:app --host 127.0.0.1 --port 8200 --no-proxy-headers > browser-server.log 2>&1 &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
           for i in $(seq 1 60); do
@@ -154,6 +162,9 @@ jobs:
           curl -fsS http://127.0.0.1:8200/api/state >/dev/null
           npm --prefix dashboard/e2e test
           BASE=http://127.0.0.1:8200 npm --prefix dashboard/e2e run test:report
+          export THROWAWAY_MOCK_BASE=http://127.0.0.1:8200
+          BASE=$THROWAWAY_MOCK_BASE npm --prefix dashboard/e2e run test:trust
+          BASE=$THROWAWAY_MOCK_BASE npm --prefix dashboard/e2e run test:history
           if [ -n "$JEVCITY_OSRM_URL" ]; then
             BASE=http://127.0.0.1:8200 npm --prefix dashboard/e2e run test:route
           else
@@ -172,7 +183,7 @@ jobs:
           npm --prefix dashboard/e2e run test:civic
       - name: Archive browser evidence
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dashboard-browser-evidence
           path: |
@@ -190,17 +201,20 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
         with:
           enable-cache: true
       - name: Install (frozen lockfile, Python 3.13)
         run: uv sync --locked --python 3.13
       - name: Cache checkpoint
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/huggingface/hub
-          key: hf-aac6fef-laya-mlx-${{ runner.os }}
+          # The pinned revisions: adip/config.py and laya_adapter/normalize.py. A new pin needs a new key.
+          key: hf-laya-20aed81-typed-f9e501c-${{ runner.os }}
       - name: Model tier tests
         timeout-minutes: 15
         run: uv run --locked --python 3.13 pytest -q -m "model and not laya_live"
@@ -244,7 +258,7 @@ jobs:
           EOF
       - name: Upload report
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: eval-report
           path: evals/results/eval-*.json

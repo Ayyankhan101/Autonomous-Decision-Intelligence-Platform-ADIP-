@@ -151,19 +151,29 @@ describe('average travel time', () => {
   it('has no value until a unit has arrived', () => {
     expect(averageTravel(undefined)).toBeNull();
     expect(
-      averageTravel(execution('travelling', { events: [event('dispatched', '2026-09-27T10:00:00Z')] as never })),
+      averageTravel(execution('travelling', { events: [event('travelling', '2026-09-27T10:00:00Z')] as never })),
     ).toBeNull();
   });
 
   it('averages completed journeys only', () => {
     const events = [
-      event('dispatched', '2026-09-27T10:00:00Z'),
-      event('dispatched', '2026-09-27T10:00:00Z', 'fire-02'),
-      event('dispatched', '2026-09-27T10:00:00Z', 'fire-03'),
+      event('travelling', '2026-09-27T10:00:00Z'),
+      event('travelling', '2026-09-27T10:00:00Z', 'fire-02'),
+      event('travelling', '2026-09-27T10:00:00Z', 'fire-03'),
       event('arrived', '2026-09-27T10:02:00Z'),
       event('arrived', '2026-09-27T10:04:00Z', 'fire-02'),
     ];
     expect(averageTravel(execution('arrived', { events: events as never }))).toEqual({ seconds: 180, journeys: 2 });
+  });
+
+  it('measures from the start of the trip, as Reports does, and not from the dispatch one tick before', () => {
+    // The Reports page: "Decision to dispatch 1 s", "Travel 1 min" for the same trip.
+    const events = [
+      event('dispatched', '2026-09-27T10:00:02Z'),
+      event('travelling', '2026-09-27T10:00:03Z'),
+      event('arrived', '2026-09-27T10:01:03Z'),
+    ];
+    expect(averageTravel(execution('arrived', { events: events as never }))).toEqual({ seconds: 60, journeys: 1 });
   });
 });
 

@@ -6,7 +6,7 @@ Laya advisory (never final) → allocation → decision record. Laya can suggest
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 
 from jevcity.geo import (
@@ -49,7 +49,7 @@ from ..laya_adapter.adapter import (
 )
 from ..lineage import build_lineage
 from ..policy_position import UNDERSERVED_ZONES, equity_step_up, weights_for
-from .allocate import TravelEstimate, allocate_for_incident, operator_types
+from .allocate import TravelEstimate, allocate_for_incident, keep_units, operator_types
 from .confidence import (
     LAYA_ANSWER_CONFIDENCE_GATE,
     OVERALL_GATE,
@@ -72,6 +72,8 @@ R_AUTO = "R-AUTO-APPROVE-01"
 R_EQUITY = "R-EQUITY-UNSERVED-01"
 R_ECO = "R-ECO-ELECTRIC-FIRST-01"
 R_TRUST = "R-TRUST-DOWNWEIGHT-01"
+R_OPERATOR_STOP = "R-OPERATOR-STOP-HOLD-01"
+R_OPERATOR_PRIORITY = "R-OPERATOR-PRIORITY-01"
 R_OUTSIDE_AREA = "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
 
 CRITICAL_TRAFFIC_THRESHOLD = 0.6
@@ -102,6 +104,13 @@ class DecisionContext:
     trust: TrustBlock | None = None
     travel: TravelEstimate | None = None
     service_radius_km: float = DEFAULT_SERVICE_RADIUS_KM
+    held_units: list[str] = field(default_factory=list)
+    """Units an earlier decision gave this incident. They stay on every record; a new
+    decision neither forgets them nor sends more."""
+    operator_priority: Priority | None = None
+    """The priority a person set on this case. A new report does not change it."""
+    operator_stop: str | None = None
+    """Set while a person has stopped this case: only a person may start it again."""
 
 
 def decide(ctx: DecisionContext) -> DecisionRecord:
@@ -144,6 +153,10 @@ def decide(ctx: DecisionContext) -> DecisionRecord:
         names = ", ".join(failed) if failed else "anomaly_detector"
         reasons.append(f"Model failure ({names}); routed to human review (MODEL_DEGRADED).")
         state_priority = _priority_or_low(ctx.severity)
+        if ctx.operator_priority is not None:
+            state_priority = ctx.operator_priority
+            rules.append(R_OPERATOR_PRIORITY)
+            reasons.append(f"A person set {state_priority.value} priority and it stays.")
         return _finalize(base, DecisionState.MODEL_DEGRADED, state_priority,
                          DecisionSource.HUMAN_REQUIRED, rules=rules, reasons=reasons,
                          allocation=None, overall=overall)
@@ -164,6 +177,7 @@ def decide(ctx: DecisionContext) -> DecisionRecord:
         reasons.append(
             "Policy invariant 5 requires two independent supporting model signals for CRITICAL."
         )
+    models_say_critical = priority == Priority.CRITICAL
 
     # --- Laya advisory handling (Invariants 9, 10, 12) ----------------
     hold_rules: list[tuple[str, str]] = []
@@ -171,13 +185,6 @@ def decide(ctx: DecisionContext) -> DecisionRecord:
         rules.append(R_LAYA_FALLBACK)
         reasons.append(f"Laya unavailable ({ctx.laya.status.value}); policy-only fallback.")
     else:
-        assert sug_priority is not None
-        if sug_priority == Priority.CRITICAL and priority != Priority.CRITICAL:
-            rules.append(R_LAYA_CRITICAL_BLOCKED)
-            reasons.append(
-                "Laya suggested CRITICAL, but fewer than two independent upstream model "
-                "signals crossed their CRITICAL threshold."
-            )
         if sug_review:
             hold_rules.append((
                 R_LAYA_REVIEW,
@@ -193,7 +200,10 @@ def decide(ctx: DecisionContext) -> DecisionRecord:
     if ctx.anomaly.data_quality_anomaly:
         if priority == Priority.CRITICAL:
             priority = Priority.HIGH
-            rules.append(R_INV5)
+            hold_rules.append((
+                R_DQ_HOLD,
+                "Priority lowered from CRITICAL to HIGH: the data quality is in doubt.",
+            ))
         hold_rules.append((
             R_DQ_HOLD,
             "Data-quality anomaly detected: " + ", ".join(ctx.anomaly.reasons) + ".",
@@ -224,9 +234,14 @@ def decide(ctx: DecisionContext) -> DecisionRecord:
 
     # --- stream trust down-weight (enhancement 1) ----------------------
     if ctx.trust is not None and ctx.trust.mean_veracity < TRUST_GATE:
-        lowered = _TRUST_STEP_DOWN[priority]
-        if lowered != priority:
-            priority = lowered
+        if priority == Priority.MEDIUM:
+            # LOW sends no unit. Doubtful sources may lower a priority, but they must not
+            # cancel a dispatch without a person seeing it.
+            hold_rules.append((
+                R_TRUST,
+                "At LOW priority no unit would be sent, so a person must decide.",
+            ))
+        priority = _TRUST_STEP_DOWN[priority]
         rules.append(R_TRUST)
         flagged = (
             f" Flagged sources: {', '.join(ctx.trust.flagged_sources)}."
@@ -237,6 +252,33 @@ def decide(ctx: DecisionContext) -> DecisionRecord:
             f"Mean stream veracity {ctx.trust.mean_veracity:.2f} below gate "
             f"{TRUST_GATE:.2f}; priority down-weighted pending corroborating "
             f"sources.{flagged}"
+        )
+
+    # --- a person already decided on this case ------------------------
+    if ctx.operator_stop:
+        hold_rules.append((R_OPERATOR_STOP, ctx.operator_stop))
+    if ctx.operator_priority is not None:
+        rules.append(R_OPERATOR_PRIORITY)
+        reasons.append(
+            f"A person set {ctx.operator_priority.value} priority and it stays; "
+            f"the checks alone give {priority.value}."
+        )
+        priority = ctx.operator_priority
+
+    # Not written when the models themselves said CRITICAL: then a later rule lowered the
+    # priority, and Laya was not what policy refused.
+    if (
+        sug_priority == Priority.CRITICAL
+        and priority != Priority.CRITICAL
+        and not models_say_critical
+    ):
+        rules.append(R_LAYA_CRITICAL_BLOCKED)
+        reasons.append(
+            "Laya suggested CRITICAL, but fewer than two independent upstream model "
+            "signals crossed their CRITICAL threshold."
+            if count < 2
+            else f"Laya suggested CRITICAL, but the policy rules set {priority.value} and Laya "
+            "cannot raise it."
         )
 
     # --- confidence gates (§5.8) --------------------------------------
@@ -277,22 +319,25 @@ def decide(ctx: DecisionContext) -> DecisionRecord:
     substitution = None
     if recommended and priority != Priority.LOW:
         recommended, substitution = operator_types(ctx.incident.incident_type, recommended)
-    allocation = allocate_for_incident(
-        ctx.pool,
-        incident_id=ctx.incident.incident_id,
-        zone=ctx.incident.zone,
-        incident_type=ctx.incident.incident_type,
-        priority=priority,
-        recommended=recommended,
-        policy_position=ctx.policy_position,
-        travel=ctx.travel,
-    )
+    if ctx.held_units:
+        allocation = keep_units(ctx.pool, ctx.held_units, recommended)
+    else:
+        allocation = allocate_for_incident(
+            ctx.pool,
+            incident_id=ctx.incident.incident_id,
+            zone=ctx.incident.zone,
+            incident_type=ctx.incident.incident_type,
+            priority=priority,
+            recommended=recommended,
+            policy_position=ctx.policy_position,
+            travel=ctx.travel,
+        )
     if substitution:
         reasons.append(substitution)
         allocation.review = allocation.review.model_copy(
             update={"type_substitution": substitution}
         )
-    if ctx.policy_position == PolicyPosition.ECO:
+    if ctx.policy_position == PolicyPosition.ECO and allocation.tried:
         rules.append(R_ECO)
         reasons.append(
             "Eco policy: allocation picks the candidate with the highest eco_score."
@@ -388,6 +433,7 @@ def _record(
     rec_resource,
     ac_priority,
 ) -> DecisionRecord:
+    kept = keep_units(ctx.pool, ctx.held_units, []) if ctx.held_units else None
     return DecisionRecord(
         decision_id=ctx.decision_id,
         incident_id=ctx.incident.incident_id,
@@ -403,6 +449,8 @@ def _record(
         policy_position=ctx.policy_position,
         objective_weights=weights_for(ctx.policy_position),
         trust=ctx.trust,
+        assigned_resource_ids=kept.assigned_ids if kept else [],
+        unit_review=kept.review if kept else None,
     )
 
 
@@ -438,6 +486,12 @@ def _finalize(
     allocation,
     overall: float | None = None,
 ) -> DecisionRecord:
+    if base.assigned_resource_ids:  # the base record holds only units kept from before
+        reasons.append(
+            f"{', '.join(base.assigned_resource_ids)}: kept from an earlier decision on this "
+            "incident; this decision sends no further unit."
+        )
+    tried = allocation is not None and allocation.tried
     update: dict = {
         "state": state,
         "priority": priority,
@@ -449,7 +503,7 @@ def _finalize(
             rules,
             laya=base.laya,
             final_priority=priority,
-            assigned_resource_ids=allocation.assigned_ids if allocation is not None else None,
+            assigned_resource_ids=allocation.assigned_ids if tried else None,
             contention=allocation.contention if allocation is not None else False,
         ),
     }

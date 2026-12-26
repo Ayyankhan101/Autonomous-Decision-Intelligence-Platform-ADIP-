@@ -10,6 +10,7 @@ import {
 import { AccessContext, useCan } from '../hooks/useAccess';
 import { NO_PERMISSION, signer, withoutForbiddenPrefix } from '../lib/trust';
 import { api } from '../services/api';
+import { ModalDialog } from './shell/ModalDialog';
 import type {
   DecisionRecord,
   ImpactPreviewResponse,
@@ -109,22 +110,9 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
     setErrorMsg(null);
   }
 
-  // Escape closes the dialog like the resolve dialog does, but never while a signed override is in
-  // flight. This hook must stay above the early return below so the hook count never changes.
-  useEffect(() => {
-    if (!decisionId) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !isSubmitting) onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [decisionId, isSubmitting, onClose]);
-
-  if (!decision) return null;
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (lock) return;
+    if (lock || !decision) return;
     if (!signed && !operatorId.trim()) {
       setErrorMsg('Operator ID is required');
       return;
@@ -187,13 +175,13 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
     }
   };
 
+  // The native dialog keeps the focus inside, makes the page behind it inert and closes on Escape. It stays in the page
+  // while closed, so that the focus can go back to the button that opened it. Nothing closes it while a signature is sent,
+  // and a click outside does not close it, so that the typed reason is not lost by a slip.
   return (
-    <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
-        <div
-          role="dialog"
-          aria-label="Apply human override"
-          className="bg-slate-900 border border-slate-700 rounded-xl shadow-2xl max-w-lg w-full p-5 relative max-h-[85vh] overflow-y-auto"
-        >
+    <ModalDialog open={decision !== null} titleId="override-title" onClose={onClose} locked={isSubmitting} backdropCloses={false} className="sh-bare">
+      {decision && (
+        <div className="bg-slate-900 border border-slate-700 rounded-xl shadow-2xl max-w-lg w-full p-5 relative max-h-[85vh] overflow-y-auto">
         <button
           onClick={onClose}
           disabled={isSubmitting}
@@ -204,17 +192,19 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
         </button>
 
         {/* Modal Header */}
-        <div className="flex items-center gap-2.5 mb-4 border-b border-slate-800 pb-3">
+        <div className="flex items-center gap-2.5 mb-4 border-b border-slate-800 pb-3 pr-10">
           <div className="p-2 bg-blue-950/80 border border-blue-500/40 rounded-lg text-blue-400">
             <Lock className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-bright flex items-center gap-2">
-              Apply Human Override
-              <span className="text-xs font-mono px-1.5 py-0.5 rounded bg-blue-950 text-blue-300 border border-blue-800/40">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <h2 id="override-title" className="text-sm font-bold text-bright">
+                Apply Human Override
+              </h2>
+              <span className="text-xs font-bold font-mono px-1.5 py-0.5 rounded bg-blue-950 text-blue-300 border border-blue-800/40">
                 Zero-trust friction
               </span>
-            </h3>
+            </div>
             <p className="text-xs text-slate-400 font-mono">
               Target Decision: {decision.decision_id} (Incident: {decision.incident_id})
             </p>
@@ -260,6 +250,7 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
                 Override Action <span className="text-red-400">*</span>
               </label>
               <select
+                data-autofocus
                 value={overrideType}
                 onChange={(e) => {
                   const t = e.target.value as OverrideType;
@@ -315,7 +306,7 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
               <option value="EXTERNAL_CONTEXT">External context not in policy</option>
             </select>
             <span className="text-xs text-slate-400 mt-0.5 block">
-              Cited clause and reason code are written to the immutable audit log.
+              Cited clause and reason code are written to the append-only audit log.
             </span>
           </div>
 
@@ -396,7 +387,7 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
                   />
                   <span className="text-amber-200">
                     I acknowledge the projected impact of this override (stored in the
-                    immutable audit log with my operator identity).
+                    append-only audit log with my operator identity).
                   </span>
                 </label>
               )}
@@ -433,7 +424,7 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
               className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-slate-200 focus:border-blue-500 focus:outline-none placeholder:text-slate-400"
             />
             <span className="text-xs text-slate-400 mt-0.5 block">
-              Written permanently to the immutable audit log with cryptographic entry hash.
+              Written to the append-only audit log with a cryptographic entry hash. A later change to the record would be detected.
             </span>
           </div>
 
@@ -469,7 +460,8 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+        </div>
+      )}
+    </ModalDialog>
   );
 };
