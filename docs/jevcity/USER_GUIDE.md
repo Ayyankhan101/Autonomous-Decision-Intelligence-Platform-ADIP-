@@ -250,7 +250,7 @@ Reports are set by the simulation and say nothing about a real service.
    - `BREAK_GLASS` (e.g. raising a life-safety priority) — explicit
      `break_glass` flag required.
    The dialog is a modal window: the page behind it is inert, Tab stays inside it, and Escape closes it (not while
-   the signature is being sent). It shows the impact preview (`POST /api/overrides/impact`) — it is a dry
+   the signature is being sent). A click outside does not close it, so a typed reason is not lost by a slip. It shows the impact preview (`POST /api/overrides/impact`) — it is a dry
    run that never mutates anything and tells you which tier you will hit. It calls the audit log append-only: a later
    change to a record would be detected. A case with a unit
    on its way shows **Close incident** instead, which closes it and frees its units.

@@ -176,9 +176,10 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
   };
 
   // The native dialog keeps the focus inside, makes the page behind it inert and closes on Escape. It stays in the page
-  // while closed, so that the focus can go back to the button that opened it. Nothing closes it while a signature is sent.
+  // while closed, so that the focus can go back to the button that opened it. Nothing closes it while a signature is sent,
+  // and a click outside does not close it, so that the typed reason is not lost by a slip.
   return (
-    <ModalDialog open={decision !== null} titleId="override-title" onClose={onClose} locked={isSubmitting} className="sh-bare">
+    <ModalDialog open={decision !== null} titleId="override-title" onClose={onClose} locked={isSubmitting} backdropCloses={false} className="sh-bare">
       {decision && (
         <div className="bg-slate-900 border border-slate-700 rounded-xl shadow-2xl max-w-lg w-full p-5 relative max-h-[85vh] overflow-y-auto">
         <button
@@ -200,7 +201,7 @@ export const OverrideModal: React.FC<OverrideModalProps> = ({
               <h2 id="override-title" className="text-sm font-bold text-bright">
                 Apply Human Override
               </h2>
-              <span className="text-xs font-mono px-1.5 py-0.5 rounded bg-blue-950 text-blue-300 border border-blue-800/40">
+              <span className="text-xs font-bold font-mono px-1.5 py-0.5 rounded bg-blue-950 text-blue-300 border border-blue-800/40">
                 Zero-trust friction
               </span>
             </div>

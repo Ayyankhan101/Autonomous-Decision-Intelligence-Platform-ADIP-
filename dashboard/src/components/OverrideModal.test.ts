@@ -46,6 +46,10 @@ describe('the override window', () => {
     expect(html).toContain('would be detected');
   });
 
+  it('keeps the bold of the badge that it had in the heading', () => {
+    expect(html).toMatch(/font-bold font-mono[^"]*">Zero-trust friction/);
+  });
+
   it('keeps the badge clear of the close button', () => {
     expect(html).toMatch(/<div class="[^"]*\bpr-10\b[^"]*"[^>]*><div[^>]*><svg/);
   });

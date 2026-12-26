@@ -268,9 +268,7 @@ if (await ctx.count()) {
   const opts = await ctx.locator('option').evaluateAll((os_) => os_.map((o) => o.value).filter(Boolean));
   await ctx.selectOption(opts[0]);
 }
-const overrideForm = page.locator('.fixed.inset-0').filter({
-  has: page.getByText('Apply Human Override', { exact: true }),
-});
+const overrideForm = page.getByRole('dialog', { name: 'Apply human override' });
 for (const cb of await overrideForm.locator('input[type=checkbox]:visible').all()) await cb.check();
 await page.screenshot({ path: `${OUT}/05-override-modal.png` });
 await page.getByRole('button', { name: /Authorize & Sign Override/ }).click();

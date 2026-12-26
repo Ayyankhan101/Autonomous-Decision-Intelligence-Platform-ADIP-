@@ -8,6 +8,8 @@ interface ModalDialogProps {
   onClose: () => void;
   /** While true, Escape and a click on the backdrop do not close it. For a form that is being signed. */
   locked?: boolean;
+  /** False for a form with text in it: a click outside must not throw the text away. Escape and the buttons still close it. */
+  backdropCloses?: boolean;
   className?: string;
   children: ReactNode;
 }
@@ -16,7 +18,7 @@ interface ModalDialogProps {
  * The native modal `<dialog>`: it keeps the focus inside, closes on Escape, and gives the focus back to the
  * button that opened it. The content is only built while the dialog is open, so it starts fresh every time.
  */
-export function ModalDialog({ open, titleId, onClose, locked = false, className = '', children }: ModalDialogProps) {
+export function ModalDialog({ open, titleId, onClose, locked = false, backdropCloses = true, className = '', children }: ModalDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const pressedOnBackdrop = useRef(false);
 
@@ -38,7 +40,7 @@ export function ModalDialog({ open, titleId, onClose, locked = false, className 
       ref={dialog}
       className={`px sh-dialog ${className}`}
       aria-labelledby={titleId}
-      // The form behind (override, resolve) listens for Escape on the document. This dialog is the one that Escape closes.
+      // A form behind this dialog (the resolve form) listens for Escape on the document. This dialog is the one that Escape closes.
       onKeyDown={(event) => {
         if (event.key === 'Escape') event.stopPropagation();
       }}
@@ -55,7 +57,7 @@ export function ModalDialog({ open, titleId, onClose, locked = false, className 
         pressedOnBackdrop.current = event.target === event.currentTarget;
       }}
       onClick={(event) => {
-        if (!locked && pressedOnBackdrop.current && event.target === event.currentTarget) dialog.current?.close();
+        if (backdropCloses && !locked && pressedOnBackdrop.current && event.target === event.currentTarget) dialog.current?.close();
       }}
     >
       {open && children}
