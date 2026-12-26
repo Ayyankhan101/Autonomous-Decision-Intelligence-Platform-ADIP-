@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { endLock, lockOnTrip } from './followUnit';
+import { endLock, keepCase, lockOnTrip } from './followUnit';
 import { useOpsStore } from './opsStore';
 
 const start = useOpsStore.getState();
@@ -75,6 +75,37 @@ describe('endLock: the trip of the locked vehicle is over', () => {
   it('leaves a vehicle that is followed close up alone', () => {
     useOpsStore.setState({ following: 'fire-03', focusPoint: { x: 1, z: 1 } });
     endLock([{ id: 'fire-03', onTrip: false }]);
+    expect(useOpsStore.getState().following).toBe('fire-03');
+  });
+});
+
+describe('keepCase: the scene has the open case selected', () => {
+  beforeEach(() => useOpsStore.setState(start, true));
+  const select = (id: string) => useOpsStore.getState().select({ kind: 'incident', id });
+
+  it('does not take back a click when a refresh still has the case that was open before it', () => {
+    select('inc-2');
+    lockOnTrip(trip);
+    keepCase('inc-1', true);
+    expect(useOpsStore.getState()).toMatchObject({ selection: { id: 'inc-2' }, following: 'fire-03' });
+  });
+
+  it('selects a case that was opened, and one that a refresh brings when nothing is selected', () => {
+    select('inc-2');
+    keepCase('inc-1', false);
+    expect(useOpsStore.getState().selection?.id).toBe('inc-1');
+    useOpsStore.getState().select(null);
+    keepCase('inc-1', true);
+    expect(useOpsStore.getState().selection?.id).toBe('inc-1');
+  });
+
+  it('leaves a selected unit, and the lock on a vehicle of the open case', () => {
+    useOpsStore.getState().select({ kind: 'resource', id: 'fire-03' });
+    keepCase('inc-1', false);
+    expect(useOpsStore.getState().selection?.id).toBe('fire-03');
+    select('inc-1');
+    lockOnTrip(trip);
+    keepCase('inc-1', false);
     expect(useOpsStore.getState().following).toBe('fire-03');
   });
 });

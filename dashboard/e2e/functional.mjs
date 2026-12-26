@@ -561,10 +561,14 @@ if (unit) {
   const lock = page.getByTestId('city-lock');
   await lock.waitFor();
   check('a click on a vehicle that is on its way locks the camera on it', (await lock.innerText()).includes(unit.resource_id.toUpperCase()));
-  await page.waitForTimeout(2000);
   // Labels that find no place are in the page too, but hidden.
   const shownWays = () => page.locator('[data-kind="way"]').evaluateAll((all) => all.filter((one) => one.style.visibility === 'visible').map((one) => one.textContent));
-  const ways = await shownWays();
+  // The camera takes a while to get there where the city is drawn slowly.
+  let ways = [];
+  for (let i = 0; i < 40 && ways.length !== unit.alternatives.length + 1; i++) {
+    await page.waitForTimeout(500);
+    ways = await shownWays();
+  }
   check('every way has a label on screen', ways.length === unit.alternatives.length + 1 && ways[0].startsWith('Fastest, '), ways.join(' | '));
   check('no other way is faster than the one that the unit takes', unit.alternatives.every((way) => way.duration_s >= unit.duration_s), [unit.duration_s, ...unit.alternatives.map((way) => way.duration_s)].map(Math.round).join(', '));
   check('the map says that the traffic is simulated', /simulated, not real data/.test(await page.getByTestId('city-traffic').innerText()));
@@ -579,7 +583,7 @@ if (unit) {
   await badge.dispatchEvent('click');
   await lock.waitFor();
   await post(`/api/incidents/${unit.incident_id}/resolve`, { operator_id: 'op-e2e', reason: 'E2E: closed while the camera is locked.' });
-  await lock.waitFor({ state: 'detached', timeout: 10000 }).catch(() => {});
+  await lock.waitFor({ state: 'detached', timeout: 20000 }).catch(() => {});
   check('the lock ends with the trip', (await lock.count()) === 0);
 }
 

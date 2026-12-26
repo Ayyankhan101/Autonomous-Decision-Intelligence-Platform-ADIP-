@@ -36,3 +36,13 @@ export function endLock(units: readonly { id: string; onTrip: boolean }[], loadi
   const { following, focusPoint } = useOpsStore.getState();
   if (focusPoint?.around && units.some((unit) => unit.id === following && !unit.onTrip)) useOpsStore.setState({ following: null });
 }
+
+/**
+ * Selects the open case in the scene. `refresh`: only new data arrived. It can still have the case that was open before
+ * a click, and selecting that one would undo the click and its lock. So a refresh only fills in a missing selection.
+ */
+export function keepCase(caseId: string | null, refresh: boolean) {
+  const { selection, select } = useOpsStore.getState();
+  if (!caseId || selection?.kind === 'resource' || selection?.id === caseId || (refresh && selection)) return;
+  select({ kind: 'incident', id: caseId });
+}
