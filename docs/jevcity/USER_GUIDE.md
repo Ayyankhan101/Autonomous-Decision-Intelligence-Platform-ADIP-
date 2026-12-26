@@ -40,7 +40,7 @@ For everything live at once (feeds, local OSRM road routing, live Laya) with fre
 What changes in live mode:
 
 - **Header**: wall-clock PKT (UTC+5) replaces simulated clock; cyan LIVE badge; seeds hidden.
-- **Outside feeds** (Settings page): weather chip (temp/precip/flood risk), GDACS chip and every GDACS alert, plus one headline from each other advisory source.
+- **Outside feeds** (Settings page): weather chip (temp/precip/flood risk), GDACS chip (the alerts of the last check, not a sum over every poll) and every GDACS alert, plus one headline from each other advisory source. The page credits the data where it shows it: "Weather data by Open-Meteo.com (CC BY 4.0)" and "News data: the GDELT Project", each with a link.
 - **Incident stream**: operator reports only. Every live source (Open-Meteo rain, GDACS floods and earthquakes, USGS, ReliefWeb) is a context-only advisory and never becomes an incident.
 - **Station coords**: 17 Peshawar units at real Rescue 1122 / fire-station / police-post coords (static until real GPS telemetry available).
 - **Report incident** (City Operations): the person's report goes through the same validation + trust path.
@@ -197,13 +197,13 @@ come from GPS, and no report reaches a real emergency service.
 
 | Page | What it is for |
 |---|---|
-| **Dashboard** | Five numbers (active incidents, high or critical, waiting for a person, units ready, average simulated travel time). Select one to open the matching list. **Needs attention** puts the cases that wait for a person first. **Recent activity** lists what was recorded for the current incidents. |
+| **Dashboard** | Five numbers (active incidents, high or critical, waiting for a person, units ready, average simulated travel time from the start of a trip to its arrival, the same "Travel" time as in Reports). Select one to open the matching list. **Needs attention** puts the cases that wait for a person first. **Recent activity** lists what was recorded for the current incidents. |
 | **City Operations** | A map (2D Map or 3D City), the lists of incidents and fleet with filters, **Report incident**, and the case panel for the case you open. |
 | **3D City View** | The city in 3D, full width. Drag to turn it, right-drag to move it, scroll to zoom. The **View** panel has Whole city, Old city, what to show (Routes, Background traffic (illustrative), Trees, Place names), the graphics quality, the open incidents, the units on a trip (select one to follow it) and full screen. The scene is a simplified drawing: roads and old-city outlines come from OpenStreetMap, and other buildings, heights, trees and traffic are illustrative. Do not use it to find a route. On a computer without a graphics chip the 3D city starts at low quality, opening it can take several seconds, and the Presenter starts on the 2D map. |
 | **Presenter** | One report told as a story, step by step, on the real decision engine. Choose **A: Verified emergency** or **B: Reports disagree**, or follow any incident of the session. Space plays or pauses, and the arrow keys change the step. A scenario starts a new session and needs the `simulate` and `report` permissions. |
-| **Decision History** | Tab **Decisions**: every stored decision, with search and filters (dates, type, zone, policy result, human decision, case state, source, "This run only" on by default), a record page for each row, and export of the matching rows as CSV or JSON. Tab **Reports**: counts and simulated times as charts, each with a table view. |
+| **Decision History** | Tab **Decisions**: every stored decision, with search and filters (stored dates, which are UTC dates, type, zone, policy result, human decision, case state, source, "This run only" on by default), a record page for each row, and export of the matching rows as CSV or JSON. Tab **Reports**: counts and simulated times as charts, each with a table view. |
 | **Trust & Audit** | Tabs **Overview** (what protects a decision, and the state of each safeguard), **Decision trace** (one decision from report to outcome, and who acted), **Policy checks** (how often each of the eight checks passed, asked for a person or failed), **Fairness** (counts for each zone, no verdict), **Audit chain** (the check of every hash, and the test on an edited copy). |
-| **Settings** | The simulation and the AI engines (Laya and vision mode), simulated travel and its speed, policy position, outside feeds, system health (refreshed every 30 seconds while the page is open) and the table of roles. |
+| **Settings** | The simulation and the AI engines (Laya and vision mode; an engine's status is shown only for the mode that is selected now, and after a switch the page says that the mode has not answered yet), simulated travel and its speed, policy position, outside feeds (with a note that the 2D map loads its tiles from OpenStreetMap), system health (refreshed every 30 seconds while the page is open) and the table of roles. |
 
 In a case, three things stay apart: the classifier's rating, Laya's advice (a proposal) and the policy decision.
 A person's signature is a fourth part, and it never rewrites what policy decided. Decision History is a
@@ -221,7 +221,7 @@ Reports are set by the simulation and say nothing about a real service.
   units that were sent, units that cannot move or are offline, a lost backend, a failed audit write, a failed Laya answer, feeds that
   failed their last polls, and the newest signed decisions and closed incidents of this run. Every item is worked
   out from the data the page already holds, so it is gone when it stops being true. Which items you have read is
-  kept in the browser, for each person when sign-in is on.
+  kept in the browser, for each person when sign-in is on, and removed when that person signs out.
 - **Account** (header) shows who is signed in, the role, what the role may and may not do, and **Sign out**. With
   sign-in off it says "Open demo".
 - On the Presenter these four are in the sidebar, because that page has no header.
@@ -249,8 +249,10 @@ Reports are set by the simulation and say nothing about a real service.
    - `HIGH` — you must acknowledge impact (`impact_ack`) and cite a context code.
    - `BREAK_GLASS` (e.g. raising a life-safety priority) — explicit
      `break_glass` flag required.
-   The dialog shows the impact preview (`POST /api/overrides/impact`) — it is a dry
-   run that never mutates anything and tells you which tier you will hit. A case with a unit
+   The dialog is a modal window: the page behind it is inert, Tab stays inside it, and Escape closes it (not while
+   the signature is being sent). It shows the impact preview (`POST /api/overrides/impact`) — it is a dry
+   run that never mutates anything and tells you which tier you will hit. It calls the audit log append-only: a later
+   change to a record would be detected. A case with a unit
    on its way shows **Close incident** instead, which closes it and frees its units.
 5. **Verify the trail** — Trust & Audit → Audit chain, or `GET /api/audit?limit=50`
    (newest-first). Entries are append-only and hash-chained. Decision History lists
@@ -320,7 +322,9 @@ Runtime modes (Settings → Vision Analysis Engine, or `POST /api/vision/mode`):
 - **UI:** Trust & Audit → **Audit chain** — newest-first list with actor, action, target and hash, and a
   search box. The page checks the whole chain when it opens. **Verify all records** checks it again, and
   **Test with an edited copy** changes one record in a copy in memory and shows that the check finds it; the
-  stored records are not changed. Both buttons need the `verify` permission when sign-in is on. A valid chain
+  stored records are not changed. Both buttons need the `verify` permission when sign-in is on, and a role without it gets no
+  result of the check: the page says "Not checked". The page checks again when new records arrive or when the backend is
+  back after it could not be reached. A valid chain
   shows that records were not changed after they were written. It does not show that a decision was right. If
   the page shows "Records missing", the newest record that the history saw is no longer in the audit file: records
   were removed from the end, or the file was replaced. The hash check alone cannot show that.
@@ -367,7 +371,7 @@ Every row below is reproducible from a checked-in artifact — commands in the
 | **Dashboard polling** | 1 request per 1.5 s (`GET /api/dashboard` bundle); pauses while the tab is hidden |
 | **Determinism** | Seeds 42/7, sim-clock epoch `2026-09-27T10:00Z`, no host wall-clock anywhere in scoring paths |
 | **Honest gates** | Severity accuracy/ECE gate intentionally **left failing** at measured values ([ERRATA C4](ERRATA.md)); confidence treated as uncalibrated by contract |
-| **Runtime footprint** | No external services: ML triad, Laya (mlx), audit, API all local; dashboard bundle ≈ 96 KB gzipped |
+| **Runtime footprint** | No external services: ML triad, Laya (mlx), audit, API all local. The browser asks one other host: OpenStreetMap's tile servers, for the 2D map (they see the visitor's address and the area viewed). Fonts are served by the app (`dashboard/public/fonts`). The dashboard's scripts and styles are about 575 KB gzipped in all chunks (`vite build`, 26 December 2026) |
 
 Known limitations (all documented, none silent): Laya confidence is uncalibrated
 until fixture-measured; `live` modes need optional extras; the plan document's
