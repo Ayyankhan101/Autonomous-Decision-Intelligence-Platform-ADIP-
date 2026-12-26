@@ -1,6 +1,6 @@
 """JevCity Command Center API (plan §5 endpoint list). Port 8200 — triage app owns 8100.
 
-Run: uvicorn jevcity.api.app:app --port 8200
+Run: uvicorn jevcity.api.app:app --no-proxy-headers --port 8200
 """
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import math
 import os
 import threading
 import time
+from collections import OrderedDict
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -21,9 +22,10 @@ from fastapi.staticfiles import StaticFiles
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from adip.auth import route_path
 from adip.validation import install_json_safe_validation_handler
 from jevcity.simulation.execution import Execution
-from jevcity.api.access import Access
+from jevcity.api.access import Access, _client_key
 from jevcity.api.body_limit import BodyLimit
 from jevcity.api.history_routes import history_router
 from jevcity.api.unit_routes import RoutePreview, preview_route
@@ -161,16 +163,18 @@ def build_engine(
 
 
 class _RateLimiter:
-    """In-process token bucket keyed by client host ('anonymous' when the
+    """In-process token bucket keyed by client key (`_client_key`: 'anonymous' when the
     ASGI scope has no client). Runtime control state only: time.monotonic()
     never touches stored metadata, so the image-metadata no-wall-clock rule
     (vision/store.py) stays intact. Single-process — no shared state between
-    apps or workers."""
+    apps or workers. At most `max_keys` buckets: those that have refilled go first
+    (a full bucket is the same as none), then the ones used longest ago."""
 
-    def __init__(self, per_minute: int) -> None:
+    def __init__(self, per_minute: int, max_keys: int = 4096) -> None:
         self.rate = per_minute / 60.0
         self.capacity = float(per_minute)
-        self._buckets: dict[str, tuple[float, float]] = {}
+        self.max_keys = max_keys
+        self._buckets: OrderedDict[str, tuple[float, float]] = OrderedDict()
         self._lock = threading.Lock()
 
     def take(self, host: str) -> float:
@@ -180,12 +184,22 @@ class _RateLimiter:
             now = time.monotonic()
             tokens, last = self._buckets.get(host, (self.capacity, now))
             tokens = min(self.capacity, tokens + (now - last) * self.rate)
-            if tokens >= 1.0:
-                tokens -= 1.0
-                self._buckets[host] = (tokens, now)
+            allowed = tokens >= 1.0
+            self._buckets[host] = (tokens - 1.0 if allowed else tokens, now)
+            self._buckets.move_to_end(host)
+            self._trim(now)
+            if allowed:
                 return 0.0
-            self._buckets[host] = (tokens, now)
             return (1.0 - tokens) / self.rate if self.rate else 1.0
+
+    def _trim(self, now: float) -> None:
+        if len(self._buckets) <= self.max_keys:
+            return
+        for key, (tokens, last) in list(self._buckets.items()):
+            if tokens + (now - last) * self.rate >= self.capacity:
+                del self._buckets[key]
+        while len(self._buckets) > self.max_keys:
+            self._buckets.popitem(last=False)
 
 
 class PlaybackRequest(BaseModel):
@@ -294,11 +308,11 @@ def create_app(
     async def api_guard_middleware(request: Request, call_next):
         # only /api/* is guarded; the static dashboard mount at "/" and /docs
         # stay loadable because a browser navigation cannot send a bearer header
-        if not request.url.path.startswith("/api"):
+        # route_path: without the server's root path, as the router sees it (uvicorn --root-path)
+        if not route_path(request.scope).startswith("/api"):
             return await call_next(request)
         if limiter is not None:
-            host = request.client.host if request.client else "anonymous"
-            wait = limiter.take(host)
+            wait = limiter.take(_client_key(request.client.host if request.client else None))
             if wait > 0:
                 return JSONResponse(
                     {"detail": "rate limit exceeded"},

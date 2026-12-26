@@ -128,4 +128,6 @@ if [ "$ROUTING" = "on" ]; then
   export JEVCITY_OSRM_URL="http://127.0.0.1:${OSRM_PORT}"
 fi
 
-exec uv run uvicorn jevcity.api.app:app --host 127.0.0.1 --port "$PORT"
+# --no-proxy-headers: uvicorn would otherwise take the client address from X-Forwarded-For when the
+# connection comes from this machine, and a caller could pick it freely (request limit, sign-in throttle).
+exec uv run uvicorn jevcity.api.app:app --no-proxy-headers --host 127.0.0.1 --port "$PORT"

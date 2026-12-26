@@ -38,7 +38,7 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
-from adip.auth import bearer_ok
+from adip.auth import bearer_ok, route_path
 from jevcity.paths import AUDIT_DB
 from jevcity.schemas.access import (
     AccessResponse,
@@ -423,15 +423,16 @@ class _LoginThrottle:
 
 
 def _client_key(host: str | None) -> str:
-    """Who is asking, for the throttle. An IPv6 client is its /64: one person owns billions of
-    addresses in it, and every address would otherwise get its own count."""
+    """Who is asking, for the throttle and the request limit. An IPv6 client is its /64: one person
+    owns billions of addresses in it, and every address would otherwise get its own count. A name
+    that is not an address is cut short, so that it cannot fill the memory of the table."""
     if not host:
         return "anonymous"
     host = host.split("%", 1)[0]  # a zone: fe80::1%en0
     try:
         ip = ipaddress.ip_address(host)
     except ValueError:
-        return host
+        return host[:64]
     if ip.version == 6:
         if ip.ipv4_mapped is not None:
             return str(ip.ipv4_mapped)
@@ -540,7 +541,7 @@ class Access:
             return _busy()
         request.state.identity = identity
         method = request.method.upper()
-        public = ROUTES.get((method, request.url.path)) is Level.PUBLIC
+        public = ROUTES.get((method, route_path(request.scope))) is Level.PUBLIC
         uses_cookie = identity is not None and identity.via == "cookie"
         if method not in _SAFE_METHODS and (public or uses_cookie) and not _same_origin(request):
             return JSONResponse({"detail": "cross-site request refused"}, status_code=403)

@@ -32,7 +32,7 @@ Preparing a demo? See [`DEMO_RUNBOOK.md`](DEMO_RUNBOOK.md).
 Run against real free public feeds (no API key):
 
 ```bash
-JEVCITY_FEED_MODE=live uv run uvicorn jevcity.api.app:app --port 8200
+JEVCITY_FEED_MODE=live uv run uvicorn jevcity.api.app:app --no-proxy-headers --port 8200
 ```
 
 For everything live at once (feeds, local OSRM road routing, live Laya) with free resources only, run `scripts/run_live.sh`; what is live and what stays simulated is in [`LIVE_MODE.md`](LIVE_MODE.md).
@@ -67,7 +67,7 @@ To turn it on, make an account on the command line, then start the server with `
 ```bash
 # asks for the password twice (10 to 256 characters)
 uv run python -m jevcity.api.access add <user-name> --role admin --name "Full Name"
-JEVCITY_LOGIN=1 uv run uvicorn jevcity.api.app:app --port 8200
+JEVCITY_LOGIN=1 uv run uvicorn jevcity.api.app:app --no-proxy-headers --port 8200
 ```
 
 - `--role` is one of `admin`, `manager`, `operator`, `reviewer`, `auditor`. `--name` is the name that the app shows
@@ -161,7 +161,7 @@ build path Node 20+ with `pnpm` (optional — prebuilt assets are served by the 
 
 ```bash
 # 1. Start the API (serves the dashboard too, when dashboard/dist exists)
-uv run uvicorn jevcity.api.app:app --port 8200
+uv run uvicorn jevcity.api.app:app --no-proxy-headers --port 8200
 ```
 
 Open **http://localhost:8200** (the landing page) and choose the dashboard, or open
@@ -183,7 +183,7 @@ chain (Trust & Audit → Audit chain). That is the whole pipeline, end to end. W
 Prefer live development mode with hot reload:
 
 ```bash
-uv run uvicorn jevcity.api.app:app --port 8200   # terminal 1
+uv run uvicorn jevcity.api.app:app --no-proxy-headers --port 8200   # terminal 1
 cd dashboard && pnpm install && pnpm dev         # terminal 2 → :5173, proxies /api
 ```
 

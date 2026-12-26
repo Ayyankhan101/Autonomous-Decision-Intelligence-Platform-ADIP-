@@ -610,6 +610,28 @@ def test_a_forwarded_header_does_not_change_who_the_client_is(world):
     assert spoof.status_code == 429
 
 
+def test_sign_in_checks_the_origin_under_a_root_path(world):
+    """`uvicorn --root-path /jev` puts the prefix into the path. The guard must still know that
+    this is the sign-in route, or the same-origin rule is skipped (audit access-3)."""
+    async def go():
+        transport = httpx.ASGITransport(app=world.app, root_path="/jev")
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            body = {"username": "admin", "password": PASSWORD}
+            cross = await client.post(
+                "/jev/api/auth/login", json=body,
+                headers={"Origin": "https://evil.example", "Sec-Fetch-Site": "cross-site"})
+            same = await client.post(
+                "/jev/api/auth/login", json=body,
+                headers={"Origin": "http://test", "Sec-Fetch-Site": "same-origin"})
+            state = await client.get("/jev/api/state")
+            return cross, same, state
+
+    cross, same, state = asyncio.run(go())
+    assert cross.status_code == 403
+    assert same.status_code == 200
+    assert state.status_code == 200  # the permission of the route is found under the prefix too
+
+
 def test_twenty_failures_lock_the_client_for_every_name(world):
     mine = browser(world, peer=("10.4.4.4", 1))
     for i in range(20):

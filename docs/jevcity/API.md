@@ -1,6 +1,6 @@
 # JevCity API (plan §5 — frozen endpoint list)
 
-Base: `http://localhost:8200` · run: `uvicorn jevcity.api.app:app --port 8200`
+Base: `http://localhost:8200` · run: `uvicorn jevcity.api.app:app --no-proxy-headers --port 8200`
 JSON Schema exports (dashboard contract): `schemas/*.json` via `python -m jevcity.schemas.export`.
 
 The 16 plan-frozen endpoints below are unchanged; **additive** endpoints (17 in
