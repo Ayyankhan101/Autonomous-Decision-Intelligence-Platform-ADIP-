@@ -25,7 +25,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from adip.auth import route_path
 from adip.validation import install_json_safe_validation_handler
 from jevcity.simulation.execution import Execution
-from jevcity.api.access import Access, _client_key
+from jevcity.api.access import DEV_ORIGINS, Access, _client_key
 from jevcity.api.body_limit import BodyLimit
 from jevcity.api.history_routes import history_router
 from jevcity.api.unit_routes import RoutePreview, preview_route
@@ -290,8 +290,9 @@ def create_app(
         CORSMiddleware,
         # allow_credentials=False: other origins may only use the service token (a bearer header).
         # The session cookie is SameSite=Strict and Access.refuse also requires same-origin
-        # writes; "*" with credentials=True is invalid per fetch spec (browsers reject it)
-        allow_origins=["*"],
+        # writes. Only the Vite dev server may call from a browser: with sign-in off, any other
+        # page could otherwise read and change the API through the browser of the user.
+        allow_origins=list(DEV_ORIGINS),
         allow_credentials=False,
         allow_methods=["*"],
         allow_headers=["*"],

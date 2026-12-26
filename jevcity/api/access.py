@@ -58,6 +58,8 @@ MAX_PASSWORD = 256  # what the sign-in form accepts (`LoginRequest`)
 MAX_LOGIN_BODY = 8192
 _USERNAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")  # 64 at most, as `LoginRequest`
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+# The only other pages that may call the API from a browser: the Vite dev server of `dashboard/`.
+DEV_ORIGINS = ("http://localhost:5173", "http://127.0.0.1:5173")
 
 # scrypt: 32 MiB per hash (128 * n * r). `maxmem` must be above that.
 _SCRYPT_N, _SCRYPT_R, _SCRYPT_P = 2**15, 8, 1
@@ -480,6 +482,25 @@ def _same_origin(request: Request) -> bool:
     return bool(netloc) and netloc.lower() == host.strip().lower()
 
 
+def _cross_site_write(request: Request) -> bool:
+    """True for a write that a browser sends for a page of another site. The `Origin` header is
+    set by the browser and a page cannot change it, so it decides: the app's own host and the dev
+    server pass. Without `Origin` (curl, a script) only a request that the browser itself marks as
+    cross-site is refused."""
+    if request.method.upper() in _SAFE_METHODS:
+        return False
+    origin = request.headers.get("origin")
+    if origin is None:
+        return request.headers.get("sec-fetch-site", "").strip().lower() == "cross-site"
+    origin = origin.strip().lower()
+    host = (request.headers.get("host") or "").strip().lower()
+    try:
+        netloc = urlsplit(origin).netloc
+    except ValueError:
+        return True
+    return origin not in DEV_ORIGINS and not (netloc and netloc == host)
+
+
 def _roles() -> list[RoleInfo]:
     return [
         RoleInfo(
@@ -528,6 +549,10 @@ class Access:
 
         The route is not known yet at this point, so the role is checked in `authorize`."""
         if not self.required:
+            # Open mode (no sign-in, no token): the browser of the user must not be a way in for
+            # other web pages. With a token, the token decides and a page does not have it.
+            if not os.environ.get("ADIP_API_TOKEN") and _cross_site_write(request):
+                return JSONResponse({"detail": "cross-site request refused"}, status_code=403)
             if bearer_ok(request.headers.get("authorization", "")):
                 return None
             return JSONResponse(

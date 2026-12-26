@@ -326,6 +326,11 @@ start-up with an error that names the variable. With it on:
 - A write that uses the cookie, and login and logout, must come from the same origin: `Sec-Fetch-Site:
   same-origin`, or, when the browser sends none, an `Origin` that equals `Host`. Otherwise `403`
   (`cross-site request refused`). A request with the service token needs neither.
+- With sign-in off and no token (the open demo), CORS allows only `http://localhost:5173` and `http://127.0.0.1:5173`,
+  and a write that a browser sends for another site is `403` (`cross-site request refused`): an `Origin` that is
+  neither the host of the app nor one of those two, or `Sec-Fetch-Site: cross-site` when there is no `Origin`. A
+  request without `Origin` (curl, a script) works as before. Reads are not refused, but the other page cannot read
+  the answer.
 - The accounts are made on the command line, not over HTTP (see `USER_GUIDE.md`). The file is
   `JEVCITY_ACCOUNTS_PATH`, default `jevcity/audit/accounts.db`, readable by its owner only.
 - The audit entry of an override, a close and a policy position switch names the signed-in user. The bodies of

@@ -236,8 +236,8 @@ namespace (Inv 6/15).
 
 React + TypeScript + Vite + Tailwind app in `dashboard/`, built to `dashboard/dist` and
 served by the API at `/` (`StaticFiles` mount, skipped when `dist` is absent; `/api/*`
-routes unaffected, see [`API.md`](API.md) for the list). CORS middleware allows the Vite dev
-origin (`:5173`/`:3000`, wildcard in dev). Data layer polls the combined `GET /api/dashboard`
+routes unaffected, see [`API.md`](API.md) for the list). CORS middleware allows only the Vite dev
+server (`http://localhost:5173` and `http://127.0.0.1:5173`); no other web page may call the API from a browser. Data layer polls the combined `GET /api/dashboard`
 bundle (state, incidents, decisions, resources, audit) every **1.5 s** and `GET /api/feeds`
 every **30 s**; on HTTP 429 it honours `Retry-After` instead of flagging the API unreachable.
 That keeps a single dashboard at about 42 requests/minute. Decision History, Trust & Audit, search and
