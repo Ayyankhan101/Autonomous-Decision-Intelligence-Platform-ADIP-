@@ -118,12 +118,14 @@ def _matches(wanted: str, position: int, row: tuple) -> bool:
 
 
 def chain_page(
-    rows: list[tuple], *, limit: int, offset: int, q: str | None, newest_seen_missing: bool = False
+    rows: list[tuple], *, limit: int, offset: int, q: str | None, newest_seen_missing: bool = False,
+    verify: bool = True,
 ) -> ChainResponse:
     """Verify the whole chain now, then return one page, newest first. `position` is the place in
-    the chain, not in the filtered list."""
-    report = verify_rows(rows)
-    results = _results(len(rows), report)
+    the chain, not in the filtered list. With `verify=False` the check does not run, and `ok`,
+    `broken_at`, `checked_at` and the `result` of every row are null."""
+    report = verify_rows(rows) if verify else None
+    results = _results(len(rows), report) if report is not None else [None] * len(rows)
     wanted = q.casefold() if q else None
     matching = [
         position
@@ -139,10 +141,10 @@ def chain_page(
             entry = None
         page.append(ChainRow(position=position, entry=entry, entry_id=row[0], result=results[position - 1]))
     return ChainResponse(
-        ok=report["ok"],
+        ok=report["ok"] if report is not None else None,
         entry_count=len(rows),
-        broken_at=report["broken_at"],
-        checked_at=datetime.now(UTC),
+        broken_at=report["broken_at"] if report is not None else None,
+        checked_at=datetime.now(UTC) if report is not None else None,
         rows=page,
         total=len(matching),
         newest_seen_missing=newest_seen_missing,

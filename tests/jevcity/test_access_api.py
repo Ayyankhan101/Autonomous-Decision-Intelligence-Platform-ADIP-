@@ -1045,3 +1045,40 @@ def test_an_invalid_login_value_stops_the_app_from_starting(monkeypatch):
     monkeypatch.setenv("JEVCITY_LOGIN", "yes")
     with pytest.raises(ValueError, match="JEVCITY_LOGIN"):
         create_app()
+
+
+# --- the chain check needs the `verify` permission (audit access-7) ----------------------------
+
+
+def test_the_audit_chain_does_not_run_or_show_the_check_without_the_verify_permission(
+    world, monkeypatch
+):
+    from jevcity.history import chain
+
+    sign_in(world, "admin").post("/api/simulation/incident",
+                                 json={"incident_type": "fire", "zone": "north"})
+    runs = []
+    real = chain.verify_rows
+    monkeypatch.setattr(chain, "verify_rows", lambda rows: (runs.append(1), real(rows))[1])
+
+    operator = sign_in(world, "operator").get("/api/audit/chain", params={"limit": 2}).json()
+    assert runs == []  # the check did not run at all
+    assert operator["ok"] is None and operator["broken_at"] is None
+    assert operator["checked_at"] is None
+    assert operator["entry_count"] >= 1 and operator["rows"]  # the rest stays
+    assert all(row["result"] is None for row in operator["rows"])
+    assert all(row["entry"] is not None for row in operator["rows"])
+
+    for role in ("auditor", "reviewer", "admin", "manager"):
+        body = sign_in(world, role).get("/api/audit/chain").json()
+        assert body["ok"] is True and body["broken_at"] is None, role
+        assert body["checked_at"] is not None
+        assert {row["result"] for row in body["rows"]} == {"ok"}
+    assert len(runs) == 4
+
+
+def test_the_service_token_sees_the_chain_check(world, monkeypatch):
+    monkeypatch.setenv("ADIP_API_TOKEN", TOKEN)
+    body = browser(world, origin=False).get(
+        "/api/audit/chain", headers={"Authorization": f"Bearer {TOKEN}"}).json()
+    assert body["ok"] is True and body["checked_at"] is not None

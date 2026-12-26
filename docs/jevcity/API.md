@@ -199,7 +199,7 @@ repeated for every route under "Permissions".
 | GET | `/api/history/decisions/{uid}` | signed in | — | `HistoryDetail` |
 | GET | `/api/analytics` | signed in | the filters below | `AnalyticsResponse` |
 | GET | `/api/incidents/{incident_id}/checks` | signed in | — | `PolicyChecksResponse {incident_id, decision_id, checks}` |
-| GET | `/api/audit/chain` | signed in | `limit` 1 to 500 (default 50), `offset` 0 to 1,000,000,000, `q` (up to 200 characters) | `ChainResponse {ok, entry_count, broken_at, checked_at, rows, total, newest_seen_missing}`, newest first |
+| GET | `/api/audit/chain` | signed in | `limit` 1 to 500 (default 50), `offset` 0 to 1,000,000,000, `q` (up to 200 characters) | `ChainResponse {ok, entry_count, broken_at, checked_at, rows, total, newest_seen_missing}`, newest first; `ok`, `broken_at`, `checked_at` and the row `result` are `null` for a role without `verify` |
 | POST | `/api/audit/verify-copy` | `verify` | optional body `{position}` (1 or more) | `CopyTestResponse` |
 | GET | `/api/health` | signed in | — | `HealthResponse {status, checked_at, uptime_s, checks}` |
 
@@ -289,7 +289,9 @@ is `200` with no `decision_id` and no checks. An unknown incident is `404`.
 - `GET /api/audit/chain` recalculates every hash on every call, then returns one page, newest first. Each row has
   `position` (the place in the chain, not in the filtered list), the entry (or `null` when its stored record can no
   longer be read), the `entry_id` (`null` for a damaged row that has no stored id) and `result`: `ok`, `broken`, or
-  `after_break` (an earlier record is broken, so this one cannot be proven). `q` finds the record number, the record
+  `after_break` (an earlier record is broken, so this one cannot be proven). The check is part of the `verify`
+  permission: for a role without it (the Operator), the check does not run, and `ok`, `broken_at`, `checked_at` and
+  every `result` are `null` ("not checked"); the rows, `entry_count` and `total` are still sent. `q` finds the record number, the record
   id, the action, the actor, the decision id and the incident id. It does not search the reason text.
 - `newest_seen_missing` is true when the newest audit hash that the history has seen is not in the audit file: records
   were removed from the end, or the file was replaced. `ok` says only that the records that are there are

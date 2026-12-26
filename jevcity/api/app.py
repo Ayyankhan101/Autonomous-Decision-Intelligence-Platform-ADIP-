@@ -42,6 +42,7 @@ from jevcity.feeds import FeedManager, GdacsFeed, ReliefWebFeed, SeismicFeed, We
 from jevcity.feeds.public_context import EonetFeed, FloodForecastFeed, GdeltNewsFeed
 from jevcity.geo import DEFAULT_SERVICE_RADIUS_KM
 from jevcity.history.recorder import HistoryRecorder
+from jevcity.schemas.access import Permission
 from jevcity.schemas import (
     AuditListResponse,
     AuditVerifyResponse,
@@ -796,7 +797,9 @@ def create_app(
         vision_analyzer.mode = req.mode
         return VisionModeResponse(previous_mode=previous, mode=req.mode)
 
-    app.include_router(history_router(recorder))
+    app.include_router(
+        history_router(recorder, can_verify=lambda request: access.allows(request, Permission.VERIFY))
+    )
     app.include_router(access.router())
 
     dist_dir = Path(__file__).resolve().parents[2] / "dashboard" / "dist"

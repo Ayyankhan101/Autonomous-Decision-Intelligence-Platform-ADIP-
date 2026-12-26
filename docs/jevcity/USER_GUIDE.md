@@ -318,7 +318,8 @@ Runtime modes (Settings → Vision Analysis Engine, or `POST /api/vision/mode`):
 ## How to verify the audit trail
 
 - **UI:** Trust & Audit → **Audit chain** — newest-first list with actor, action, target and hash, and a
-  search box. The page checks the whole chain when it opens. **Verify all records** checks it again, and
+  search box. For a role with the `verify` permission, the page checks the whole chain when it opens; for a role
+  without it (the Operator) the server does not check, and the page says "Not checked". **Verify all records** checks it again, and
   **Test with an edited copy** changes one record in a copy in memory and shows that the check finds it; the
   stored records are not changed. Both buttons need the `verify` permission when sign-in is on. A valid chain
   shows that records were not changed after they were written. It does not show that a decision was right. If

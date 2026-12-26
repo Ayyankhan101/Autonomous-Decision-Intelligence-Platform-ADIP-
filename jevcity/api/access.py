@@ -605,6 +605,13 @@ class Access:
         if isinstance(need, Permission) and need not in identity.permissions:
             raise HTTPException(403, f"your role does not have the '{need.value}' permission")
 
+    def allows(self, request: Request, permission: Permission) -> bool:
+        """May the caller of this request use `permission`? Everyone may with sign-in off."""
+        if not self.required:
+            return True
+        identity = getattr(request.state, "identity", None)
+        return identity is not None and permission in identity.permissions
+
     def signer(self, request: Request, given: str) -> str:
         """The name to write under a decision: the signed-in person, else the given name."""
         identity = getattr(request.state, "identity", None) if self.required else None

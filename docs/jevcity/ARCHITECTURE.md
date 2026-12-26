@@ -271,7 +271,8 @@ said who is signed in).
 (Invariant 7), posts to the existing `POST /api/overrides`; with sign-in on it shows the
 signed-in name instead of a field. The Audit chain tab of Trust & Audit lists records
 (actor, action, reason, the Laya metadata block, entry/previous hashes under "Details"). The
-hashes are checked by the server (`GET /api/audit/chain` recalculates them on every call), not
+hashes are checked by the server (`GET /api/audit/chain` recalculates them on every call for a role with the `verify` permission; for another role
+the check does not run and the verdict is `null`), not
 by the browser.
 
 ## History store and access layer (product interface)
