@@ -24,6 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from adip.validation import install_json_safe_validation_handler
 from jevcity.simulation.execution import Execution
 from jevcity.api.access import Access
+from jevcity.api.body_limit import BodyLimit
 from jevcity.api.history_routes import history_router
 from jevcity.api.unit_routes import RoutePreview, preview_route
 from jevcity.audit.log import AuditLog
@@ -284,10 +285,9 @@ def create_app(
 
     rate_per_min = int(os.environ.get("JEVCITY_RATE_LIMIT", "180"))
     limiter = _RateLimiter(rate_per_min) if rate_per_min > 0 else None
-    # Declared-body cap: every standard JSON client sends Content-Length, so
-    # the guard can 413 before buffering anything. Chunked (no-length) bodies
-    # bypass this gate — documented residual risk; the /api/images payload
-    # itself is still capped inside decode_b64 (vision/store.py).
+    # Body cap, counted on the bytes that arrive (BodyLimit, added below): JSON routes take
+    # 64 KiB; JEVCITY_MAX_BODY_BYTES (default 10 MiB) is the limit of POST /api/images, whose
+    # payload is also capped inside decode_b64 (vision/store.py).
     body_cap = int(os.environ.get("JEVCITY_MAX_BODY_BYTES", str(10 * 1024 * 1024)))
 
     @app.middleware("http")
@@ -296,9 +296,6 @@ def create_app(
         # stay loadable because a browser navigation cannot send a bearer header
         if not request.url.path.startswith("/api"):
             return await call_next(request)
-        cl = request.headers.get("content-length", "")
-        if cl.isdigit() and int(cl) > body_cap:
-            return JSONResponse({"detail": "request body too large"}, status_code=413)
         if limiter is not None:
             host = request.client.host if request.client else "anonymous"
             wait = limiter.take(host)
@@ -310,6 +307,9 @@ def create_app(
                 )
         refusal = access.refuse(request)
         return refusal if refusal is not None else await call_next(request)
+
+    # Added after the guard, so it runs first: an oversized body is refused before anything else.
+    app.add_middleware(BodyLimit, image_limit=body_cap)
 
     SANDBOX_STORE_MAX = 50
     sandbox_store: dict[str, WhatIfResult] = {}

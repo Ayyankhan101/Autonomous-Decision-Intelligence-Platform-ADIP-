@@ -402,8 +402,10 @@ simulation, the AI modes and the feeds. `verify`: run the checks of the audit ch
 
 ## Limits of the guard
 
-`/api/*` runs through one guard, in this order: a declared `Content-Length` over `JEVCITY_MAX_BODY_BYTES` (default
-10 MiB) is `413`; then the request limit `JEVCITY_RATE_LIMIT` (default 180 requests a minute for each client address)
+`/api/*` runs through one guard, in this order: a body over its limit is `413` (64 KiB for every JSON route; `POST
+/api/images` has `JEVCITY_MAX_BODY_BYTES`, default 10 MiB). A declared `Content-Length` over the limit is refused
+at once. A chunked body, or one whose length is wrong, is counted while the route reads it and stops at the first
+byte over the limit. Then the request limit `JEVCITY_RATE_LIMIT` (default 180 requests a minute for each client address)
 is `429` with `Retry-After`; then sign-in or the bearer token. `JEVCITY_RATE_LIMIT=0` turns the limit off. One open
 dashboard uses about 42 requests a minute. The client address is `request.client.host`, so behind a proxy the
 server that runs the app has to set it from the proxy.
@@ -440,11 +442,11 @@ endpoints (asserted in `test_dashboard_bundle_matches_single_endpoints`).
 
 - `404` unknown incident/decision/sandbox/override target, or unknown unit on a route preview
 - `409` What-If with no open incident (none yet, or all resolved); resolve, any override, an override impact preview, or bad-data injection aimed at an already-resolved incident
-- `422` schema violations (empty override actor/reason, blank resolve actor/reason, override reason over 1000 chars, bad enums, out-of-range fields, `source_id` over 64 chars). The body is always JSON-safe `{"detail": [...]}`: `NaN`, `Infinity` and `-Infinity` in a request are rejected with 422 and echoed back as strings, never a 500
+- `422` schema violations (empty override actor/reason, blank resolve actor/reason, override reason over 1000 chars, bad enums, out-of-range fields, `source_id` over 64 chars). The body is always `{"detail": [...]}` with at most 20 entries, and each entry has only `type`, `loc` and `msg`: the rejected input is never sent back, so the answer stays small. `NaN`, `Infinity` and `-Infinity`, a lone surrogate in a string and very deep nesting are rejected with 422, never a 500
 - `503` an operator action (override, resolve, evidence attach) could not be audited, so it was not applied. Also a history read when the history file is behind or unreadable, and a sign-in when sign-in is busy
 - `401` no valid bearer token (sign-in off and `ADIP_API_TOKEN` set), or nobody is signed in (sign-in on)
 - `403` the role lacks the permission, the request is cross-site, or the route has no row in `ROUTES` (sign-in on)
-- `413` a declared body over `JEVCITY_MAX_BODY_BYTES`, or a sign-in body over 8192 bytes
+- `413` a body over 64 KiB (a picture upload: over `JEVCITY_MAX_BODY_BYTES`), or a sign-in body over 8192 bytes
 - `429` over the request limit (180 a minute for each client address by default), or too many failed sign-ins. Both send `Retry-After`
 
 ## Dashboard UI states (contract for Phase 5 React build)

@@ -9,6 +9,21 @@ import os
 import secrets
 
 
+def route_path(scope) -> str:
+    """The path that the router matches: the request path without the server's root path.
+
+    With `uvicorn --root-path /prefix` the prefix is part of `scope["path"]` and the router takes
+    it off again before it matches a route. A guard that tests the raw path never sees `/api`."""
+    path = scope["path"]
+    root = scope.get("root_path", "")
+    if root and path.startswith(root):
+        if path == root:
+            return ""
+        if path[len(root)] == "/":
+            return path[len(root):]
+    return path
+
+
 def bearer_ok(authorization: str) -> bool:
     """True when auth is off, or `authorization` is a valid `Bearer <token>` header value."""
     token = os.environ.get("ADIP_API_TOKEN", "")

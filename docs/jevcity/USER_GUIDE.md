@@ -110,7 +110,7 @@ local simulation. Nothing here makes the system ready for real emergencies.
 
 ### Guard limits (rate limit + body cap)
 
-`/api/*` runs through one guard: declared `Content-Length` over `JEVCITY_MAX_BODY_BYTES` (default 10 MiB) → **413** before buffering; then a per-client token bucket `JEVCITY_RATE_LIMIT` (requests/min per client IP, default 180) → **429** with `Retry-After`; then sign-in or bearer auth (§above). `JEVCITY_RATE_LIMIT=0` disables the limiter. Non-`/api` paths skip all three. Chunked bodies without `Content-Length` bypass the 413 gate (documented residual risk); the upload payload itself stays capped inside `decode_b64` (PNG/JPEG/WebP ≤ 5 MB).
+`/api/*` runs through one guard: a body over 64 KiB (a picture upload: over `JEVCITY_MAX_BODY_BYTES`, default 10 MiB) → **413**, by `Content-Length` and also by the bytes that arrive; then a per-client token bucket `JEVCITY_RATE_LIMIT` (requests/min per client IP, default 180) → **429** with `Retry-After`; then sign-in or bearer auth (§above). `JEVCITY_RATE_LIMIT=0` disables the limiter. Non-`/api` paths skip all three. The upload payload itself is also capped inside `decode_b64` (PNG/JPEG/WebP ≤ 5 MB).
 
 ---
 
