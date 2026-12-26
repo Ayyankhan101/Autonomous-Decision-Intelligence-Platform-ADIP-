@@ -13,7 +13,12 @@ from pathlib import Path
 import pytest
 
 from jevcity.decision_engine.laya_adapter.adapter import DTYPE, LayaAdapter
-from jevcity.decision_engine.laya_adapter.normalize import CHECKPOINT, normalize, to_raw
+from jevcity.decision_engine.laya_adapter.normalize import (
+    CHECKPOINT,
+    CHECKPOINT_REVISION,
+    normalize,
+    to_raw,
+)
 from jevcity.decision_engine.laya_adapter.questions import QUESTIONS
 from jevcity.decision_engine.laya_adapter.state_text import render_state
 from jevcity.schemas import LayaMode, LayaRequest, LayaState, LayaStatus
@@ -31,7 +36,9 @@ def _fixture_state() -> LayaState:
 def test_upstream_answers_have_no_answer_confidence():
     import laya_mlx as laya
 
-    agent = laya.load(CHECKPOINT, dtype=DTYPE, batch_size=8)
+    agent = laya.load(
+        CHECKPOINT, revision=CHECKPOINT_REVISION, dtype=DTYPE, batch_size=8
+    )
     questions = {k: v.model_dump(mode="json") for k, v in QUESTIONS.items()}
     result = agent.predict(render_state(_fixture_state()), questions)
     answers = result["answers"]

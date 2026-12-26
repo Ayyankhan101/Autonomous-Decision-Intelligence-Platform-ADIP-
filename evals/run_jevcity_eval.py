@@ -28,6 +28,7 @@ from run_eval import ece  # noqa: E402
 
 from jevcity.decision_engine.laya_adapter.normalize import (  # noqa: E402
     CHECKPOINT,
+    CHECKPOINT_REVISION,
     normalize,
     to_raw,
 )
@@ -43,6 +44,12 @@ ECE_GATE = 0.15
 DTYPE = "float16"
 QUESTION_KEYS = ("priority", "needs_human_review", "recommended_resource_type")
 QUESTION_VARIANTS = ("baseline", "review_clarified")
+
+
+def _repo_path(path: Path) -> str:
+    """The path inside the repository; the result files are public."""
+    path = path.resolve()
+    return str(path.relative_to(REPO_ROOT)) if path.is_relative_to(REPO_ROOT) else path.name
 
 
 def questions_for_variant(variant: str) -> dict:
@@ -132,7 +139,9 @@ def run_eval(
     import laya_mlx as laya
 
     print(f"loading checkpoint (batch_size={batch_size}) ...", file=sys.stderr)
-    agent = laya.load(CHECKPOINT, dtype=DTYPE, batch_size=batch_size)
+    agent = laya.load(
+        CHECKPOINT, revision=CHECKPOINT_REVISION, dtype=DTYPE, batch_size=batch_size
+    )
     question_defs = questions_for_variant(variant)
     questions = {k: v.model_dump(mode="json") for k, v in question_defs.items()}
 
@@ -195,7 +204,7 @@ def run_eval(
     passed = gates_passed(overall) and (deterministic is not False)
     report = {
         "schema": "jevcity.eval.v1",
-        "file": str(path.resolve()),
+        "file": _repo_path(path),
         "checkpoint": CHECKPOINT,
         "question_variant": variant,
         "dtype": DTYPE,

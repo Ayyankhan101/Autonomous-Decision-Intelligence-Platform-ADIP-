@@ -18,6 +18,7 @@ from evals.jevcity_dataset import load_manifest  # noqa: E402
 from evals.run_jevcity_eval import (  # noqa: E402
     ACC_GATE,
     CHECKPOINT,
+    CHECKPOINT_REVISION,
     DTYPE,
     ECE_GATE,
     QUESTION_KEYS,
@@ -152,7 +153,9 @@ def main() -> int:
     import laya_mlx as laya
 
     question_defs = questions_for_variant(args.variant)
-    agent = laya.load(CHECKPOINT, dtype=DTYPE, batch_size=8)
+    agent = laya.load(
+        CHECKPOINT, revision=CHECKPOINT_REVISION, dtype=DTYPE, batch_size=8
+    )
     calibration_rows = manifest["datasets"]["calibration"]["rows"]
     test_rows = manifest["datasets"]["test"]["rows"]
     questions = {key: value.model_dump(mode="json") for key, value in question_defs.items()}

@@ -27,7 +27,6 @@ from __future__ import annotations
 import argparse
 import json
 import platform
-import socket
 import statistics
 import sys
 import time
@@ -102,7 +101,6 @@ def main() -> int:
 
     record = {
         "benchmark": "jevcity-event-pipeline",
-        "host": socket.gethostname(),
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "python": sys.version.split()[0],
         "platform": platform.platform(),

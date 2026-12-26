@@ -18,7 +18,8 @@ OSRM_CONTAINER="${OSRM_CONTAINER:-jevcity-osrm}"
 OSRM_DATA_DIR="${OSRM_DATA_DIR:-$HOME/osrm-data}"
 OSRM_MAP="${OSRM_MAP:-pakistan-latest}"
 OSRM_PORT="${OSRM_PORT:-5000}"
-OSRM_IMAGE="ghcr.io/project-osrm/osrm-backend"
+# The tested image, by digest: a tag can be moved.
+OSRM_IMAGE="ghcr.io/project-osrm/osrm-backend@sha256:e1929ae2818226284d7ef007329098a30851c11528ab3712bc9c8d68da78278b"
 PORT="${PORT:-8200}"
 MODE_BUILD=0
 MODE_CHECK=0

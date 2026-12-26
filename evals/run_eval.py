@@ -41,6 +41,7 @@ sys.path.insert(0, str(REPO_ROOT))
 from adip.config import (
     BATCH_SIZE,
     CHECKPOINT,
+    CHECKPOINT_REVISION,
     DEPT_TEMPERATURE,
     DTYPE,
     GATE_DECISION_P50_MS,
@@ -245,7 +246,9 @@ def run_eval(path: Path, repeats: int, batch_size: int, strict: bool,
 
     print(f"loading checkpoint (batch_size={batch_size}) ...")
     t0 = time.perf_counter()
-    agent = laya.load(CHECKPOINT, dtype=DTYPE, batch_size=batch_size)
+    agent = laya.load(
+        CHECKPOINT, revision=CHECKPOINT_REVISION, dtype=DTYPE, batch_size=batch_size
+    )
     print(f"loaded in {time.perf_counter() - t0:.1f}s; evaluating {len(records)} records x{repeats} pass(es)")
 
     # two full passes for determinism + latency samples

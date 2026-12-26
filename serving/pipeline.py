@@ -24,6 +24,7 @@ from pathlib import Path
 from adip.config import (
     BATCH_SIZE,
     CHECKPOINT,
+    CHECKPOINT_REVISION,
     CONF_AUTO,
     CONF_REVIEW,
     DEPT_TEMPERATURE,
@@ -96,7 +97,9 @@ def _get_agent():
         with _AGENT_LOCK:
             if _AGENT is None:
                 import laya_mlx as laya
-                _AGENT = laya.load(CHECKPOINT, dtype=DTYPE, batch_size=BATCH_SIZE)
+                _AGENT = laya.load(
+                    CHECKPOINT, revision=CHECKPOINT_REVISION, dtype=DTYPE, batch_size=BATCH_SIZE
+                )
     return _AGENT
 
 

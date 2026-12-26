@@ -26,9 +26,10 @@ AUDIT="${DEMO_AUDIT:-$HOME/.jevcity/demo-audit.db}"
 HISTORY="${AUDIT%.db}-history.db"
 LOGINS="$HOME/.jevcity/vercel-logins.txt"
 OUT="$(mktemp -d "${TMPDIR:-/tmp}/jevcity-vercel.XXXXXX")"
+trap 'rm -rf "$OUT"' EXIT  # it holds a copy of the demo databases, and later a short-lived token
 
 git -C "$REPO" archive HEAD jevcity adip vision datasets/jevcity dashboard/src/data | tar -xf - -C "$OUT"
-[ -z "$(git -C "$REPO" status --porcelain -- dashboard/src dashboard/public dashboard/index.html)" ] ||
+[ -z "$(git -C "$REPO" status --porcelain -- dashboard ':!dashboard/e2e')" ] ||
   { echo "dashboard/ has uncommitted changes: commit them first" >&2; exit 1; }
 (cd "$REPO/dashboard" && node_modules/.bin/vite build --outDir "$OUT/dashboard/dist" --logLevel warn)
 
@@ -43,8 +44,7 @@ sqlite3 "$HISTORY" ".backup '$OUT/demo/audit-history.db'"
 cp "$HERE/server.py" "$HERE/vercel.json" "$HERE/requirements.txt" "$OUT/"
 echo "3.13" > "$OUT/.python-version"
 echo "folder: $OUT ($(du -sh "$OUT" | cut -f1))"
-[ "${1:-}" = "--build" ] && exit 0
-trap 'rm -rf "$OUT"' EXIT  # `vercel link` also puts a short-lived token in it
+[ "${1:-}" != "--build" ] || { trap - EXIT; exit 0; }
 
 cd "$OUT"
 vercel link --yes --project "$PROJECT"
@@ -55,9 +55,11 @@ if [ "${1:-}" = "--new-logins" ] || [ -n "$KEEP" ] || [[ "$SETTINGS" != *JEVCITY
   rm -f "$LOGINS.new"
   ACCESS="$(cd "$REPO" && PYTHONPATH="$REPO" .venv/bin/python deploy/vercel/logins.py "$LOGINS.new" ${KEEP:+"$KEEP"})"
   printf '%s' "$ACCESS" | vercel env add JEVCITY_DEMO_ACCESS production --sensitive --force
-  # The live site keeps the old passwords until the deployment below is ready.
-  [ ! -f "$LOGINS" ] || mv "$LOGINS" "$LOGINS.old"
+  # The live site keeps the old passwords until the deployment below is ready. An .old file that is
+  # still here belongs to a deployment that failed, so it holds the live passwords: keep it.
+  [ ! -f "$LOGINS" ] || [ -f "$LOGINS.old" ] || mv "$LOGINS" "$LOGINS.old"
   mv "$LOGINS.new" "$LOGINS"
   echo "passwords: $LOGINS"
 fi
 vercel deploy --prod --yes
+rm -f "$LOGINS.old"

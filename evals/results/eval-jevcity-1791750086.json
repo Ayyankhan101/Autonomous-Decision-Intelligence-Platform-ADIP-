@@ -1,0 +1,36 @@
+{
+  "accuracy": 0.5674,
+  "checkpoint": "aac6fef/laya-typed-decisions-mlx",
+  "determinism": true,
+  "ece": 0.3196,
+  "file": "fixtures/jevcity_decisions.jsonl",
+  "gates": {
+    "accuracy": 0.7,
+    "ece": 0.15
+  },
+  "gates_passed": false,
+  "latency_ms": {
+    "max": 4247.502,
+    "p50": 220.095
+  },
+  "n": 84,
+  "per_question": {
+    "needs_human_review": {
+      "accuracy": 0.3333,
+      "ece": 0.2537,
+      "n": 84
+    },
+    "priority": {
+      "accuracy": 0.619,
+      "ece": 0.2676,
+      "n": 84
+    },
+    "recommended_resource_type": {
+      "accuracy": 0.75,
+      "ece": 0.4375,
+      "n": 84
+    }
+  },
+  "repeats": 2,
+  "schema": "jevcity.eval.v1"
+}

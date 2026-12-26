@@ -13,11 +13,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@v7
-      - uses: actions/setup-node@v6
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 22
       - name: Resolve the reported Python advisories
@@ -27,7 +27,7 @@ jobs:
       - name: Resolve the reported dashboard advisories
         working-directory: dashboard
         run: |
-          npm install -g pnpm@10
+          npm install -g pnpm@10.34.10
           node -e 'const fs=require("node:fs"); const p=JSON.parse(fs.readFileSync("package.json","utf8")); p.devDependencies.vite="^8.3.3"; p.pnpm ??= {}; p.pnpm.overrides ??= {}; p.pnpm.overrides["cross-env@7.0.3>cross-spawn"]="7.1.1"; fs.writeFileSync("package.json", JSON.stringify(p,null,2)+"\n");'
           pnpm install --lockfile-only --ignore-scripts
       - name: Show exact candidate diff
@@ -36,7 +36,7 @@ jobs:
           git diff --stat
           git diff --no-color --no-ext-diff -- uv.lock dashboard/package.json dashboard/pnpm-lock.yaml
       - name: Save candidate files
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dependency-candidate
           path: |

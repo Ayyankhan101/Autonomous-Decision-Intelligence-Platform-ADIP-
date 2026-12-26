@@ -20,6 +20,9 @@ from jevcity.schemas import (
 )
 
 CHECKPOINT = "aac6fef/laya-typed-decisions-mlx"
+# The commit that was tested (docs/jevcity/CHECKPOINT_CARD.md). Without it the loader takes
+# whatever the repository holds today.
+CHECKPOINT_REVISION = "f9e501c2080cc57c13d6887820329758f5351125"
 ROUTER_MODEL = "typed-decisions"
 DEVICE = "mps"
 RUNTIME = "laya-mlx"

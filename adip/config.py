@@ -11,6 +11,8 @@ from pathlib import Path
 
 # --- model -----------------------------------------------------------------
 CHECKPOINT = "aac6fef/laya-mlx"
+# The commit that was tested. Without it the loader takes whatever the repository holds today.
+CHECKPOINT_REVISION = "20aed815fc6acde75733882e7ec0e3f28aeb9717"
 DTYPE = "float16"
 BATCH_SIZE = 16
 
