@@ -264,7 +264,7 @@ def test_after_a_reset_the_images_are_no_longer_cited_and_can_be_replaced(monkey
     assert client.post("/api/images", json={"image_b64": _png(1)}).status_code == 200
 
 
-def test_starting_the_app_clears_stray_image_files_and_only_those(tmp_path, monkeypatch):
+def _folder_with_a_stray_file(tmp_path, monkeypatch):
     folder = tmp_path / "pictures"
     folder.mkdir()
     stray = folder / f"{'a' * 64}.png"
@@ -272,11 +272,36 @@ def test_starting_the_app_clears_stray_image_files_and_only_those(tmp_path, monk
     other = folder / "notes.txt"
     other.write_bytes(b"x")
     monkeypatch.setattr("jevcity.api.app.VISION_IMAGES", folder)
+    return stray, other
 
-    app = create_app(build_engine())
+
+def test_a_server_start_clears_stray_image_files_and_only_those(tmp_path, monkeypatch):
+    stray, other = _folder_with_a_stray_file(tmp_path, monkeypatch)
+
+    app = create_app(build_engine(), clear_stray_images=True)
     assert stray.exists()  # building the app removes nothing
     with TestClient(app):
         pass
 
     assert not stray.exists()
     assert other.exists()
+
+
+def test_an_app_built_by_a_test_or_a_script_clears_nothing(tmp_path, monkeypatch):
+    """The evidence workbench and the tests start the app with a TestClient; a running server may
+    be using the same folder."""
+    stray, _ = _folder_with_a_stray_file(tmp_path, monkeypatch)
+
+    with TestClient(create_app(build_engine())):
+        pass
+
+    assert stray.exists()
+
+
+def test_the_server_app_is_the_one_that_clears():
+    import ast
+
+    tree = ast.parse(Path("jevcity/api/app.py").read_text())
+    (call,) = [n.value for n in tree.body
+               if isinstance(n, ast.Assign) and [t.id for t in n.targets] == ["app"]]
+    assert {k.arg: k.value.value for k in call.keywords} == {"clear_stray_images": True}

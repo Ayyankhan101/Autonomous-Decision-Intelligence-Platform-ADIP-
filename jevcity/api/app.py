@@ -201,7 +201,11 @@ def create_app(
     *,
     response_seconds: dict[str, int] | None = None,
     travel_speed_mps: float = 12,
+    clear_stray_images: bool = False,
 ) -> FastAPI:
+    """`clear_stray_images` removes picture files that no entry refers to when the app starts.
+    Only the server turns it on (the module-level `app` below): a test or a demo script that
+    builds an app must not clear the folder that a running server uses."""
     engine = engine or build_engine()
     execution = Execution(engine, durations=response_seconds, speed_mps=travel_speed_mps)
     feed_mode = FeedMode(os.environ.get("JEVCITY_FEED_MODE", "mock"))
@@ -245,7 +249,8 @@ def create_app(
     async def lifespan(_app: FastAPI):
         # The picture registry is in memory: files that an earlier run left have no entry and
         # no way to be reached again.
-        image_store.clear_orphans()
+        if clear_stray_images:
+            image_store.clear_orphans()
         stop = threading.Event()
         driver = threading.Thread(target=drive, args=(stop,), daemon=True, name="jevcity-ticks")
         driver.start()
@@ -814,4 +819,4 @@ def create_app(
     return app
 
 
-app = create_app()
+app = create_app(clear_stray_images=True)
