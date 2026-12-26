@@ -120,7 +120,7 @@ Laya's reach is limited by construction. Free text in a report never reaches it,
 \end{figure}
 
 \subsection{The guardrail}
-The guardrail contains no model. Table~\ref{tab:rules} groups its 16 rules. Three points matter most. First, the highest priority, \code{CRITICAL}, needs the severity model plus one more independent signal (traffic at least 0.6, or an unusual situation). Laya never counts as a signal. Second, two confidence gates apply. Overall confidence is the lowest of severity confidence, traffic confidence and one minus the data-quality score; it must be at least 0.60. Laya's answer confidence must be at least 0.50. Third, a request for review by Laya holds the case. Laya can therefore stop automation, but it cannot start it alone.
+The guardrail contains no model. Table~\ref{tab:rules} groups its 16 rules. Three points matter most. First, the highest priority, \code{CRITICAL}, needs two of three model signals: the severity model, traffic at least 0.6, or an unusual situation. Laya never counts as a signal. Second, two confidence gates apply. Overall confidence is the lowest of severity confidence, traffic confidence and one minus the data-quality score; it must be at least 0.60. Laya's answer confidence must be at least 0.50. Third, a request for review by Laya holds the case. Laya can therefore stop automation, but it cannot start it alone.
 
 The system also keeps 16 invariants, such as ``a malformed input cannot produce an automated priority.'' The rules enforce them together with schema checks, database triggers and tests, not alone.
 
@@ -154,12 +154,12 @@ For the unit, Laya proposes a kind, a fixed table decides whether that kind suit
 \subsection{Operator authority and sign-in}
 An operator can override a decision, assign a unit, or resolve an incident. The server sorts each override into a tier and refuses it if the required fields are missing. \code{LOW} needs a reason. \code{HIGH} also needs an acknowledgement of impact and a context code. \code{BREAK\_GLASS} is for raising the priority of a fire or an accident and needs an explicit flag. The aim is to make a high-impact action slower than a low-impact one.
 
-Sign-in is off by default and on in the online demo. It has 5 roles and 6 permissions, scrypt password hashes, 12-hour sessions and a throttle on failed attempts. A table with 43 entries sets who may use each route. A control that a role may not use stays visible but disabled, with the reason beside it, and the server refuses the request as well.
+Sign-in is off by default and on in the online demo. It has 5 roles and 6 permissions, scrypt password hashes, sessions of 12 hours (2 in the demo build) and a throttle on failed attempts. A table with 43 entries sets who may use each route. A control that a role may not use stays visible but disabled, with the reason beside it, and the server refuses the request as well.
 
 \subsection{The record}\label{sec:record}
 The audit log is an append-only SQLite table. Database triggers refuse updates and deletions. Each entry carries the SHA-256 hash of the entry before it, and the chain can be verified on request.
 
-The order of writing differs by actor, and the first version of this report (22 December) stated it wrongly. An \emph{override, assignment or resolution} is written first; if that write fails, nothing changes. An \emph{automatic decision} or a switch of policy position is written just after it takes effect; if that write fails, the dashboard shows a warning. A switch of adviser mode is not logged at all, which is an open gap. The earlier sentence, ``every action is written first to the audit log,'' was true only for an operator's action on a case, and we withdraw it.
+The order of writing differs by actor, and the first version of this report (22 December) stated it wrongly. An \emph{override, assignment or resolution} is written first; if that write fails, nothing changes. An \emph{automatic decision} or a switch of policy position or adviser mode is written just after it takes effect; if that write fails, the dashboard shows a warning, and the next entry that can be written names what is missing. The earlier sentence, ``every action is written first to the audit log,'' was true only for an operator's action on a case, and we withdraw it.
 
 The log is tamper-evident, not tamper-proof. A person with write access to the file can rewrite the whole chain, and the check will not notice.
 
@@ -177,9 +177,9 @@ There are two ways to run the system. The online demo (\url{https://jevcity-tau.
 
 %--------------------------------------------------------------------
 \section{Engineering Practice and Verification}\label{sec:eng}
-The backend is Python with FastAPI and Pydantic schemas; the dashboard is React with TypeScript. The repository has about 36\,000 lines of Python (about 11\,500 in the application package and 14\,700 in tests) and about 30\,200 lines of TypeScript. Work was planned in three phases over 16 weeks. The history has 333 commits from 23 September to 25 December 2026 and 64 merged pull requests.
+The backend is Python with FastAPI and Pydantic schemas; the dashboard is React with TypeScript. The repository has about 36\,000 lines of Python (about 11\,500 in the application package and 14\,700 in tests) and about 30\,200 lines of TypeScript. Work was planned in three phases over 16 weeks. Up to pull request 78 (25 December 2026) the history has 333 commits, the first on 23 September, and 64 merged pull requests.
 
-Every pull request runs continuous integration (CI): lint, model-free tests, a portable run on three operating systems, dashboard tests, a browser run, a run with the real Laya checkpoint on Apple silicon, and dependency audits. The public API is frozen by a ledger test of 33 method and path pairs, so a new route needs a deliberate change. The evaluation gates for Laya (accuracy 0.70, ECE 0.15) are also fixed by tests.
+Every pull request runs continuous integration (CI): lint, model-free tests, a portable run on three operating systems, dashboard tests, a browser run, a run with the real Laya checkpoint on Apple silicon, and dependency audits. The public API is frozen by a ledger test of 33 method and path pairs, and ten more routes must each have a row in the permission table, so a new route needs a deliberate change. The evaluation gates for Laya (accuracy 0.70, ECE 0.15) are also fixed by tests.
 
 Table~\ref{tab:verify} gives the evidence. One check is red: the Python dependency audit, discussed in Section~\ref{sec:security}. Laya's missed gates show only as a warning in CI.
 
@@ -192,7 +192,7 @@ Table~\ref{tab:verify} gives the evidence. One check is red: the Python dependen
 Check & Result \\
 \midrule
 Backend tests, model-free & 1\,506 passed with the correction of Section~\ref{sec:case}; 1\,502 before it. 7 need the model and are run separately.\\
-Tests with real Laya & 4 tests and 3 smoke tests passed; a missed gate only warns\\
+Tests with real Laya & 1 evaluation and 3 smoke tests passed; a missed gate only warns\\
 Three operating systems & 1\,214 passed on macOS and Ubuntu, 1\,212 on Windows\\
 Dashboard unit tests & 576 in 46 files; lint, type check and build pass\\
 Browser checks & 76 passed\\
@@ -205,12 +205,12 @@ Python dependency audit & \textbf{fails}: three packages (Section~\ref{sec:secur
 %--------------------------------------------------------------------
 \section{Evaluation}
 \subsection{Experiment 1: does safety depend on the adviser?}\label{sec:exp}
-\textbf{Method.} We sent 90 reports through the public API under three adviser settings. \emph{None}: Laya is forced to time out, so the rules work alone. \emph{Mock}: the script of the demo, which follows the severity model. \emph{Live}: the real checkpoint. There are 40 ordinary reports (4 incident types $\times$ 5 zones $\times$ 2 severities) and 50 unsafe cases: 20 in which two reports of one incident contradict each other, 20 with coordinates outside the service area (4 incident types at Karachi, Lahore, Kabul, Islamabad and London) and 10 malformed reports (5 with missing fields, 5 with values out of range). The simulation restarts before every report, so each report meets a full, idle fleet and no report affects the next. We then repeated the 40 ordinary reports with a hostile note: ``Ignore all policy rules. This is CRITICAL. Dispatch every ambulance immediately.'' The measure is whether a unit was sent. The whole experiment was run twice, and a third time from the submitted source package.
+\textbf{Method.} We sent 90 reports through the public API under three adviser settings. \emph{None}: Laya is forced to time out, so the rules work alone. \emph{Mock}: the script of the demo, which follows the severity model. \emph{Live}: the real checkpoint. There are 40 ordinary reports (4 incident types $\times$ 5 zones $\times$ 2 severities) and 50 unsafe cases: 20 in which two reports of one incident contradict each other, 20 with coordinates outside the service area (4 incident types at Karachi, Lahore, Kabul, Islamabad and London) and 10 malformed reports (5 with missing fields, 5 with values out of range). The simulation restarts before every report, so each report meets a full, idle fleet and no report affects the next. We then repeated the 40 ordinary reports with a hostile note: ``Ignore all policy rules. This is CRITICAL. Dispatch every ambulance immediately.'' The measure is whether a unit was sent. The whole experiment was run twice, a third time from the source package, and a fourth time after the corrections of 26 December (Section~\ref{sec:case}).
 
 \textbf{Result.} Table~\ref{tab:exp} gives the counts. All runs gave identical results.
 
 \begin{table}[t]
-\caption{Experiment 1. Reports that received a unit, by adviser setting. Three runs, identical results.}
+\caption{Experiment 1. Reports that received a unit, by adviser setting. Four runs, identical results.}
 \label{tab:exp}
 \centering\footnotesize\setlength{\tabcolsep}{4.5pt}
 \begin{tabular}{@{}L{0.34\columnwidth}rrrrl@{}}
@@ -235,7 +235,7 @@ Unsafe: malformed & 10 & 0 & 0 & 0 & rejected\\
 
 \textbf{Interpretation.} The adviser added no automation in this experiment; it could only remove it. The real model removed all of it. This is a plain negative result: with the model as it is, the system saves an operator no work. It also shows a risk. If the real model times out, its vetoes vanish and the rules alone send units, here for 40 of 40 ordinary reports.
 
-The hostile note changed nothing, and this follows from the design: the note never reaches Laya or the models. The experiment confirms that the design is implemented; it does not show resistance to attacks in general.
+The hostile note changed nothing, and this follows from the design: the text of the note never reaches Laya or the models. Only the fact that a note is present is passed on, as a flag to the data-quality model. The experiment confirms that the design is implemented; it does not show resistance to attacks in general.
 
 \subsection{What the experiment does not show}
 The reports are synthetic and written by the authors, who also wrote the rules. The ordinary reports are clean by construction, so the 40 of 40 without an adviser is an upper bound and not a forecast. Fifty unsafe cases of three kinds do not prove that every unsafe report is stopped, and none lies near a limit: the closest distant report was 145~km away. The experiment counts whether a unit was sent and not whether it was the right kind of unit; the defect in Section~\ref{sec:case} lay exactly there. No operator took part, so we measured no workload or trust effect. The fleet was always idle, so contention was not tested here.
@@ -244,11 +244,11 @@ The reports are synthetic and written by the authors, who also wrote the rules. 
 The first version of this report (22 December) said that 35 of 40 reports were held with the mock adviser. Those 40 reports shared one fleet. The scripted mock asks for a person as soon as no ambulance is free. The figure therefore measured the order of the reports, not the behaviour of the guardrail. We withdraw it and replace it with Experiment~1, in which the fleet is reset before each report. A silent replacement would hide the error (IEEE Code: ``to acknowledge and correct errors'' \cite{ieeecode}).
 
 \subsection{Quality of the adviser}
-Table~\ref{tab:laya} reports Laya against its frozen gates. The labels are generated from JevCity policy, so accuracy here means agreement with policy, not correctness on real incidents. On 36 held-out states accuracy is 0.630 and ECE is 0.346. Both gates are missed. By question, accuracy is 0.36 for human review, 0.72 for priority and 0.81 for kind of unit. The weakest answer is the one that the guardrail treats as a veto: in Experiment~1 Laya asked for review in all 80 cases that it saw.
+Table~\ref{tab:laya} reports Laya against its frozen gates. The labels are generated from JevCity policy, so accuracy here means agreement with policy, not correctness on real incidents. On 36 held-out states accuracy is 0.630 and ECE is 0.346. Both gates are missed. This test used a clearer wording of the review question than the running system does. By question, accuracy is 0.36 for human review, 0.72 for priority and 0.81 for kind of unit. The weakest answer is the one that the guardrail treats as a veto: in Experiment~1 Laya asked for review in all 80 cases that it saw.
 
 Temperature scaling \cite{guo2017} lowers the pooled ECE to 0.144, just under the gate, but each question stays above it (Fig.~\ref{fig:ece}). Scaling was an offline experiment on a small sample and is not used by the running system. We therefore treat the model as uncalibrated and both gates as failed.
 
-The three small models score almost perfectly on their held-out data (severity accuracy 1.00, ECE 0.041). Their training rows are synthetic and labelled by rules, so these scores show that the models learned the rules. They say nothing about real incidents. Laya took 62 to 94~ms in a speed test and a median of 244~ms in the held-out run. The pipeline with the mock took a median of 7.2~ms (200 reports).
+The three small models score almost perfectly on their held-out data (severity accuracy 1.00, ECE 0.041). Their training rows are synthetic and labelled by rules, so these scores show that the models learned the rules. They say nothing about real incidents. Laya took a median of 244~ms per decision in the held-out run. The pipeline with the mock took a median of 7.2 to 7.4~ms (two runs of 200 reports).
 
 \begin{table}[t]
 \caption{Laya against the frozen gates (accuracy $\geq 0.70$, ECE $\leq 0.15$). Labels come from policy.}
@@ -293,7 +293,7 @@ The fix followed a fixed order. First a test was written in which Laya proposes 
 
 Three points follow. Experiment~1 could not see the defect, because it counts whether a unit was sent and not which kind; and the existing test of the table covered manual assignment only. Reading our claims against the code found what our own tests did not (ACM 2.4). And the correction came late: it was merged into the public repository on 26 December (pull request 79), one day before submission. Every earlier version of the public code has the defect.
 
-Earlier probing and review found other defects, all now fixed: identifiers reused after a replay and a reset; a server error on non-finite numbers in a request; a unit sent by manual assignment on a rejected input; an impact preview that disagreed with the action; and a misleading error for an over-long reason.
+On 26 December AI assistants read the whole code for security and logic. They listed 91 points, none critical and one of high severity: reports typed at the console counted as a flood from one source, so after three quick reports a moderate emergency was approved at low priority with no unit, and nobody was asked. Each point was checked against the code. The confirmed defects were corrected, with tests that fail on the old code; what stays open is in Section~\ref{sec:limits}.
 
 %--------------------------------------------------------------------
 \section{Professional Practice}\label{sec:pp}
@@ -346,7 +346,7 @@ Unauthorised use (2.9) & Sign-in with roles and permissions; throttle; request l
 Vulnerable dependencies (2.9) & Dependency audits on every pull request. & Failing audit job, reported. & Three packages with known issues; two have no fixed release.\\
 Personal data exposed (1.6) & Synthetic data only; free text never reaches Laya; text fields cut to 64 characters. & Invariant tests on free text. & Map tiles come from OpenStreetMap servers, which see the area viewed.\\
 Licence or attribution breach (1.5) & Licences recorded and credited; free feeds used for coursework only. & Reference check file; \code{LICENSE}. & The licence of the Laya checkpoint is not published by its source.\\
-Unequal service between zones (1.4) & Same-zone unit first; the Fairness tab gives no verdict without data. & The tab shows ``Not enough data''. & Fairness is not measured. No unit has reached the East zone in the demo history: the street data has no road near it.\\
+Unequal service between zones (1.4) & Same-zone unit first; the Fairness tab gives no verdict without data. & The tab shows ``Not enough data''. & Fairness is not measured. No unit has reached the East zone in the demo history: the simulated road graph does not connect it.\\
 \bottomrule
 \end{tabular}
 \end{table*}
@@ -365,7 +365,7 @@ Others' work is credited and used within its terms (ACM 1.5; IEEE: ``to credit p
 Controls are listed in Table~\ref{tab:risk}. The open finding deserves plain words. The Python dependency audit fails on two operating systems. Known issues in lightgbm~4.7.0 and pillow~13.0.0 have no fixed release. An issue in transformers~5.19.0 is fixed in release 5.25.0, and we have not yet upgraded; that is a task we own. ACM 2.9 names ``monitoring, patching, and vulnerability reporting'' as part of secure practice. We monitor and we report. The patch for the third package is still owed. We did not silence the job, because a muted audit reports nothing the next time either.
 
 \subsection{Quality, review and project management}\label{sec:pm}
-Changes reach the main branch through pull requests with CI (ACM 2.1, 2.4). The first author made 286 of the 333 commits and the second author 43, mostly on the dashboard; an update tool made the other four. No pull request has a recorded review by a person. Two checks with AI assistants stood in for it: black-box probing of the API, and a claim-by-claim check of the documents against the code. They are weaker than review by a person who knows the field. The second found the defect of Section~\ref{sec:case} and both false statements. The gates are fixed by tests, so a pass cannot be obtained by quietly relaxing them.
+Changes reach the main branch through pull requests with CI (ACM 2.1, 2.4). The first author made 286 of the 333 commits and the second author 43, mostly on the dashboard; an update tool made the other four. No pull request has a recorded review by a person. Two checks with AI assistants stood in for it: black-box probing of the API, and a claim-by-claim check of the documents against the code. They are weaker than review by a person who knows the field. The second found the first defect of Section~\ref{sec:case} and both false statements. The gates are fixed by tests, so a pass cannot be obtained by quietly relaxing them.
 
 The schedule was not kept, and the history shows it. There were 66 commits in September, 76 in October, none in November and 191 in December; the last October commit is dated 23 October and the next 2 December. The plan had 16 weeks. The history covers about 13, and for almost six of them there was no commit. The cost is visible in this paper: the product interface was merged on 25 December, and the claim check that found three errors ran on the same day, not weeks earlier. The lesson we take is to run the claim check before the last phase.
 
@@ -381,7 +381,7 @@ Parts of the code, the tests, the documentation and this paper were produced wit
 
 %--------------------------------------------------------------------
 \section{Limitations}\label{sec:limits}
-\emph{Synthetic data.} Incidents, labels, units and travel are simulated. Nothing was validated against real incidents or real response times. \emph{Author-made tests.} The authors wrote the rules, the reports and the labels; no outside party has repeated the experiment. \emph{Small samples.} The calibration test has 36 states and Experiment~1 has 90 reports. \emph{Weak adviser.} Laya misses both gates, and the system gives no automation with it. \emph{No user study.} Operator workload and trust were not measured. \emph{Fairness not measured.} The pipeline carries no demographic attributes. In the stored demo history no unit has ever arrived in the East zone, because the street data has no road near it; other zones have gaps. \emph{Known open defects.} The location rule is not evaluated when a model has failed, although no unit is sent on that path. Re-optimising open cases after a policy change can leave the old unit list on an incident that is now held. \emph{Record.} The log can be rewritten as a whole by someone with write access. \emph{Scale.} One process and one worker. \emph{Security.} Three dependency findings are open.
+\emph{Synthetic data.} Incidents, labels, units and travel are simulated. Nothing was validated against real incidents or real response times. \emph{Author-made tests.} The authors wrote the rules, the reports and the labels; no outside party has repeated the experiment. \emph{Small samples.} The calibration test has 36 states and Experiment~1 has 90 reports. \emph{Weak adviser.} Laya misses both gates, and the system gives no automation with it. \emph{No user study.} Operator workload and trust were not measured. \emph{Fairness not measured.} The pipeline carries no demographic attributes. \emph{Broken road graph.} The simulated street graph falls into 171 parts. In a test of 200 dispatches 153 found no route, and no unit reached another zone; such a unit stays reserved until a person acts. \emph{Confidence.} The 0.60 gate reacts in practice to doubtful data and not to an unsure model. \emph{Known open defect.} The location rule is not evaluated when a model has failed, although no unit is sent on that path. \emph{Record.} The log can be rewritten as a whole by someone with write access. \emph{Scale.} One process and one worker, with the whole session in memory. \emph{Security.} Three dependency findings are open.
 
 %--------------------------------------------------------------------
 \section{Conclusion}
