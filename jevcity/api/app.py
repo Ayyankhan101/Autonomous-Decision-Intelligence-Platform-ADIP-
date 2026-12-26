@@ -95,7 +95,7 @@ from jevcity.simulation.replay import load_recording, stream
 from jevcity.simulation.seeds import SeedConfig
 from jevcity.simulation.state import SimulationState
 from vision.analyzer import VisionAnalyzer
-from vision.store import ImageStore, decode_b64, sniff_mime
+from vision.store import ImageStore, ImageStoreFull, decode_b64, sniff_mime
 
 _log = logging.getLogger(__name__)
 
@@ -225,7 +225,11 @@ def create_app(
     *,
     response_seconds: dict[str, int] | None = None,
     travel_speed_mps: float = 12,
+    clear_stray_images: bool = False,
 ) -> FastAPI:
+    """`clear_stray_images` removes picture files that no entry refers to when the app starts.
+    Only the server turns it on (the module-level `app` below): a test or a demo script that
+    builds an app must not clear the folder that a running server uses."""
     engine = engine or build_engine()
     execution = Execution(engine, durations=response_seconds, speed_mps=travel_speed_mps)
     feed_mode = FeedMode(os.environ.get("JEVCITY_FEED_MODE", "mock"))
@@ -268,6 +272,10 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
+        # The picture registry is in memory: files that an earlier run left have no entry and
+        # no way to be reached again.
+        if clear_stray_images:
+            image_store.clear_orphans()
         stop = threading.Event()
         driver = threading.Thread(target=drive, args=(stop,), daemon=True, name="jevcity-ticks")
         driver.start()
@@ -348,7 +356,13 @@ def create_app(
     SANDBOX_STORE_MAX = 50
     sandbox_store: dict[str, WhatIfResult] = {}
     vision_analyzer = VisionAnalyzer(mode=VisionMode.MOCK)
-    image_store = ImageStore(VISION_IMAGES)
+
+    def cited_images() -> set[str]:
+        """The pictures that incidents cite now; the store never removes these."""
+        return {i.vision.image_id for i in engine.simulation.incidents.values()
+                if i.vision is not None}
+
+    image_store = ImageStore(VISION_IMAGES, cited=cited_images, guard=engine.lock)
 
     feed_manager: FeedManager | None = None
     reliefweb_configured = bool(os.environ.get("RELIEFWEB_APPNAME", "").strip())
@@ -824,7 +838,10 @@ def create_app(
         if mime is None:
             raise HTTPException(status_code=422,
                                 detail="unrecognized image format (PNG/JPEG/WebP only)")
-        image_id = image_store.put(data, mime)
+        try:
+            image_id = image_store.put(data, mime)
+        except ImageStoreFull as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
         facts = vision_analyzer.analyze(data, image_path=image_store.path(image_id))
         image_store.set_facts(image_id, facts)
         return UploadResponse(image_id=image_id, mime=mime, facts=facts)
@@ -910,4 +927,4 @@ def create_app(
     return app
 
 
-app = create_app()
+app = create_app(clear_stray_images=True)

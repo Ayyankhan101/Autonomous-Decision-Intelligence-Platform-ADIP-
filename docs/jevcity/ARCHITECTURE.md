@@ -82,8 +82,11 @@ purely from the image sha256 (byte-deterministic — seeded demos stay identical
 daemon thread with wall-clock timeout; failures (timeout, model error, malformed
 output) fail closed to `UNAVAILABLE`/`INVALID_RESPONSE` — never guessed fields.
 Images are content-addressed on disk (`datasets/vision/images/`, gitignored,
-50-entry registry cap like the what-if store; no wall-clock timestamps anywhere in
-image metadata).
+50-entry registry cap like the what-if store, except that an image an incident cites is
+never evicted: when all 50 are cited, an upload is refused with 409; no wall-clock
+timestamps anywhere in image metadata). The registry is in memory, so the app removes
+image files that have no entry when the server starts (only the server app does this: an app built by a test or a script, as `create_app()` does by default, removes nothing); the `serving` app keeps its pictures in
+`datasets/vision/serving-images/` so that the two apps never clear each other's files.
 
 **Evidence, not authority:** facts attach post-decision via
 `POST /api/incidents/{id}/images` → `IncidentRecord.vision` (display + audit) and the

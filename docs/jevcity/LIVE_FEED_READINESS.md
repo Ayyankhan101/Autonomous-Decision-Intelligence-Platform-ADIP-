@@ -46,6 +46,13 @@ Do not infer source health solely from a green fixture test. Do not label a cach
 or recorded event as current. Duplicate provider event IDs within a session are
 ignored; advisories never enter the incident queue.
 
+Provider records are untrusted. One malformed record (wrong type, missing or
+non-finite number) is skipped and the rest of the reply is kept; only a reply that is
+not a list of records fails the poll. A record repeated in one reply is shown once.
+Only plain `http` and `https` links are kept, in every feed, and a title or place name
+is cut to 300 characters. A pause that a provider asks for with `Retry-After` is
+capped at one hour.
+
 ## Remaining access and evidence
 
 NASA FIRMS requires a MAP_KEY; NHMP and PDMA advisories require a verified

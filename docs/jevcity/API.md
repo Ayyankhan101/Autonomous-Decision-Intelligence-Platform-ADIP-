@@ -35,7 +35,9 @@ Vision-evidence routes
 PNG/JPEG/WebP by magic bytes, extraction runs synchronously in the request),
 `GET /api/images/{image_id}/facts`, `GET /api/images/{image_id}/raw`
 (original bytes for dashboard thumbnails; 404 if evicted from the in-memory
-store; `Cache-Control: public, max-age=86400` only with sign-in off and no token set, else `private, no-store`), `POST /api/incidents/{incident_id}/images`
+store; `Cache-Control: public, max-age=86400` only with sign-in off and no token set, else
+`private, no-store`; the store keeps 50 images and evicts the oldest, but never one that an
+incident cites: when all 50 are cited the upload answers `409`), `POST /api/incidents/{incident_id}/images`
 (attach — evidence on the incident record + `VISION_ATTACHED` audit entry; the actor is the signed-in person, else
 `system`, and the reason holds the image hash as `image=<sha256>`),
 `POST /api/vision/mode` (hot-swap `mock | cache | live`).
@@ -121,8 +123,10 @@ With `JEVCITY_OSRM_URL` set, the allocator takes the free unit with the shortest
 estimated road time, then the lowest unit ID; units without an estimate rank last.
 Without a router, or when it gives no usable answer, it takes a free unit in the
 incident's zone, then the lowest unit ID. The ECO position always takes the highest eco
-score. Road times come from one OSRM `table` request per decision (1 s timeout, cached
-per trip, 30 s pause after a connection failure), are free-flow estimates without live
+score. Road times come from one OSRM `table` request per decision (1 s in total for the
+whole answer, not 1 s per read; an answer over 1 MB is refused; cached per trip; 30 s pause
+after any failure of the router: no answer in time, too large, an error status or a reply
+that cannot be trusted; a position off the road map is not a failure), are free-flow estimates without live
 traffic, and are computed from simulated or static station positions, not live GPS.
 Unit availability is simulated.
 
@@ -457,7 +461,7 @@ endpoints (asserted in `test_dashboard_bundle_matches_single_endpoints`).
 ## Errors
 
 - `404` unknown incident/decision/sandbox/override target, or unknown unit on a route preview
-- `409` What-If with no open incident (none yet, or all resolved); resolve, any override, an override impact preview, or bad-data injection aimed at an already-resolved incident
+- `409` an image upload when the store is full and every stored image is cited by an incident; What-If with no open incident (none yet, or all resolved); resolve, any override, an override impact preview, or bad-data injection aimed at an already-resolved incident
 - `422` schema violations (empty override actor/reason, blank resolve actor/reason, override reason over 1000 chars, bad enums, out-of-range fields, `source_id` over 64 chars). The body is always `{"detail": [...]}` with at most 20 entries, and each entry has only `type`, `loc` and `msg`: the rejected input is never sent back, so the answer stays small. `NaN`, `Infinity` and `-Infinity`, a lone surrogate in a string and very deep nesting are rejected with 422, never a 500
 - `503` an operator action (override, resolve, evidence attach) could not be audited, so it was not applied. Also a history read when the history file is behind or unreadable, and a sign-in when sign-in is busy
 - `401` no valid bearer token (sign-in off and `ADIP_API_TOKEN` set), or nobody is signed in (sign-in on)
@@ -478,7 +482,11 @@ endpoint for a currently assigned or busy resource on an active incident.
 The server sends coordinates to an operator-configured OSRM driving endpoint
 (`JEVCITY_OSRM_URL`, e.g. an approved self-hosted service). There is no default
 external provider. Do not configure a third-party provider for sensitive
-incident locations without authorization.
+incident locations without authorization. A preview gets 5 s in total and an answer of
+at most 4 MB, and it shares the 30 s pause with the decisions: after a failure of the
+router the preview answers `unavailable` at once instead of asking again. A router
+answer that says a point is off its road map (`400 NoSegment`) or that no route exists
+(`NoRoute`) is a real answer, not a failure: it does not start the pause.
 
 The result selects the lowest estimated duration among returned alternatives
 for that unit; it does not claim a globally fastest route or reassign resources.

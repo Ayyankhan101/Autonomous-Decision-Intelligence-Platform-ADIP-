@@ -22,6 +22,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
+from jevcity.audit.log import AuditLog  # noqa: E402
 from jevcity.decision_engine.engine import JevCityEngine  # noqa: E402
 from jevcity.models.traffic import traffic_delta  # noqa: E402
 from jevcity.schemas import (  # noqa: E402
@@ -108,8 +109,10 @@ def generate() -> list[dict]:
     for session_seed, scenario_seed in SESSIONS:
         sim = SimulationState(SeedConfig(session_seed, scenario_seed))
         sim.start(session_seed, scenario_seed)
+        # The audit log is append-only and permanent: keep these stub decisions out of it.
         engine = JevCityEngine(sim, severity=_StubSeverity(), traffic=_StubTraffic(),
-                               anomaly=_ProbeAnomaly(rows, sim.incidents))
+                               anomaly=_ProbeAnomaly(rows, sim.incidents),
+                               audit=AuditLog(":memory:"))
         plan: list[tuple] = []
         for i, hint in enumerate(HINTS):
             for j, itype in enumerate(TYPES):

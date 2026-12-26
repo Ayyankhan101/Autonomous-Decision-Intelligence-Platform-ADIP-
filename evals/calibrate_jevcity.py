@@ -31,7 +31,8 @@ from run_eval import ece  # noqa: E402
 
 Example = tuple[dict[str, float], str, str]
 Observation = dict[str, Example] | None
-TEMPERATURES = (0.25, 0.35, 0.5, 0.7, 1.0, 1.5, 2.0, 3.0, 4.0)
+# The first fit (2026-12-08) used (0.25 ... 4.0) and landed on both edges, so the grid is wider now.
+TEMPERATURES = (0.1, 0.15, 0.25, 0.35, 0.5, 0.7, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0, 8.0, 12.0)
 EPSILON = 1e-12
 
 

@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import threading
 import uuid
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -34,12 +35,22 @@ AUDIT_DB = Path(__file__).resolve().parent / "audit.db"
 
 check_token_env()  # an empty token must stop the start, not leave the API open
 
-app = FastAPI(title="ADIP Decision Service", version="0.1.0-phase0")
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    # The picture registry is in memory: files that an earlier run left have no entry any more.
+    _image_store().clear_orphans()
+    yield
+
+
+app = FastAPI(title="ADIP Decision Service", version="0.1.0-phase0", lifespan=_lifespan)
 install_json_safe_validation_handler(app)
 svc = DecisionService(audit_path=AUDIT_DB)
 
 _VISION = VisionAnalyzer()
-_STORE_ROOT = Path(__file__).resolve().parent.parent / "datasets" / "vision" / "images"
+# Its own folder: the JevCity app keeps its pictures in datasets/vision/images and clears that
+# folder when it starts.
+_STORE_ROOT = Path(__file__).resolve().parent.parent / "datasets" / "vision" / "serving-images"
 _STORE = ImageStore(_STORE_ROOT)  # one in-process registry per app
 
 
@@ -163,8 +174,16 @@ def audit_replay(decision_id: str) -> dict:
         raise HTTPException(
             status_code=409,
             detail="decision failed (route=ERROR); nothing to replay — see stored error")
+    if result.get("config_changed"):
+        raise HTTPException(
+            status_code=409,
+            detail="decision was recorded under another configuration; replay would use "
+                   "today's settings, so there is no integrity result for this row")
     if not result["matches"]:
-        raise HTTPException(status_code=500, detail="REPLAY MISMATCH — audit integrity broken")
+        detail = "REPLAY MISMATCH — audit integrity broken"
+        if not result["config_recorded"]:
+            detail += " (this row has no configuration record, so a changed setting cannot be ruled out)"
+        raise HTTPException(status_code=500, detail=detail)
     return {"decision_id": decision_id, "replay_verified": True,
             "decision": result["stored"]}
 

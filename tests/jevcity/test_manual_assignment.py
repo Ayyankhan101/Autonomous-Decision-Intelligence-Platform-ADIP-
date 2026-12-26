@@ -188,7 +188,7 @@ def router(monkeypatch):
         )
 
     monkeypatch.setenv("JEVCITY_OSRM_URL", "https://router.invalid")
-    monkeypatch.setattr("jevcity.routing.httpx.get", fake_get)
+    monkeypatch.setattr("jevcity.routing.road_get", fake_get)
     return calls
 
 
@@ -213,7 +213,7 @@ def test_a_router_that_is_down_falls_back_to_zone_then_id(client, engine, monkey
         raise httpx.ConnectTimeout("slow")
 
     monkeypatch.setenv("JEVCITY_OSRM_URL", "https://router.invalid")
-    monkeypatch.setattr("jevcity.routing.httpx.get", boom)
+    monkeypatch.setattr("jevcity.routing.road_get", boom)
     held = _held(client, engine, zone="south")
 
     override = _assign(engine, held.decision_id)

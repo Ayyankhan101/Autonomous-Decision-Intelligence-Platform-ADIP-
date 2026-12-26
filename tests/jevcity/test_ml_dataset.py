@@ -40,3 +40,28 @@ def test_dataset_regeneration_is_deterministic(tmp_path, monkeypatch):
         check=True, capture_output=True,
     )
     assert (tmp_path / "d.jsonl").read_bytes() == before
+
+
+def test_generator_never_opens_the_default_audit_file(monkeypatch):
+    """The audit log is append-only: the generator must keep its decisions in memory."""
+    import importlib.util
+
+    from jevcity.audit.log import AuditLog
+
+    opened: list[str] = []
+    real_init = AuditLog.__init__
+
+    def spy(self, path=None):
+        # Redirect everything to memory so a failing run cannot touch the real file.
+        opened.append("default" if path is None else str(path))
+        real_init(self, ":memory:")
+
+    monkeypatch.setattr(AuditLog, "__init__", spy)
+    spec = importlib.util.spec_from_file_location("gen_ml_dataset", "tools/gen_ml_dataset.py")
+    generator = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(generator)
+    monkeypatch.setattr(generator, "SESSIONS", generator.SESSIONS[:1])
+
+    generator.generate()
+
+    assert opened and set(opened) == {":memory:"}

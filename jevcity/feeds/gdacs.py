@@ -6,11 +6,12 @@ alerts near Peshawar.
 """
 from __future__ import annotations
 
+import math
 from datetime import datetime, timezone
 
 from jevcity.schemas import FeedAdvisory
 
-from .base import FeedError, advisory_location, haversine_km
+from .base import FeedError, advisory_location, clip, haversine_km, unique_advisories
 
 URL = (
     "https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH"
@@ -49,31 +50,43 @@ class GdacsFeed:
             raise FeedError("gdacs: invalid feature collection")
         advisories: list[FeedAdvisory] = []
         for feat in payload["features"]:
-            raw = feat.get("properties") or {}
-            props = dict(raw)
-            props["eventType"] = raw.get("eventType") or raw.get("eventtype")
-            props["alertLevel"] = raw.get("alertLevel") or raw.get("alertlevel")
-            props["alertId"] = raw.get("alertId") or raw.get("alertid")
-            if props.get("eventType") not in ("FL", "EQ") or str(props.get("alertLevel", "")).lower() not in ("orange", "red"):
-                continue
-            if not (props.get("alertId") or props.get("eventid") or props.get("eventId")):
-                continue
-            geom = feat.get("geometry") or {}
-            coords = geom.get("coordinates") or []
-            if len(coords) < 2:
-                continue
-            lon, lat = float(coords[0]), float(coords[1])
-            dist = haversine_km(CENTER[0], CENTER[1], lat, lon)
-            if dist > MAX_DISTANCE_KM:
-                continue
-            advisories.append(self._to_advisory(props, dist, lat, lon))
+            try:
+                advisory = self._record(feat)
+            except (ValueError, TypeError, AttributeError, OverflowError, OSError):
+                continue  # one malformed record never fails the poll
+            if advisory is not None:
+                advisories.append(advisory)
+        advisories = unique_advisories(advisories)
         self.advisories = advisories
         return advisories
+
+    def _record(self, feat: dict) -> FeedAdvisory | None:
+        raw = feat.get("properties") or {}
+        props = dict(raw)
+        props["eventType"] = raw.get("eventType") or raw.get("eventtype")
+        props["alertLevel"] = raw.get("alertLevel") or raw.get("alertlevel")
+        props["alertId"] = raw.get("alertId") or raw.get("alertid")
+        if props.get("eventType") not in ("FL", "EQ") or str(props.get("alertLevel", "")).lower() not in ("orange", "red"):
+            return None
+        if not (props.get("alertId") or props.get("eventid") or props.get("eventId")):
+            return None
+        geom = feat.get("geometry") or {}
+        coords = geom.get("coordinates") or []
+        if len(coords) < 2:
+            return None
+        lon, lat = float(coords[0]), float(coords[1])
+        # NaN compares false with every bound, so it would pass the distance filter.
+        if not (math.isfinite(lon) and math.isfinite(lat)):
+            return None
+        dist = haversine_km(CENTER[0], CENTER[1], lat, lon)
+        if dist > MAX_DISTANCE_KM:
+            return None
+        return self._to_advisory(props, dist, lat, lon)
 
     def _to_advisory(self, props: dict, dist_km: float, lat: float, lon: float) -> FeedAdvisory:
         kind = "flood" if props["eventType"] == "FL" else "earthquake"
         return FeedAdvisory(
-            title=(
+            title=clip(
                 f"{str(props['alertLevel']).capitalize()} {kind} alert, "
                 f"{dist_km:.0f}km from Peshawar (context only, not an incident) "
                 f"({props.get('country') or 'PK'})"
