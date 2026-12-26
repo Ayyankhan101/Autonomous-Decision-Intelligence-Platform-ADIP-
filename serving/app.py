@@ -161,8 +161,16 @@ def audit_replay(decision_id: str) -> dict:
         raise HTTPException(
             status_code=409,
             detail="decision failed (route=ERROR); nothing to replay — see stored error")
+    if result.get("config_changed"):
+        raise HTTPException(
+            status_code=409,
+            detail="decision was recorded under another configuration; replay would use "
+                   "today's settings, so there is no integrity result for this row")
     if not result["matches"]:
-        raise HTTPException(status_code=500, detail="REPLAY MISMATCH — audit integrity broken")
+        detail = "REPLAY MISMATCH — audit integrity broken"
+        if not result["config_recorded"]:
+            detail += " (this row has no configuration record, so a changed setting cannot be ruled out)"
+        raise HTTPException(status_code=500, detail=detail)
     return {"decision_id": decision_id, "replay_verified": True,
             "decision": result["stored"]}
 

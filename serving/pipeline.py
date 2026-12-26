@@ -34,7 +34,7 @@ from adip.config import (
     REFUND_THRESHOLD,
 )
 from adip.decisions import urgency_level
-from adip.questions import PAYLOAD_VERSION, QUESTIONS
+from adip.questions import PAYLOAD_VERSION, QUESTIONS, question_set_sha256
 from adip.stats import apply_temperature, apply_temperature_dist, percentile
 
 # --------------------------------------------------------------------------
@@ -190,6 +190,21 @@ def explanation(state: dict) -> dict:
 # Stage 6: audit log (SQLite WAL; replay = recompute decision from stored text)
 # --------------------------------------------------------------------------
 
+
+def config_stamp() -> dict:
+    """Everything outside the stored text that decides what `state["decision"]` holds.
+    Each audit row keeps the stamp it was made under, so that replay can tell a changed
+    setting (for example a recalibration) from a row that was altered."""
+    return {
+        "checkpoint": CHECKPOINT,
+        "checkpoint_revision": CHECKPOINT_REVISION,
+        "dept_temperature": DEPT_TEMPERATURE,
+        "refund_temperature": REFUND_TEMPERATURE,
+        "payload_version": PAYLOAD_VERSION,
+        "questions_sha256": question_set_sha256(),
+    }
+
+
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS decisions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -201,7 +216,8 @@ CREATE TABLE IF NOT EXISTS decisions (
     stage_ms_json TEXT NOT NULL,
     pipeline_ms REAL NOT NULL,
     payload_version INTEGER NOT NULL,
-    vision_json TEXT
+    vision_json TEXT,
+    config_json TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_decisions_ts ON decisions(ts_utc);
 """
@@ -223,6 +239,8 @@ class AuditLog:
             cols = {row[1] for row in conn.execute("PRAGMA table_info(decisions)")}
             if "vision_json" not in cols:
                 conn.execute("ALTER TABLE decisions ADD COLUMN vision_json TEXT")
+            if "config_json" not in cols:
+                conn.execute("ALTER TABLE decisions ADD COLUMN config_json TEXT")
             self._local.conn = conn
         return self._local.conn
 
@@ -231,24 +249,25 @@ class AuditLog:
         conn.execute(
             "INSERT OR REPLACE INTO decisions "
             "(decision_id, ts_utc, text_redacted, route, decision_json, "
-            "stage_ms_json, pipeline_ms, payload_version, vision_json) "
-            "VALUES (?,?,?,?,?,?,?,?,?)",
+            "stage_ms_json, pipeline_ms, payload_version, vision_json, config_json) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?)",
             (record["decision_id"], record["ts_utc"], record["text_redacted"],
              record["route"], record["decision_json"], record["stage_ms_json"],
              record["pipeline_ms"], record["payload_version"],
-             record.get("vision_json")),
+             record.get("vision_json"), record.get("config_json")),
         )
         conn.commit()
 
     def fetch(self, decision_id: str) -> dict | None:
         row = self._conn().execute(
             "SELECT decision_id, ts_utc, text_redacted, route, decision_json, "
-            "stage_ms_json, pipeline_ms, payload_version FROM decisions WHERE decision_id=?",
+            "stage_ms_json, pipeline_ms, payload_version, config_json "
+            "FROM decisions WHERE decision_id=?",
             (decision_id,)).fetchone()
         if not row:
             return None
         keys = ["decision_id", "ts_utc", "text_redacted", "route", "decision_json",
-                "stage_ms_json", "pipeline_ms", "payload_version"]
+                "stage_ms_json", "pipeline_ms", "payload_version", "config_json"]
         return dict(zip(keys, row))
 
     def close(self) -> None:
@@ -303,6 +322,7 @@ class DecisionService:
             "payload_version": PAYLOAD_VERSION,
             "vision_json": json.dumps(
                 [f.model_dump(mode="json") for f in vision_facts]),
+            "config_json": json.dumps(config_stamp(), sort_keys=True),
         }
         self.audit.append(record)
 
@@ -363,6 +383,16 @@ def replay(decision_id: str, audit_path: str | Path) -> dict:
         # the row exists but holds no decision — see app._record_error
         return {"matches": False, "failed": True, "route": "ERROR",
                 "stored": json.loads(rec["decision_json"]), "recomputed": None}
+    # A row made under other settings cannot be recomputed today: say so, and skip the model.
+    # Rows from before the stamp existed carry only the payload version.
+    recorded = rec["config_json"]
+    if recorded is not None:
+        config_changed = json.loads(recorded) != config_stamp()
+    else:
+        config_changed = rec["payload_version"] != PAYLOAD_VERSION
+    if config_changed:
+        return {"matches": False, "config_changed": True, "route": rec["route"],
+                "stored": json.loads(rec["decision_json"]), "recomputed": None}
     state: dict = {"text": rec["text_redacted"], "decision_id": rec["decision_id"]}
     for name, fn in STAGES:
         if name in ("privacy",):  # redaction already applied on stored text
@@ -372,6 +402,7 @@ def replay(decision_id: str, audit_path: str | Path) -> dict:
         state = fn(state)
     return {
         "matches": state["decision"] == json.loads(rec["decision_json"]),
+        "config_recorded": recorded is not None,
         "route": rec["route"],
         "stored": json.loads(rec["decision_json"]),
         "recomputed": state["decision"],

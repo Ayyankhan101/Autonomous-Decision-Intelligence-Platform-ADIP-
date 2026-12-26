@@ -90,6 +90,14 @@ cache hits); distinct tickets cost what the numbers above show.
   `route=ERROR`**; `adip_errors_total` increments. `replay()` on an ERROR row
   returns 409 (`decision failed (route=ERROR); nothing to replay`) instead of
   a false MISMATCH.
+- **Replay after a recalibration:** every audit row stores the configuration it was
+  made under (`config_json`: both temperatures, the question-set hash, the payload
+  version, the checkpoint and its revision). Replay of a row made under a different
+  configuration returns 409 (`recorded under another configuration`) and does not
+  call the model; it is not an integrity result. A mismatch under the same
+  configuration is still 500 `REPLAY MISMATCH`. Rows from before this column hold
+  only the payload version: a different version is 409, and a mismatch is 500 with a
+  note that a changed setting cannot be ruled out.
 - The policy router thresholds (`CONF_AUTO=0.60`, `CONF_REVIEW=0.35`) are
   v1 placeholders from blueprint §4 — recalibrate on golden results before
   trusting AUTO routing. Since payload v3 they are compared against the
