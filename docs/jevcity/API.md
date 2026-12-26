@@ -1,6 +1,6 @@
 # JevCity API (plan §5 — frozen endpoint list)
 
-Base: `http://localhost:8200` · run: `uvicorn jevcity.api.app:app --port 8200`
+Base: `http://localhost:8200` · run: `uvicorn jevcity.api.app:app --no-proxy-headers --port 8200`
 JSON Schema exports (dashboard contract): `schemas/*.json` via `python -m jevcity.schemas.export`.
 
 The 16 plan-frozen endpoints below are unchanged; **additive** endpoints (17 in
@@ -35,8 +35,9 @@ Vision-evidence routes
 PNG/JPEG/WebP by magic bytes, extraction runs synchronously in the request),
 `GET /api/images/{image_id}/facts`, `GET /api/images/{image_id}/raw`
 (original bytes for dashboard thumbnails; 404 if evicted from the in-memory
-store), `POST /api/incidents/{incident_id}/images`
-(attach — evidence on the incident record + `VISION_ATTACHED` audit entry),
+store; `Cache-Control: public, max-age=86400` only with sign-in off and no token set, else `private, no-store`), `POST /api/incidents/{incident_id}/images`
+(attach — evidence on the incident record + `VISION_ATTACHED` audit entry; the actor is the signed-in person, else
+`system`, and the reason holds the image hash as `image=<sha256>`),
 `POST /api/vision/mode` (hot-swap `mock | cache | live`).
 
 ## Ids and configuration
@@ -79,7 +80,7 @@ store), `POST /api/incidents/{incident_id}/images`
 | GET | `/api/resources` | `ResourceListResponse` — every row carries `availability_source: "simulation"` (unit status and availability are simulated; no dispatch or vehicle-location feed is connected), so a client can label it. The dashboard bundle's `resources` slice carries it too |
 | GET | `/api/audit?limit=100` | `AuditListResponse` — entries newest-first |
 | GET | `/api/dashboard?audit_limit=100` | `DashboardPayload` — combined poll bundle: `state` + `incidents` + `decisions` + `resources` + `audit` in one response (optimization: 5 round trips → 1). `audit_limit` is 1 to 1000. With `include_execution=true` the answer also holds `execution`, the snapshot that `POST /api/simulation/execution` returns |
-| GET | `/api/feeds` | `FeedsResponse` — live-feed health (per-feed ok/fail/counts), current weather snapshot, latest ReliefWeb advisories (workstream B1; empty when `JEVCITY_FEED_MODE=mock`) |
+| GET | `/api/feeds` | `FeedsResponse` — live-feed health (per-feed ok/fail/counts), current weather snapshot (`null` unless the weather feed is ok and its last poll is less than two cycles old), latest ReliefWeb advisories (workstream B1; empty when `JEVCITY_FEED_MODE=mock`) |
 
 ## Simulation controls
 
@@ -150,7 +151,7 @@ types were replaced. A route-reviewed override (the evidence workbench's
 
 | Method | Path | Body / notes |
 |--------|------|--------------|
-| POST | `/api/feeds/refresh` | — force one synchronous poll cycle across all feeds; response `FeedRefreshResponse {events_ingested, feed_errors}`. **409** when `JEVCITY_FEED_MODE=mock`. |
+| POST | `/api/feeds/refresh` | — force one synchronous poll cycle across all feeds; response `FeedRefreshResponse {events_ingested, feed_errors}`. **409** when `JEVCITY_FEED_MODE=mock`. **429** with `Retry-After` when the last run was less than 30 seconds ago: no outside request is made, because the public sources throttle an address that asks too often. |
 
 Feeds (all free, no API key): Open-Meteo weather (flood-risk flag and advisory at
 ≥7.5 mm/h), USGS seismic (bbox-filtered M≥4.0), GDACS orange/red floods and
@@ -199,7 +200,7 @@ repeated for every route under "Permissions".
 | GET | `/api/history/decisions/{uid}` | signed in | — | `HistoryDetail` |
 | GET | `/api/analytics` | signed in | the filters below | `AnalyticsResponse` |
 | GET | `/api/incidents/{incident_id}/checks` | signed in | — | `PolicyChecksResponse {incident_id, decision_id, checks}` |
-| GET | `/api/audit/chain` | signed in | `limit` 1 to 500 (default 50), `offset` 0 to 1,000,000,000, `q` (up to 200 characters) | `ChainResponse {ok, entry_count, broken_at, checked_at, rows, total, newest_seen_missing}`, newest first |
+| GET | `/api/audit/chain` | signed in | `limit` 1 to 500 (default 50), `offset` 0 to 1,000,000,000, `q` (up to 200 characters) | `ChainResponse {ok, entry_count, broken_at, checked_at, rows, total, newest_seen_missing}`, newest first; `ok`, `broken_at`, `checked_at` and the row `result` are `null` for a role without `verify` |
 | POST | `/api/audit/verify-copy` | `verify` | optional body `{position}` (1 or more) | `CopyTestResponse` |
 | GET | `/api/health` | signed in | — | `HealthResponse {status, checked_at, uptime_s, checks}` |
 
@@ -218,7 +219,10 @@ role lacks the permission (see "Sign-in and permissions").
   `roles` table. With sign-in off and `ADIP_API_TOKEN` set, it is `401` without the bearer token, as every other route.
 - `POST /api/auth/login` takes `username` (1 to 64 characters) and `password` (1 to 256). It sets the cookie
   `jevcity_session`: HttpOnly, `SameSite=Strict`, path `/`, 12 hours, and `Secure` when the app sees `https`.
-  A new sign-in ends the session that the browser had before. Answers: `401` wrong user name or password (one
+  A new sign-in ends the session that the browser had before. (The public demo on Vercel runs many copies of the
+  app without a shared session store: there a session lasts 2 hours, and signing out ends it only on the copy that
+  got the request. A cookie that somebody saved works on other copies until it expires, and a new sign-in ends the
+  old session of the browser on one copy only. `deploy.sh --new-logins` ends every session.) Answers: `401` wrong user name or password (one
   text for both, so the answer does not say which); `422` a body that is not a user name and a password; `413`
   a body over 8192 bytes; `429` too many failed tries, with `Retry-After`; `503` sign-in is busy, with
   `Retry-After: 2`; `404` when sign-in is off; `403` when the request is not from the same origin. The body of
@@ -289,7 +293,9 @@ is `200` with no `decision_id` and no checks. An unknown incident is `404`.
 - `GET /api/audit/chain` recalculates every hash on every call, then returns one page, newest first. Each row has
   `position` (the place in the chain, not in the filtered list), the entry (or `null` when its stored record can no
   longer be read), the `entry_id` (`null` for a damaged row that has no stored id) and `result`: `ok`, `broken`, or
-  `after_break` (an earlier record is broken, so this one cannot be proven). `q` finds the record number, the record
+  `after_break` (an earlier record is broken, so this one cannot be proven). The check is part of the `verify`
+  permission: for a role without it (the Operator), the check does not run, and `ok`, `broken_at`, `checked_at` and
+  every `result` are `null` ("not checked"); the rows, `entry_count` and `total` are still sent. `q` finds the record number, the record
   id, the action, the actor, the decision id and the incident id. It does not search the reason text.
 - `newest_seen_missing` is true when the newest audit hash that the history has seen is not in the audit file: records
   were removed from the end, or the file was replaced. `ok` says only that the records that are there are
@@ -326,6 +332,12 @@ start-up with an error that names the variable. With it on:
 - A write that uses the cookie, and login and logout, must come from the same origin: `Sec-Fetch-Site:
   same-origin`, or, when the browser sends none, an `Origin` that equals `Host`. Otherwise `403`
   (`cross-site request refused`). A request with the service token needs neither.
+- With sign-in off and no token (the open demo), CORS allows only `http://localhost:5173` and `http://127.0.0.1:5173`,
+  and a write that a browser sends for another site is `403` (`cross-site request refused`): `Sec-Fetch-Site:
+  cross-site`, or an `Origin` that is neither the host of the app nor one of those two. A request with neither header
+  (curl, a script) works as before. The Vite dev server must run on port 5173; its proxy forwards the `Origin` of the
+  page, so any other port is refused for writes. Reads are not refused, but the other page cannot read
+  the answer.
 - The accounts are made on the command line, not over HTTP (see `USER_GUIDE.md`). The file is
   `JEVCITY_ACCOUNTS_PATH`, default `jevcity/audit/accounts.db`, readable by its owner only.
 - The audit entry of an override, a close and a policy position switch names the signed-in user. The bodies of
@@ -402,8 +414,10 @@ simulation, the AI modes and the feeds. `verify`: run the checks of the audit ch
 
 ## Limits of the guard
 
-`/api/*` runs through one guard, in this order: a declared `Content-Length` over `JEVCITY_MAX_BODY_BYTES` (default
-10 MiB) is `413`; then the request limit `JEVCITY_RATE_LIMIT` (default 180 requests a minute for each client address)
+`/api/*` runs through one guard, in this order: a body over its limit is `413` (64 KiB for every JSON route; `POST
+/api/images` has `JEVCITY_MAX_BODY_BYTES`, default 10 MiB). A declared `Content-Length` over the limit is refused
+at once. A chunked body, or one whose length is wrong, is counted while the route reads it and stops at the first
+byte over the limit. Then the request limit `JEVCITY_RATE_LIMIT` (default 180 requests a minute for each client address)
 is `429` with `Retry-After`; then sign-in or the bearer token. `JEVCITY_RATE_LIMIT=0` turns the limit off. One open
 dashboard uses about 42 requests a minute. The client address is `request.client.host`, so behind a proxy the
 server that runs the app has to set it from the proxy.
@@ -431,6 +445,10 @@ server that runs the app has to set it from the proxy.
 audit log rejects a write (engine catches the error instead of 500-ing); the dashboard
 shows the AUDIT WRITE FAILED banner. Cleared by the next successful write or `/api/simulation/reset`.
 
+`last_laya_status` is the status of the last decision that asked Laya, counted only from decisions made after the
+last switch of the Laya mode: right after `POST /api/simulation/laya-mode` changes the mode it is `null`, until the next
+decision in the new mode.
+
 `GET /api/dashboard` wraps the object above under `state` alongside the four list
 slices (`incidents`, `decisions`, `resources`, `audit`), contract in
 `schemas/dashboard_payload.json`; slices are byte-identical to the standalone
@@ -440,11 +458,11 @@ endpoints (asserted in `test_dashboard_bundle_matches_single_endpoints`).
 
 - `404` unknown incident/decision/sandbox/override target, or unknown unit on a route preview
 - `409` What-If with no open incident (none yet, or all resolved); resolve, any override, an override impact preview, or bad-data injection aimed at an already-resolved incident
-- `422` schema violations (empty override actor/reason, blank resolve actor/reason, override reason over 1000 chars, bad enums, out-of-range fields, `source_id` over 64 chars). The body is always JSON-safe `{"detail": [...]}`: `NaN`, `Infinity` and `-Infinity` in a request are rejected with 422 and echoed back as strings, never a 500
+- `422` schema violations (empty override actor/reason, blank resolve actor/reason, override reason over 1000 chars, bad enums, out-of-range fields, `source_id` over 64 chars). The body is always `{"detail": [...]}` with at most 20 entries, and each entry has only `type`, `loc` and `msg`: the rejected input is never sent back, so the answer stays small. `NaN`, `Infinity` and `-Infinity`, a lone surrogate in a string and very deep nesting are rejected with 422, never a 500
 - `503` an operator action (override, resolve, evidence attach) could not be audited, so it was not applied. Also a history read when the history file is behind or unreadable, and a sign-in when sign-in is busy
 - `401` no valid bearer token (sign-in off and `ADIP_API_TOKEN` set), or nobody is signed in (sign-in on)
 - `403` the role lacks the permission, the request is cross-site, or the route has no row in `ROUTES` (sign-in on)
-- `413` a declared body over `JEVCITY_MAX_BODY_BYTES`, or a sign-in body over 8192 bytes
+- `413` a body over 64 KiB (a picture upload: over `JEVCITY_MAX_BODY_BYTES`), or a sign-in body over 8192 bytes
 - `429` over the request limit (180 a minute for each client address by default), or too many failed sign-ins. Both send `Retry-After`
 
 ## Dashboard UI states (contract for Phase 5 React build)

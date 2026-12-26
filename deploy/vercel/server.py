@@ -6,7 +6,8 @@ copy is stopped, and a copy sleeps between requests. So this file
 - starts from a copy of the demo databases, with mock feeds and mock Laya only;
 - fills the Dashboard with the same open cases at every start, so every copy looks the same;
 - moves the simulated clock by the real time that passed since the last request;
-- asks for a sign-in, with sessions that every copy accepts.
+- asks for a sign-in, with sessions that every copy accepts and that last 2 hours. Signing out
+  works only on the copy that got the request (`HostedStore`).
 
 What visitors change lasts only as long as the copy that they reached. Every case is simulated,
 and this is not an emergency service.
@@ -46,11 +47,18 @@ os.environ.update(
 os.environ.setdefault("JEVCITY_RATE_LIMIT", "600")  # per visitor address, see `on_request`
 
 import jevcity.api.access as access_module  # noqa: E402
+from adip.auth import route_path  # noqa: E402
 import jevcity.history.recorder as recorder_module  # noqa: E402
 import jevcity.paths as paths  # noqa: E402
 import jevcity.simulation.execution as execution_module  # noqa: E402
 
 paths.VISION_IMAGES = DATA / "images"
+
+# A session here lasts 2 hours, not the 12 of a local run. Signing out is remembered only by the copy
+# of the function that got the request (see `HostedStore`), so a cookie that somebody saved keeps
+# working on every other copy until it expires. A short life keeps that window small. The only way to
+# end every session at once is `deploy.sh --new-logins`.
+access_module.SESSION_SECONDS = 2 * 3600
 
 
 class HostedExecution(execution_module.Execution):
@@ -86,7 +94,8 @@ class HostedStore(access_module._Store):
 
     The signature covers the password hash, so new logins end every old session. Signing out
     deletes the cookie, and this copy refuses it from then on. Another copy would still take a
-    cookie that somebody had saved, until it expires."""
+    cookie that somebody had saved, until it expires (2 hours at most, `SESSION_SECONDS` above).
+    The same holds for "a new sign-in ends the session that the browser had before"."""
 
     def __init__(self, path):
         super().__init__(path)
@@ -162,7 +171,7 @@ async def on_request(request: Request, call_next):
     if address:
         request.scope["client"] = (address, 0)
         request.scope["scheme"] = "https"  # Vercel ends TLS: the session cookie must be Secure
-    if request.url.path.startswith("/api") and access_module.COOKIE in request.cookies:
+    if route_path(request.scope).startswith("/api") and access_module.COOKIE in request.cookies:
         await run_in_threadpool(catch_up)
     return await call_next(request)
 

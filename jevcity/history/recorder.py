@@ -16,7 +16,6 @@ from pydantic import TypeAdapter
 from jevcity.decision_engine.engine import JevCityEngine
 from jevcity.history import chain
 from jevcity.history.checks import policy_result
-from jevcity.audit.log import GENESIS
 from jevcity.history.store import Batch, HistoryStore, default_path, safe_error
 from jevcity.schemas import (
     DecisionRecord,
@@ -349,7 +348,7 @@ class HistoryRecorder:
                 with self._lock:
                     batch, self._batch = self._batch, Batch()
                     self._inflight = len(batch)
-                if not len(batch):
+                if not len(batch) and not batch.runs:
                     return
                 try:
                     self._complete(batch)
@@ -369,16 +368,13 @@ class HistoryRecorder:
     def _complete(self, batch: Batch) -> None:
         """What needs the audit file is read here, not under the engine lock."""
         audit = self.engine.audit
-        try:
-            newest = chain.audit_last_hash(audit)
-        except Exception:
-            newest = None
+        newest = audit.tip[1] if audit.tip else None
         for row in batch.runs.values():
             # An empty audit has no record that the run could have seen. A hash that is no longer
             # in the audit file is never replaced: it is the proof that records were removed.
             seen = self.store.audit_hash(row["run"])
             lost = bool(seen) and not chain.audit_has_hash(audit, seen)
-            row["audit_hash"] = None if newest == GENESIS or lost else newest
+            row["audit_hash"] = None if lost else newest
         for case in batch.cases.values():
             if not case.get("confirm_person"):
                 continue

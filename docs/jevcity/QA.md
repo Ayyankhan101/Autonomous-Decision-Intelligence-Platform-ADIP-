@@ -156,7 +156,6 @@ Known limits left as they are:
   state.
 - In LIVE Laya mode one decision can hold the lock for up to about 20 s (two 10 s attempts),
   blocking other writes. Mock mode is unaffected.
-- Chunked request bodies bypass the body-size cap (see `USER_GUIDE.md`).
 - A cross-origin browser's CORS preflight is rejected by the auth guard when `ADIP_API_TOKEN` is
   set. The bundled dashboard is same-origin and sends no token.
 

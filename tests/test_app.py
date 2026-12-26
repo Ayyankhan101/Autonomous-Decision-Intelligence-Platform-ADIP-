@@ -117,3 +117,23 @@ def test_decide_non_finite_json_number_is_422_not_500(client):
                             headers={"content-type": "application/json"})
         assert resp.status_code == 422, body
         assert isinstance(resp.json()["detail"], list)
+
+
+def test_health_stays_open_and_decide_stays_guarded_under_a_root_path(client, monkeypatch):
+    """`uvicorn --root-path /prefix` puts the prefix into the path; the guard compares the path
+    that the router sees (audit access-3)."""
+    import asyncio
+
+    import httpx
+
+    from serving import app as appmod
+
+    monkeypatch.setenv("ADIP_API_TOKEN", "s3cret")
+
+    async def call(method, url, **kw):
+        transport = httpx.ASGITransport(app=appmod.app, root_path="/srv")
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+            return await c.request(method, url, **kw)
+
+    assert asyncio.run(call("GET", "/srv/healthz")).status_code == 200
+    assert asyncio.run(call("POST", "/srv/decide", json={"text": "hello there"})).status_code == 401

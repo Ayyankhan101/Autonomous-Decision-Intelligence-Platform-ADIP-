@@ -35,7 +35,7 @@ def test_cors_headers_present():
     client = TestClient(app)
     res = client.get("/api/state", headers={"Origin": "http://localhost:5173"})
     assert res.status_code == 200
-    assert res.headers.get("access-control-allow-origin") in ("*", "http://localhost:5173")
+    assert res.headers.get("access-control-allow-origin") == "http://localhost:5173"
 
 
 

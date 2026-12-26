@@ -610,6 +610,28 @@ def test_a_forwarded_header_does_not_change_who_the_client_is(world):
     assert spoof.status_code == 429
 
 
+def test_sign_in_checks_the_origin_under_a_root_path(world):
+    """`uvicorn --root-path /jev` puts the prefix into the path. The guard must still know that
+    this is the sign-in route, or the same-origin rule is skipped (audit access-3)."""
+    async def go():
+        transport = httpx.ASGITransport(app=world.app, root_path="/jev")
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            body = {"username": "admin", "password": PASSWORD}
+            cross = await client.post(
+                "/jev/api/auth/login", json=body,
+                headers={"Origin": "https://evil.example", "Sec-Fetch-Site": "cross-site"})
+            same = await client.post(
+                "/jev/api/auth/login", json=body,
+                headers={"Origin": "http://test", "Sec-Fetch-Site": "same-origin"})
+            state = await client.get("/jev/api/state")
+            return cross, same, state
+
+    cross, same, state = asyncio.run(go())
+    assert cross.status_code == 403
+    assert same.status_code == 200
+    assert state.status_code == 200  # the permission of the route is found under the prefix too
+
+
 def test_twenty_failures_lock_the_client_for_every_name(world):
     mine = browser(world, peer=("10.4.4.4", 1))
     for i in range(20):
@@ -1023,3 +1045,67 @@ def test_an_invalid_login_value_stops_the_app_from_starting(monkeypatch):
     monkeypatch.setenv("JEVCITY_LOGIN", "yes")
     with pytest.raises(ValueError, match="JEVCITY_LOGIN"):
         create_app()
+
+
+# --- the chain check needs the `verify` permission (audit access-7) ----------------------------
+
+
+def test_the_audit_chain_does_not_run_or_show_the_check_without_the_verify_permission(
+    world, monkeypatch
+):
+    from jevcity.history import chain
+
+    sign_in(world, "admin").post("/api/simulation/incident",
+                                 json={"incident_type": "fire", "zone": "north"})
+    runs = []
+    real = chain.verify_rows
+    monkeypatch.setattr(chain, "verify_rows", lambda rows: (runs.append(1), real(rows))[1])
+
+    operator = sign_in(world, "operator").get("/api/audit/chain", params={"limit": 2}).json()
+    assert runs == []  # the check did not run at all
+    assert operator["ok"] is None and operator["broken_at"] is None
+    assert operator["checked_at"] is None
+    assert operator["entry_count"] >= 1 and operator["rows"]  # the rest stays
+    assert all(row["result"] is None for row in operator["rows"])
+    assert all(row["entry"] is not None for row in operator["rows"])
+
+    for role in ("auditor", "reviewer", "admin", "manager"):
+        body = sign_in(world, role).get("/api/audit/chain").json()
+        assert body["ok"] is True and body["broken_at"] is None, role
+        assert body["checked_at"] is not None
+        assert {row["result"] for row in body["rows"]} == {"ok"}
+    assert len(runs) == 4
+
+
+def test_the_service_token_sees_the_chain_check(world, monkeypatch):
+    monkeypatch.setenv("ADIP_API_TOKEN", TOKEN)
+    body = browser(world, origin=False).get(
+        "/api/audit/chain", headers={"Authorization": f"Bearer {TOKEN}"}).json()
+    assert body["ok"] is True and body["checked_at"] is not None
+
+
+# --- the picture that a person attaches is recorded under that person (audit access-8) ---------
+
+
+@pytest.fixture
+def vision_dir(tmp_path, monkeypatch):
+    """Pictures go to a temporary folder (listed before `world`, so that it is set first)."""
+    monkeypatch.setattr("jevcity.api.app.VISION_IMAGES", tmp_path / "images")
+
+
+def test_an_attached_picture_is_recorded_under_the_signed_in_person(vision_dir, world):
+    import base64
+    from pathlib import Path
+
+    scene = Path(__file__).resolve().parents[2] / "fixtures" / "vision" / "scene.png"
+    operator = sign_in(world, "operator")
+    incident = operator.post("/api/simulation/incident",
+                             json={"incident_type": "accident", "zone": "north"}).json()["incident_id"]
+    image = operator.post(
+        "/api/images", json={"image_b64": base64.b64encode(scene.read_bytes()).decode()}
+    ).json()["image_id"]
+    assert operator.post(f"/api/incidents/{incident}/images", json={"image_id": image}
+                         ).status_code == 200
+    (entry,) = [e for e in world.engine.audit.entries(limit=200) if e.action == "VISION_ATTACHED"]
+    assert entry.actor == "ops"
+    assert f"image={image}" in entry.reason

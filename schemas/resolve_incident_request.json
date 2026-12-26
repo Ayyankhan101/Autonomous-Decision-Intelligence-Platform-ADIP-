@@ -2,6 +2,20 @@
   "additionalProperties": false,
   "description": "POST /api/incidents/{incident_id}/resolve \u2014 close an incident and free its units.\n\nLike an override, the operator and reason are required (Invariant 7) and audited.",
   "properties": {
+    "decision_id": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The decision on screen when the person closed the case. A 409 when the case has a newer one, or when a new run has given the incident id to another case.",
+      "title": "Decision Id"
+    },
     "operator_id": {
       "maxLength": 120,
       "minLength": 1,

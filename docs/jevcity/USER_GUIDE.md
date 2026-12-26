@@ -32,7 +32,7 @@ Preparing a demo? See [`DEMO_RUNBOOK.md`](DEMO_RUNBOOK.md).
 Run against real free public feeds (no API key):
 
 ```bash
-JEVCITY_FEED_MODE=live uv run uvicorn jevcity.api.app:app --port 8200
+JEVCITY_FEED_MODE=live uv run uvicorn jevcity.api.app:app --no-proxy-headers --port 8200
 ```
 
 For everything live at once (feeds, local OSRM road routing, live Laya) with free resources only, run `scripts/run_live.sh`; what is live and what stays simulated is in [`LIVE_MODE.md`](LIVE_MODE.md).
@@ -56,7 +56,7 @@ The audit store is durable by default: `build_engine` writes a SQLite hash chain
 
 ### Bearer token (API clients only)
 
-Setting `ADIP_API_TOKEN` makes every `/api/*` call require `Authorization: Bearer <token>` (constant-time compare; unset = open dev mode). The bundled dashboard does **not** send that header (a token baked into a browser bundle is not a secret), so with the token set and sign-in off, a person cannot use the UI: it opens a page that says a person cannot sign in here. For people, turn on sign-in (next section). Then the token stays for programs, and it has every permission.
+Setting `ADIP_API_TOKEN` makes every `/api/*` call require `Authorization: Bearer <token>` (constant-time compare; unset = open dev mode; a variable that is set but empty, or only spaces, stops the start with a message). The bundled dashboard does **not** send that header (a token baked into a browser bundle is not a secret), so with the token set and sign-in off, a person cannot use the UI: it opens a page that says a person cannot sign in here. For people, turn on sign-in (next section). Then the token stays for programs, and it has every permission.
 
 ### Sign-in and roles
 
@@ -67,7 +67,7 @@ To turn it on, make an account on the command line, then start the server with `
 ```bash
 # asks for the password twice (10 to 256 characters)
 uv run python -m jevcity.api.access add <user-name> --role admin --name "Full Name"
-JEVCITY_LOGIN=1 uv run uvicorn jevcity.api.app:app --port 8200
+JEVCITY_LOGIN=1 uv run uvicorn jevcity.api.app:app --no-proxy-headers --port 8200
 ```
 
 - `--role` is one of `admin`, `manager`, `operator`, `reviewer`, `auditor`. `--name` is the name that the app shows
@@ -81,7 +81,7 @@ JEVCITY_LOGIN=1 uv run uvicorn jevcity.api.app:app --port 8200
 - Any value of `JEVCITY_LOGIN` other than `1`, `0` or empty stops the start-up, so a typo such as `true` cannot leave
   the app open.
 
-The first thing a person sees is the sign-in page. A session lasts 12 hours, and **Sign out** is in the account
+The first thing a person sees is the sign-in page. A session lasts 12 hours (2 hours on the public Vercel demo, where **Sign out** ends it only on the copy of the server that got the request), and **Sign out** is in the account
 menu. Five wrong tries for one name from one address within five minutes, or twenty from one address, make the page
 wait; it shows how long. The count is kept in the memory of the server process.
 
@@ -110,7 +110,7 @@ local simulation. Nothing here makes the system ready for real emergencies.
 
 ### Guard limits (rate limit + body cap)
 
-`/api/*` runs through one guard: declared `Content-Length` over `JEVCITY_MAX_BODY_BYTES` (default 10 MiB) → **413** before buffering; then a per-client token bucket `JEVCITY_RATE_LIMIT` (requests/min per client IP, default 180) → **429** with `Retry-After`; then sign-in or bearer auth (§above). `JEVCITY_RATE_LIMIT=0` disables the limiter. Non-`/api` paths skip all three. Chunked bodies without `Content-Length` bypass the 413 gate (documented residual risk); the upload payload itself stays capped inside `decode_b64` (PNG/JPEG/WebP ≤ 5 MB).
+`/api/*` runs through one guard: a body over 64 KiB (a picture upload: over `JEVCITY_MAX_BODY_BYTES`, default 10 MiB) → **413**, by `Content-Length` and also by the bytes that arrive; then a per-client token bucket `JEVCITY_RATE_LIMIT` (requests/min per client IP, default 180) → **429** with `Retry-After`; then sign-in or bearer auth (§above). `JEVCITY_RATE_LIMIT=0` disables the limiter. Non-`/api` paths skip all three. The upload payload itself is also capped inside `decode_b64` (PNG/JPEG/WebP ≤ 5 MB).
 
 ---
 
@@ -161,7 +161,7 @@ build path Node 20+ with `pnpm` (optional — prebuilt assets are served by the 
 
 ```bash
 # 1. Start the API (serves the dashboard too, when dashboard/dist exists)
-uv run uvicorn jevcity.api.app:app --port 8200
+uv run uvicorn jevcity.api.app:app --no-proxy-headers --port 8200
 ```
 
 Open **http://localhost:8200** (the landing page) and choose the dashboard, or open
@@ -183,7 +183,7 @@ chain (Trust & Audit → Audit chain). That is the whole pipeline, end to end. W
 Prefer live development mode with hot reload:
 
 ```bash
-uv run uvicorn jevcity.api.app:app --port 8200   # terminal 1
+uv run uvicorn jevcity.api.app:app --no-proxy-headers --port 8200   # terminal 1
 cd dashboard && pnpm install && pnpm dev         # terminal 2 → :5173, proxies /api
 ```
 
@@ -302,7 +302,7 @@ snapshotted and restored, so residue in the live system is zero.
    and a `severity_mismatch_vision` soft flag when the photo disagrees with the
    reported severity.
 3. Facts attach to the incident as evidence — `VISION_ATTACHED` audit entry,
-   sim-clock timestamped. The guardrail does not change; evidence informs the
+   sim-clock timestamped, under the name of the signed-in person (else `system`), with the image hash in the reason. The guardrail does not change; evidence informs the
    human, it does not decide.
 
 Runtime modes (Settings → Vision Analysis Engine, or `POST /api/vision/mode`):
@@ -318,7 +318,8 @@ Runtime modes (Settings → Vision Analysis Engine, or `POST /api/vision/mode`):
 ## How to verify the audit trail
 
 - **UI:** Trust & Audit → **Audit chain** — newest-first list with actor, action, target and hash, and a
-  search box. The page checks the whole chain when it opens. **Verify all records** checks it again, and
+  search box. For a role with the `verify` permission, the page checks the whole chain when it opens; for a role
+  without it (the Operator) the server does not check, and the page says "Not checked". **Verify all records** checks it again, and
   **Test with an edited copy** changes one record in a copy in memory and shows that the check finds it; the
   stored records are not changed. Both buttons need the `verify` permission when sign-in is on. A valid chain
   shows that records were not changed after they were written. It does not show that a decision was right. If
@@ -342,7 +343,7 @@ Runtime modes (Settings → Vision Analysis Engine, or `POST /api/vision/mode`):
 | Stale numbers after backend restart | Sim session reset server-side | Press **Refresh Data** (Settings) or the refresh button in the header, or reload; polling also self-heals within 1.5 s |
 | Nobody can sign in, or the sign-in page says the name or password is not right | Sign-in is on and no account exists, or a wrong name or password | Make an account with the command (see "Sign-in and roles"). After five wrong tries the page waits |
 | A button is switched off with a reason beside it | The signed-in role lacks the permission | Sign in as a role that has it, or ask the person who runs the server |
-| `403` "cross-site request refused" behind a proxy | The proxy changed the `Host` header, and the browser sent no `Sec-Fetch-Site` header | Pass `Host` on unchanged (see `PRODUCT_UI.md`, "Deployment") |
+| `403` "cross-site request refused" behind a proxy | The proxy changed the `Host` header. With sign-in on, this matters when the browser sent no `Sec-Fetch-Site` header; with sign-in off and no token, the `Origin` of every write must equal `Host` (or be the Vite dev server on port 5173) | Pass `Host` on unchanged (see `PRODUCT_UI.md`, "Deployment") |
 | Decision History or a record answers "The history is behind" (503) | The history file could not be written or read | Check disk space and permissions of the history file (`JEVCITY_HISTORY_PATH`, or next to the audit file); the rows wait in memory and are written when it works again |
 | AUDIT WRITE FAILED banner | Audit log write rejected (disk/permissions) | Fix the host issue, then trigger any write or `/api/simulation/reset`; banner clears on next successful append |
 | `live` vision mode shows `unavailable` | MLX vision extras not installed | `uv sync --extra vision`; mode hot-swaps, no restart needed |

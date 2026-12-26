@@ -19,7 +19,7 @@ Open `/dashboard?mode=presenter`. Use a disposable mock session for a classroom 
 Build the dashboard first. From the repository root, start an isolated server with the project virtual environment active.
 
 ```sh
-JEVCITY_FEED_MODE=mock JEVCITY_AUDIT_PATH=:memory: uvicorn jevcity.api.app:app --host 127.0.0.1 --port 8493
+JEVCITY_FEED_MODE=mock JEVCITY_AUDIT_PATH=:memory: uvicorn jevcity.api.app:app --no-proxy-headers --host 127.0.0.1 --port 8493
 ```
 
 In a separate terminal with the existing Playwright installation, run the following. **Both tests reset simulation state.** Never target a shared server.

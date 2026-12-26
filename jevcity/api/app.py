@@ -1,16 +1,19 @@
 """JevCity Command Center API (plan §5 endpoint list). Port 8200 — triage app owns 8100.
 
-Run: uvicorn jevcity.api.app:app --port 8200
+Run: uvicorn jevcity.api.app:app --no-proxy-headers --port 8200
 """
 from __future__ import annotations
 
 import functools
+import logging
 import math
 import os
+import sqlite3
 import threading
 import time
+from collections import OrderedDict
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated
 
@@ -21,9 +24,11 @@ from fastapi.staticfiles import StaticFiles
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from adip.auth import check_token_env, route_path
 from adip.validation import install_json_safe_validation_handler
 from jevcity.simulation.execution import Execution
-from jevcity.api.access import Access
+from jevcity.api.access import DEV_ORIGINS, Access, _client_key
+from jevcity.api.body_limit import BodyLimit
 from jevcity.api.history_routes import history_router
 from jevcity.api.unit_routes import RoutePreview, preview_route
 from jevcity.audit.log import AuditLog
@@ -39,6 +44,7 @@ from jevcity.feeds import FeedManager, GdacsFeed, ReliefWebFeed, SeismicFeed, We
 from jevcity.feeds.public_context import EonetFeed, FloodForecastFeed, GdeltNewsFeed
 from jevcity.geo import DEFAULT_SERVICE_RADIUS_KM
 from jevcity.history.recorder import HistoryRecorder
+from jevcity.schemas.access import Permission
 from jevcity.schemas import (
     AuditListResponse,
     AuditVerifyResponse,
@@ -90,6 +96,8 @@ from jevcity.simulation.seeds import SeedConfig
 from jevcity.simulation.state import SimulationState
 from vision.analyzer import VisionAnalyzer
 from vision.store import ImageStore, decode_b64, sniff_mime
+
+_log = logging.getLogger(__name__)
 
 
 def _laya_mode_from_env() -> LayaMode:
@@ -159,17 +167,23 @@ def build_engine(
     )
 
 
+# Least time between two runs of POST /api/feeds/refresh.
+FEED_REFRESH_MIN_SECONDS = 30.0
+
+
 class _RateLimiter:
-    """In-process token bucket keyed by client host ('anonymous' when the
+    """In-process token bucket keyed by client key (`_client_key`: 'anonymous' when the
     ASGI scope has no client). Runtime control state only: time.monotonic()
     never touches stored metadata, so the image-metadata no-wall-clock rule
     (vision/store.py) stays intact. Single-process — no shared state between
-    apps or workers."""
+    apps or workers. At most `max_keys` buckets: those that have refilled go first
+    (a full bucket is the same as none), then the ones used longest ago."""
 
-    def __init__(self, per_minute: int) -> None:
+    def __init__(self, per_minute: int, max_keys: int = 4096) -> None:
         self.rate = per_minute / 60.0
         self.capacity = float(per_minute)
-        self._buckets: dict[str, tuple[float, float]] = {}
+        self.max_keys = max_keys
+        self._buckets: OrderedDict[str, tuple[float, float]] = OrderedDict()
         self._lock = threading.Lock()
 
     def take(self, host: str) -> float:
@@ -179,12 +193,22 @@ class _RateLimiter:
             now = time.monotonic()
             tokens, last = self._buckets.get(host, (self.capacity, now))
             tokens = min(self.capacity, tokens + (now - last) * self.rate)
-            if tokens >= 1.0:
-                tokens -= 1.0
-                self._buckets[host] = (tokens, now)
+            allowed = tokens >= 1.0
+            self._buckets[host] = (tokens - 1.0 if allowed else tokens, now)
+            self._buckets.move_to_end(host)
+            self._trim(now)
+            if allowed:
                 return 0.0
-            self._buckets[host] = (tokens, now)
             return (1.0 - tokens) / self.rate if self.rate else 1.0
+
+    def _trim(self, now: float) -> None:
+        if len(self._buckets) <= self.max_keys:
+            return
+        for key, (tokens, last) in list(self._buckets.items()):
+            if tokens + (now - last) * self.rate >= self.capacity:
+                del self._buckets[key]
+        while len(self._buckets) > self.max_keys:
+            self._buckets.popitem(last=False)
 
 
 class PlaybackRequest(BaseModel):
@@ -206,6 +230,7 @@ def create_app(
     execution = Execution(engine, durations=response_seconds, speed_mps=travel_speed_mps)
     feed_mode = FeedMode(os.environ.get("JEVCITY_FEED_MODE", "mock"))
     recorder = HistoryRecorder(engine, execution, feed_mode)
+    check_token_env()
     access = Access.from_env()
 
     def drive(stop):
@@ -271,12 +296,22 @@ def create_app(
         **({"docs_url": None, "redoc_url": None, "openapi_url": None} if access.required else {}),
     )
     install_json_safe_validation_handler(app)
+
+    @app.exception_handler(sqlite3.Error)
+    def storage_unavailable(_request: Request, exc: sqlite3.Error) -> JSONResponse:
+        # A locked or damaged file: say that it is the storage, and let the page ask again.
+        _log.error("a stored file cannot be read or written: %s", exc)
+        return JSONResponse(
+            {"detail": "a stored file cannot be read or written now; try again"}, status_code=503
+        )
+
     app.add_middleware(
         CORSMiddleware,
         # allow_credentials=False: other origins may only use the service token (a bearer header).
         # The session cookie is SameSite=Strict and Access.refuse also requires same-origin
-        # writes; "*" with credentials=True is invalid per fetch spec (browsers reject it)
-        allow_origins=["*"],
+        # writes. Only the Vite dev server may call from a browser: with sign-in off, any other
+        # page could otherwise read and change the API through the browser of the user.
+        allow_origins=list(DEV_ORIGINS),
         allow_credentials=False,
         allow_methods=["*"],
         allow_headers=["*"],
@@ -284,24 +319,20 @@ def create_app(
 
     rate_per_min = int(os.environ.get("JEVCITY_RATE_LIMIT", "180"))
     limiter = _RateLimiter(rate_per_min) if rate_per_min > 0 else None
-    # Declared-body cap: every standard JSON client sends Content-Length, so
-    # the guard can 413 before buffering anything. Chunked (no-length) bodies
-    # bypass this gate — documented residual risk; the /api/images payload
-    # itself is still capped inside decode_b64 (vision/store.py).
+    # Body cap, counted on the bytes that arrive (BodyLimit, added below): JSON routes take
+    # 64 KiB; JEVCITY_MAX_BODY_BYTES (default 10 MiB) is the limit of POST /api/images, whose
+    # payload is also capped inside decode_b64 (vision/store.py).
     body_cap = int(os.environ.get("JEVCITY_MAX_BODY_BYTES", str(10 * 1024 * 1024)))
 
     @app.middleware("http")
     async def api_guard_middleware(request: Request, call_next):
         # only /api/* is guarded; the static dashboard mount at "/" and /docs
         # stay loadable because a browser navigation cannot send a bearer header
-        if not request.url.path.startswith("/api"):
+        # route_path: without the server's root path, as the router sees it (uvicorn --root-path)
+        if not route_path(request.scope).startswith("/api"):
             return await call_next(request)
-        cl = request.headers.get("content-length", "")
-        if cl.isdigit() and int(cl) > body_cap:
-            return JSONResponse({"detail": "request body too large"}, status_code=413)
         if limiter is not None:
-            host = request.client.host if request.client else "anonymous"
-            wait = limiter.take(host)
+            wait = limiter.take(_client_key(request.client.host if request.client else None))
             if wait > 0:
                 return JSONResponse(
                     {"detail": "rate limit exceeded"},
@@ -310,6 +341,9 @@ def create_app(
                 )
         refusal = access.refuse(request)
         return refusal if refusal is not None else await call_next(request)
+
+    # Added after the guard, so it runs first: an oversized body is refused before anything else.
+    app.add_middleware(BodyLimit, image_limit=body_cap)
 
     SANDBOX_STORE_MAX = 50
     sandbox_store: dict[str, WhatIfResult] = {}
@@ -342,6 +376,23 @@ def create_app(
     def _decisions_for(incident_id: str) -> list[DecisionRecord]:
         return [d for d in engine.decision_history if d.incident_id == incident_id]
 
+    # The last decision that was made before the Laya mode was switched (None: none yet).
+    # `last_laya_status` looks only at decisions after it, so it never says that the model of the
+    # new mode answered when only the old one did. A reset empties the history: the mark is then
+    # not in it any more, and every decision counts, which is right, as they all came later.
+    laya_switched_after: dict[str, DecisionRecord | None] = {"decision": None}
+
+    def _last_laya_status() -> str | None:
+        # Not every decision asks Laya: a report that failed the input checks does not.
+        for decision in reversed(engine.decision_history):
+            if decision is laya_switched_after["decision"]:
+                return None
+            # An override is a copy of the decision that it overrides, `laya` block included: it
+            # did not ask Laya, so it does not count.
+            if decision.laya and decision.override is None:
+                return decision.laya.status.value
+        return None
+
     # --- read endpoints -------------------------------------------------
 
     @app.get("/api/state", response_model=StatePayload)
@@ -361,10 +412,7 @@ def create_app(
             ),
             available_resources=sim.pool.counts_available_by_type(),
             laya_mode=engine.adapter.mode.value,
-            # Not every decision asks Laya: a report that failed the input checks does not.
-            last_laya_status=next(
-                (d.laya.status.value for d in reversed(engine.decision_history) if d.laya), None
-            ),
+            last_laya_status=_last_laya_status(),
             vision_mode=vision_analyzer.mode.value,
             feed_mode=feed_mode,
             policy_position=engine.policy_position,
@@ -455,18 +503,22 @@ def create_app(
 
     @app.post("/api/simulation/start", response_model=SimulationActionResponse)
     @serialized
-    def sim_start(req: SimulationStartRequest) -> SimulationActionResponse:
+    def sim_start(req: SimulationStartRequest, request: Request) -> SimulationActionResponse:
         records = None
         if req.recording is not None:
             try:
                 records = load_recording(req.recording)
             except ValueError as exc:
                 raise HTTPException(status_code=422, detail=str(exc)) from exc
+        engine.audit_session_end(actor=access.signer(request, "operator"), what="Start")
         engine.simulation.start(req.session_seed, req.scenario_seed)
         engine.reset_session()
         execution.reset()
         if records is None:
             return SimulationActionResponse()
+        if records and engine.simulation.uses_station_fleet:
+            # the live fleet's clock shows today; a recording runs at its own time
+            engine.simulation.clock.reset(records[0].simulated_time)
         stream(engine.simulation, records, speed=req.speed, sleeper=lambda _s: None)
         out = engine.process_pending()
         return SimulationActionResponse(
@@ -490,7 +542,8 @@ def create_app(
 
     @app.post("/api/simulation/reset", response_model=SimulationActionResponse)
     @serialized
-    def sim_reset(req: SimulationResetRequest) -> SimulationActionResponse:
+    def sim_reset(req: SimulationResetRequest, request: Request) -> SimulationActionResponse:
+        engine.audit_session_end(actor=access.signer(request, "operator"), what="Reset")
         engine.simulation.reset(SeedConfig(req.session_seed, req.scenario_seed))
         engine.reset_session()
         execution.reset()
@@ -598,10 +651,11 @@ def create_app(
                 incident_id,
                 operator_id=access.signer(request, req.operator_id),
                 reason=req.reason,
+                decision_id=req.decision_id,
             )
         except KeyError as exc:
             raise HTTPException(404, str(exc).strip("'\"")) from exc
-        except IncidentResolvedError as exc:
+        except (SupersededDecisionError, IncidentResolvedError) as exc:
             raise HTTPException(409, str(exc)) from exc
         except AuditWriteError as exc:
             raise HTTPException(503, str(exc)) from exc
@@ -659,12 +713,21 @@ def create_app(
 
     @app.post("/api/simulation/laya-mode", response_model=LayaModeResponse)
     @serialized
-    def laya_mode_switch(req: LayaModeRequest) -> LayaModeResponse:
+    def laya_mode_switch(req: LayaModeRequest, request: Request) -> LayaModeResponse:
         """Hot-swap the Laya adapter (mock|cache|live). Live loads lazily on the
         first decision; fail-closed routing handles load errors."""
         previous = engine.adapter.mode
         if req.mode != previous:
             engine.adapter = LayaAdapter(mode=req.mode)
+            history = engine.decision_history
+            laya_switched_after["decision"] = history[-1] if history else None
+            engine.audit_event(
+                actor=access.signer(request, "operator"),
+                action="LAYA_MODE_SWITCHED",
+                reason="Laya's advice comes from another source from the next decision on.",
+                before_state=previous.value,
+                after_state=req.mode.value,
+            )
         return LayaModeResponse(previous_mode=previous, mode=req.mode)
 
     # --- What-If (Invariants 6, 15) ------------------------------------
@@ -702,7 +765,20 @@ def create_app(
             weather_feed = next(
                 (p for p in feed_manager.pollers if p.name == "weather"), None
             )
-            if weather_feed is not None and getattr(weather_feed, "last_snapshot", None):
+            weather_status = next((st for st in statuses if st.name == "weather"), None)
+            # The last reading counts only while the weather feed is ok and its last poll is
+            # inside two cycles (the rule that the advisories follow): an old reading must not
+            # look current after the feed has failed.
+            weather_fresh = (
+                weather_status is not None
+                and weather_status.ok
+                and weather_status.last_poll is not None
+                and datetime.now(UTC)
+                < weather_status.last_poll + timedelta(seconds=2 * feed_manager.cycle_seconds)
+            )
+            if weather_fresh and weather_feed is not None and getattr(
+                weather_feed, "last_snapshot", None
+            ):
                 weather = WeatherSnapshot(**weather_feed.last_snapshot)
         return FeedsResponse(
             mode=feed_mode,
@@ -712,10 +788,27 @@ def create_app(
             advisories=advisories,
         )
 
+    refresh_lock = threading.Lock()
+    last_refresh: list[float | None] = [None]  # time.monotonic() of the last run
+
     @app.post("/api/feeds/refresh", response_model=FeedRefreshResponse)
     def refresh_feeds() -> FeedRefreshResponse:
         if feed_manager is None:
             raise HTTPException(409, "feeds not running (JEVCITY_FEED_MODE=mock)")
+        # The public sources throttle or block an address that asks too often (GDELT already does),
+        # so a run is refused, with no outside request, until the pause is over. Taken under the
+        # lock before the poll starts, so that two calls at the same moment run one poll.
+        with refresh_lock:
+            now = time.monotonic()
+            if last_refresh[0] is not None and now - last_refresh[0] < FEED_REFRESH_MIN_SECONDS:
+                wait = math.ceil(FEED_REFRESH_MIN_SECONDS - (now - last_refresh[0]))
+                raise HTTPException(
+                    429,
+                    f"feeds are refreshed at most once in {FEED_REFRESH_MIN_SECONDS:g} seconds; "
+                    f"try again in {wait} s",
+                    headers={"Retry-After": str(wait)},
+                )
+            last_refresh[0] = now
         ingested, errors = feed_manager.poll_once()
         return FeedRefreshResponse(events_ingested=ingested, feed_errors=errors)
 
@@ -751,14 +844,16 @@ def create_app(
         data = image_store.get_bytes(image_id)
         if data is None:
             raise HTTPException(status_code=404, detail="image bytes not found")
+        # A shared cache may keep a picture only when nothing asks the caller to prove who it is.
+        shared_ok = not access.required and not os.environ.get("ADIP_API_TOKEN")
         return Response(content=data, media_type=meta.mime,
-                        headers={"Cache-Control": "private, no-store" if access.required
-                                 else "public, max-age=86400"})
+                        headers={"Cache-Control": "public, max-age=86400" if shared_ok
+                                 else "private, no-store"})
 
     @app.post("/api/incidents/{incident_id}/images",
               response_model=VisionAttachResponse)
     @serialized
-    def attach_image_to_incident(incident_id: str, req: VisionAttachRequest
+    def attach_image_to_incident(incident_id: str, req: VisionAttachRequest, request: Request
                                  ) -> VisionAttachResponse:
         if incident_id not in engine.simulation.incidents:
             raise HTTPException(status_code=404, detail="incident_id not found")
@@ -770,18 +865,30 @@ def create_app(
             image_path=image_store.path(req.image_id),
         )
         try:
-            attachment = engine.attach_image(incident_id, facts)
+            attachment = engine.attach_image(
+                incident_id, facts, actor=access.signer(request, "system")
+            )
         except AuditWriteError as exc:
             raise HTTPException(503, str(exc)) from exc
         return VisionAttachResponse(incident_id=incident_id, vision=attachment)
 
     @app.post("/api/vision/mode", response_model=VisionModeResponse)
-    def vision_mode_switch(req: VisionModeRequest) -> VisionModeResponse:
+    @serialized
+    def vision_mode_switch(req: VisionModeRequest, request: Request) -> VisionModeResponse:
         previous = vision_analyzer.mode
-        vision_analyzer.mode = req.mode
+        if req.mode != previous:
+            vision_analyzer.mode = req.mode
+            engine.audit_event(
+                actor=access.signer(request, "operator"),
+                action="VISION_MODE_SWITCHED",
+                before_state=previous.value,
+                after_state=req.mode.value,
+            )
         return VisionModeResponse(previous_mode=previous, mode=req.mode)
 
-    app.include_router(history_router(recorder))
+    app.include_router(
+        history_router(recorder, can_verify=lambda request: access.allows(request, Permission.VERIFY))
+    )
     app.include_router(access.router())
 
     dist_dir = Path(__file__).resolve().parents[2] / "dashboard" / "dist"
@@ -798,6 +905,7 @@ def create_app(
         app.mount("/", StaticFiles(directory=str(dist_dir), html=True), name="dashboard")
 
     app.state.engine = engine
+    app.state.execution = execution
     app.state.feed_manager = feed_manager
     return app
 

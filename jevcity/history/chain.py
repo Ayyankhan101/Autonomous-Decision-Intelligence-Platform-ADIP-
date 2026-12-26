@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from datetime import UTC, datetime
 
-from jevcity.audit.log import GENESIS, verify_rows
+from jevcity.audit.log import verify_rows
 from jevcity.schemas import AuditEntry, ChainResponse, ChainRow, CopyTestResponse
 
 SHOWN = 40  # characters of a changed value that a person is shown
@@ -22,14 +22,6 @@ class EmptyChain(Exception):
 
 class UnknownPosition(Exception):
     """The chain has no record at that position."""
-
-
-def audit_last_hash(audit) -> str:
-    with audit._lock:
-        row = audit._conn.execute(
-            "SELECT entry_hash FROM audit_log ORDER BY rowid DESC LIMIT 1"
-        ).fetchone()
-    return row[0] if row else GENESIS
 
 
 def audit_has_hash(audit, entry_hash: str | None) -> bool:
@@ -107,12 +99,14 @@ def _matches(wanted: str, position: int, row: tuple) -> bool:
 
 
 def chain_page(
-    rows: list[tuple], *, limit: int, offset: int, q: str | None, newest_seen_missing: bool = False
+    rows: list[tuple], *, limit: int, offset: int, q: str | None, newest_seen_missing: bool = False,
+    verify: bool = True,
 ) -> ChainResponse:
     """Verify the whole chain now, then return one page, newest first. `position` is the place in
-    the chain, not in the filtered list."""
-    report = verify_rows(rows)
-    results = _results(len(rows), report)
+    the chain, not in the filtered list. With `verify=False` the check does not run, and `ok`,
+    `broken_at`, `checked_at` and the `result` of every row are null."""
+    report = verify_rows(rows) if verify else None
+    results = _results(len(rows), report) if report is not None else [None] * len(rows)
     wanted = q.casefold() if q else None
     matching = [
         position
@@ -128,10 +122,10 @@ def chain_page(
             entry = None
         page.append(ChainRow(position=position, entry=entry, entry_id=row[0], result=results[position - 1]))
     return ChainResponse(
-        ok=report["ok"],
+        ok=report["ok"] if report is not None else None,
         entry_count=len(rows),
-        broken_at=report["broken_at"],
-        checked_at=datetime.now(UTC),
+        broken_at=report["broken_at"] if report is not None else None,
+        checked_at=datetime.now(UTC) if report is not None else None,
         rows=page,
         total=len(matching),
         newest_seen_missing=newest_seen_missing,

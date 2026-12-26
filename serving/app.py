@@ -6,7 +6,7 @@ Endpoints:
   GET  /healthz            -> liveness
   GET  /metrics           -> Prometheus (stage histograms, route counters)
 
-Run: uv run uvicorn serving.app:app --port 8100   (add --extra vision for live vision)
+Run: uv run uvicorn serving.app:app --no-proxy-headers --port 8100   (add --extra vision for live vision)
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
-from adip.auth import bearer_ok
+from adip.auth import bearer_ok, check_token_env, route_path
 from adip.validation import install_json_safe_validation_handler
 from adip.questions import PAYLOAD_VERSION
 from vision.analyzer import VisionAnalyzer
@@ -31,6 +31,8 @@ from vision.store import ImageStore, decode_b64, sniff_mime
 from .pipeline import DecisionService, replay
 
 AUDIT_DB = Path(__file__).resolve().parent / "audit.db"
+
+check_token_env()  # an empty token must stop the start, not leave the API open
 
 app = FastAPI(title="ADIP Decision Service", version="0.1.0-phase0")
 install_json_safe_validation_handler(app)
@@ -60,7 +62,7 @@ def _authorized(request: Request) -> bool:
 
 @app.middleware("http")
 async def auth_middleware(request: Request, call_next):
-    if request.url.path in ("/healthz", "/metrics") or _authorized(request):
+    if route_path(request.scope) in ("/healthz", "/metrics") or _authorized(request):
         return await call_next(request)
     return JSONResponse(
         {"detail": "missing or invalid bearer token"},

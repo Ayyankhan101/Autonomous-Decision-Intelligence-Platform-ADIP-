@@ -142,6 +142,8 @@ class AuditLog:
 
     @property
     def tip(self) -> tuple[str, str] | None:
+        """Id and hash of the newest record this process wrote or found. Once that record is
+        gone from the file, this stays at it: the history file keeps the hash as proof."""
         return self._tip
 
     def _load_counter(self) -> int:
@@ -335,7 +337,8 @@ class AuditLog:
             self._conn.rollback()
             raise
         self._counter = seq
-        self._tip = (entry.entry_id, entry.entry_hash)
+        if self._lost_at is None:
+            self._tip = (entry.entry_id, entry.entry_hash)
         return entry
 
     @staticmethod

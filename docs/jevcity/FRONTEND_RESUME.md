@@ -145,7 +145,7 @@ npx pnpm@10 run lint && npx pnpm@10 run test && npx pnpm@10 run build
 
 # throwaway backend on its own port and in-memory audit DB (never use :8200, it may be someone's live demo)
 JEVCITY_FEED_MODE=mock JEVCITY_AUDIT_PATH=:memory: JEVCITY_RATE_LIMIT=0 \
-  uv run uvicorn jevcity.api.app:app --host 127.0.0.1 --port 8210      # ~30 s to load models
+  uv run uvicorn jevcity.api.app:app --no-proxy-headers --host 127.0.0.1 --port 8210      # ~30 s to load models
 
 # browser end-to-end (separate package; first run needs `npx playwright install chromium`)
 cd dashboard/e2e && BASE=http://127.0.0.1:8210 THROWAWAY_MOCK_BASE=http://127.0.0.1:8210 \

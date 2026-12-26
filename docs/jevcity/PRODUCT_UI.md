@@ -207,9 +207,17 @@ Each row is a gap that a page works around today. The page shows nothing in its 
 - Behind a reverse proxy, three things matter, because the app reads them from the connection and the request:
   - The client address (`request.client.host`). It feeds the sign-in throttle and the request limit. If the app sees
     the proxy's address for everyone, all people share one count, and 20 failed sign-ins lock everybody out for up to
-    five minutes. The app does not read `X-Forwarded-For` itself, so the server that runs it must set the client address
-    from the proxy (for uvicorn, see its `--proxy-headers` and `--forwarded-allow-ips` options).
-  - The scheme (`request.url.scheme`). The session cookie is marked `Secure` only when the app sees `https`.
-  - The `Host` header. Pass it on unchanged. A browser that sends no `Sec-Fetch-Site` header is checked by comparing
-    `Origin` with `Host`, and a write that fails the check gets 403.
+    five minutes. The app does not read `X-Forwarded-For` itself, but uvicorn does: by default it trusts that header
+    (and `X-Forwarded-Proto`) on a connection that comes from `127.0.0.1` or `::1`, so a program on the same machine,
+    or a same-host proxy that passes the header on unchanged, can choose its own address and get past the sign-in
+    throttle and the request limit. Every start command in these documents therefore has `--no-proxy-headers`, and the
+    address is the one of the connection. Behind a proxy that overwrites the header, start uvicorn with
+    `--proxy-headers --forwarded-allow-ips <address of the proxy>` instead, and never with `*`.
+  - The scheme (`request.url.scheme`). The session cookie is marked `Secure` only when the app sees `https`. With
+    `--no-proxy-headers` the app never sees `https` from `X-Forwarded-Proto`; behind a proxy that ends TLS, use the
+    options above for this too.
+  - The `Host` header. Pass it on unchanged. With sign-in on, a browser that sends no `Sec-Fetch-Site` header is
+    checked by comparing `Origin` with `Host`, and a write that fails the check gets 403. With sign-in off and no
+    token, a write whose `Origin` is neither `Host` nor the Vite dev server (`http://localhost:5173` or
+    `http://127.0.0.1:5173`), or that the browser marks `Sec-Fetch-Site: cross-site`, gets 403 too.
 - With sign-in on, `/docs`, `/redoc` and `/openapi.json` are off.

@@ -752,12 +752,15 @@ class JevCityEngine:
 
     # --- incident resolution ---------------------------------------------
 
-    def resolve_incident(self, incident_id: str, *, operator_id: str, reason: str) -> list[str]:
+    def resolve_incident(
+        self, incident_id: str, *, operator_id: str, reason: str, decision_id: str | None = None
+    ) -> list[str]:
         """Close an incident and return its units to the pool. Returns the released unit ids.
 
         Audit first (Invariant 7): INCIDENT_RESOLVED is written before anything changes, so
         an audit failure raises AuditWriteError with the incident and every unit untouched.
-        Raises KeyError for an unknown incident, IncidentResolvedError if already resolved."""
+        Raises KeyError for an unknown incident, IncidentResolvedError if already resolved, and
+        SupersededDecisionError when `decision_id` (what the person saw) is no longer current."""
         incident = self.simulation.incidents.get(incident_id)
         if incident is None:
             raise KeyError(f"unknown incident {incident_id}")
@@ -765,6 +768,11 @@ class JevCityEngine:
             raise IncidentResolvedError(f"incident {incident_id} is already resolved")
         released = self._held_units(incident_id)
         latest = self._latest_decision(incident_id)
+        if decision_id is not None and (latest is None or latest.decision_id != decision_id):
+            raise SupersededDecisionError(
+                f"incident {incident_id} no longer stands at decision {decision_id}; "
+                "reload and close the current case"
+            )
         try:
             self.audit.append(
                 actor=operator_id,
@@ -1040,9 +1048,13 @@ class JevCityEngine:
             )
         )
 
-    def attach_image(self, incident_id: str, facts: VisionFacts) -> VisionAttachment:
+    def attach_image(
+        self, incident_id: str, facts: VisionFacts, actor: str = "system"
+    ) -> VisionAttachment:
         """Attach vision evidence to an incident. Evidence, not authority: records
-        + soft flags + audit only — never writes severity (spec: vision-evidence)."""
+        + soft flags + audit only — never writes severity (spec: vision-evidence).
+        `actor` is the signed-in person when there is one; the audit reason holds the image hash,
+        so the picture can be found again."""
         from jevcity.ingestion.vision_findings import vision_findings
 
         incident = self.simulation.incidents.get(incident_id)
@@ -1056,10 +1068,10 @@ class JevCityEngine:
         )
         try:
             self.audit.append(
-                actor="system",
+                actor=actor,
                 action="VISION_ATTACHED",
                 reason=(f"scene={facts.scene.value}; damage={facts.damage_severity.value}; "
-                        f"status={facts.status.value}; "
+                        f"status={facts.status.value}; image={facts.image_sha256}; "
                         f"findings={[f.code for f in findings]}"),
                 before_state="",
                 after_state="vision_attached",
