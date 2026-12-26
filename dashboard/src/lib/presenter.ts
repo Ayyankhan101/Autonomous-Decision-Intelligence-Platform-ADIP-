@@ -191,7 +191,7 @@ export function onMap(item: Case, stage: Stage, { gone, routed }: { gone: boolea
     case 'approval':
       return gone || item.status === 'closed' ? title : `${title} No unit moves yet.`;
     case 'units':
-      return routed ? `${title} The blue line is its route.` : title;
+      return routed ? `${title} The line on the map is its route.` : title;
     default:
       return title;
   }
@@ -272,7 +272,7 @@ export const findShown = (cases: readonly Case[], { id, decisionId }: Show) =>
       incident.incident_id === id && (!decisionId || history.some((record) => record.decision_id === decisionId)),
   );
 
-/** At this speed the unit of scenario A drives for about 28 seconds and that of scenario B for about 9. */
+/** At this speed, with the traffic of the default session, the unit of scenario A drives for about 46 seconds and that of scenario B for about 9. */
 const SPEED = 4;
 
 /**

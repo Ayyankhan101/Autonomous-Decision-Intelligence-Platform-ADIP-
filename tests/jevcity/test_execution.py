@@ -220,6 +220,121 @@ def test_invalid_config(engine):
         Execution(engine, speed_mps=-1)
 
 
+@pytest.fixture
+def busy(engine):
+    """The same run, on roads with simulated traffic."""
+    engine.simulation.start(42, 1)
+    run = Execution(engine, traffic=True)
+    run.enable(4)
+    return run
+
+
+def shown(run, unit):
+    return next(u for u in run.snapshot()["units"] if u["resource_id"] == unit)
+
+
+def jam(engine):
+    """A report of a traffic jam: the roads around it are full, so every trip there has a red part."""
+    return report(engine, "traffic_spike").assigned_resource_ids[0]
+
+
+def test_without_traffic_a_trip_has_one_way_and_free_roads(engine, run):
+    unit = jam(engine)
+    run.tick(3)
+    trip = shown(run, unit)
+    assert trip["alternatives"] == [] and set(trip["traffic"]) == {0}
+
+
+def test_a_trip_takes_the_fastest_way_and_shows_the_others(engine, busy):
+    unit = jam(engine)
+    busy.tick(3)
+    trip = shown(busy, unit)
+    assert 1 <= len(trip["alternatives"]) <= 2
+    for way in (trip, *trip["alternatives"]):
+        assert len(way["traffic"]) == len(way["route"]) - 1
+        assert set(way["traffic"]) <= {0, 1, 2}
+        assert way["route"][0] == trip["station"] and way["route"][-1] == trip["destination"]
+    times = [way["duration_s"] for way in (trip, *trip["alternatives"])]
+    assert times == sorted(times)
+    assert 2 in trip["traffic"]
+
+
+def test_the_time_shown_is_the_time_the_trip_takes(engine, busy):
+    unit = jam(engine)
+    busy.tick(2)
+    assert busy.trips[unit].phase == "travelling"
+    start = shown(busy, unit)
+    assert start["eta_s"] == start["duration_s"] > start["remaining_m"] / busy.speed_mps + 5
+    ticks = 0
+    while busy.trips[unit].phase == "travelling":
+        busy.tick()
+        ticks += 1
+    assert ticks == start["eta_s"]
+
+
+def test_a_unit_is_slower_where_the_traffic_is_heavy(engine, busy):
+    unit = jam(engine)
+    busy.tick(2)
+    trip, speeds = busy.trips[unit], set()
+    while trip.phase == "travelling":
+        before, speed = trip.distance, shown(busy, unit)["speed_mps"]
+        speeds.add(speed)
+        busy.tick()
+        assert 0 < trip.distance - before <= busy.speed_mps + 1e-6
+    assert min(speeds) == pytest.approx(busy.speed_mps * 0.3)
+
+
+def test_the_way_back_has_no_choice_and_the_jam_is_gone(engine, busy):
+    unit = jam(engine)
+    busy.tick(3)
+    there = shown(busy, unit)
+    for _ in range(2000):
+        if busy.trips[unit].phase == "returning":
+            break
+        busy.tick()
+    back = shown(busy, unit)
+    assert back["phase"] == "returning" and back["alternatives"] == []
+    assert back["route"] == there["route"][::-1]
+    assert len(back["traffic"]) == len(there["traffic"])
+    assert back["traffic"].count(2) < there["traffic"].count(2)
+    assert back["duration_s"] < there["duration_s"]
+
+
+def test_a_jam_that_nobody_confirmed_sends_no_unit_another_way(engine, busy):
+    """A report that waits for a person can be false: it must not change where units drive."""
+    engine.simulation.inject_incident(
+        IncidentType.TRAFFIC_SPIKE, Zone.CENTRAL, SeverityHint.SEVERE, lat=34.007, lon=71.575
+    )
+    held = engine.process_pending()[-1]
+    held.state = "HOLD_FOR_HUMAN"
+    assert busy._jams() == []
+    held.state = "AUTO_APPROVED"
+    assert len(busy._jams()) == 1
+
+
+def test_the_same_session_has_the_same_traffic_again(engine, busy):
+    jam(engine)
+    report(engine)
+    busy.tick(40)
+    first = busy.snapshot()
+    assert any(any(unit["traffic"]) for unit in first["units"])
+    other = build_engine()
+    try:
+        other.simulation.start(42, 1)
+        again = Execution(other, traffic=True)
+        again.enable(4)
+        jam(other)
+        report(other)
+        again.tick(40)
+        assert again.snapshot() == first
+    finally:
+        other.audit.close()
+
+
+def test_the_app_runs_with_traffic(client):
+    assert client.app.state.execution.traffic is True
+
+
 def test_operator_resolve_cancels_the_journey_even_while_paused(client):
     """An operator closing an incident is authoritative. While the clock runs the next tick
     reconciles it, but a paused run never ticks, so the resolve route must reconcile itself or

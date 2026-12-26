@@ -18,6 +18,7 @@ import { ShellTools } from './components/shell/ShellTools';
 import { ToastBanner } from './components/ToastBanner';
 import { JourneyContext, useJourneys } from './components/ops/journeys';
 import { entityPos } from './components/ops/opsData';
+import { keepCase } from './components/ops/followUnit';
 import { useOpsStore } from './components/ops/opsStore';
 import { useActionToast } from './hooks/useActionToast';
 import { useDashboardData } from './hooks/useDashboardData';
@@ -173,9 +174,11 @@ function DashboardApp() {
   }, [incidents, resources]);
   // The 3D scene selects through the ops store. Keep it and the open case on the same incident.
   useEffect(() => {
+    if (activeTab !== 'flow') keepCase(caseId, false);
+  }, [activeTab, caseId]);
+  useEffect(() => {
     if (activeTab === 'flow') return;
-    const store = useOpsStore.getState();
-    if (caseId && store.selection?.kind !== 'resource' && store.selection?.id !== caseId) store.select({ kind: 'incident', id: caseId });
+    keepCase(caseId, true);
     return useOpsStore.subscribe((next, prev) => {
       if (next.selection === prev.selection) return;
       if (next.selection?.kind === 'incident') {

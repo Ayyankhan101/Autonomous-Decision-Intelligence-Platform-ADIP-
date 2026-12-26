@@ -3,13 +3,14 @@
  * Selection, focus and following go through the ops store, the same one that the 2D map, the case panel
  * and the Presenter use, so all of them show the same case.
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { LocateFixed } from 'lucide-react';
 import { ZONE_GEO } from '../../data/peshawarZones';
 import type { Resource } from '../../types/api';
 import { fastGraphics } from '../../lib/graphics';
 import { tripLeft } from '../../lib/time';
 import { phaseText } from '../ops/executionText';
-import { followUnit } from '../ops/followUnit';
+import { endLock, followUnit, lockOnTrip } from '../ops/followUnit';
 import { useTravel, type Journey } from '../ops/journeys';
 import { RESOURCE_TYPE_LABEL, entityPos, projectLL, type OpsSnapshot } from '../ops/opsData';
 import type { Pt } from '../ops/opsRouter';
@@ -22,6 +23,7 @@ import { LANDMARKS } from './landmarks';
 import { TYPE_ICONS, UNIT_ICONS } from './marks';
 import { buildCityModel, type PinModel, type UnitModel } from './model';
 import { ViewPanel } from './ViewPanel';
+import { HEAVY_COLOR, OTHER_COLOR, SLOW_COLOR, TAKEN_COLOR, wayLabels } from './ways';
 import { worldPlan } from './world';
 
 /** The more urgent pin keeps its full size when two pins meet. */
@@ -43,6 +45,16 @@ function stations(resources: readonly Resource[]): Pt[] {
   return [...places.values()];
 }
 
+/** A colour of the ways with its meaning in words. */
+function Swatch({ color, children }: { color: string; children: ReactNode }) {
+  return (
+    <span>
+      <i style={{ background: color }} aria-hidden />
+      {children}
+    </span>
+  );
+}
+
 export interface CityViewProps {
   snapshot: OpsSnapshot;
   /** A person moved the camera by hand. */
@@ -58,6 +70,8 @@ export function CityView({ snapshot, onManualCamera, caseId, zone }: CityViewPro
   const reduced = useReducedMotion();
   const selection = useOpsStore((s) => s.selection);
   const following = useOpsStore((s) => s.following);
+  /** The camera is locked on a vehicle that a person clicked, with its whole route in the picture. */
+  const locked = useOpsStore((s) => !!s.following && !!s.focusPoint?.around);
   const quiet = useOpsStore((s) => s.quietRoutes);
   const untold = useOpsStore((s) => s.untold);
   const layers = useOpsStore((s) => s.layers);
@@ -88,15 +102,28 @@ export function CityView({ snapshot, onManualCamera, caseId, zone }: CityViewPro
   const [picked, setPicked] = useState<{ unit: string; session?: number } | null>(null);
   const chosen = picked?.session === session ? picked?.unit : null;
   // The latest values, for code that runs once at mount.
-  const latest = useRef<{ snapshot: OpsSnapshot; onManualCamera?: () => void; points: Pt[]; travel: typeof travel }>({ snapshot, onManualCamera, points: [], travel });
+  const latest = useRef<{ snapshot: OpsSnapshot; onManualCamera?: () => void; points: Pt[]; units: UnitModel[]; travel: typeof travel }>({ snapshot, onManualCamera, points: [], units: [], travel });
 
   const model = useMemo(
     () => buildCityModel({ snapshot, journeys, session, selection, caseId, zone, following, quiet, untold, layers, resourceTypes, zoneFocus, search }),
     [snapshot, journeys, session, selection, caseId, zone, following, quiet, untold, layers, resourceTypes, zoneFocus, search],
   );
+  const ways = useMemo(() => (view.routes ? wayLabels(model.routes) : []), [model, view.routes]);
+  /** A route with known traffic is drawn: say what its colours mean. */
+  const busy = view.routes && model.routes.some((route) => route.emphasised && route.traffic.length > 0);
+  // In the Presenter the story follows vehicles too. Only a lock that the person asked for has something to unlock there.
+  const held = !presenter || locked ? model.units.find((unit) => unit.followed) : undefined;
   useEffect(() => {
-    latest.current = { snapshot, onManualCamera, points: model.pins.filter((pin) => pin.open), travel };
+    latest.current = { snapshot, onManualCamera, points: model.pins.filter((pin) => pin.open), units: model.units, travel };
   });
+  useEffect(() => endLock(model.units, travel?.loading), [model, travel?.loading]);
+  /** A click on a vehicle shows its details, and one that is on a trip gets the camera. Null: a click on something else. */
+  const pick = useCallback((id: string | null) => {
+    const { units, travel: now, onManualCamera: moved } = latest.current;
+    setPicked(id ? { unit: id, session: now?.execution?.session } : null);
+    const unit = units.find((one) => one.id === id);
+    if (unit && lockOnTrip(unit)) moved?.();
+  }, []);
 
   // A route preview from the 2D map is not the simulation: it must not drive the vehicles here.
   useEffect(() => {
@@ -124,7 +151,7 @@ export function CityView({ snapshot, onManualCamera, caseId, zone }: CityViewPro
               if (useOpsStore.getState().following) useOpsStore.setState({ following: null });
               latest.current.onManualCamera?.();
             },
-            onPick: (unit) => setPicked(unit ? { unit, session: latest.current.travel?.execution?.session } : null),
+            onPick: pick,
             onProblem: setFailure,
             onPerf: ({ quality: lower, crawl }) => {
               if (lower) useOpsStore.setState({ quality: lower, qualityLowered: true });
@@ -144,7 +171,7 @@ export function CityView({ snapshot, onManualCamera, caseId, zone }: CityViewPro
       made?.dispose();
       setScene(null);
     };
-  }, []);
+  }, [pick]);
 
   useEffect(() => {
     scene?.setModel(model);
@@ -159,8 +186,8 @@ export function CityView({ snapshot, onManualCamera, caseId, zone }: CityViewPro
     scene?.setMotion(reduced, running);
   }, [scene, reduced, running]);
   useEffect(() => {
-    scene?.setFollow(following);
-  }, [scene, following]);
+    scene?.setFollow(following, locked);
+  }, [scene, following, locked]);
   useEffect(() => {
     scene?.setDrag(drag);
   }, [scene, drag]);
@@ -168,24 +195,32 @@ export function CityView({ snapshot, onManualCamera, caseId, zone }: CityViewPro
     scene?.setAutoQuality(!qualityChosen);
   }, [scene, qualityChosen]);
 
+  /**
+   * Pixels that the View panel and the bars at the bottom cover. A tall panel takes a strip at the left. A collapsed one
+   * is only a bar at the top.
+   */
+  const covered = useCallback((target: CityScene) => {
+    const box = rootRef.current?.getBoundingClientRect();
+    const panel = rootRef.current?.querySelector('.city-tools')?.getBoundingClientRect();
+    const foot = rootRef.current?.querySelector('.city-foot')?.getBoundingClientRect();
+    const insetBottom = box && foot?.height ? box.bottom - foot.top : 0;
+    if (!box || !panel) return { insetLeft: 0, insetTop: 0, insetBottom };
+    const tall = panel.height >= 0.4 * target.size().height;
+    return { insetLeft: tall ? panel.right - box.left + 16 : 0, insetTop: tall ? 0 : panel.bottom - box.top + 8, insetBottom };
+  }, []);
+
   // The view of the whole city: every zone centre and every open incident, in the part of the canvas that the
   // View panel does not cover.
   const fit = (target: CityScene, places: readonly Pt[] = [...ZONE_POINTS, ...latest.current.points]): CameraGoal | null => {
-    const root = rootRef.current;
     const { width, height } = target.size();
-    if (!root || !width || !height) return null;
-    const box = root.getBoundingClientRect();
-    const panel = root.querySelector('.city-tools')?.getBoundingClientRect();
-    // A tall panel takes a strip at the left. A collapsed one is only a bar at the top.
-    const tall = !!panel && panel.height >= 0.4 * height;
-    return fitView(places, {
-      width,
-      height,
-      insetLeft: panel && tall ? panel.right - box.left + 16 : 0,
-      insetTop: panel && !tall ? panel.bottom - box.top + 8 : 0,
-      margin: 56,
-    });
+    if (!rootRef.current || !width || !height) return null;
+    return fitView(places, { width, height, ...covered(target), margin: 56 });
   };
+  useEffect(() => {
+    if (!scene) return;
+    const { insetLeft, insetTop, insetBottom } = covered(scene);
+    scene.setInsets(insetLeft, insetTop, insetBottom);
+  }, [scene, covered, open, full, presenter, held, busy, ways]);
 
   // The camera goes where the store says: the Presenter, the map, the case panel and the buttons all write it.
   useEffect(() => {
@@ -201,6 +236,8 @@ export function CityView({ snapshot, onManualCamera, caseId, zone }: CityViewPro
     scene.start(); // the effects above have given it everything to draw
     return useOpsStore.subscribe((next, prev) => {
       if (next.focusPoint !== prev.focusPoint || next.zoom !== prev.zoom || next.zoneFocus !== prev.zoneFocus || next.resetIndex !== prev.resetIndex) {
+        // Now, and not after the next render: the distance of a locked view depends on it.
+        scene.setFollow(next.following, !!next.focusPoint?.around);
         scene.goTo(goalOf(next), { home: next.resetIndex !== prev.resetIndex, follow: !!next.following });
       }
     });
@@ -223,9 +260,9 @@ export function CityView({ snapshot, onManualCamera, caseId, zone }: CityViewPro
     store.setState({ focusPoint: { x: pin.x, z: pin.z }, zoom: 2200, zoneFocus: null, following: null });
   };
   const pickUnit = (unit: UnitModel) => {
-    setPicked({ unit: unit.id, session });
     if (unit.incident && model.pins.some((pin) => pin.id === unit.incident)) store.getState().select({ kind: 'incident', id: unit.incident });
     else store.getState().select({ kind: 'resource', id: unit.id });
+    pick(unit.id);
   };
   const follow = (unit: UnitModel) => {
     if (following === unit.id) return store.setState({ following: null });
@@ -257,6 +294,14 @@ export function CityView({ snapshot, onManualCamera, caseId, zone }: CityViewPro
               </span>
             );
           })}
+        {ways.map((way) => (
+          <span key={way.key} data-kind="way" data-rank={way.taken ? 2 : 3} data-spots={way.spots.map((p) => `${p.x},${p.z}`).join(' ')}>
+            <span className={way.taken ? 'city-way taken' : 'city-way'}>
+              <b>{way.title}</b>
+              <span>{way.detail}</span>
+            </span>
+          </span>
+        ))}
         {model.pins.map((pin) => {
           const Icon = TYPE_ICONS[pin.type];
           return (
@@ -338,6 +383,30 @@ export function CityView({ snapshot, onManualCamera, caseId, zone }: CityViewPro
         loaded={snapshot.state !== null}
         zoneFocus={zoneFocus}
       />
+      <div className={open ? 'city-foot beside' : 'city-foot'}>
+        {busy && (
+          <div className="city-traffic" data-testid="city-traffic">
+            <p>
+              <Swatch color={TAKEN_COLOR}>Way taken</Swatch>
+              {ways.length > 0 && <Swatch color={OTHER_COLOR}>Other way</Swatch>}
+              <Swatch color={SLOW_COLOR}>Slow traffic</Swatch>
+              <Swatch color={HEAVY_COLOR}>Heavy traffic</Swatch>
+            </p>
+            <small>Traffic is simulated, not real data.{ways.length > 0 && ' The unit takes the fastest way.'}</small>
+          </div>
+        )}
+        {held && (
+          <div className="city-lock" data-testid="city-lock">
+            <LocateFixed size={15} aria-hidden />
+            <span role="status">
+              Camera locked on {RESOURCE_TYPE_LABEL[held.type]} {held.id.toUpperCase()}
+            </span>
+            <button type="button" className="city-btn" onClick={() => store.setState({ following: null })}>
+              Unlock
+            </button>
+          </div>
+        )}
+      </div>
       {!scene && (
         <div className="city-building" role="status">
           <strong>Drawing the city</strong>

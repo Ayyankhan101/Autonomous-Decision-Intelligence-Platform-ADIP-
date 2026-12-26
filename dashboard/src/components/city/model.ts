@@ -9,7 +9,7 @@ import { latestDecisionByIncident } from '../../lib/decisions';
 import { isUnreadable } from '../../lib/reports';
 import { incidentMark } from '../../theme/colors';
 import type { IncidentRecord, IncidentType, Priority, Resource, ResourceStatus, ResourceType, Zone } from '../../types/api';
-import type { Journey } from '../ops/journeys';
+import type { Journey, Way } from '../ops/journeys';
 import { INCIDENT_TYPE_LABEL, RESOURCE_TYPE_LABEL, entityPos, matchesSearch, type OpsSnapshot } from '../ops/opsData';
 import type { Pt } from '../ops/opsRouter';
 import type { OpsLayerVisibility, Selection } from '../ops/opsStore';
@@ -78,6 +78,8 @@ export interface UnitModel extends Trip {
   metresLeft: number | null;
   /** Simulated seconds. */
   secondsLeft: number | null;
+  /** The ways that were not taken: the camera shows them with the route. */
+  others: Way[];
   lights: boolean;
   selected: boolean;
   followed: boolean;
@@ -92,6 +94,12 @@ export interface RouteModel {
   emphasised: boolean;
   /** A route that the client sketched on the street data, not a road route. */
   sketch: boolean;
+  /** Simulated traffic on each part of the route. Empty when it is not known. */
+  traffic: number[];
+  /** Simulated seconds for the whole route. */
+  seconds: number | null;
+  /** The ways that were not taken. Only for the unit that is followed or selected: with every unit the map would be unreadable. */
+  others: Way[];
 }
 
 export interface CityModel {
@@ -191,6 +199,7 @@ export function buildCityModel(input: CityInput): CityModel {
         phase: simulated ? phase : '',
         metresLeft: simulated ? journey.distance : null,
         secondsLeft: simulated ? journey.duration : null,
+        others: journey?.others ?? [],
         lights: journey ? !simulated || WORKING.has(phase) : false,
         selected,
         followed,
@@ -207,6 +216,9 @@ export function buildCityModel(input: CityInput): CityModel {
           points: track.path,
           emphasised: followed || selected || ofCase,
           sketch: journey.source === 'Street sketch',
+          traffic: journey.traffic ?? [],
+          seconds: journey.whole ?? null,
+          others: followed || selected ? (journey.others ?? []) : [],
         });
       }
     }

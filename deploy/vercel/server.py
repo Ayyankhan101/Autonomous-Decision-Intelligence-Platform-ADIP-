@@ -241,7 +241,7 @@ def fill_dashboard() -> None:
     for case in FINISHED:
         dispatch(case)
     with app.state.engine.lock:
-        HostedExecution.current.tick(600)  # ten simulated minutes: these trips end
+        HostedExecution.current.tick(900)  # 15 simulated minutes: these trips end (783 s at most)
     for case in MOVING:  # before WAITING, which takes the units that are left
         dispatch(case)
     _, decision = report("traffic_spike", "west", "minor", "possible duplicate call", (34.0147, 71.4962))

@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { api, type RoutePreview } from '../../services/api';
 import { latestDecisionByIncident } from '../../lib/decisions';
 import { entityPos, projectLL, type OpsSnapshot } from './opsData';
-import { finalize, pointAlong, streetPreview } from './opsRouter';
+import { finalize, pointAlong, streetPreview, type Pt } from './opsRouter';
 
 export function assignments(snapshot: OpsSnapshot) {
   const latest = latestDecisionByIncident(
@@ -71,9 +71,19 @@ function prepare(a: Assignment, r?: RoutePreview) {
   };
 }
 type Route = ReturnType<typeof prepare>;
+/** One way to an incident, with the simulated traffic on each part of it: 0 free, 1 slow, 2 heavy. */
+export interface Way {
+  points: Pt[];
+  traffic: number[];
+  seconds: number;
+}
 export type Journey = Route & {
   progress: number | null;
   point: ReturnType<typeof pointAlong> | null;
+  /** Only for a trip of the simulation: the traffic on the track, the seconds of the whole track, and the ways not taken. */
+  traffic?: number[];
+  whole?: number | null;
+  others?: Way[];
 };
 function project([lat, lon]: [number, number]) {
   const [x, z] = projectLL(lat, lon);
@@ -104,6 +114,9 @@ export function executionJourneys(snapshot: ExecutionSnapshot) {
       source: 'Simulation',
       duration: unit.eta_s,
       distance: unit.remaining_m,
+      traffic: unit.traffic ?? [],
+      whole: unit.duration_s ?? null,
+      others: (unit.alternatives ?? []).map((way) => ({ points: way.route.map(project), traffic: way.traffic, seconds: way.duration_s })),
       reason: unit.phase,
     });
   }
