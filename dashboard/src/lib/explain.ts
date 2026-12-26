@@ -24,6 +24,8 @@ const RULES: Record<string, string> = {
   'R-LOW-CONFIDENCE-HOLD-01': 'Overall confidence is below 0.60, so a person must check it.',
   'R-MODEL-FAILURE-HOLD-01': 'A model signal is missing, so a person must check it.',
   'R-OVERRIDE-01': 'A person changed the decision.',
+  'R-OPERATOR-STOP-HOLD-01': 'A person stopped this case, and a new report does not lift that.',
+  'R-OPERATOR-PRIORITY-01': 'A person set the priority, and a new report does not change it.',
   'R-TRUST-DOWNWEIGHT-01': 'The report sources scored low on trust, so priority went down one step, unless it was already Low.',
 };
 export const ruleText = (id: string) => RULES[id] ?? 'No plain description yet. See the full technical record.';
@@ -34,6 +36,7 @@ export const ruleText = (id: string) => RULES[id] ?? 'No plain description yet. 
  */
 const HOLD_CAUSE: Record<string, string> = {
   'R-MODEL-FAILURE-HOLD-01': 'a model signal is missing',
+  'R-OPERATOR-STOP-HOLD-01': 'a person stopped this case',
   'R-LOCATION-OUTSIDE-SERVICE-AREA-01': 'the location is outside the service area',
   'R-DATA-QUALITY-HOLD-01': 'the report data looks unusual or contradictory',
   'R-LOW-CONFIDENCE-HOLD-01': `overall confidence is below ${CONFIDENCE_GATE.toFixed(2)}`,

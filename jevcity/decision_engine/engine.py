@@ -310,6 +310,8 @@ class JevCityEngine:
         """decide_for, but an unexpected error holds this one incident for a person instead
         of losing it and every other incident of the batch (Invariant 4)."""
         held = self._units_kept(incident_id, pool)
+        # wider than `held`: also a unit on its way home from this case
+        before = {u.resource_id for u in pool.all() if u.assigned_incident_id == incident_id}
         try:
             return self.decide_for(
                 incident_id, pool=pool, adapter=self.adapter, dry_run=dry_run,
@@ -318,7 +320,7 @@ class JevCityEngine:
         except Exception:
             _log.exception("deciding %s failed; held for a person", incident_id)
         for unit in pool.all():  # a unit taken just before the error goes back
-            if unit.assigned_incident_id == incident_id and unit.resource_id not in held:
+            if unit.assigned_incident_id == incident_id and unit.resource_id not in before:
                 pool.release(unit.resource_id)
         reasons = ["The decision could not be completed; routed to human review (MODEL_DEGRADED)."]
         if held:
@@ -406,6 +408,7 @@ class JevCityEngine:
         )
         laya_response: NormalizedLayaResponse = once("laya", lambda: adapter.ask(state))
 
+        operator_priority, operator_stop = self._operator_standing(incident)
         self._counter += 1
         record = decide(
             DecisionContext(
@@ -430,6 +433,8 @@ class JevCityEngine:
                 trust=trust_block,
                 service_radius_km=self.service_radius_km,
                 held_units=self._units_kept(incident_id, pool),
+                operator_priority=operator_priority,
+                operator_stop=operator_stop,
             )
         )
         return record.model_copy(update={"dry_run": dry_run})
@@ -523,7 +528,9 @@ class JevCityEngine:
             self._audit_lost(action)
 
     def audit_session_end(self, *, actor: str, what: str) -> None:
-        """Start and Reset drop every open case and free every unit: say so, before they do."""
+        """Start and Reset drop every open case and free every unit: say so, before they do.
+        The warning of the old session ends here; a failure of this entry raises it again."""
+        self.audit_write_failed = False
         still_open = [
             i for i in self.simulation.incidents.values()
             if i.lifecycle != IncidentLifecycle.RESOLVED
@@ -811,6 +818,32 @@ class JevCityEngine:
             and unit.status in (ResourceStatus.ASSIGNED, ResourceStatus.BUSY)
         ]
 
+    def _operator_standing(self, incident: IncidentRecord) -> tuple[Priority | None, str | None]:
+        """What a person decided on this open case and no person has changed since: the priority
+        they set, and why the case must wait for a person."""
+        priority = stop = None
+        newest = True  # of the actions that are not a priority change
+        if incident.lifecycle == IncidentLifecycle.RESOLVED:
+            return None, None
+        for item in reversed(self.decision_history):
+            if item.incident_id != incident.incident_id or item.override is None:
+                continue
+            kind = item.override.override_type
+            if kind == OverrideType.DISMISS_INCIDENT:
+                break
+            if kind == OverrideType.CHANGE_PRIORITY:
+                priority = priority or item.priority
+                continue
+            if newest and kind in (
+                OverrideType.ESCALATE_TO_HUMAN, OverrideType.MARK_DATA_UNTRUSTED
+            ):
+                stop = (
+                    f"A person stopped this case ({kind.value}, {item.decision_id}). A new report "
+                    "does not lift that: a person must decide."
+                )
+            newest = False
+        return priority, stop
+
     def _units_to_confirm(self, decision: DecisionRecord) -> list[str]:
         """Units an earlier decision sent, on a case now held for a person. Assigning units
         there confirms these; it does not send another."""
@@ -1054,7 +1087,7 @@ class JevCityEngine:
         """Attach vision evidence to an incident. Evidence, not authority: records
         + soft flags + audit only — never writes severity (spec: vision-evidence).
         `actor` is the signed-in person when there is one; the audit reason holds the image hash,
-        so the picture can be found again."""
+        so a copy of the picture can be matched to the entry (the stored file ends with the run)."""
         from jevcity.ingestion.vision_findings import vision_findings
 
         incident = self.simulation.incidents.get(incident_id)
@@ -1163,7 +1196,6 @@ class JevCityEngine:
         # both validation views are cleared together so they can never drift apart
         self.validation_by_event.clear()
         self._validation_by_incident.clear()
-        self.audit_write_failed = False
         self._processed = 0
         # A replay audits its recording's fixed ids (inc-00001..) without moving the
         # generator's counter, so the simulation's own floor can sit below the audit's.

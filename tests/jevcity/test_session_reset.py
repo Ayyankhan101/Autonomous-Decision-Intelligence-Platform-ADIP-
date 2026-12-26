@@ -45,3 +45,15 @@ def test_session_boundary_clears_per_session_state(client, engine, route):
         json={"incident_type": "accident", "zone": "north", "severity": "severe"},
     ).json()["decision_ids"][0]
     assert new_id not in ids_before
+
+
+@pytest.mark.parametrize("route", ["/api/simulation/start", "/api/simulation/reset"])
+def test_a_lost_session_end_entry_shows_the_warning(client, engine, route, monkeypatch):
+    _dirty_session(client, engine)
+
+    def broken(**_kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(engine.audit, "append", broken)
+    assert client.post(route, json=_SEEDS).status_code == 200
+    assert client.get("/api/state").json()["audit_write_failed"] is True

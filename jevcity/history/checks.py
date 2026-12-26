@@ -59,6 +59,7 @@ _HOLD_RULES = frozenset(
         rules.R_LAYA_REVIEW,
         rules.R_LAYA_LOW_AC,
         rules.R_LOW_CONF,
+        rules.R_OPERATOR_STOP,
     }
 )
 

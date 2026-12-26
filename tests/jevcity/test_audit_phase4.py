@@ -271,6 +271,11 @@ def test_audit_write_failure_flags_state_without_crashing(client, engine, monkey
         json={"incident_type": "flood", "zone": "south"},
     )
     assert client.get("/api/state").json()["audit_write_failed"] is True
+    # the log still fails: the entry about the ended session is lost too, so the warning stays
+    client.post("/api/simulation/reset", json={"session_seed": 42, "scenario_seed": 7})
+    assert client.get("/api/state").json()["audit_write_failed"] is True
+
+    monkeypatch.undo()
     client.post("/api/simulation/reset", json={"session_seed": 42, "scenario_seed": 7})
     assert client.get("/api/state").json()["audit_write_failed"] is False
 

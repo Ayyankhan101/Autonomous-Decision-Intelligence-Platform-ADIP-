@@ -31,6 +31,9 @@ TRANSITIONS = {
     "cancelled": set(),
 }
 
+# Phases a hold can interrupt and a person can continue: the unit still works for the case.
+ON_DUTY = ("assigned", "dispatched", "travelling", "arrived", "responding", "route_unavailable")
+
 
 @dataclass
 class Journey:
@@ -42,6 +45,7 @@ class Journey:
     since: datetime
     phase: str = "assigned"
     distance: float = 0.0
+    stopped: str | None = None  # the phase a hold interrupted, while the unit stays reserved
 
     def __post_init__(self):
         self.set_path(self.path)
@@ -146,12 +150,13 @@ class Execution:
     def change(self, j, phase):
         old = j.phase
         if phase == "assigned":
-            if old != "assigned":
+            if old != "assigned" and phase != j.stopped:
                 raise ValueError("Invalid assignment")
         elif phase not in TRANSITIONS[old] and not (
             phase == "cancelled" and old not in ("released", "cancelled")
-        ):
+        ) and not (old == "cancelled" and phase == j.stopped):
             raise ValueError(f"Invalid transition {old} to {phase}")
+        j.stopped = old if phase == "cancelled" and old in ON_DUTY else None
         j.phase = phase
         j.since = self.clock.now
         self.sequence += 1
@@ -202,7 +207,13 @@ class Execution:
                     prior.decision_id = d.decision_id
                     continue
                 self.change(prior, "cancelled")
+            if prior and unit.assigned_incident_id != prior.incident_id:
+                prior.stopped = None  # given back meanwhile: the next trip starts at the station
             if not valid:
+                continue
+            if prior and prior.stopped and prior.incident_id == inc.incident_id:
+                prior.decision_id = d.decision_id
+                self.change(prior, prior.stopped)  # a person confirmed it: go on from there
                 continue
             station = self.stations[uid]
             path = ()

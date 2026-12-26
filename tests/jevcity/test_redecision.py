@@ -443,3 +443,85 @@ def test_the_incident_id_is_cut_before_it_reaches_the_prompt(client, engine, mon
     engine.process_pending()
 
     assert [len(i) for i in seen] == [64]
+
+
+# --- a person's decision stands when a readable report arrives ---------------------------------
+
+
+@pytest.mark.parametrize("kind", ["ESCALATE_TO_HUMAN", "MARK_DATA_UNTRUSTED"])
+def test_a_new_report_does_not_restart_a_case_that_a_person_stopped(client, engine, kind):
+    _start(client)
+    incident_id = _report(client)["incident_id"]
+    first = engine._latest_decision(incident_id)
+    sent = first.assigned_resource_ids
+    assert _override(client, first.decision_id, kind).status_code == 200
+
+    for _ in range(2):  # the second report follows a policy record, not the override
+        _again(engine, incident_id)
+        engine.process_pending()
+        latest = engine._latest_decision(incident_id)
+        assert latest.state == DecisionState.HOLD_FOR_HUMAN
+        assert "R-OPERATOR-STOP-HOLD-01" in latest.matched_rules
+        assert latest.assigned_resource_ids == sent == _pool_units(engine, incident_id)
+
+    # a person starts it again, and from then on the stop is gone
+    assert _override(client, latest.decision_id, "ASSIGN_RESOURCES").status_code == 200
+    _again(engine, incident_id)
+    engine.process_pending()
+    assert "R-OPERATOR-STOP-HOLD-01" not in engine._latest_decision(incident_id).matched_rules
+    assert _pool_units(engine, incident_id) == sent
+
+
+def test_a_new_report_keeps_the_priority_that_a_person_set(client, engine):
+    _start(client)
+    incident_id = _report(client)["incident_id"]
+    first = engine._latest_decision(incident_id)
+    assert first.priority != "CRITICAL"
+    assert _override(client, first.decision_id, "CHANGE_PRIORITY", new_priority="CRITICAL",
+                     break_glass=True).status_code == 200
+
+    _again(engine, incident_id)
+    engine.process_pending()
+
+    latest = engine._latest_decision(incident_id)
+    assert latest.state == DecisionState.AUTO_APPROVED and latest.priority == "CRITICAL"
+    assert f"the checks alone give {first.priority.value}" in " ".join(latest.reasons)
+    assert latest.assigned_resource_ids == first.assigned_resource_ids
+
+
+def test_a_confirmed_unit_goes_on_from_where_it_stopped(client, engine):
+    execution = client.app.state.execution
+    _start(client)
+    incident_id = _report(client)["incident_id"]
+    (unit,) = _pool_units(engine, incident_id)
+    execution.enable(1)
+    execution.trips[unit].phase = "responding"
+    engine.simulation.pool.set_busy(unit)
+
+    held = _bad(client, "conflicting_reports", incident_id)["decision_ids"][0]
+    execution.sync()
+    assert execution.trips[unit].phase == "cancelled"
+    assert _override(client, held, "ASSIGN_RESOURCES").status_code == 200
+    execution.sync()
+
+    assert execution.trips[unit].phase == "responding"
+    assert [e["phase"] for e in execution.events if e["resource_id"] == unit][-2:] == [
+        "cancelled", "responding"]
+
+
+def test_a_failed_decision_leaves_a_unit_on_its_way_home(client, engine, monkeypatch):
+    _start(client)
+    incident_id = _report(client)["incident_id"]
+    (unit,) = _pool_units(engine, incident_id)
+    engine.simulation.pool.set_busy(unit)
+    incident = engine.simulation.incidents[incident_id]
+    incident.assigned_resource_ids, incident.lifecycle = [], IncidentLifecycle.RESOLVED
+
+    def broken(*_args, **_kwargs):
+        raise RuntimeError("model crashed")
+
+    monkeypatch.setattr(engine, "decide_for", broken)
+    _again(engine, incident_id)
+    engine.process_pending()
+
+    assert engine.simulation.pool.get(unit).status == ResourceStatus.BUSY

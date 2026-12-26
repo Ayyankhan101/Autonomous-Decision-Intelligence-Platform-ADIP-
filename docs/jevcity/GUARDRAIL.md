@@ -26,12 +26,14 @@ not the model (`LAYA_MODEL_CARD.md` measured-below-gate).
 | 15 | What-If Laya runs never write live audit; isolated cache namespace | `test_what_if_uses_isolated_laya_cache`, `test_what_if_second_emergency_leaves_no_trace`, dry-run rejection |
 | 16 | Incident text is untrusted; bounded copy only, never instructions | `test_notes_never_reach_state_or_render`, `test_adversarial_free_text_is_cleaned_and_bounded`, `test_adversarial_notes_flagged_not_followed` |
 
-## Matched rules (16)
+## Matched rules (18)
 
 | Rule ID | Fires when |
 |---|---|
 | `R-INPUT-REJECT-01` | hard-invalid input (Inv 1) → `REJECTED_INPUT` |
 | `R-MODEL-FAILURE-HOLD-01` | severity/traffic status ≠ ok or anomaly model failed (Inv 4) → `MODEL_DEGRADED` |
+| `R-OPERATOR-STOP-HOLD-01` | a person stopped the case (`ESCALATE_TO_HUMAN`, `MARK_DATA_UNTRUSTED`) and no person has started it again → `HOLD_FOR_HUMAN` |
+| `R-OPERATOR-PRIORITY-01` | a person set the priority (`CHANGE_PRIORITY`) → it stays, and the reason names the priority that the checks alone give |
 | `R-DATA-QUALITY-HOLD-01` | data-quality anomaly (Inv 2) → `HOLD_FOR_HUMAN`. A CRITICAL priority is lowered to HIGH, and the record says so in its own sentence |
 | `R-LOW-CONFIDENCE-HOLD-01` | `overall_confidence < 0.6` (§5.8) → `HOLD_FOR_HUMAN` |
 | `R-LOCATION-OUTSIDE-SERVICE-AREA-01` | the report's coordinates are more than `JEVCITY_SERVICE_RADIUS_KM` (default 50) from the Peshawar service centre (34.0151, 71.5249), or more than 15 km from the centroid of the zone it names (haversine) → `HOLD_FOR_HUMAN`, no unit assigned automatically, reason states each distance that exceeds its limit, to 0.1 km. The zone test binds first beyond about 25 km from the centre (the zone centroids lie 3 to 11 km from it), so the radius setting can only tighten the area, never widen it. Not evaluated when an upstream model failure already gives `MODEL_DEGRADED` (nothing is dispatched automatically on either path). Held, not rejected, so a real emergency just outside the area still reaches a person; an operator can still dispatch it. A report with no usable coordinates is inside by construction. Applies in every Laya mode and leaves the frozen Laya gates and every other rule unchanged (`test_service_area.py`) |
@@ -69,6 +71,9 @@ changes. The unit it already has is not forgotten, not released and not doubled:
 - `ESCALATE_TO_HUMAN` and `MARK_DATA_UNTRUSTED` on an approved case stop its unit where it is.
   The unit stays reserved until a person confirms it with `ASSIGN_RESOURCES` or dismisses the
   incident. `OVERRIDE_AUTOMATION_HOLD` is refused (422) when there is no hold to lift.
+- A new report does not undo what a person decided: a stopped case stays held, and a priority
+  that a person set stays. A confirmed unit goes on from where it stopped.
+- A new report that raises a new doubt can hold a confirmed unit again. A person then decides.
 
 Evidence: `tests/jevcity/test_redecision.py`, `tests/jevcity/test_audit_record.py`.
 

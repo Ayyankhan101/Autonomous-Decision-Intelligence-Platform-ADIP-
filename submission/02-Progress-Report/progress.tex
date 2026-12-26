@@ -16,12 +16,12 @@
 {\renewcommand{\arraystretch}{1.15}\setlength{\tabcolsep}{0pt}%
 \newcommand{\kpi}[2]{\begin{minipage}[t]{0.235\linewidth}\centering{\head\bfseries\fontsize{17}{20}\selectfont\color{navy}#1}\\[1pt]{\head\scriptsize\color{muted}#2}\end{minipage}}%
 \colorbox{soft}{\begin{minipage}{\dimexpr\linewidth-2\fboxsep}\vspace{6pt}
-\kpi{4 of 5}{objectives met, 1 partly met}\hfill\kpi{0 of 50}{unsafe reports received a unit}\hfill\kpi{1,506}{backend tests pass}\hfill\kpi{1}{check still fails}\vspace{7pt}
+\kpi{4 of 5}{objectives met, 1 partly met}\hfill\kpi{0 of 50}{unsafe reports received a unit}\hfill\kpi{1,743}{backend tests pass}\hfill\kpi{1}{check still fails}\vspace{7pt}
 \end{minipage}}}\par\vspace{5pt}
 
 The system is built, tested and running. The main experiment gave the result that the project aimed for: no unit was sent to any of 50 unsafe reports, with or without the AI adviser. Four things did not go to plan, and this report states them: no work was committed for 39 days (24 October to 1 December); the AI adviser (Laya) misses its accuracy gate; one objective is only partly met; and one automatic check, the dependency audit, fails on the last code change (PR 79). Of the 5 objectives, 4 are met and 1 is partly met. All five deliverables exist in the submission folder. Rehearsal remains.
 
-\textbf{Verification on the final code.} 1,506 backend tests pass on PR 79; 7 more need the Laya checkpoint and pass on GitHub. The dashboard has 576 unit tests and 76 browser checks, and they pass. The backend also passes on macOS, Ubuntu and Windows. There the required job and all test jobs pass. \textbf{One check fails:} the Python dependency audit. The packages lightgbm and pillow have known issues without a fixed release; transformers has a fix that is not installed yet.
+\textbf{Verification on the final code.} 1,743 backend tests pass on the final code; 7 more need the Laya checkpoint and passed on GitHub (PR 79). The dashboard has 613 unit tests and 76 browser checks, and they pass. On PR 79 the backend also passed on macOS, Ubuntu and Windows, with the required job and all test jobs. \textbf{One check fails:} the Python dependency audit. The packages lightgbm and pillow have known issues without a fixed release; transformers has a fix that is not installed yet.
 
 \section{Plan against actual}
 Up to 25 December the project has 333 commits and 64 merged pull requests (PR). The chart shows the planned phases and the commits per calendar week.
@@ -85,7 +85,7 @@ The effect: 191 of the 333 commits (57\%) fall in the last 24 days, and four pul
 {\small\begin{longtable}{L{2.6cm}L{2.2cm}L{10.9cm}}
 \hrow\hd{Objective} & \hd{Status} & \hd{Evidence}\hend
 \endhead
-O1 Guardrail & \st{Met} (for the tested set) & 16 named rules. Experiment of 25 December: 50 unsafe reports (20 contradictions, 20 outside the service area, 10 malformed) in three adviser settings (none, mock, real Laya): a unit was sent for 0, 0 and 0. In every setting 40 were held for a person and 10 rejected. A hostile note changed 0 of 40 decisions. Limit: synthetic reports made by the authors; 50 cases are no proof.\\
+O1 Guardrail & \st{Met} (for the tested set) & 18 named rules. Experiment of 25 December: 50 unsafe reports (20 contradictions, 20 outside the service area, 10 malformed) in three adviser settings (none, mock, real Laya): a unit was sent for 0, 0 and 0. In every setting 40 were held for a person and 10 rejected. A hostile note changed 0 of 40 decisions. Limit: synthetic reports made by the authors; 50 cases are no proof.\\
 \midrule
 O2 Accountability & \st{Partly met} & Met for actions on a case: an override or a close is written to the log first, and if the write fails nothing changes. Not met for automatic decisions and switches of policy or adviser mode: they are written right after, a failed write raises a warning, and the next entry names what is missing. The chain check passes (878 entries in the demo history). The log shows later edits but cannot stop a rewrite of the whole file.\\
 \midrule

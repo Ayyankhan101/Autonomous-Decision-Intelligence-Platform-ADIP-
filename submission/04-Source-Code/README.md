@@ -23,7 +23,7 @@ Without `pnpm build`, one test is skipped. Without `git init`, one test fails, b
 Start the demo with simulated data and the scripted adviser:
 
 ```
-uv run uvicorn jevcity.api.app:app --port 8200
+uv run uvicorn jevcity.api.app:app --no-proxy-headers --port 8200
 ```
 
 Then open <http://127.0.0.1:8200>. The server also serves the built dashboard. The dashboard has its own checks: `pnpm lint` and `pnpm test` in `dashboard/`.
@@ -44,7 +44,7 @@ The real model needs an Apple Silicon computer with MLX and a downloaded checkpo
 
 | Topic | Location |
 | --- | --- |
-| The guardrail: 16 rules in fixed order | `jevcity/decision_engine/guardrail/policy.py` |
+| The guardrail: 18 rules in fixed order | `jevcity/decision_engine/guardrail/policy.py` |
 | The confidence gates | `jevcity/decision_engine/guardrail/confidence.py` |
 | Choice of a unit, and the table that checks Laya's proposal | `jevcity/decision_engine/guardrail/allocate.py` |
 | How Laya is asked, with time limit and circuit breaker | `jevcity/decision_engine/laya_adapter/adapter.py` |

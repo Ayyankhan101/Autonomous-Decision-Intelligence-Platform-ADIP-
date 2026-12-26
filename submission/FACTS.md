@@ -2,18 +2,18 @@
 
 Use this in the viva: if you are asked "where does this number come from?", the answer is in the right-hand column. Commands run from the repository root. This sheet replaces the one of 22 December. A dated result is not proof for later code.
 
-The code described here is `main` after pull request 79, merged on 26 December (`d587ca2`). That pull request is the unit-type check described under "Defects". Counts of commits and pull requests are up to 25 December, before it. The source package in `04-Source-Code` contains the same code.
+The code described here is the final code of 26 December: `main` after pull request 80, plus the corrections of the security and logic audit. The source package in `04-Source-Code` contains the same code. Pull request 79 (`d587ca2`) is the unit-type check described under "Defects". Counts of commits and pull requests are up to 25 December, before it. Results marked "pull request 79" were measured before the audit corrections.
 
 ## Size and history
 
 | Claim | Value | Source |
 | --- | --- | --- |
-| Commits | 333, from 23 September to 25 December 2026: 66 in September, 76 in October, 0 in November, 191 in December | `git log --format=%ad --date=format:%Y-%m \| sort \| uniq -c` |
+| Commits up to pull request 78 (`d587ca2^1`) | 333, from 23 September to 25 December 2026: 66 in September, 76 in October, 0 in November, 191 in December | `git log --format=%ad --date=format:%Y-%m \| sort \| uniq -c` |
 | Contributors | Muhammad Ayyan Khan 286 commits, Zarghuna Farman 43 (5 to 21 December, mostly dashboard), dependabot 4. No merged pull request has a recorded review | `git shortlog -sn origin/main`; GitHub |
 | November gap | last October commit 23 October, next commit 2 December | same log |
 | Merged pull requests | 64 | GitHub |
-| Python | about 36,000 lines tracked, of which about 11,500 in `jevcity/` and 14,700 in `tests/` | `git ls-files '*.py' \| xargs wc -l` |
-| Dashboard TypeScript | about 30,200 lines, about 24,000 without tests and data files | same, `dashboard/src` |
+| Python | about 40,300 lines tracked, of which about 12,500 in `jevcity/` and 17,600 in `tests/` | `git ls-files '*.py' \| xargs wc -l` |
+| Dashboard TypeScript | about 30,700 lines, about 24,200 without tests and data files | same, `dashboard/src` |
 | API routes | 33 method and path pairs in the frozen ledger, plus ten history, sign-in and audit-chain routes; 43 entries in the permission table (40 protected, 3 public) | `FROZEN_ROUTES` in `tests/jevcity/test_audit_phase4.py`; `jevcity/api/access.py` |
 | Plan | Phase 0 weeks 1 to 4, Phase 1 weeks 5 to 10, Phase 2 weeks 11 to 16 | `BLUEPRINT.md`, section 11 |
 
@@ -21,11 +21,11 @@ The code described here is `main` after pull request 79, merged on 26 December (
 
 | Claim | Value | Source |
 | --- | --- | --- |
-| Backend tests, model-free | 1,506 passed, 7 deselected (the 7 need the Laya checkpoint) | `uv run pytest -m 'not model'`, 25 December, with the correction. Before it the same run gave 1,502. Three tests of the demo recording came after pull request 79, so the source package has 1,509 |
+| Backend tests, model-free | 1,743 passed, 7 deselected (the 7 need the Laya checkpoint) | `uv run pytest -m 'not model'`, local run on the final code, 26 December. The same run gave 1,502 before the correction of 25 December, 1,506 with it (pull request 79) and 1,509 before the audit |
 | Tests with the real checkpoint | 7 passed. Four use JevCity's Laya: one fixture evaluation and three live smoke tests. One is the ticket evaluation of the base platform. Two are vision tests that passed without a model, because the vision model is not installed in CI; they are now skipped there | GitHub, pull request 79, job "Native MLX checkpoint evaluation" |
 | Portable run on three systems | 1,214 passed on macOS and Ubuntu, 1,212 on Windows | GitHub, pull request 79 |
-| Dashboard unit tests | 576 in 46 files; lint, type check and build pass | GitHub, pull request 79 |
-| Browser checks | 76 | GitHub, pull request 79, job "Dashboard browser end-to-end" |
+| Dashboard unit tests | 613 in 51 files; lint, type check and build pass | local run on the final code, 26 December. Pull request 79 had 576 in 46 files |
+| Browser checks | 76 of the main run (`functional.mjs`), plus separate scripts for the audit pages, Decision History, the report form, the Presenter and closing a case | local run on the final code, 26 December; the main run also on GitHub, pull request 79 |
 | Continuous integration on the last pull request | the required job and all test jobs pass. The Python dependency audit fails on two systems: known issues in lightgbm 4.7.0 and pillow 13.0.0 have no fixed release, and transformers 5.19.0 is fixed in 5.25.0. The hosted-preview check of pull request 78 is gone, because the hosting service was disconnected from the repository on purpose | GitHub, pull request 79 |
 | Lint | clean | `uv run ruff check` |
 
@@ -73,11 +73,11 @@ The near-perfect scores of the three models show that they learned the labelling
 3. Source trust starts at 1.0; contradictions, bursts and fake crowds lower it. Reports typed at the console do not count as a burst. A mean below 0.7 lowers the priority one level; if that would cancel a dispatch (MEDIUM to LOW), a person decides.
 4. Three models run (0.5 s limit each, 32 input features). If one fails or gives an answer of the wrong type, the state is `MODEL_DEGRADED`, no unit is sent and a person decides.
 5. Laya is asked. If it fails, the rules go on without it.
-6. Guardrail (16 named rules, `jevcity/decision_engine/guardrail/policy.py`): `CRITICAL` needs two of three model signals (the severity model, traffic at least 0.6, an unusual situation), and Laya never counts. Under the policy positions RESPONSE_TIME and ECO the severity model must be one of the two; under EQUITY the step up for an unserved zone also works with the other two. A review request by Laya, or an answer confidence below 0.50, holds the case. A data-quality anomaly holds it. More than 50 km from the centre (34.0151, 71.5249) or 15 km from the named zone holds it. Overall confidence is the lowest of severity confidence, traffic confidence and 1 minus the data-quality score, and must be at least 0.60. In practice only doubtful data bring it below 0.60: over 138,240 possible inputs severity confidence was never below 0.95 and traffic confidence never below 0.62.
-7. Unit: Laya proposes a kind, a fixed table decides whether it suits the incident, and a free unit is reserved. No free unit means `CONTENTION_ESCALATION`, not a false success. Fleet of 17: 5 ambulances, 5 police, 3 fire trucks, 2 flood units, 2 traffic units. In the demo the unit of the same zone comes first, then the lowest number. With a local OSRM router the shortest estimated road time comes first; if the router does not answer within about 1 s, it is not asked again for 30 s. When an incident that already has a unit is decided again, it keeps that unit: a hold sends no new unit and does not call the first one back.
+6. Guardrail (18 named rules, `jevcity/decision_engine/guardrail/policy.py`): `CRITICAL` needs two of three model signals (the severity model, traffic at least 0.6, an unusual situation), and Laya never counts. Under the policy positions RESPONSE_TIME and ECO the severity model must be one of the two; under EQUITY the step up for an unserved zone also works with the other two. A review request by Laya, or an answer confidence below 0.50, holds the case. A data-quality anomaly holds it. More than 50 km from the centre (34.0151, 71.5249) or 15 km from the named zone holds it. Overall confidence is the lowest of severity confidence, traffic confidence and 1 minus the data-quality score, and must be at least 0.60. In practice only doubtful data bring it below 0.60: over 138,240 possible inputs severity confidence was never below 0.95 and traffic confidence never below 0.62.
+7. Unit: Laya proposes a kind, a fixed table decides whether it suits the incident, and a free unit is reserved. No free unit means `CONTENTION_ESCALATION`, not a false success. Fleet of 17: 5 ambulances, 5 police, 3 fire trucks, 2 flood units, 2 traffic units. In the demo the unit of the same zone comes first, then the lowest number. With a local OSRM router the shortest estimated road time comes first; if the router does not answer within about 1 s, it is not asked again for 30 s. When an incident that already has a unit is decided again, it keeps that unit: a hold sends no new unit and does not call the first one back. A new report does not undo a person's decision: a case that a person stopped stays held, and a priority that a person set stays.
 8. Record: an operator's action on a case (override, assignment, resolution) is written to the audit log first, and if that write fails nothing changes. An automatic decision and a switch of policy position, adviser mode or picture mode are written right after they take effect. A failed write raises a warning on the dashboard, and the next entry that can be written names what is missing. Pause, resume and speed are not logged. Do not say that every action is logged first.
 
-The 16 invariants are enforced by the 16 rules together with schema checks, database triggers and other tests, not by the rules alone. States: `AUTO_APPROVED`, `HOLD_FOR_HUMAN`, `REJECTED_INPUT`, `CONTENTION_ESCALATION`, `MODEL_DEGRADED`, and `OVERRIDE_ACTIVE` after a person changes a decision.
+The 16 invariants are enforced by the 18 rules together with schema checks, database triggers and other tests, not by the rules alone. States: `AUTO_APPROVED`, `HOLD_FOR_HUMAN`, `REJECTED_INPUT`, `CONTENTION_ESCALATION`, `MODEL_DEGRADED`, and `OVERRIDE_ACTIVE` after a person changes a decision.
 
 - Override friction: LOW needs a reason; HIGH also needs an impact acknowledgement and a context code; `BREAK_GLASS` is for raising the priority of a fire or an accident.
 - Audit log: append-only SQLite, triggers refuse update and delete, SHA-256 chain, verification on request. Tamper-evident, not tamper-proof: a rewrite of the whole chain is not caught. Entries cut off at the end are reported while the running server or the history file still knows the newest one.

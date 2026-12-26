@@ -38,7 +38,7 @@
 \maketitle\thispagestyle{plain}
 
 \begin{abstract}
-A model that sends emergency units without a check can cause harm that is hard to see and hard to trace. JevCity is a research prototype of an incident-triage command centre for Peshawar, Pakistan. In it a small model, Laya, only advises, and a fixed set of 16 rules, the guardrail, decides. We test the central claim directly. Ninety synthetic reports pass through the system under three adviser settings: no adviser, a scripted adviser and the real model. In every setting none of the 50 unsafe reports received a unit: 40 were held for a person and 10 were rejected. A hostile note changed no decision. Usefulness depended on the adviser: all 40 ordinary reports received a unit with no adviser or the scripted one, and none with the real model, which reaches 0.63 accuracy against a frozen gate of 0.70. The system as built is therefore safe in these tests and gives no automation. We also report what we got wrong: a withdrawn figure, a false statement about the audit log, and a defect on the automatic path that a late check of our claims against the code found on 25 December. All data are synthetic and dispatch is simulated. Professional practice is treated throughout, and decisions are tied to clauses of the ACM and IEEE codes of ethics.
+A model that sends emergency units without a check can cause harm that is hard to see and hard to trace. JevCity is a research prototype of an incident-triage command centre for Peshawar, Pakistan. In it a small model, Laya, only advises, and a fixed set of 18 rules, the guardrail, decides. We test the central claim directly. Ninety synthetic reports pass through the system under three adviser settings: no adviser, a scripted adviser and the real model. In every setting none of the 50 unsafe reports received a unit: 40 were held for a person and 10 were rejected. A hostile note changed no decision. Usefulness depended on the adviser: all 40 ordinary reports received a unit with no adviser or the scripted one, and none with the real model, which reaches 0.63 accuracy against a frozen gate of 0.70. The system as built is therefore safe in these tests and gives no automation. We also report what we got wrong: a withdrawn figure, a false statement about the audit log, and a defect on the automatic path that a late check of our claims against the code found on 25 December. All data are synthetic and dispatch is simulated. Professional practice is treated throughout, and decisions are tied to clauses of the ACM and IEEE codes of ethics.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -55,7 +55,7 @@ Our thesis has two parts. Safety should come from the rules, whatever the advise
 
 The paper makes four contributions:
 \begin{enumerate}
-\item a guardrail of 16 rules, with server-enforced limits on operator overrides (Section~\ref{sec:design});
+\item a guardrail of 18 rules, with server-enforced limits on operator overrides (Section~\ref{sec:design});
 \item an experiment that measures whether safety depends on the adviser (Section~\ref{sec:exp});
 \item a tamper-evident record with an exact statement of what is logged before and what after an action (Section~\ref{sec:record});
 \item an account of professional practice that names the decisions that cost something, including the correction of our own earlier claims (Section~\ref{sec:pp}).
@@ -97,7 +97,7 @@ Laya's reach is limited by construction. Free text in a report never reaches it,
 \node[box, text width=3.9cm] (rep) at (0,0) {Report};
 \node[box, text width=3.9cm] (val) at (0,-0.85) {Schema check, comparison of reports};
 \node[box, text width=3.9cm] (ml) at (0,-1.7) {Severity, traffic, data-quality models};
-\node[strong, text width=3.9cm] (gr) at (0,-2.7) {\textbf{Guardrail}: 16 rules\\decide the state};
+\node[strong, text width=3.9cm] (gr) at (0,-2.7) {\textbf{Guardrail}: 18 rules\\decide the state};
 \node[strong, text width=3.9cm] (unit) at (0,-3.75) {\textbf{Unit choice}: fixed table\\limits the kind of unit};
 \node[box, text width=3.9cm] (dec) at (0,-4.75) {Decision and named rules};
 \node[adv, text width=2.25cm, minimum height=1.6cm] (laya) at (4.55,-3.2) {\textbf{Laya (adviser)}\\proposes priority,\\review, unit kind.\\Advice only.};
@@ -120,12 +120,12 @@ Laya's reach is limited by construction. Free text in a report never reaches it,
 \end{figure}
 
 \subsection{The guardrail}
-The guardrail contains no model. Table~\ref{tab:rules} groups its 16 rules. Three points matter most. First, the highest priority, \code{CRITICAL}, needs two of three model signals: the severity model, traffic at least 0.6, or an unusual situation. Laya never counts as a signal. Second, two confidence gates apply. Overall confidence is the lowest of severity confidence, traffic confidence and one minus the data-quality score; it must be at least 0.60. Laya's answer confidence must be at least 0.50. Third, a request for review by Laya holds the case. Laya can therefore stop automation, but it cannot start it alone.
+The guardrail contains no model. Table~\ref{tab:rules} groups its 18 rules. Three points matter most. First, the highest priority, \code{CRITICAL}, needs two of three model signals: the severity model, traffic at least 0.6, or an unusual situation. Laya never counts as a signal. Second, two confidence gates apply. Overall confidence is the lowest of severity confidence, traffic confidence and one minus the data-quality score; it must be at least 0.60. Laya's answer confidence must be at least 0.50. Third, a request for review by Laya holds the case. Laya can therefore stop automation, but it cannot start it alone.
 
 The system also keeps 16 invariants, such as ``a malformed input cannot produce an automated priority.'' The rules enforce them together with schema checks, database triggers and tests, not alone.
 
 \begin{table}[t]
-\caption{Guardrail rules by purpose (16 in total).}
+\caption{Guardrail rules by purpose (18 in total).}
 \label{tab:rules}
 \centering\footnotesize
 \begin{tabular}{@{}L{0.25\columnwidth}L{0.68\columnwidth}@{}}
@@ -139,6 +139,7 @@ Critical priority (2) & \code{CRITICAL} needs two independent signals. Laya is n
 Location (1) & Hold a report more than 50~km from the service centre or 15~km from the zone it names.\\
 Resources (1) & No free unit: escalate, never report success.\\
 Trust, equity, policy position (3) & Low source trust lowers priority one level. Two optional positions: equity raises an under-served zone one level, never to \code{CRITICAL} alone; eco prefers electric units.\\
+Operator (2) & A person's stop stays, and so does a person's priority.\\
 Approval (1) & \code{AUTO\_APPROVED} only when every gate passes.\\
 \bottomrule
 \end{tabular}
@@ -177,24 +178,24 @@ There are two ways to run the system. The online demo (\url{https://jevcity-tau.
 
 %--------------------------------------------------------------------
 \section{Engineering Practice and Verification}\label{sec:eng}
-The backend is Python with FastAPI and Pydantic schemas; the dashboard is React with TypeScript. The repository has about 36\,000 lines of Python (about 11\,500 in the application package and 14\,700 in tests) and about 30\,200 lines of TypeScript. Work was planned in three phases over 16 weeks. Up to pull request 78 (25 December 2026) the history has 333 commits, the first on 23 September, and 64 merged pull requests.
+The backend is Python with FastAPI and Pydantic schemas; the dashboard is React with TypeScript. The repository has about 40\,300 lines of Python (about 12\,500 in the application package and 17\,600 in tests) and about 30\,700 lines of TypeScript. Work was planned in three phases over 16 weeks. Up to pull request 78 (25 December 2026) the history has 333 commits, the first on 23 September, and 64 merged pull requests.
 
 Every pull request runs continuous integration (CI): lint, model-free tests, a portable run on three operating systems, dashboard tests, a browser run, a run with the real Laya checkpoint on Apple silicon, and dependency audits. The public API is frozen by a ledger test of 33 method and path pairs, and ten more routes must each have a row in the permission table, so a new route needs a deliberate change. The evaluation gates for Laya (accuracy 0.70, ECE 0.15) are also fixed by tests.
 
-Table~\ref{tab:verify} gives the evidence. One check is red: the Python dependency audit, discussed in Section~\ref{sec:security}. Laya's missed gates show only as a warning in CI.
+Table~\ref{tab:verify} gives the evidence. One check is red: the Python dependency audit, discussed in Section~\ref{sec:security}.
 
 \begin{table}[t]
-\caption{Verification evidence (pull request 79, 26 December 2026).}
+\caption{Verification evidence (26 December 2026).}
 \label{tab:verify}
 \centering\footnotesize
 \begin{tabular}{@{}L{0.37\columnwidth}L{0.56\columnwidth}@{}}
 \toprule
 Check & Result \\
 \midrule
-Backend tests, model-free & 1\,506 passed with the correction of Section~\ref{sec:case}; 1\,502 before it. 7 need the model and are run separately.\\
+Backend tests, model-free & 1\,743 passed; 7 need the model and run separately\\
 Tests with real Laya & 1 evaluation and 3 smoke tests passed; a missed gate only warns\\
-Three operating systems & 1\,214 passed on macOS and Ubuntu, 1\,212 on Windows\\
-Dashboard unit tests & 576 in 46 files; lint, type check and build pass\\
+Three operating systems & PR 79: 1\,214 pass on macOS and Ubuntu, 1\,212 on Windows\\
+Dashboard unit tests & 613 in 51 files; lint and build pass\\
 Browser checks & 76 passed\\
 Static analysis & clean\\
 Python dependency audit & \textbf{fails}: three packages (Section~\ref{sec:security})\\
@@ -289,7 +290,7 @@ Held-out test, temperature-scaled (offline) & 36 & 0.630 & 0.144\\
 \subsection{Case study: a hole in ``policy decides''}\label{sec:case}
 On 25 December each factual sentence of a project summary was compared with the code. The comparison was run by a separate AI assistant that had not written the text, and its findings were then confirmed in the code. One sentence said that a fixed table decides whether Laya's proposed kind of unit suits the incident. For manual assignment this was true. On the automatic path it was not: the system sent the kind of unit that Laya proposed, unchecked. Here the adviser decided.
 
-The fix followed a fixed order. First a test was written in which Laya proposes a traffic unit for a fire. The test failed: the traffic unit was sent. Then the code was changed so that the table replaces an unsuitable kind on both paths. Among suitable kinds Laya still chooses: it can send an ambulance to a fire and no fire truck. The decision record now states when Laya's proposal was replaced, and keeps what Laya proposed. Four new tests cover the change, which is why Table~\ref{tab:verify} has two counts.
+The fix followed a fixed order. First a test was written in which Laya proposes a traffic unit for a fire. The test failed: the traffic unit was sent. Then the code was changed so that the table replaces an unsuitable kind on both paths. Among suitable kinds Laya still chooses: it can send an ambulance to a fire and no fire truck. The decision record now states when Laya's proposal was replaced, and keeps what Laya proposed. Four new tests cover the change.
 
 Three points follow. Experiment~1 could not see the defect, because it counts whether a unit was sent and not which kind; and the existing test of the table covered manual assignment only. Reading our claims against the code found what our own tests did not (ACM 2.4). And the correction came late: it was merged into the public repository on 26 December (pull request 79), one day before submission. Every earlier version of the public code has the defect.
 

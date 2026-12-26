@@ -36,7 +36,7 @@ The project follows one rule. The AI proposes. Fixed rules decide. A person can 
 
 ## Slide 3: The path of one report (0:45, ends 1:55)
 
-Every report enters the same path of six steps. One: the format is checked. A broken report is rejected at once. Two: reports of the same incident are compared. Three: three small models estimate the severity, the traffic and the quality of the data. Four: Laya gives its advice. Five: the sixteen rules decide. Six: a unit is chosen and the decision is recorded. There are three main results. A unit is sent, but only if every rule passes. Or the case is held for a person. Or the report is rejected. And if Laya fails, the rules go on without it.
+Every report enters the same path of six steps. One: the format is checked. A broken report is rejected at once. Two: reports of the same incident are compared. Three: three small models estimate the severity, the traffic and the quality of the data. Four: Laya gives its advice. Five: the eighteen rules decide. Six: a unit is chosen and the decision is recorded. There are three main results. A unit is sent, but only if every rule passes. Or the case is held for a person. Or the report is rejected. And if Laya fails, the rules go on without it.
 
 ## Slide 4: The system runs (1:45, ends 3:40)
 
@@ -94,7 +94,7 @@ Why does the real Laya stop everything? Because it is not good enough yet. Befor
 
 ## Slide 10: How it was tested (0:35, ends 7:35)
 
-How was it tested? The backend has one thousand five hundred and six automatic tests. The dashboard has five hundred and seventy-six, and there are seventy-six checks in a real browser. The backend also runs on three operating systems. But one check still fails. It is a security audit. It reports known issues in three Python packages. Two of them have no fixed release yet. The third has one, and that update is still ours to do. We do not hide it.
+How was it tested? The backend has one thousand seven hundred and forty-three automatic tests. The dashboard has six hundred and thirteen, and there are seventy-six checks in a real browser. The backend also runs on three operating systems. But one check still fails. It is a security audit. It reports known issues in three Python packages. Two of them have no fixed release yet. The third has one, and that update is still ours to do. We do not hide it.
 
 ## Slide 11: Professional practice (1:00, ends 8:35)
 
@@ -235,5 +235,5 @@ AI assistants read the whole code for security and logic and listed 91 points. N
 6. **Two limits in the rules.** Overall confidence must be at least 0.60. Laya's answer confidence must be at least 0.50.
 7. **The service area.** A report more than 50 km from the centre, or more than 15 km from its zone, is held.
 8. **The log.** Add-only, SHA-256 chain. Actions on a case are logged first. Automatic decisions right after. Tamper-evident, not tamper-proof.
-9. **The tests.** 1,506 backend, 576 dashboard, 76 browser. One check fails: the dependency audit.
+9. **The tests.** 1,743 backend, 613 dashboard, 76 browser. One check fails: the dependency audit.
 10. **The project.** 23 September to 25 December, 333 commits, 64 merged pull requests, 39 days without a commit, one defect found and fixed on 25 December and merged on 26 December.

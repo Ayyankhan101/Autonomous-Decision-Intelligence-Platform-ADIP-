@@ -292,7 +292,7 @@ def test_every_policy_rule_has_a_place_in_the_precedence_list():
     from jevcity.decision_engine.lineage import _CLAUSE_PRECEDENCE
 
     rules = {v for k, v in vars(policy).items() if k.startswith("R_") and isinstance(v, str)}
-    assert len(rules) == 16
+    assert len(rules) == 18
     assert rules <= set(_CLAUSE_PRECEDENCE)
     assert len(_CLAUSE_PRECEDENCE) == len(set(_CLAUSE_PRECEDENCE))
 

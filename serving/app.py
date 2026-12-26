@@ -25,6 +25,7 @@ from pydantic import BaseModel, Field
 from adip.auth import bearer_ok, check_token_env, route_path
 from adip.validation import install_json_safe_validation_handler
 from adip.questions import PAYLOAD_VERSION
+from jevcity.api.body_limit import JSON_BODY_LIMIT, BodyLimit
 from vision.analyzer import VisionAnalyzer
 from vision.schema import UploadRequest, UploadResponse
 from vision.store import ImageStore, decode_b64, sniff_mime
@@ -80,6 +81,18 @@ async def auth_middleware(request: Request, call_next):
         status_code=401,
         headers={"WWW-Authenticate": "Bearer"},
     )
+
+
+class _ServingBodyLimit(BodyLimit):
+    """Every route here takes JSON; only the image upload carries a picture (base64)."""
+
+    def limit_for(self, scope) -> int:
+        upload = scope["method"] == "POST" and route_path(scope) == "/images"
+        return self.image_limit if upload else self.json_limit
+
+
+# added last, so it is the outermost layer: a body over the limit is never read to its end
+app.add_middleware(_ServingBodyLimit, image_limit=10 * 1024 * 1024, json_limit=JSON_BODY_LIMIT)
 
 
 class DecideRequest(BaseModel):

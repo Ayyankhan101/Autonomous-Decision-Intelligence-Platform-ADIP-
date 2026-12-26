@@ -137,3 +137,15 @@ def test_health_stays_open_and_decide_stays_guarded_under_a_root_path(client, mo
 
     assert asyncio.run(call("GET", "/srv/healthz")).status_code == 200
     assert asyncio.run(call("POST", "/srv/decide", json={"text": "hello there"})).status_code == 401
+
+
+def test_a_body_over_the_limit_is_413_and_an_image_may_be_larger(client):
+    big = "x" * (70 * 1024)
+    assert client.post("/decide", json={"text": big}).status_code == 413
+    assert client.post("/images", json={"image_b64": big}).status_code == 422  # read, not an image
+
+
+def test_many_unknown_upload_fields_give_one_error(client):
+    body = {f"k{i}": 1 for i in range(20_000)}
+    detail = client.post("/images", json=body).json()["detail"]
+    assert len(detail) == 1 and "too many fields" in detail[0]["msg"]

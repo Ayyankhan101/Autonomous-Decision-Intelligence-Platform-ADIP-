@@ -72,6 +72,8 @@ R_AUTO = "R-AUTO-APPROVE-01"
 R_EQUITY = "R-EQUITY-UNSERVED-01"
 R_ECO = "R-ECO-ELECTRIC-FIRST-01"
 R_TRUST = "R-TRUST-DOWNWEIGHT-01"
+R_OPERATOR_STOP = "R-OPERATOR-STOP-HOLD-01"
+R_OPERATOR_PRIORITY = "R-OPERATOR-PRIORITY-01"
 R_OUTSIDE_AREA = "R-LOCATION-OUTSIDE-SERVICE-AREA-01"
 
 CRITICAL_TRAFFIC_THRESHOLD = 0.6
@@ -105,6 +107,10 @@ class DecisionContext:
     held_units: list[str] = field(default_factory=list)
     """Units an earlier decision gave this incident. They stay on every record; a new
     decision neither forgets them nor sends more."""
+    operator_priority: Priority | None = None
+    """The priority a person set on this case. A new report does not change it."""
+    operator_stop: str | None = None
+    """Set while a person has stopped this case: only a person may start it again."""
 
 
 def decide(ctx: DecisionContext) -> DecisionRecord:
@@ -243,6 +249,17 @@ def decide(ctx: DecisionContext) -> DecisionRecord:
             f"{TRUST_GATE:.2f}; priority down-weighted pending corroborating "
             f"sources.{flagged}"
         )
+
+    # --- a person already decided on this case ------------------------
+    if ctx.operator_stop:
+        hold_rules.append((R_OPERATOR_STOP, ctx.operator_stop))
+    if ctx.operator_priority is not None:
+        rules.append(R_OPERATOR_PRIORITY)
+        reasons.append(
+            f"A person set {ctx.operator_priority.value} priority and it stays; "
+            f"the checks alone give {priority.value}."
+        )
+        priority = ctx.operator_priority
 
     # Not written when the models themselves said CRITICAL: then a later rule lowered the
     # priority, and Laya was not what policy refused.
