@@ -1,6 +1,8 @@
 """Enhancement 4: zero-trust override friction — tier classification, gating, audit."""
 from __future__ import annotations
 
+import re
+
 from jevcity.schemas import (
     ImpactTier,
     OverrideContextCode,
@@ -266,3 +268,23 @@ def test_impact_tier_types_and_enums():
     assert ImpactTier.BREAK_GLASS.value == "BREAK_GLASS"
     assert OverrideContextCode.ROAD_CONDITION.value == "ROAD_CONDITION"
     assert OverrideType.DISMISS_INCIDENT.value == "DISMISS_INCIDENT"
+
+
+def test_the_effect_is_told_in_plain_words(client):
+    """The person who signs reads this text in the form, so it holds no codes of the engine."""
+    _start(client)
+    did = _inject(client, incident_type="accident", severity="severe")["decision_ids"][0]
+    texts = []
+    for body in (
+        {"override_type": "CHANGE_PRIORITY", "new_priority": "CRITICAL"},
+        {"override_type": "ASSIGN_RESOURCES"},
+        {"override_type": "DISMISS_INCIDENT"},
+        {"override_type": "MARK_DATA_UNTRUSTED"},
+    ):
+        r = client.post("/api/overrides/impact", json={"decision_id": did, **body})
+        assert r.status_code == 200
+        texts.append(r.json()["warning"])
+    for text in texts:
+        assert not re.search(r"[A-Z]{3,}|->|override|operator", text), text
+    assert "lives may be at risk" in texts[0]
+    assert "to Critical" in texts[0]

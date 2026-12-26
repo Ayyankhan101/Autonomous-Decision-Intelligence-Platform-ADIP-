@@ -95,47 +95,42 @@ def assess(
     if type_substitution:
         projected["type_substitution"] = type_substitution
 
+    shown_types = types.replace(",", ", ")
+    raised = (
+        f"This raises the priority from {decision.priority.value.capitalize()} to "
+        f"{(new_priority or decision.priority).value.capitalize()} in the {zone} zone. "
+        f"Free units of the recommended types ({shown_types}): {available_recommended}."
+    )
     if life_safety and raise_priority:
         warning = (
-            f"BREAK-GLASS LIFE-SAFETY: priority {decision.priority.value} -> "
-            f"{new_priority.value} on life-safety incident "
-            f"{incident.incident_type.value} in zone {zone}; estimated impact: "
-            f"{available_recommended} recommended unit(s) available ({types}). "
-            "Break-glass override remains available and is automatically flagged "
-            "for immediate post-event review."
+            f"This case is of the type {incident.incident_type.value}, so lives may be at risk. "
+            f"{raised} You can sign at once. The decision is then marked for a review."
         )
         return FrictionAssessment(ImpactTier.BREAK_GLASS, warning, projected)
 
     if raise_priority:
-        warning = (
-            f"HIGH RISK: priority {decision.priority.value} -> {new_priority.value} "
-            f"raises dispatch urgency in zone {zone}; estimated impact: "
-            f"{available_recommended} recommended unit(s) available ({types}). "
-            "Confirm whether external context (e.g. an unmapped physical roadblock) "
-            "justifies this override."
-        )
+        warning = f"{raised} Sign only if you know something that supports this."
         return FrictionAssessment(ImpactTier.HIGH, warning, projected)
 
     # ADIP V4: every resource allocation changes fleet coverage.
     if override_type == OverrideType.ASSIGN_RESOURCES:
         if input_rejected:
             warning = (
-                "HIGH RISK: the input was rejected, so no unit would be assigned; "
-                "confirm the reviewed incident and operator context."
+                "The report was rejected, so no unit would be sent. "
+                "Check the case before you sign."
             )
         elif confirm_units:
             projected["confirm_units"] = ",".join(confirm_units)
             warning = (
-                f"HIGH RISK: this confirms {', '.join(confirm_units)}, which an earlier "
-                "decision gave this incident; no further unit would be sent. Confirm the "
-                "reviewed incident and operator context."
+                f"An earlier decision gave this case {', '.join(confirm_units)}. You confirm "
+                "that, and no further unit would be sent."
             )
         else:
             # when Laya's types were replaced, the types shown are the table's, not Laya's
-            label = "unit types" if type_substitution else "recommended types"
+            label = "Suitable types" if type_substitution else "Recommended types"
             warning = (
-                "HIGH RISK: assignment changes fleet coverage; confirm the reviewed "
-                f"incident, {label} ({types}), and operator context."
+                "A unit that is sent is not free for another case until it is back. "
+                f"{label}: {shown_types}."
             )
             if type_substitution:
                 warning += f" {type_substitution}"
@@ -143,17 +138,14 @@ def assess(
 
     if dismiss_with_units:
         warning = (
-            f"HIGH RISK: dismissing this incident releases "
-            f"{len(decision.assigned_resource_ids)} assigned unit(s) in zone {zone}; "
-            "downstream coverage decreases. Confirm whether external context "
-            "justifies this override."
+            "This closes the case and releases its units: "
+            f"{', '.join(decision.assigned_resource_ids)}."
         )
         return FrictionAssessment(ImpactTier.HIGH, warning, projected)
 
     return FrictionAssessment(
         ImpactTier.LOW,
-        "LOW RISK: no urgency or allocation change projected; operator acknowledgment "
-        "suffices.",
+        "This sends no unit and does not make the case more urgent.",
         projected,
     )
 

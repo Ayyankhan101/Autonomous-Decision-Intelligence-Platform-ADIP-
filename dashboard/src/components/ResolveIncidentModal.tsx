@@ -177,7 +177,7 @@ export const ResolveIncidentModal: React.FC<ResolveIncidentModalProps> = ({
                 htmlFor="resolve-operator-id"
                 className="text-xs font-semibold text-slate-300 block mb-1"
               >
-                Operator Identifier <span className="text-red-400">*</span>
+                Your operator ID <span className="text-red-400">*</span>
               </label>
               <input
                 id="resolve-operator-id"

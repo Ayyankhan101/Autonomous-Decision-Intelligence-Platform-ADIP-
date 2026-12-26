@@ -159,7 +159,7 @@ try {
   await side.getByText('Recommended next step:').waitFor();
   await shot('b-held');
 
-  const form = page.getByRole('dialog', { name: 'Apply human override' });
+  const form = page.getByRole('dialog', { name: 'Sign your decision' });
   const sign = async (action, type, reason) => {
     await side.getByRole('button', { name: action }).click();
     assert.equal(await form.locator('select').first().inputValue(), type);
@@ -170,7 +170,7 @@ try {
     for (const box of await form.locator('input[type=checkbox]').all()) await box.check();
     // The keys belong to the form while it is open.
     await form.locator('textarea').first().press('ArrowLeft');
-    await form.getByRole('button', { name: /Sign Override/ }).click();
+    await form.getByRole('button', { name: 'Sign decision' }).click();
     await form.waitFor({ state: 'hidden' });
   };
   const signed = async () => (await data()).decisions.decisions.at(-1).override;

@@ -414,7 +414,8 @@ def test_preview_counts_the_table_types_apply_will_use(client, engine, monkeypat
     assert "traffic_management_unit" in preview["warning"]  # what Laya recommended
     assert "not suitable for fire" in preview["warning"]
     assert "policy table used fire_truck" in preview["warning"]
-    assert "recommended types (fire_truck" not in preview["warning"]  # those are not Laya's
+    assert "Suitable types: fire_truck, ambulance." in preview["warning"]
+    assert "Recommended types" not in preview["warning"]  # those are not Laya's
     assert preview["projected"]["recommended_types"] == "fire_truck,ambulance"
     assert override.unit_review.type_substitution in preview["warning"]
     assert override.unit_review.type_substitution == preview["projected"]["type_substitution"]

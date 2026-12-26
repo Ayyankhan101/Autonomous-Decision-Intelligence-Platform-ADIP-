@@ -29,6 +29,8 @@ const RULES: Record<string, string> = {
   'R-TRUST-DOWNWEIGHT-01': 'The report sources scored low on trust, so priority went down one step, unless it was already Low.',
 };
 export const ruleText = (id: string) => RULES[id] ?? 'No plain description yet. See the full technical record.';
+/** For a list to choose from, where two rules without a description must not look the same. */
+export const ruleName = (id: string) => RULES[id] ?? id;
 
 /**
  * The rules that stop a dispatch, most useful for the operator first. The record also lists rules
