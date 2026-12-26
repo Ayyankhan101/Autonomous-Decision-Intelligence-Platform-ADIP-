@@ -36,7 +36,8 @@ class _Handler(BaseHTTPRequestHandler):
             for chunk in chunks:
                 self.wfile.write(chunk)
                 self.wfile.flush()
-                time.sleep(gap)
+                if self.server.stopping.wait(gap):
+                    return
         except OSError:
             pass  # the client gave up, which is what the tests want
 
@@ -55,7 +56,8 @@ class _Handler(BaseHTTPRequestHandler):
                 for byte in b"HTTP/1.1 200 OK\r\nX-Pad: " + b"a" * 400:
                     self.wfile.write(bytes([byte]))
                     self.wfile.flush()
-                    time.sleep(0.2)
+                    if self.server.stopping.wait(0.2):
+                        return
             except OSError:
                 pass
         elif mode == "big_declared":
@@ -77,12 +79,14 @@ def server():
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
     httpd.daemon_threads = True
     httpd.requests = []
+    httpd.stopping = threading.Event()  # ends the drip loops at teardown
     httpd.mode = "ok"
     thread = threading.Thread(target=httpd.serve_forever, kwargs={"poll_interval": 0.05},
                               daemon=True)
     thread.start()
     httpd.url = f"http://127.0.0.1:{httpd.server_address[1]}"
     yield httpd
+    httpd.stopping.set()
     httpd.shutdown()
     httpd.server_close()
 

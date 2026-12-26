@@ -54,6 +54,11 @@ class Snapshot:
     end: tuple[float, float]
 
 
+def _code(response) -> object:
+    payload = response.json()
+    return payload.get("code") if isinstance(payload, dict) else None
+
+
 def _snapshot(engine, incident_id, resource_id, mock):
     sim = engine.simulation
     inc = sim.incidents.get(incident_id)
@@ -103,15 +108,20 @@ def preview_route(
                     "alternatives": "true", "steps": "false", "radiuses": "1000;1000"},
             deadline_s=PREVIEW_TIMEOUT_S, max_bytes=PREVIEW_MAX_BYTES,
         )
+        if response.status_code == 400 and _code(response) == "NoSegment":
+            # The router is healthy: it cannot place a point on its road map.
+            result.reason = "Provider could not match the unit or the incident to a road"
+            return result
         response.raise_for_status()
         payload = response.json()
-        if not isinstance(payload, dict) or payload.get("code") != "Ok":
+        if not isinstance(payload, dict):
+            raise ValueError("unexpected provider reply")
+        if payload.get("code") != "Ok":  # for example NoRoute: a real answer, not a failure
             result.reason = "Provider returned no connected road route"
             return result
         raw = payload.get("routes")
         if not isinstance(raw, list) or not raw:
-            result.reason = "Provider returned no connected road route"
-            return result
+            raise ValueError("provider returned no routes with code Ok")
         routes = [ProviderRoute.model_validate(route) for route in raw]
         if not all(route.geometry.valid_coordinates() for route in routes):
             raise ValueError("Invalid route coordinates")

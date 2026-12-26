@@ -82,8 +82,11 @@ def road_get(
 
     Raises `RouterOverrun` (an `httpx.TransportError`) when either is exceeded. The deadline
     also covers a router that sends its headers a byte at a time, because the request runs on
-    a helper thread that this call stops waiting for."""
-    if not _SLOTS.acquire(blocking=False):
+    a helper thread that this call stops waiting for. Limit: such a helper is abandoned, not
+    stopped, and a router that keeps dripping its headers keeps it alive until it stops (the
+    HTTP parser caps the headers at 16 KiB). At most 16 helpers can exist at once."""
+    slots = _SLOTS
+    if not slots.acquire(blocking=False):
         raise RouterOverrun("earlier router calls are still unfinished")
     box: dict[str, object] = {}
 
@@ -93,7 +96,7 @@ def road_get(
         except BaseException as exc:  # noqa: BLE001 — handed back to the caller below
             box["error"] = exc
         finally:
-            _SLOTS.release()
+            slots.release()
 
     thread = threading.Thread(target=work, daemon=True, name="road-get")
     thread.start()

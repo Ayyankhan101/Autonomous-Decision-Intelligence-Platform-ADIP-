@@ -465,7 +465,9 @@ The server sends coordinates to an operator-configured OSRM driving endpoint
 external provider. Do not configure a third-party provider for sensitive
 incident locations without authorization. A preview gets 5 s in total and an answer of
 at most 4 MB, and it shares the 30 s pause with the decisions: after a failure of the
-router the preview answers `unavailable` at once instead of asking again.
+router the preview answers `unavailable` at once instead of asking again. A router
+answer that says a point is off its road map (`400 NoSegment`) or that no route exists
+(`NoRoute`) is a real answer, not a failure: it does not start the pause.
 
 The result selects the lowest estimated duration among returned alternatives
 for that unit; it does not claim a globally fastest route or reassign resources.
