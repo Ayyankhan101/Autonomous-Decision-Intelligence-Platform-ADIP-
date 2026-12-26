@@ -58,6 +58,7 @@ def test_another_site_gets_no_cors_permission(client):
     {"Origin": "null"},  # a sandboxed frame, or a local file
     {"Origin": "http://localhost:5174"},  # another port is another site
     {"Sec-Fetch-Site": "cross-site"},  # no Origin, but the browser says cross-site
+    {"Origin": "http://localhost:5173", "Sec-Fetch-Site": "cross-site"},  # the browser decides
 ])
 def test_a_write_from_another_site_is_refused_and_changes_nothing(client, engine, headers):
     for method, path, body in (
@@ -76,7 +77,7 @@ def test_a_write_from_another_site_is_refused_and_changes_nothing(client, engine
     {},  # curl, scripts, the tests
     {"Origin": "http://testserver"},  # the page that the app serves itself
     {"Origin": "http://localhost:5173"},
-    {"Origin": "http://127.0.0.1:5173", "Sec-Fetch-Site": "cross-site"},  # dev server, other host name
+    {"Origin": "http://127.0.0.1:5173", "Sec-Fetch-Site": "same-origin"},  # through the Vite proxy
     {"Sec-Fetch-Site": "same-origin"},
     {"Sec-Fetch-Site": "same-site"},
     {"Sec-Fetch-Site": "none"},

@@ -47,6 +47,7 @@ os.environ.update(
 os.environ.setdefault("JEVCITY_RATE_LIMIT", "600")  # per visitor address, see `on_request`
 
 import jevcity.api.access as access_module  # noqa: E402
+from adip.auth import route_path  # noqa: E402
 import jevcity.history.recorder as recorder_module  # noqa: E402
 import jevcity.paths as paths  # noqa: E402
 import jevcity.simulation.execution as execution_module  # noqa: E402
@@ -170,7 +171,7 @@ async def on_request(request: Request, call_next):
     if address:
         request.scope["client"] = (address, 0)
         request.scope["scheme"] = "https"  # Vercel ends TLS: the session cookie must be Secure
-    if request.url.path.startswith("/api") and access_module.COOKIE in request.cookies:
+    if route_path(request.scope).startswith("/api") and access_module.COOKIE in request.cookies:
         await run_in_threadpool(catch_up)
     return await call_next(request)
 

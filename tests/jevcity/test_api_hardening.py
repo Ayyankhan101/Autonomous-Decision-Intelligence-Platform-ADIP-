@@ -157,6 +157,35 @@ def test_last_laya_status_is_empty_until_the_next_decision_in_the_new_mode(engin
     assert client.get("/api/dashboard").json()["state"]["last_laya_status"] == "ok"
 
 
+def test_an_override_does_not_bring_back_the_old_mode_status(engine):
+    """An override is a copy of the decision that it overrides, `laya` block included. It never
+    asked Laya, so it must not make the status of the old mode come back."""
+    client = TestClient(create_app(engine))
+    made = client.post("/api/simulation/incident",
+                       json={"incident_type": "fire", "zone": "north"}).json()
+    client.post("/api/simulation/laya-mode", json={"mode": "live"})
+    assert client.get("/api/state").json()["last_laya_status"] is None
+    done = client.post("/api/overrides", json={
+        "operator_id": "op-1", "decision_id": made["decision_ids"][0],
+        "override_type": "CHANGE_PRIORITY", "reason": "checked by phone", "new_priority": "LOW",
+    })
+    assert done.status_code == 200, done.text
+    state = client.get("/api/state").json()
+    assert state["decision_count"] == 2
+    assert state["last_laya_status"] is None
+
+
+def test_a_reoptimised_decision_asked_the_current_mode(engine):
+    client = TestClient(create_app(engine))
+    client.post("/api/simulation/incident", json={"incident_type": "fire", "zone": "north"})
+    client.post("/api/simulation/laya-mode", json={"mode": "cache"})
+    client.post("/api/simulation/laya-mode", json={"mode": "mock"})
+    assert client.get("/api/state").json()["last_laya_status"] is None
+    moved = client.post("/api/policy/position", json={"position": "ECO", "reoptimise_active": True})
+    assert moved.status_code == 200 and moved.json()["reoptimised"] == 1
+    assert client.get("/api/state").json()["last_laya_status"] == "ok"
+
+
 def test_last_laya_status_after_a_reset_counts_the_new_decisions(engine):
     client = TestClient(create_app(engine))
     incident = {"incident_type": "fire", "zone": "north"}

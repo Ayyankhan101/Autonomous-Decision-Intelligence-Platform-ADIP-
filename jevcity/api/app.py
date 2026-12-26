@@ -374,7 +374,9 @@ def create_app(
         for decision in reversed(engine.decision_history):
             if decision is laya_switched_after["decision"]:
                 return None
-            if decision.laya:
+            # An override is a copy of the decision that it overrides, `laya` block included: it
+            # did not ask Laya, so it does not count.
+            if decision.laya and decision.override is None:
                 return decision.laya.status.value
         return None
 

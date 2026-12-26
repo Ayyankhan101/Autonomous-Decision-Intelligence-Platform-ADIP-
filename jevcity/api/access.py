@@ -483,15 +483,17 @@ def _same_origin(request: Request) -> bool:
 
 
 def _cross_site_write(request: Request) -> bool:
-    """True for a write that a browser sends for a page of another site. The `Origin` header is
-    set by the browser and a page cannot change it, so it decides: the app's own host and the dev
-    server pass. Without `Origin` (curl, a script) only a request that the browser itself marks as
-    cross-site is refused."""
+    """True for a write that a browser sends for a page of another site: the browser says
+    `Sec-Fetch-Site: cross-site`, or sends an `Origin` that is neither the app's own host nor the
+    dev server. A page cannot change either header. A request without both (curl, a script) is not
+    refused."""
     if request.method.upper() in _SAFE_METHODS:
         return False
+    if request.headers.get("sec-fetch-site", "").strip().lower() == "cross-site":
+        return True
     origin = request.headers.get("origin")
     if origin is None:
-        return request.headers.get("sec-fetch-site", "").strip().lower() == "cross-site"
+        return False
     origin = origin.strip().lower()
     host = (request.headers.get("host") or "").strip().lower()
     try:

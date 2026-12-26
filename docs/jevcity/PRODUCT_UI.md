@@ -216,6 +216,8 @@ Each row is a gap that a page works around today. The page shows nothing in its 
   - The scheme (`request.url.scheme`). The session cookie is marked `Secure` only when the app sees `https`. With
     `--no-proxy-headers` the app never sees `https` from `X-Forwarded-Proto`; behind a proxy that ends TLS, use the
     options above for this too.
-  - The `Host` header. Pass it on unchanged. A browser that sends no `Sec-Fetch-Site` header is checked by comparing
-    `Origin` with `Host`, and a write that fails the check gets 403.
+  - The `Host` header. Pass it on unchanged. With sign-in on, a browser that sends no `Sec-Fetch-Site` header is
+    checked by comparing `Origin` with `Host`, and a write that fails the check gets 403. With sign-in off and no
+    token, a write whose `Origin` is neither `Host` nor the Vite dev server (`http://localhost:5173` or
+    `http://127.0.0.1:5173`), or that the browser marks `Sec-Fetch-Site: cross-site`, gets 403 too.
 - With sign-in on, `/docs`, `/redoc` and `/openapi.json` are off.
