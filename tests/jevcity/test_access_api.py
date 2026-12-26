@@ -1082,3 +1082,30 @@ def test_the_service_token_sees_the_chain_check(world, monkeypatch):
     body = browser(world, origin=False).get(
         "/api/audit/chain", headers={"Authorization": f"Bearer {TOKEN}"}).json()
     assert body["ok"] is True and body["checked_at"] is not None
+
+
+# --- the picture that a person attaches is recorded under that person (audit access-8) ---------
+
+
+@pytest.fixture
+def vision_dir(tmp_path, monkeypatch):
+    """Pictures go to a temporary folder (listed before `world`, so that it is set first)."""
+    monkeypatch.setattr("jevcity.api.app.VISION_IMAGES", tmp_path / "images")
+
+
+def test_an_attached_picture_is_recorded_under_the_signed_in_person(vision_dir, world):
+    import base64
+    from pathlib import Path
+
+    scene = Path(__file__).resolve().parents[2] / "fixtures" / "vision" / "scene.png"
+    operator = sign_in(world, "operator")
+    incident = operator.post("/api/simulation/incident",
+                             json={"incident_type": "accident", "zone": "north"}).json()["incident_id"]
+    image = operator.post(
+        "/api/images", json={"image_b64": base64.b64encode(scene.read_bytes()).decode()}
+    ).json()["image_id"]
+    assert operator.post(f"/api/incidents/{incident}/images", json={"image_id": image}
+                         ).status_code == 200
+    (entry,) = [e for e in world.engine.audit.entries(limit=200) if e.action == "VISION_ATTACHED"]
+    assert entry.actor == "ops"
+    assert f"image={image}" in entry.reason

@@ -56,7 +56,7 @@ The audit store is durable by default: `build_engine` writes a SQLite hash chain
 
 ### Bearer token (API clients only)
 
-Setting `ADIP_API_TOKEN` makes every `/api/*` call require `Authorization: Bearer <token>` (constant-time compare; unset = open dev mode). The bundled dashboard does **not** send that header (a token baked into a browser bundle is not a secret), so with the token set and sign-in off, a person cannot use the UI: it opens a page that says a person cannot sign in here. For people, turn on sign-in (next section). Then the token stays for programs, and it has every permission.
+Setting `ADIP_API_TOKEN` makes every `/api/*` call require `Authorization: Bearer <token>` (constant-time compare; unset = open dev mode; a variable that is set but empty, or only spaces, stops the start with a message). The bundled dashboard does **not** send that header (a token baked into a browser bundle is not a secret), so with the token set and sign-in off, a person cannot use the UI: it opens a page that says a person cannot sign in here. For people, turn on sign-in (next section). Then the token stays for programs, and it has every permission.
 
 ### Sign-in and roles
 
@@ -302,7 +302,7 @@ snapshotted and restored, so residue in the live system is zero.
    and a `severity_mismatch_vision` soft flag when the photo disagrees with the
    reported severity.
 3. Facts attach to the incident as evidence — `VISION_ATTACHED` audit entry,
-   sim-clock timestamped. The guardrail does not change; evidence informs the
+   sim-clock timestamped, under the name of the signed-in person (else `system`), with the image hash in the reason. The guardrail does not change; evidence informs the
    human, it does not decide.
 
 Runtime modes (Settings → Vision Analysis Engine, or `POST /api/vision/mode`):

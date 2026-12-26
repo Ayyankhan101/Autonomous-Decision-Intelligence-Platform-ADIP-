@@ -22,7 +22,7 @@ from fastapi.staticfiles import StaticFiles
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from adip.auth import route_path
+from adip.auth import check_token_env, route_path
 from adip.validation import install_json_safe_validation_handler
 from jevcity.simulation.execution import Execution
 from jevcity.api.access import DEV_ORIGINS, Access, _client_key
@@ -222,6 +222,7 @@ def create_app(
     execution = Execution(engine, durations=response_seconds, speed_mps=travel_speed_mps)
     feed_mode = FeedMode(os.environ.get("JEVCITY_FEED_MODE", "mock"))
     recorder = HistoryRecorder(engine, execution, feed_mode)
+    check_token_env()
     access = Access.from_env()
 
     def drive(stop):
@@ -767,14 +768,16 @@ def create_app(
         data = image_store.get_bytes(image_id)
         if data is None:
             raise HTTPException(status_code=404, detail="image bytes not found")
+        # A shared cache may keep a picture only when nothing asks the caller to prove who it is.
+        shared_ok = not access.required and not os.environ.get("ADIP_API_TOKEN")
         return Response(content=data, media_type=meta.mime,
-                        headers={"Cache-Control": "private, no-store" if access.required
-                                 else "public, max-age=86400"})
+                        headers={"Cache-Control": "public, max-age=86400" if shared_ok
+                                 else "private, no-store"})
 
     @app.post("/api/incidents/{incident_id}/images",
               response_model=VisionAttachResponse)
     @serialized
-    def attach_image_to_incident(incident_id: str, req: VisionAttachRequest
+    def attach_image_to_incident(incident_id: str, req: VisionAttachRequest, request: Request
                                  ) -> VisionAttachResponse:
         if incident_id not in engine.simulation.incidents:
             raise HTTPException(status_code=404, detail="incident_id not found")
@@ -786,7 +789,9 @@ def create_app(
             image_path=image_store.path(req.image_id),
         )
         try:
-            attachment = engine.attach_image(incident_id, facts)
+            attachment = engine.attach_image(
+                incident_id, facts, actor=access.signer(request, "system")
+            )
         except AuditWriteError as exc:
             raise HTTPException(503, str(exc)) from exc
         return VisionAttachResponse(incident_id=incident_id, vision=attachment)

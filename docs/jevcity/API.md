@@ -35,8 +35,9 @@ Vision-evidence routes
 PNG/JPEG/WebP by magic bytes, extraction runs synchronously in the request),
 `GET /api/images/{image_id}/facts`, `GET /api/images/{image_id}/raw`
 (original bytes for dashboard thumbnails; 404 if evicted from the in-memory
-store), `POST /api/incidents/{incident_id}/images`
-(attach — evidence on the incident record + `VISION_ATTACHED` audit entry),
+store; `Cache-Control: public, max-age=86400` only with sign-in off and no token set, else `private, no-store`), `POST /api/incidents/{incident_id}/images`
+(attach — evidence on the incident record + `VISION_ATTACHED` audit entry; the actor is the signed-in person, else
+`system`, and the reason holds the image hash as `image=<sha256>`),
 `POST /api/vision/mode` (hot-swap `mock | cache | live`).
 
 ## Ids and configuration

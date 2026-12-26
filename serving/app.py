@@ -21,7 +21,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
-from adip.auth import bearer_ok, route_path
+from adip.auth import bearer_ok, check_token_env, route_path
 from adip.validation import install_json_safe_validation_handler
 from adip.questions import PAYLOAD_VERSION
 from vision.analyzer import VisionAnalyzer
@@ -31,6 +31,8 @@ from vision.store import ImageStore, decode_b64, sniff_mime
 from .pipeline import DecisionService, replay
 
 AUDIT_DB = Path(__file__).resolve().parent / "audit.db"
+
+check_token_env()  # an empty token must stop the start, not leave the API open
 
 app = FastAPI(title="ADIP Decision Service", version="0.1.0-phase0")
 install_json_safe_validation_handler(app)

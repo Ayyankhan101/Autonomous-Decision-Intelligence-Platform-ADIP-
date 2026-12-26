@@ -859,9 +859,13 @@ class JevCityEngine:
             "reoptimised": reoptimised,
         }
 
-    def attach_image(self, incident_id: str, facts: VisionFacts) -> VisionAttachment:
+    def attach_image(
+        self, incident_id: str, facts: VisionFacts, actor: str = "system"
+    ) -> VisionAttachment:
         """Attach vision evidence to an incident. Evidence, not authority: records
-        + soft flags + audit only — never writes severity (spec: vision-evidence)."""
+        + soft flags + audit only — never writes severity (spec: vision-evidence).
+        `actor` is the signed-in person when there is one; the audit reason holds the image hash,
+        so the picture can be found again."""
         from jevcity.ingestion.vision_findings import vision_findings
 
         incident = self.simulation.incidents.get(incident_id)
@@ -875,10 +879,10 @@ class JevCityEngine:
         )
         try:
             self.audit.append(
-                actor="system",
+                actor=actor,
                 action="VISION_ATTACHED",
                 reason=(f"scene={facts.scene.value}; damage={facts.damage_severity.value}; "
-                        f"status={facts.status.value}; "
+                        f"status={facts.status.value}; image={facts.image_sha256}; "
                         f"findings={[f.code for f in findings]}"),
                 before_state="",
                 after_state="vision_attached",

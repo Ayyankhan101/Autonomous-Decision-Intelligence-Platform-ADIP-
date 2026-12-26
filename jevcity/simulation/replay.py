@@ -27,7 +27,9 @@ def load_recording(path: str | Path, *, base: Path = DEFAULT_BASE) -> list[Event
             target = base / target
     resolved = target.resolve()
     if not resolved.is_relative_to(base.resolve()):
-        raise ValueError(f"recording must live under {base.as_posix()}, got {path}")
+        # Relative to the repository: the full path would show where the app is installed.
+        shown = base.relative_to(REPO_ROOT) if base.is_relative_to(REPO_ROOT) else Path(base.name)
+        raise ValueError(f"recording must live under {shown.as_posix()}, got {path}")
     try:
         lines = resolved.read_text().splitlines()
     except OSError as exc:

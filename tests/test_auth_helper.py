@@ -47,3 +47,31 @@ def test_non_ascii_bearer_is_401_on_both_apis(monkeypatch):
     assert jev.get("/api/state", headers=bad).status_code == 401
     srv = TestClient(serving_app, raise_server_exceptions=False)
     assert srv.post("/decide", json={"text": "hello there"}, headers=bad).status_code == 401
+
+
+@pytest.mark.parametrize("value", ["", " ", "  \t "])
+def test_a_token_variable_that_is_set_but_empty_stops_the_start(monkeypatch, value):
+    from adip.auth import check_token_env
+
+    monkeypatch.setenv("ADIP_API_TOKEN", value)
+    with pytest.raises(ValueError, match="ADIP_API_TOKEN is set but empty"):
+        check_token_env()
+
+
+def test_check_token_env_accepts_unset_and_a_real_token(monkeypatch):
+    from adip.auth import check_token_env
+
+    monkeypatch.delenv("ADIP_API_TOKEN", raising=False)
+    check_token_env()
+    monkeypatch.setenv("ADIP_API_TOKEN", "s3cret")
+    check_token_env()
+
+
+def test_serving_does_not_start_with_an_empty_token(monkeypatch):
+    import importlib
+
+    from serving import app as appmod
+
+    monkeypatch.setenv("ADIP_API_TOKEN", "")
+    with pytest.raises(ValueError, match="ADIP_API_TOKEN is set but empty"):
+        importlib.reload(appmod)
