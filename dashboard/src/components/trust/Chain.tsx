@@ -175,8 +175,11 @@ function download(chain: ChainResponse) {
   URL.revokeObjectURL(url);
 }
 
-/** The server checks the whole chain every time that this opens, and again on the button. */
-export function Chain() {
+/**
+ * The server checks the whole chain every time that this opens, again on the button, and again when `version` changes
+ * (new records, or the backend is back after it could not be reached).
+ */
+export function Chain({ version }: { version: number }) {
   const may = useCan('verify');
   const [text, setText] = useState('');
   const q = useDebounced(text.trim(), 300);
@@ -184,7 +187,7 @@ export function Chain() {
   const [runs, setRuns] = useState(0);
   // Every call checks the whole chain again. After half a second of waiting, the result on screen is no longer current.
   const { running: busy, late, track } = useBusy(500);
-  const chain = useLoad(`${q}|${offset}`, (signal) => track(() => historyApi.chain({ limit: PAGE, offset, q: q || undefined }, signal)), runs);
+  const chain = useLoad(`${q}|${offset}`, (signal) => track(() => historyApi.chain({ limit: PAGE, offset, q: q || undefined }, signal)), `${version}:${runs}`);
   const [copy, setCopy] = useState<CopyTestResponse | null>(null);
   const [copyError, setCopyError] = useState<string | null>(null);
   const [testing, setTesting] = useState(false);
@@ -234,12 +237,12 @@ export function Chain() {
       {shown ? <Result verdict={verdict} /> : chain.loading && <p className="soft" role="status">Checking every record…</p>}
       {chain.error && <LoadProblem error={chain.error} retry={chain.retry} />}
       <div className="row tight">
-        {shown && !shown.ok && shown.broken_at != null && !q && (
+        {shown && shown.ok === false && shown.broken_at != null && !q && (
           <button type="button" className="btn" onClick={() => setOffset(offsetOfPosition(shown.broken_at!, shown.total, PAGE))}>
             Show the broken record
           </button>
         )}
-        {shown && (
+        {shown && shown.ok !== null && (
           <button type="button" className="btn" onClick={() => download(shown)}>
             <Download size={14} aria-hidden /> Download the result
           </button>

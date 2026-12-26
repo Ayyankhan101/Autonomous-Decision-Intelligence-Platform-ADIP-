@@ -104,6 +104,33 @@ describe('the audit chain verdict', () => {
   });
 });
 
+describe('the audit chain verdict for a role that may not verify', () => {
+  // The server sends no verdict to such a role: ok, broken_at and checked_at are null.
+  const none = chain({ ok: null, broken_at: null, checked_at: null });
+
+  it('says Not checked, never Verified or Broken, and does not read the missing time', () => {
+    const verdict = chainVerdict(none);
+    expect(verdict).toMatchObject({ tone: 'grey', word: 'Not checked' });
+    expect(verdict.text).toMatch(/role/i);
+    expect(verdict.text).not.toMatch(/Checked \d/);
+    expect(chainVerdict(none, 'boom').word).toBe('Not checked');
+    expect(chainVerdict(none, null, true).word).toBe('Not checked');
+  });
+
+  it('gives no green or red row, but still names a record that cannot be read', () => {
+    const row = (result: ChainRow['result'], entry: ChainRow['entry'] = {} as ChainRow['entry']): ChainRow => ({ position: 1, entry, entry_id: 'a-1', result });
+    expect(chainRowStatus(row(null), none)).toEqual({ tone: 'grey', word: 'Not checked' });
+    expect(chainRowStatus(row('ok'), none)).toEqual({ tone: 'grey', word: 'Not checked' });
+    expect(chainRowStatus(row(null, null), none)).toEqual({ tone: 'red', word: 'Cannot be read' });
+  });
+
+  it('shows Not checked on the overview, with the record count that the server still gives', () => {
+    const lines = overviewLines({ data: none, error: null }, { data: null, error: null, loading: true });
+    expect(lines[0]).toMatchObject({ id: 'chain', tone: 'grey', word: 'Not checked', figure: '12 records' });
+    expect(lines[0].text).not.toMatch(/Verified|match|Broken/);
+  });
+});
+
 describe('the result of one chain row', () => {
   const row = (result: ChainRow['result'], entry: ChainRow['entry'] = {} as ChainRow['entry']): ChainRow => ({ position: 1, entry, entry_id: 'a-1', result });
 
