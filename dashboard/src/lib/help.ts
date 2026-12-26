@@ -39,11 +39,12 @@ const HELP: Record<DashboardTab, PageHelp> = {
     steps: [
       'Drag to turn the city. Right-drag to move it. Scroll to zoom.',
       'Select an incident or a unit in the scene to see its details.',
+      'Click a vehicle that is on its way to lock the camera on it. The map then shows its route and up to two other ways, with slow traffic in orange and heavy traffic in red.',
       'Use the View panel to follow a unit, change what is drawn or go full screen.',
       'To read the whole case, open it in City Operations.',
     ],
     limits: [
-      'Units and their movement are simulated. They never come from GPS.',
+      'Units, their movement and the traffic are simulated. They never come from GPS or from real traffic data.',
       'The scene is a simplified drawing of the city. Do not use it to find a route.',
     ],
   },

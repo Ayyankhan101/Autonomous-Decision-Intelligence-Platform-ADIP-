@@ -213,7 +213,7 @@ describe('what a stage changes on the map', () => {
   });
   it('points to a route only when one is drawn', () => {
     const item = caseOf([record()], {}, [reserved]);
-    expect(line(item, 'units', { gone: false, routed: true })).toBe('A unit is chosen. The blue line is its route.');
+    expect(line(item, 'units', { gone: false, routed: true })).toBe('A unit is chosen. The line on the map is its route.');
     expect(line(item, 'units')).toBe('A unit is chosen.');
   });
 });

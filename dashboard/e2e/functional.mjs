@@ -538,6 +538,51 @@ check(
 );
 await page.screenshot({ path: `${OUT}/10-legend.png` });
 
+// --- the ways of a trip. Last, because it starts a new session with vehicles that move.
+await post('/api/simulation/reset', { session_seed: 1, scenario_seed: 1 });
+await post('/api/simulation/start', { session_seed: 1, scenario_seed: 1 });
+await post('/api/simulation/execution', { speed: 1 });
+await post('/api/simulation/incident', { incident_type: 'accident', zone: 'south', severity: 'moderate', source_id: 'operator-02' });
+const trip = async () =>
+  (await api('/api/dashboard?include_execution=true')).body.execution.units.find((unit) => unit.phase === 'travelling' && unit.alternatives?.length);
+let unit;
+for (let i = 0; i < 40 && !unit; i++) {
+  unit = await trip();
+  if (!unit) await page.waitForTimeout(500);
+}
+check('a unit is on its way and had a choice of ways', !!unit, unit?.resource_id);
+if (unit) {
+  await page.goto(WEB + '/dashboard?view=cityops');
+  await page.getByTestId('city-scene').waitFor({ timeout: 20000 });
+  // The label can be under a pin, so the click goes to its button and not to a point of the picture.
+  const badge = page.locator(`[data-kind="badge"][data-unit="${unit.resource_id}"] button`);
+  await badge.waitFor({ state: 'attached' });
+  await badge.dispatchEvent('click');
+  const lock = page.getByTestId('city-lock');
+  await lock.waitFor();
+  check('a click on a vehicle that is on its way locks the camera on it', (await lock.innerText()).includes(unit.resource_id.toUpperCase()));
+  await page.waitForTimeout(2000);
+  // Labels that find no place are in the page too, but hidden.
+  const shownWays = () => page.locator('[data-kind="way"]').evaluateAll((all) => all.filter((one) => one.style.visibility === 'visible').map((one) => one.textContent));
+  const ways = await shownWays();
+  check('every way has a label on screen', ways.length === unit.alternatives.length + 1 && ways[0].startsWith('Fastest, '), ways.join(' | '));
+  check('no other way is faster than the one that the unit takes', unit.alternatives.every((way) => way.duration_s >= unit.duration_s), [unit.duration_s, ...unit.alternatives.map((way) => way.duration_s)].map(Math.round).join(', '));
+  check('the map says that the traffic is simulated', /simulated, not real data/.test(await page.getByTestId('city-traffic').innerText()));
+  await page.screenshot({ path: `${OUT}/11-ways.png` });
+  const panel = page.locator('.city-tools');
+  await panel.getByRole('button', { name: 'View', exact: true }).click();
+  await panel.getByLabel('Routes').uncheck();
+  check('without the routes there are no labels and no colours to explain', (await page.locator('[data-kind="way"]').count()) + (await page.getByTestId('city-traffic').count()) === 0);
+  await panel.getByLabel('Routes').check();
+  await lock.getByRole('button', { name: 'Unlock' }).click();
+  check('Unlock ends the lock', (await lock.count()) === 0);
+  await badge.dispatchEvent('click');
+  await lock.waitFor();
+  await post(`/api/incidents/${unit.incident_id}/resolve`, { operator_id: 'op-e2e', reason: 'E2E: closed while the camera is locked.' });
+  await lock.waitFor({ state: 'detached', timeout: 10000 }).catch(() => {});
+  check('the lock ends with the trip', (await lock.count()) === 0);
+}
+
 check('no console errors', consoleErrors.length === 0, consoleErrors.slice(0, 5).join(' | '));
 check('no HTTP 429 during run', !statuses.has(429), JSON.stringify([...statuses]));
 check('no 5xx during run', ![...statuses.keys()].some((s) => s >= 500), JSON.stringify([...statuses]));

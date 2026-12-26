@@ -124,6 +124,18 @@ export interface ExecutionUnit {
   progress:number|null
   remaining_m:number|null
   eta_s:number|null
+  /** Simulated traffic on each part of the route: 0 free, 1 slow, 2 heavy. An older server sends none of these three. */
+  traffic?:number[]
+  /** For the whole route, not only for what is left of it. */
+  duration_s?:number|null
+  /** The ways that were not taken, until the unit arrives. */
+  alternatives?:ExecutionWay[]
+}
+export interface ExecutionWay {
+  route:[number,number][]
+  traffic:number[]
+  distance_m:number
+  duration_s:number
 }
 export interface ExecutionSnapshot {
   session:number

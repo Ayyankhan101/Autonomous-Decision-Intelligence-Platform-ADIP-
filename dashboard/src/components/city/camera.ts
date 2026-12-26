@@ -108,6 +108,8 @@ export interface FitOptions {
   /** Pixels at the left and at the top that something covers (the View panel). */
   insetLeft: number;
   insetTop: number;
+  /** Pixels at the bottom that something covers (the meaning of the colours, the lock). */
+  insetBottom?: number;
   /** Pixels to keep free around the points, for the size of a pin. */
   margin: number;
 }
@@ -121,7 +123,7 @@ export function fitView(points: readonly Pt[], o: FitOptions): CameraGoal {
   const aspect = o.width / o.height;
   const xmin = -1 + (2 * (o.insetLeft + o.margin)) / o.width;
   const xmax = 1 - (2 * o.margin) / o.width;
-  const ymin = -1 + (2 * o.margin) / o.height;
+  const ymin = -1 + (2 * ((o.insetBottom ?? 0) + o.margin)) / o.height;
   const ymax = 1 - (2 * (o.insetTop + o.margin)) / o.height;
   const middle = { x: (xmin + xmax) / 2, y: (ymin + ymax) / 2 };
   const centred = (distance: number) => {
@@ -153,4 +155,30 @@ export function fitView(points: readonly Pt[], o: FitOptions): CameraGoal {
     if (fits) return goal;
   }
   return last;
+}
+
+/** At least this share of the half picture is used on each side, also when a panel covers more than that. */
+const LEAST_SIDE = 0.2;
+
+/**
+ * The nearest distance at which a camera that looks at `centre` (metres) from `dir` (length 1) has all `points`
+ * (kilometres) in the free part of the canvas. The centre stays in the middle: the camera is locked on a vehicle there.
+ */
+export function lockDistance(centre: { x: number; z: number }, points: readonly Pt[], dir: { x: number; y: number; z: number }, o: FitOptions): number {
+  const aspect = o.width / o.height;
+  const side = (covered: number, size: number) => Math.max(LEAST_SIDE, 1 - (2 * (covered + o.margin)) / size);
+  const [left, right] = [side(o.insetLeft, o.width), side(0, o.width)];
+  const [top, bottom] = [side(o.insetTop, o.height), side(o.insetBottom ?? 0, o.height)];
+  // Screen right and up on the ground, for a camera that looks along -dir with y up.
+  const flat = Math.hypot(dir.x, dir.z) || 1;
+  const [rx, rz] = [dir.z / flat, -dir.x / flat];
+  let distance = distanceForZoom(3300);
+  for (const p of points) {
+    const [x, z] = [p.x * 1000 - centre.x, p.z * 1000 - centre.z];
+    const across = x * rx + z * rz;
+    const nearer = x * dir.x + z * dir.z; // a point on the side of the camera needs more distance
+    const up = (-nearer * dir.y) / flat;
+    distance = Math.max(distance, Math.abs(across) / (TAN_V * aspect * (across < 0 ? left : right)) + nearer, Math.abs(up) / (TAN_V * (up < 0 ? bottom : top)) + nearer);
+  }
+  return Math.min(MAX_DISTANCE, distance);
 }

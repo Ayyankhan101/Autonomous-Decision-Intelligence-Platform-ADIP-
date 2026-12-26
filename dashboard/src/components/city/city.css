@@ -105,6 +105,34 @@
   background: light-dark(#ffffff, #0b1423); color: light-dark(#12203a, #f1f5f9); font-size: 13px;
 }
 
+/* A way to an incident: its time, and how much of it is in heavy traffic. */
+.city-scene .city-labels > span > .city-way { pointer-events: none; }
+.city-scene .city-way {
+  display: grid; justify-items: center; padding: 3px 9px 4px; border: 2px solid #7f8b9b; border-radius: 8px; background: rgba(255, 255, 255, .95);
+  color: #2b3c56; font-size: 12px; line-height: 1.3; white-space: nowrap; box-shadow: 0 2px 6px rgba(10, 20, 34, .3);
+}
+.city-scene .city-way b { color: #12203a; font-weight: 700; }
+.city-scene .city-way.taken { border-color: #2c62a8; background: #2c62a8; color: #fff; }
+.city-scene .city-way.taken b { color: #fff; }
+
+/* At the bottom: what the colours of the ways mean, and the vehicle that the camera is locked on with the way out of it. */
+.city-scene .city-foot {
+  position: absolute; left: 50%; bottom: 14px; z-index: 5; display: grid; justify-items: center; gap: 8px; width: max-content; max-width: calc(100% - 28px);
+  pointer-events: none; transform: translateX(-50%);
+}
+.city-scene .city-foot > div {
+  display: flex; align-items: center; border: 1px solid var(--line2, light-dark(#b0bed2, #354867)); border-radius: 12px; background: light-dark(#ffffff, #0c1524);
+  font-size: 13px; font-weight: 600; pointer-events: auto;
+}
+.city-scene .city-foot > .city-traffic { display: grid; justify-items: center; gap: 2px; padding: 6px 14px; }
+.city-scene .city-traffic p { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; margin: 0; }
+.city-scene .city-traffic span { display: flex; align-items: center; gap: 6px; }
+.city-scene .city-traffic i { width: 20px; height: 5px; border-radius: 3px; }
+.city-scene .city-traffic small { color: light-dark(#485a74, #a2b2c9); font-size: 12px; font-weight: 500; text-align: center; }
+.city-scene .city-lock { gap: 8px; padding: 5px 6px 5px 12px; }
+.city-scene .city-lock svg { flex: none; }
+.city-scene .city-lock .city-btn { flex: none; }
+
 /* While the scene is built, and when it is not available. */
 .city-scene .city-building {
   position: absolute; left: 50%; top: 50%; z-index: 4; display: grid; gap: 4px; justify-items: center; padding: 16px 24px;
@@ -120,5 +148,10 @@
 .city-note a { color: light-dark(#036774, #67daee); text-underline-offset: 2px; }
 
 @media (max-width: 720px) {
-  .city-scene .city-tools { width: 246px; }
+  /* The open panel can reach the bars at the bottom: its buttons stay on top. */
+  .city-scene .city-tools { z-index: 6; width: 246px; }
+}
+/* The open View panel takes a strip at the left: the bars stand beside it. */
+@media (min-width: 721px) {
+  .city-scene .city-foot.beside { left: calc(50% + 134px); max-width: calc(100% - 296px); }
 }

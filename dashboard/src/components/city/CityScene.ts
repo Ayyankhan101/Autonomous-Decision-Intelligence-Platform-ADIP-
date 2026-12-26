@@ -9,10 +9,10 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { CityLayers, OpsQuality } from '../ops/opsStore';
 import { Buildings } from './buildings';
-import { FLY_SECONDS, FOLLOW_DIRECTION, MAX_DISTANCE, MAX_POLAR, MIN_DISTANCE, REACH, TAN_V, VIEW_DIRECTION, easeOut, zoomedDistance, type CameraGoal } from './camera';
+import { FLY_SECONDS, FOLLOW_DIRECTION, MAX_DISTANCE, MAX_POLAR, MIN_DISTANCE, REACH, TAN_V, VIEW_DIRECTION, easeOut, lockDistance, zoomedDistance, type CameraGoal } from './camera';
 import { Effects } from './effects';
 import { PAINT, disposeTree, ribbon } from './gfx';
-import { arrange, type Label } from './labels';
+import { CHIP_HEIGHT, arrange, chipBelow, vehicleAt, type Label } from './labels';
 import type { CityModel, UnitModel } from './model';
 import { judgeFrame, frameGap, newPerf } from './perf';
 import { placeUnit } from './place';
@@ -21,6 +21,7 @@ import { qualitySettings } from './quality';
 import { buildTerrain, dashTexture } from './terrain';
 import { Traffic } from './traffic';
 import { LIGHT_BAR, VehicleKit } from './vehicles';
+import { strokes, thin } from './ways';
 import type { WorldPlan } from './world';
 
 export interface SceneHooks {
@@ -54,6 +55,8 @@ interface UnitView {
   model: UnitModel;
   /** Metres, at its real size. */
   length: number;
+  /** Its details stand below it: see `chipBelow`. */
+  below: boolean;
   /** Null before it was drawn once. */
   parked: boolean | null;
   /** What is left of the way between the kerb and the lane, 1 to 0, so a vehicle pulls out and does not jump. */
@@ -103,6 +106,10 @@ export class CityScene {
   private model: CityModel | null = null;
   private layers: CityLayers = { routes: true, traffic: false, trees: true, names: true };
   private follow: string | null = null;
+  /** The distance follows the route of the followed vehicle, so all of it stays in the picture. Ends when a person zooms. */
+  private whole = false;
+  /** Pixels that the View panel covers at the left or at the top, and what stands at the bottom. */
+  private insets = { left: 0, top: 0, bottom: 0 };
   /** The person has turned the camera: views keep that direction until the next "Whole city". */
   private turned = false;
   /** The next change of the target comes from the wheel, not from moving the view. */
@@ -110,6 +117,7 @@ export class CityScene {
   /** What the last frame looked at, and from where: a difference is the hand of the person. */
   private readonly wasTarget = new THREE.Vector3();
   private readonly wasFacing = new THREE.Vector3();
+  private wasDistance = 0;
   private press: { x: number; y: number; moved: boolean } | null = null;
   private fly: Flight | null = null;
   private reduced = false;
@@ -251,10 +259,31 @@ export class CityScene {
     this.request();
   }
 
-  setFollow(id: string | null) {
+  /** `whole`: the camera stays as far away as the whole route of the vehicle needs, until a person zooms. */
+  setFollow(id: string | null, whole = false) {
     this.follow = id;
+    this.whole = whole && !!id;
     this.controls.zoomToCursor = !id; // a vehicle that is followed stays in the middle
     this.request();
+  }
+
+  /** What the View panel and the bars at the bottom cover, in pixels. */
+  setInsets(left: number, top: number, bottom: number) {
+    this.insets = { left, top, bottom };
+    this.request();
+  }
+
+  /** The distance that shows the whole route of the followed vehicle, and the other ways, from `dir`. Null when nothing asks for that. */
+  private routeDistance(dir: THREE.Vector3): number | null {
+    const view = this.whole && this.follow ? this.units.get(this.follow) : undefined;
+    const track = view?.model.track;
+    if (!view || !track || !this.width) return null;
+    const { point, incident, others } = view.model;
+    const at = view.parked === null ? { x: point.x * 1000, z: point.z * 1000 } : view.group.position; // null: not drawn yet
+    const pin = this.model?.pins.find((one) => one.id === incident);
+    const places = [track.path, ...others.map((way) => way.points), pin ? [pin] : []].flat();
+    const { left, top, bottom } = this.insets;
+    return lockDistance(at, places, dir, { width: this.width, height: this.height, insetLeft: left, insetTop: top, insetBottom: bottom, margin: 56 });
   }
 
   /**
@@ -265,11 +294,12 @@ export class CityScene {
     if (home) this.turned = false;
     this.settle();
     const dir = this.turned ? this.direction() : new THREE.Vector3(...(follow ? FOLLOW_DIRECTION : VIEW_DIRECTION)).normalize();
-    this.flyTo(new THREE.Vector3(goal.x, 0, goal.z), goal.distance, dir, FLY_SECONDS, instant);
+    this.flyTo(new THREE.Vector3(goal.x, 0, goal.z), this.routeDistance(dir) ?? goal.distance, dir, FLY_SECONDS, instant);
   }
 
   /** Moves the camera nearer (factor < 1) or farther (factor > 1) from what it looks at. */
   zoomBy(factor: number) {
+    this.whole = false;
     const { p, d, dir } = this.heading();
     this.flyTo(p, zoomedDistance(d, factor), dir, 0.3);
   }
@@ -315,6 +345,12 @@ export class CityScene {
   private mark() {
     this.wasTarget.copy(this.controls.target);
     this.wasFacing.copy(this.direction());
+    this.wasDistance = this.camera.position.distanceTo(this.controls.target);
+  }
+
+  /** The distance is not the one of `distance` any more: the wheel or two fingers have changed it. */
+  private zoomedFrom(distance: number) {
+    return Math.abs(this.camera.position.distanceTo(this.controls.target) - distance) > distance * 1e-6;
   }
 
   /** Ends the gliding stop of the last drag, so it does not push the next view. */
@@ -416,6 +452,7 @@ export class CityScene {
   /** The person moved the view to another place. */
   private leave() {
     this.follow = null;
+    this.whole = false;
     this.controls.zoomToCursor = true;
     this.o.hooks.onUserCamera();
   }
@@ -450,17 +487,8 @@ export class CityScene {
   /** The vehicle under the mouse. */
   private unitAt(event: MouseEvent): string | null {
     const box = this.canvas.getBoundingClientRect();
-    let best: string | null = null;
-    let least = Infinity;
-    for (const [id, { seen }] of this.units) {
-      if (!seen || seen.px < 8) continue;
-      const d = Math.hypot(event.clientX - box.left - seen.x, event.clientY - box.top - seen.y);
-      if (d < least && d < Math.max(14, seen.px * 0.6)) {
-        least = d;
-        best = id;
-      }
-    }
-    return best;
+    const units = [...this.units].map(([id, { seen, model }]) => ({ id, seen, onTrip: model.onTrip }));
+    return vehicleAt(event.clientX - box.left, event.clientY - box.top, units);
   }
 
   private readonly onLost = (event: Event) => {
@@ -569,6 +597,7 @@ export class CityScene {
     this.tick++;
     let panned = this.wasTarget.distanceToSquared(tgt) > 1e-4;
     let turned = this.direction().dot(this.wasFacing) < 1 - 1e-9;
+    if (this.zoomedFrom(this.wasDistance)) this.whole = false;
     if (!still) this.clock += dt;
 
     // Units: drawn between two server samples only. Nothing moves while the simulation is stopped.
@@ -619,8 +648,10 @@ export class CityScene {
     // The camera follows the unit that is followed.
     const followed = this.follow ? this.units.get(this.follow) : undefined;
     if (followed) {
-      if (this.fly) this.fly.p.copy(followed.group.position);
-      else {
+      if (this.fly) {
+        this.fly.p.copy(followed.group.position);
+        this.fly.d = this.routeDistance(this.fly.dir) ?? this.fly.d;
+      } else {
         const d = followed.group.position.clone().sub(tgt);
         if (d.lengthSq() > 0.01) {
           d.multiplyScalar(this.reduced ? 1 : 1 - Math.exp(-dt * 9));
@@ -628,6 +659,13 @@ export class CityScene {
           tgt.add(d);
           cam.position.add(d);
           cameraMoved = true;
+        }
+        const now = cam.position.distanceTo(tgt);
+        const wanted = this.routeDistance(this.direction()) ?? now;
+        if (Math.abs(wanted - now) > now * 1e-3) {
+          const k = this.reduced || this.perf.crawl ? 1 : 1 - Math.exp(-dt * 3);
+          cam.position.sub(tgt).multiplyScalar((wanted / now) ** k).add(tgt);
+          busy = cameraMoved = true;
         }
       }
     }
@@ -643,7 +681,9 @@ export class CityScene {
     }
     const before = tgt.clone();
     const facing = this.direction();
+    const distance = cam.position.distanceTo(tgt);
     if (this.controls.update()) busy = cameraMoved = true;
+    if (this.zoomedFrom(distance)) this.whole = false;
     panned ||= before.distanceToSquared(tgt) > 1e-4;
     turned ||= this.direction().dot(facing) < 1 - 1e-9;
     if (turned) this.turned = true;
@@ -732,44 +772,47 @@ export class CityScene {
     ring.renderOrder = -38;
     group.add(ring);
     this.scene.add(group);
-    const view: UnitView = { group, lamps, ring, blend: newBlend(), model: unit, length, parked: null, shift: 0, shiftX: 0, shiftZ: 0, seen: null };
+    const view: UnitView = { group, lamps, ring, blend: newBlend(), model: unit, length, below: false, parked: null, shift: 0, shiftX: 0, shiftZ: 0, seen: null };
     this.units.set(unit.id, view);
     return view;
   }
 
   /** Routes are rebuilt only when they or the distance class of the camera change. */
   private drawRoutes(dist: number) {
-    const far = dist < 450 ? 0.6 : dist < 1100 ? 2.4 : dist < 2600 ? 5 : 11;
+    const far = dist < 450 ? 0.6 : dist < 1100 ? 2.4 : dist < 2600 ? 5 : dist < 6000 ? 11 : dist < 12000 ? 22 : 40;
     const list = this.model?.routes ?? [];
     const key =
       far +
-      list.map((r) => `${r.unit}:${r.emphasised}:${r.sketch}:${r.points.length}:${r.points[0].x},${r.points[0].z}:${r.points[r.points.length - 1].x},${r.points[r.points.length - 1].z}`).join('|');
+      list
+        .map((r) => {
+          const ends = [r.points[0], r.points[r.points.length - 1]].map((p) => `${p.x},${p.z}`);
+          return [r.unit, r.emphasised, r.sketch, r.points.length, ...ends, r.traffic.join(''), ...r.others.map((way) => way.points.length + '/' + way.traffic.join(''))].join(':');
+        })
+        .join('|');
     if (key === this.routesKey) return;
     this.routesKey = key;
     disposeTree(this.routes);
     this.routes.clear();
-    for (const r of list) {
-      const pts = r.points.map((p) => [p.x * 1000, p.z * 1000]);
-      const on = r.emphasised;
-      for (const [w, color, opacity] of [[on ? 5 : 4, '#ffffff', 0.85], [on ? 3.4 : 2.6, on ? '#3d78c4' : '#6d92bd', 1]] as const) {
-        const material = new THREE.MeshBasicMaterial({
-          color,
-          opacity,
-          depthTest: false,
-          depthWrite: false,
-          side: THREE.DoubleSide,
-          ...(far > 1 ? { transparent: true } : PAINT),
-        });
-        // A route that was only sketched on the street data is dashed.
-        if (r.sketch) {
-          material.alphaMap = this.dash;
-          material.transparent = true;
-        }
-        const mesh = new THREE.Mesh(ribbon([pts], w * far), material);
-        mesh.renderOrder = -39;
-        this.routes.add(mesh);
+    strokes(list).forEach(({ color, opacity, width, sketch, lines }, i) => {
+      const material = new THREE.MeshBasicMaterial({
+        color,
+        opacity,
+        depthTest: false,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        ...(far > 1 ? { transparent: true } : PAINT),
+      });
+      // A route that was only sketched on the street data is dashed.
+      if (sketch) {
+        material.alphaMap = this.dash;
+        material.transparent = true;
       }
-    }
+      const wide = width * far;
+      const mesh = new THREE.Mesh(ribbon(lines.map((line) => thin(line, wide / 2000).map((p) => [p.x * 1000, p.z * 1000])), wide), material);
+      // One order for each line. With the same order three.js sorts them by the middle of their shapes, and a white edge can cover its line.
+      mesh.renderOrder = -39 + i / 1000;
+      this.routes.add(mesh);
+    });
   }
 
   /** Pixels for one metre at a distance from the camera. */
@@ -779,7 +822,8 @@ export class CityScene {
 
   /**
    * Puts the labels of the view over the canvas. Each child of the label element has `data-kind`, `data-rank`
-   * (a lower one is more important) and a place: `data-unit`, or `data-x`, `data-z` (km) and `data-y` (m).
+   * (a lower one is more important) and a place: `data-unit`, or `data-x`, `data-z` (km) and `data-y` (m), or
+   * `data-spots`: places on the ground in km, "x,z x,z", the best first.
    */
   private place() {
     const v = new THREE.Vector3();
@@ -798,8 +842,9 @@ export class CityScene {
     }
     const shown: Label[] = [];
     for (const el of this.o.labels.children as unknown as HTMLElement[]) {
-      const { unit, kind, rank } = el.dataset;
+      const { unit, kind, rank, spots } = el.dataset;
       let at: { x: number; y: number } | null = null;
+      let more: { x: number; y: number }[] = [];
       if (unit) {
         const seen = this.units.get(unit)?.seen;
         if (seen && kind === 'badge' && seen.px >= BADGE_PX) {
@@ -809,16 +854,35 @@ export class CityScene {
           el.dataset.look = 'ghost';
           continue;
         }
-        if (seen) at = { x: seen.x, y: kind === 'chip' ? seen.y - Math.max(16, seen.px * 0.45) : seen.y };
+        if (seen) at = { x: seen.x, y: seen.y };
+        if (at && kind === 'chip') {
+          const view = this.units.get(unit)!;
+          const end = view.model.track?.path.at(-1);
+          if (end) v.set(end.x * 1000, 0, end.z * 1000).project(this.camera);
+          view.below = chipBelow(view.below, at, end && v.z < 1 ? { y: ((1 - v.y) / 2) * this.height } : null);
+          const away = Math.max(16, seen!.px * 0.45);
+          const under = at.y + away + CHIP_HEIGHT;
+          at.y = view.below && under < this.height - this.insets.bottom ? under : at.y - away;
+        }
+      } else if (spots) {
+        const { left, top, bottom } = this.insets;
+        const inside = spots.split(' ').flatMap((spot) => {
+          const [x, z] = spot.split(',');
+          v.set(+x * 1000, 0, +z * 1000);
+          const p = onScreen();
+          // The whole label is in the picture, and not under the panel or the bars.
+          return p && p.x > left + 80 && p.x < this.width - 80 && p.y > top + 24 && p.y < this.height - bottom - 24 ? [p] : [];
+        });
+        [at = null, ...more] = inside;
       } else {
         v.set(+el.dataset.x! * 1000, +(el.dataset.y ?? 0), +el.dataset.z! * 1000);
         if (v.distanceTo(cam) < +(el.dataset.max || 1e9)) at = onScreen();
       }
-      if (at) shown.push({ el, kind: kind as Label['kind'], rank: +(rank ?? 9), ...at });
+      if (at) shown.push({ el, kind: kind as Label['kind'], rank: +(rank ?? 9), ...at, spots: more });
       else el.style.visibility = 'hidden';
     }
-    for (const { label, look } of arrange(shown)) {
-      const { el, x, y } = label;
+    for (const { label, look, x, y } of arrange(shown)) {
+      const { el } = label;
       el.style.visibility = look === 'hidden' ? 'hidden' : 'visible';
       if (el.dataset.look !== look) el.dataset.look = look;
       el.style.transform = `translate(${x}px,${y}px)`;

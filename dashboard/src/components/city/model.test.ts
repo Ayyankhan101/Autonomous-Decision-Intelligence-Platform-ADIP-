@@ -338,6 +338,16 @@ describe('routes', () => {
     expect(buildCityModel(input({ journeys, following: 'fire-01', quiet: true })).routes[0].emphasised).toBe(true);
   });
 
+  it('gives a route its traffic and time, and the other ways only for the followed or selected unit', () => {
+    const others = [{ points: [{ x: 0, z: 0 }, { x: 0.1, z: 0.1 }, { x: 0.2, z: 0 }], traffic: [2, 0], seconds: 45 }];
+    const journeys = new Map([['fire-01', journey({ traffic: [1], whole: 30, others })]]);
+    const plain = buildCityModel(input({ journeys, selection: { kind: 'incident', id: 'inc-1' } }));
+    expect(plain.routes[0]).toMatchObject({ traffic: [1], seconds: 30, others: [] });
+    expect(buildCityModel(input({ journeys, following: 'fire-01' })).routes[0].others).toEqual(others);
+    expect(buildCityModel(input({ journeys, selection: { kind: 'resource', id: 'fire-01' } })).routes[0].others).toEqual(others);
+    expect(plain.units[0].others).toEqual(others); // the camera needs them before the unit is followed
+  });
+
   it('draws no route of a unit that is not drawn', () => {
     const journeys = new Map([['fire-01', journey()]]);
     expect(buildCityModel(input({ journeys, layers: { ...LAYERS, resources: false } })).routes).toEqual([]);

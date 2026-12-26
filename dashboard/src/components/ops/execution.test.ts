@@ -41,6 +41,18 @@ it('projects the same vehicle position into the 3D scene and back to the map', (
   expect(journey.duration).toBe(16);
   expect(journey.point?.heading).toBeCloseTo(Math.PI / 2);
 });
+it('takes the traffic and the other ways from the server, and invents none', () => {
+  const way = { route: [...sample.route].reverse(), traffic: [2], distance_m: 380, duration_s: 110 };
+  const units = [{ ...sample, traffic: [1], duration_s: 53, alternatives: [way] }];
+  const journey = executionJourneys({ ...snapshot, units }).get(sample.resource_id)!;
+  expect(journey.traffic).toEqual([1]);
+  expect(journey.whole).toBe(53);
+  expect(journey.others).toHaveLength(1);
+  expect(journey.others![0]).toMatchObject({ traffic: [2], seconds: 110 });
+  expect(unproject(journey.others![0].points[0])).toEqual(sample.route[1]);
+  const plain = executionJourneys(snapshot).get(sample.resource_id)!;
+  expect([plain.traffic, plain.whole, plain.others]).toEqual([[], null, []]);
+});
 it('never interprets distance or progress as an arrival event', () => {
   expect(describeUnit({ ...sample, progress: 1, remaining_m: 0 })).not.toMatch(
     /arrived/,

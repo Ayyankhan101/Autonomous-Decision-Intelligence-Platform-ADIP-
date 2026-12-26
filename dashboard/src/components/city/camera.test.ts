@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ZONE_GEO } from '../../data/peshawarZones';
 import { projectLL, zoneCentroidXZ } from '../ops/opsData';
 import { MAX_ZOOM, MIN_ZOOM, OLD_CITY, OLD_CITY_ZOOM } from '../ops/opsStore';
-import { CITY_CENTRE, MAX_DISTANCE, MIN_DISTANCE, VIEW_DIRECTION, cameraGoal, distanceForZoom, fitView, project, zoomedDistance } from './camera';
+import { CITY_CENTRE, FOLLOW_DIRECTION, MAX_DISTANCE, MIN_DISTANCE, VIEW_DIRECTION, cameraGoal, distanceForZoom, fitView, lockDistance, project, zoomedDistance } from './camera';
 import * as THREE from 'three';
 
 describe('distanceForZoom: the store zoom (larger is closer) as a distance in metres', () => {
@@ -136,11 +136,90 @@ describe('fitView: the whole city in the part of the canvas that the View panel 
     expect(collapsed.distance).toBeLessThanOrEqual(open.distance);
   });
 
+  it('keeps the zones above what stands at the bottom', () => {
+    const o = { ...canvas, insetLeft: 0, insetTop: 60, insetBottom: 120 };
+    const goal = fitView(zones, o);
+    inside(o, zones, goal);
+    const lowest = Math.min(...zones.map((p) => project(goal, p, o.width / o.height).y));
+    expect(lowest).toBeGreaterThanOrEqual(-1 + (2 * (o.insetBottom + o.margin)) / o.height - 1e-6);
+  });
+
   it('stays near for a few close points and still looks at them', () => {
     const o = { ...canvas, insetLeft: 0, insetTop: 0 };
     const goal = fitView([{ x: -0.4, z: -0.1 }], o);
     expect(goal.distance).toBeLessThan(2000);
     inside(o, [{ x: -0.4, z: -0.1 }], goal);
+  });
+});
+
+describe('lockDistance: the camera is locked on a vehicle and its whole route stays in the picture', () => {
+  /** A bent route of about 3 km. */
+  const route = [{ x: -1.2, z: 0.4 }, { x: -0.5, z: 0.5 }, { x: 0.1, z: -0.3 }, { x: 0.9, z: -0.9 }];
+  const canvas = { width: 1100, height: 650, margin: 56, insetLeft: 0, insetTop: 110 };
+  /** Where the camera of the scene draws the points, when it looks at `centre` (metres) from `dir`. */
+  const drawn = (centre: { x: number; z: number }, dir: THREE.Vector3, distance: number, o = canvas) => {
+    const camera = new THREE.PerspectiveCamera(42, o.width / o.height, 2, 42000);
+    camera.position.copy(dir).multiplyScalar(distance).add(new THREE.Vector3(centre.x, 0, centre.z));
+    camera.lookAt(centre.x, 0, centre.z);
+    camera.updateMatrixWorld();
+    return route.map((p) => {
+      const v = new THREE.Vector3(p.x * 1000, 0, p.z * 1000).project(camera);
+      return { left: ((v.x + 1) / 2) * o.width, top: ((1 - v.y) / 2) * o.height, front: v.z < 1 };
+    });
+  };
+  const visible = (points: ReturnType<typeof drawn>, o = canvas) =>
+    points.every((p) => p.front && p.left >= o.insetLeft + o.margin - 0.01 && p.left <= o.width - o.margin + 0.01 && p.top >= o.insetTop + o.margin - 0.01 && p.top <= o.height - o.margin + 0.01);
+  const usual = new THREE.Vector3(...FOLLOW_DIRECTION).normalize();
+  const places = [
+    ['at the station', route[0]],
+    ['on the way', route[2]],
+    ['at the incident', route[3]],
+  ] as const;
+
+  it.each(places)('shows every point of the route while the vehicle is %s', (_where, at) => {
+    const centre = { x: at.x * 1000, z: at.z * 1000 };
+    const distance = lockDistance(centre, route, usual, canvas);
+    expect(visible(drawn(centre, usual, distance))).toBe(true);
+  });
+
+  it.each(places)('is not farther away than needed while the vehicle is %s', (_where, at) => {
+    const centre = { x: at.x * 1000, z: at.z * 1000 };
+    const distance = lockDistance(centre, route, usual, canvas);
+    expect(visible(drawn(centre, usual, distance * 0.97))).toBe(false);
+  });
+
+  it('still shows the route after a person has turned the camera', () => {
+    const centre = { x: 100, z: -300 };
+    for (const angle of [0.7, 2, 3.5, 5]) {
+      const dir = usual.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), angle);
+      expect(visible(drawn(centre, dir, lockDistance(centre, route, dir, canvas)))).toBe(true);
+    }
+  });
+
+  it('keeps the route beside an open View panel', () => {
+    const o = { ...canvas, insetLeft: 284, insetTop: 0 };
+    const centre = { x: 100, z: -300 };
+    expect(visible(drawn(centre, usual, lockDistance(centre, route, usual, o), o), o)).toBe(true);
+  });
+
+  it('keeps the route above what stands at the bottom', () => {
+    const o = { ...canvas, insetTop: 0, insetBottom: 200 };
+    for (const [, at] of places) {
+      const centre = { x: at.x * 1000, z: at.z * 1000 };
+      const points = drawn(centre, usual, lockDistance(centre, route, usual, o), o);
+      expect(visible(points, o)).toBe(true);
+      expect(Math.max(...points.map((p) => p.top))).toBeLessThanOrEqual(o.height - o.insetBottom - o.margin + 0.01);
+    }
+  });
+
+  it('does not come closer than a normal follow on a very short route', () => {
+    expect(lockDistance({ x: 0, z: 0 }, [{ x: 0, z: 0 }, { x: 0.02, z: 0 }], usual, canvas)).toBe(distanceForZoom(3300));
+  });
+
+  it('stays inside the limits of the camera when a panel covers the middle of a small canvas', () => {
+    const distance = lockDistance({ x: 100, z: -300 }, route, usual, { width: 380, height: 500, margin: 56, insetLeft: 284, insetTop: 0 });
+    expect(distance).toBeGreaterThan(MIN_DISTANCE);
+    expect(distance).toBeLessThanOrEqual(MAX_DISTANCE);
   });
 });
 
