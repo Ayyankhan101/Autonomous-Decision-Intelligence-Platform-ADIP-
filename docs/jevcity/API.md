@@ -219,7 +219,10 @@ role lacks the permission (see "Sign-in and permissions").
   `roles` table. With sign-in off and `ADIP_API_TOKEN` set, it is `401` without the bearer token, as every other route.
 - `POST /api/auth/login` takes `username` (1 to 64 characters) and `password` (1 to 256). It sets the cookie
   `jevcity_session`: HttpOnly, `SameSite=Strict`, path `/`, 12 hours, and `Secure` when the app sees `https`.
-  A new sign-in ends the session that the browser had before. Answers: `401` wrong user name or password (one
+  A new sign-in ends the session that the browser had before. (The public demo on Vercel runs many copies of the
+  app without a shared session store: there a session lasts 2 hours, and signing out ends it only on the copy that
+  got the request. A cookie that somebody saved works on other copies until it expires, and a new sign-in ends the
+  old session of the browser on one copy only. `deploy.sh --new-logins` ends every session.) Answers: `401` wrong user name or password (one
   text for both, so the answer does not say which); `422` a body that is not a user name and a password; `413`
   a body over 8192 bytes; `429` too many failed tries, with `Retry-After`; `503` sign-in is busy, with
   `Retry-After: 2`; `404` when sign-in is off; `403` when the request is not from the same origin. The body of

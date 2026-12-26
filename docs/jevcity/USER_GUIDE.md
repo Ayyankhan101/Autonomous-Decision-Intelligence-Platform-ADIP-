@@ -81,7 +81,7 @@ JEVCITY_LOGIN=1 uv run uvicorn jevcity.api.app:app --no-proxy-headers --port 820
 - Any value of `JEVCITY_LOGIN` other than `1`, `0` or empty stops the start-up, so a typo such as `true` cannot leave
   the app open.
 
-The first thing a person sees is the sign-in page. A session lasts 12 hours, and **Sign out** is in the account
+The first thing a person sees is the sign-in page. A session lasts 12 hours (2 hours on the public Vercel demo, where **Sign out** ends it only on the copy of the server that got the request), and **Sign out** is in the account
 menu. Five wrong tries for one name from one address within five minutes, or twenty from one address, make the page
 wait; it shows how long. The count is kept in the memory of the server process.
 
