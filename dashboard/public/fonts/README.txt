@@ -5,6 +5,7 @@ The files are the latin subsets that Google Fonts serves, downloaded once while 
 Nothing is downloaded when the dashboard runs.
 
   manrope-latin-var.woff2           Manrope, variable weight 400 to 800        OFL-Manrope.txt
+  ibm-plex-mono-latin-400.woff2     IBM Plex Mono 400                           OFL-IBMPlex.txt
   ibm-plex-mono-latin-500.woff2     IBM Plex Mono 500                           OFL-IBMPlex.txt
   ibm-plex-mono-latin-600.woff2     IBM Plex Mono 600                           OFL-IBMPlex.txt
   ibm-plex-sans-latin-var.woff2     IBM Plex Sans, variable weight 400 to 700   OFL-IBMPlex.txt
