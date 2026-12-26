@@ -15,6 +15,7 @@ from itertools import accumulate, pairwise
 from jevcity.schemas import IncidentLifecycle, ResourceType
 
 from jevcity.geo import ZONE_CENTROIDS
+from .congestion import DELAY, FREE, Congestion
 from .roads import Point, Roads, coordinates, network, project
 
 DURATIONS = {"fire": 45, "accident": 30, "flood": 60, "traffic_spike": 25}
@@ -46,20 +47,53 @@ class Journey:
     phase: str = "assigned"
     distance: float = 0.0
     stopped: str | None = None  # the phase a hold interrupted, while the unit stays reserved
+    traffic: tuple[int, ...] = ()  # the level of every part of the path, see `congestion`
+    others: tuple[dict, ...] = ()  # the ways that were not taken, as the snapshot shows them
 
     def __post_init__(self):
-        self.set_path(self.path)
+        self.set_path(self.path, self.traffic)
 
-    def set_path(self, path):
+    def set_path(self, path, traffic=()):
         self.path = path
+        self.traffic = tuple(traffic) or (FREE,) * max(0, len(path) - 1)
         self.distance = 0.0
         self.lengths = list(
             accumulate((math.dist(a, b) for a, b in pairwise(self.path)), initial=0.0)
         )
+        # The same way in metres of free road that take the same time.
+        busy = zip(pairwise(self.lengths), self.traffic, strict=True)
+        self.efforts = list(accumulate(((b - a) * DELAY[t] for (a, b), t in busy), initial=0.0))
 
     @property
     def total(self):
         return self.lengths[-1]
+
+    @property
+    def part(self):
+        """The part of the path that the unit is on. At the end it is the last one."""
+        return max(0, min(len(self.traffic), bisect_right(self.lengths, self.distance)) - 1)
+
+    @property
+    def delay(self):
+        return DELAY[self.traffic[self.part] if self.traffic else FREE]
+
+    def drive(self, metres):
+        """Move on for the time that `metres` take on a free road."""
+        if not any(self.traffic):
+            self.distance = min(self.total, self.distance + metres)
+            return
+        while metres > 0 and self.distance < self.total:
+            end, delay = self.lengths[self.part + 1], self.delay
+            if (end - self.distance) * delay > metres:
+                self.distance += metres / delay
+                return
+            metres -= (end - self.distance) * delay
+            self.distance = end
+
+    @property
+    def effort_left(self):
+        done = (self.distance - self.lengths[self.part]) * self.delay
+        return max(0.0, self.efforts[-1] - self.efforts[self.part] - done)
 
     def position(self):
         if len(self.path) < 2:
@@ -99,9 +133,14 @@ def approved(record, history):
 
 
 class Execution:
-    def __init__(self, engine, roads: Roads | None = None, *, durations=None, speed_mps=12):
+    def __init__(
+        self, engine, roads: Roads | None = None, *, durations=None, speed_mps=12, traffic=False
+    ):
+        """`traffic`: the roads have simulated traffic, and a unit takes the fastest of up to three
+        ways. Without it every road is free, and a unit takes the shortest way."""
         self.engine = engine
         self.roads = roads
+        self.traffic = traffic
         self.durations = {**DURATIONS, **(durations or {})}
         if not 0 < speed_mps <= 50 or any(
             not isinstance(t, int) or t < 1 for t in self.durations.values()
@@ -216,16 +255,59 @@ class Execution:
                 self.change(prior, prior.stopped)  # a person confirmed it: go on from there
                 continue
             station = self.stations[uid]
-            path = ()
+            ways = [((), ())]
             if station in self.roads.graph and inc.lat is not None and inc.lon is not None:
-                path = self.roads.route(station, project(inc.lat, inc.lon))
-            trip = Journey(uid, inc.incident_id, d.decision_id, station, path, self.clock.now)
+                ways = self._ways(station, project(inc.lat, inc.lon)) or ways
+            path, traffic = ways[0]
+            trip = Journey(
+                uid, inc.incident_id, d.decision_id, station, path, self.clock.now,
+                traffic=traffic, others=tuple(self._shown(*way) for way in ways[1:]),
+            )
             self.trips[uid] = trip
             self.change(trip, "assigned")
             if not path:
                 self.change(trip, "route_unavailable")
         if sim.running and self.clock.now > self.last:
             self._progress()
+
+    def _jams(self) -> list[Point]:
+        """Places of the traffic jams that are open and confirmed. A report that waits for a person
+        or was turned down can be false, so it does not change where units drive."""
+        engine = self.engine
+        return [
+            project(inc.lat, inc.lon)
+            for inc in engine.simulation.incidents.values()
+            if inc.incident_type == "traffic_spike"
+            and inc.lifecycle != "resolved"
+            and inc.lat is not None
+            and inc.lon is not None
+            and approved(engine._latest_decision(inc.incident_id), engine.decision_history)
+        ]
+
+    def _congestion(self) -> Congestion:
+        return Congestion(
+            self.roads, self.engine.simulation.config.session_seed, self._jams()
+        )
+
+    def _ways(self, station: Point, place: Point):
+        """The ways to a place with the traffic on every part, the one to take first. The traffic
+        is that of the moment the unit is sent, and it stays the same until the unit arrives."""
+        if not self.traffic:
+            path = self.roads.route(station, place)
+            return [(path, ())] if path else []
+        now = self._congestion()
+        return [(path, now.levels(path)) for path in self.roads.options(station, place, now.delay)]
+
+    def _shown(self, path, traffic):
+        """A way that is not taken, in the form of the snapshot."""
+        parts = list(zip(pairwise(path), traffic, strict=True))
+        effort = sum(math.dist(*ends) * DELAY[level] for ends, level in parts)
+        return dict(
+            route=[coordinates(p) for p in path],
+            traffic=list(traffic),
+            distance_m=round(sum(math.dist(*ends) for ends, _ in parts), 1),
+            duration_s=math.ceil(effort / self.speed_mps),
+        )
 
     def tick(self, seconds=1):
         if not self.enabled or not self.engine.simulation.running:
@@ -256,7 +338,7 @@ class Execution:
             elif j.phase == "dispatched":
                 self.change(j, "travelling")
             elif j.phase in ("travelling", "returning"):
-                j.distance = min(j.total, j.distance + dt * self.speed_mps)
+                j.drive(dt * self.speed_mps)
                 if j.distance >= j.total:
                     if j.phase == "returning":
                         sim.pool.release(uid)
@@ -291,9 +373,11 @@ class Execution:
             inc.lifecycle = IncidentLifecycle.RESOLVED
             inc.latest_simulated = now
             inc.assigned_resource_ids = []
+            roads_now = self._congestion() if self.traffic else None  # without the jam of this case
             for j in team:
                 self.change(j, "resolved")
-                j.set_path(j.path[::-1])
+                back = j.path[::-1]
+                j.set_path(back, roads_now.levels(back) if roads_now else ())
                 self.change(j, "returning")
 
     def snapshot(self):
@@ -305,6 +389,7 @@ class Execution:
             pos, heading = j.position() if j else (coordinates(station), None)
             route = j.path if j and j.phase not in ("cancelled", "released") else ()
             left = max(0, j.total - j.distance) if route else None
+            coming = route and j.phase in ("assigned", "dispatched", "travelling")
             units.append(
                 dict(
                     resource_id=uid,
@@ -312,15 +397,18 @@ class Execution:
                     station=coordinates(station),
                     position=pos,
                     heading=heading,
-                    speed_mps=self.speed_mps if moving else 0,
+                    speed_mps=self.speed_mps / j.delay if moving else 0,
                     incident_id=j.incident_id if j else None,
                     decision_id=j.decision_id if j else None,
                     phase=j.phase if j else resource.status,
                     route=[coordinates(p) for p in route],
+                    traffic=list(j.traffic) if route else [],
+                    alternatives=list(j.others) if coming else [],
                     destination=coordinates(route[-1]) if route else None,
                     progress=j.distance / j.total if route and j.total else None,
                     remaining_m=round(left, 1) if route else None,
-                    eta_s=math.ceil(left / self.speed_mps) if moving else None,
+                    duration_s=math.ceil(j.efforts[-1] / self.speed_mps) if route else None,
+                    eta_s=math.ceil(j.effort_left / self.speed_mps) if moving else None,
                 )
             )
         return dict(

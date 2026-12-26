@@ -231,7 +231,9 @@ def create_app(
     Only the server turns it on (the module-level `app` below): a test or a demo script that
     builds an app must not clear the folder that a running server uses."""
     engine = engine or build_engine()
-    execution = Execution(engine, durations=response_seconds, speed_mps=travel_speed_mps)
+    execution = Execution(
+        engine, durations=response_seconds, speed_mps=travel_speed_mps, traffic=True
+    )
     feed_mode = FeedMode(os.environ.get("JEVCITY_FEED_MODE", "mock"))
     recorder = HistoryRecorder(engine, execution, feed_mode)
     check_token_env()
