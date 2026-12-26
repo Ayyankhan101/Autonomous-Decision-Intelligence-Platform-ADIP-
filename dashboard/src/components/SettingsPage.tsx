@@ -1,4 +1,6 @@
 import type { FeedsResponse, StatePayload } from '../types/api';
+import { clockMoves, runClock } from '../lib/clock';
+import { api } from '../services/api';
 import { ContextStrip } from './ContextStrip';
 import { RouteControls } from './EventRail';
 import { PlaybackSpeed } from './ExecutionStatus';
@@ -30,7 +32,8 @@ export function SettingsPage({ state, feeds, visionStatus, isConnected, isRefres
       <section aria-label="Simulation and AI engines">
         <Guarded permission="simulate" label="Simulation and AI engines">
           <SimulationControls
-            running={state?.running ?? false}
+            running={clockMoves(state)}
+            onResume={() => runClock(api, state)}
             sessionSeed={state?.session_seed ?? 42}
             scenarioSeed={state?.scenario_seed ?? 7}
             incidentCount={state?.incident_count ?? 0}

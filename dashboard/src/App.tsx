@@ -21,6 +21,7 @@ import { entityPos } from './components/ops/opsData';
 import { keepCase } from './components/ops/followUnit';
 import { useOpsStore } from './components/ops/opsStore';
 import { useActionToast } from './hooks/useActionToast';
+import { clockMoves, runClock } from './lib/clock';
 import { useDashboardData } from './hooks/useDashboardData';
 import { useDismissOpenMenus } from './hooks/useDismissOpenMenus';
 import { openUrl } from './hooks/usePageParams';
@@ -202,15 +203,11 @@ function DashboardApp() {
     if (!state) return;
     setPlayPauseError(null);
     try {
-      if (state.running) {
-        await api.pauseSimulation();
-      } else {
-        await api.resumeSimulation();
-      }
-      refresh();
+      await (clockMoves(state) ? api.pauseSimulation() : runClock(api, state));
     } catch (err) {
       setPlayPauseError(err instanceof Error ? err.message : String(err));
     }
+    refresh();
   };
 
   const presenter = activeTab === 'flow';

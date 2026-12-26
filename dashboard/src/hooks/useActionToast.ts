@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { PAUSED_ERROR, isPausedError } from '../lib/clock';
 
 export interface Toast {
   text: string;
@@ -43,7 +44,7 @@ export function useActionToast(durationMs = 4000) {
         if (typeof outcome === 'string') show(outcome);
         else if (outcome) show(outcome.text, outcome.type);
       } catch (err: unknown) {
-        show(err instanceof Error ? err.message : String(err), 'error');
+        show(isPausedError(err) ? PAUSED_ERROR : err instanceof Error ? err.message : String(err), 'error');
       } finally {
         setBusy(false);
       }

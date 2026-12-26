@@ -140,7 +140,7 @@ check('the main action is on screen', !!primaryBox && primaryBox.y + primaryBox.
 const approve = now.getByRole('button', { name: 'Approve and send a unit' });
 if (await approve.count()) {
   await approve.click();
-  const modal = page.getByRole('dialog', { name: 'Apply human override' });
+  const modal = page.getByRole('dialog', { name: 'Sign your decision' });
   await modal.waitFor();
   check('Approve opens the override dialog with "assign resources" chosen', (await modal.locator('select').first().inputValue()) === 'ASSIGN_RESOURCES');
   await page.keyboard.press('Escape');
@@ -249,30 +249,30 @@ await alertBtn.first().click();
 await page.getByTestId('insp-override').waitFor({ timeout: 8000 });
 await page.screenshot({ path: `${OUT}/04-inspector.png` });
 await page.getByTestId('insp-override').click();
-await page.getByText('Apply Human Override').waitFor({ timeout: 8000 });
+await page.getByRole('heading', { name: 'Sign your decision' }).waitFor({ timeout: 8000 });
 check('Override from City Ops opens the global modal', true);
-check('the override modal is a labelled dialog', (await page.getByRole('dialog', { name: 'Apply human override' }).count()) === 1);
+check('the override modal is a labelled dialog', (await page.getByRole('dialog', { name: 'Sign your decision' }).count()) === 1);
 await page.keyboard.press('Escape');
-await page.getByRole('dialog', { name: 'Apply human override' }).waitFor({ state: 'hidden', timeout: 5000 });
+await page.getByRole('dialog', { name: 'Sign your decision' }).waitFor({ state: 'hidden', timeout: 5000 });
 check('Escape closes the override modal', true);
 await page.getByTestId('insp-override').click();
-await page.getByText('Apply Human Override').waitFor({ timeout: 8000 });
+await page.getByRole('heading', { name: 'Sign your decision' }).waitFor({ timeout: 8000 });
 
-await page.getByPlaceholder('e.g. op-commander-01').fill('op-e2e-01');
-await page.locator('select').filter({ hasText: 'OVERRIDE AUTOMATION HOLD' }).first().selectOption('OVERRIDE_AUTOMATION_HOLD');
-await page.locator('select').filter({ hasText: 'Policy gap' }).selectOption('EXTERNAL_CONTEXT');
+await page.getByLabel('Your operator ID').fill('op-e2e-01');
+await page.getByLabel('What do you decide?').selectOption('OVERRIDE_AUTOMATION_HOLD');
+await page.getByLabel('Which rule do you overrule?').selectOption('EXTERNAL_CONTEXT');
 await page.waitForTimeout(1200); // impact preview
 await page.locator('textarea:visible').fill('E2E: on-scene report confirms the hold can be released.');
-const ctx = page.locator('select').filter({ hasText: 'Select the external context' });
+const ctx = page.getByLabel('Where does your information come from?');
 if (await ctx.count()) {
   const opts = await ctx.locator('option').evaluateAll((os_) => os_.map((o) => o.value).filter(Boolean));
   await ctx.selectOption(opts[0]);
 }
-const overrideForm = page.getByRole('dialog', { name: 'Apply human override' });
+const overrideForm = page.getByRole('dialog', { name: 'Sign your decision' });
 for (const cb of await overrideForm.locator('input[type=checkbox]:visible').all()) await cb.check();
 await page.screenshot({ path: `${OUT}/05-override-modal.png` });
-await page.getByRole('button', { name: /Authorize & Sign Override/ }).click();
-await page.getByText('Apply Human Override').waitFor({ state: 'detached', timeout: 10000 }).catch(() => {});
+await page.getByRole('button', { name: 'Sign decision' }).click();
+await page.getByRole('heading', { name: 'Sign your decision' }).waitFor({ state: 'detached', timeout: 10000 }).catch(() => {});
 await page.waitForTimeout(2500);
 
 const decs = (await api('/api/decisions')).body.decisions.filter((d) => d.incident_id === target.incident_id);
@@ -346,7 +346,7 @@ const openCase = async (id) => {
   await row(id).first().click({ timeout: 10000 });
   await now.waitFor();
 };
-const form = page.getByRole('dialog', { name: 'Apply human override' });
+const form = page.getByRole('dialog', { name: 'Sign your decision' });
 const typedReason = 'E2E: this reason belongs to one incident only.';
 const openForm = async (id) => {
   await openCase(id);
@@ -357,7 +357,7 @@ const openForm = async (id) => {
 const formState = async (id) => ({
   sameIncident: (await form.innerText()).includes(id),
   reasonKept: (await form.locator('textarea:visible').inputValue()) === typedReason,
-  blocked: await form.getByRole('button', { name: /Authorize & Sign Override/ }).isDisabled(),
+  blocked: await form.getByRole('button', { name: 'Sign decision' }).isDisabled(),
 });
 const allTrue = (state) => Object.values(state).every(Boolean);
 
@@ -408,10 +408,10 @@ await openCase(dismissed);
 await page.locator('.side').getByRole('button', { name: /^Reject/ }).click();
 await form.waitFor();
 await form.locator('select').first().selectOption('DISMISS_INCIDENT');
-await form.locator('select').filter({ hasText: 'Policy gap' }).selectOption('EXTERNAL_CONTEXT');
+await form.getByLabel('Which rule do you overrule?').selectOption('EXTERNAL_CONTEXT');
 await form.locator('textarea:visible').fill('E2E: the caller said it was a mistake.');
 await page.waitForTimeout(800); // the risk tier arrives from the backend and can ask for more
-const reasonCode = form.locator('select').filter({ hasText: 'SCENE_REPORT' });
+const reasonCode = form.getByLabel('Where does your information come from?');
 if (await reasonCode.count()) await reasonCode.selectOption('OTHER');
 for (const box of await form.locator('input[type=checkbox]:visible').all()) await box.check();
 let release;
@@ -420,12 +420,12 @@ await page.route('**/api/overrides', async (route) => {
   await answer;
   await route.continue();
 });
-await form.getByRole('button', { name: /Authorize & Sign Override/ }).click();
-await form.getByText('Recording...').waitFor();
+await form.getByRole('button', { name: 'Sign decision' }).click();
+await form.getByText('Saving…').waitFor();
 check(
   'the form cannot be closed while a signature is being recorded',
   (await form.getByRole('button', { name: 'Cancel' }).isDisabled()) &&
-    (await form.getByRole('button', { name: 'Close override dialog' }).isDisabled()),
+    (await form.getByRole('button', { name: 'Close this form' }).isDisabled()),
 );
 release();
 await form.waitFor({ state: 'hidden', timeout: 10000 });

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { MapPin, X } from 'lucide-react';
+import { useCan } from '../hooks/useAccess';
+import { isPausedError } from '../lib/clock';
 import { api } from '../services/api';
 import type { IncidentType, Zone } from '../types/api';
 import { INCIDENT_TYPE_LABEL } from './ops/opsData';
@@ -30,6 +32,9 @@ export function ReportDialog({ open, point, travelOn, onChoosePoint, onClearPoin
   const [conflicting, setConflicting] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  /** A person paused the simulation, and the backend then takes no report. */
+  const [paused, setPaused] = useState(false);
+  const resumes = useCan('simulate') && paused;
 
   useEffect(() => {
     const element = dialog.current;
@@ -44,6 +49,7 @@ export function ReportDialog({ open, point, travelOn, onChoosePoint, onClearPoin
     setSending(true);
     setError('');
     try {
+      if (resumes) await api.resumeSimulation();
       const result = await api.injectIncident({
         incident_type: type,
         zone: point?.zone ?? zone,
@@ -55,6 +61,7 @@ export function ReportDialog({ open, point, travelOn, onChoosePoint, onClearPoin
       if (!result.incident_id) throw new Error('The backend accepted the report but returned no incident.');
       onReported(result.incident_id, result.decision_ids.at(-1));
     } catch (failure) {
+      setPaused(isPausedError(failure));
       setError(failure instanceof Error ? failure.message : String(failure));
       setSending(false);
     }
@@ -159,7 +166,8 @@ export function ReportDialog({ open, point, travelOn, onChoosePoint, onClearPoin
         </label>
         {error && (
           <p className="err" role="alert">
-            The report was not saved. {error}
+            The report was not saved.{' '}
+            {!paused ? error : `The simulation is paused. ${resumes ? 'Your text is still here.' : 'Ask a person who may run the simulation to start it, then send the report again.'}`}
           </p>
         )}
         <div className="row end">
@@ -167,7 +175,7 @@ export function ReportDialog({ open, point, travelOn, onChoosePoint, onClearPoin
             Cancel
           </button>
           <button type="submit" className="btn primary" disabled={sending}>
-            {sending ? 'Sending…' : 'Send report'}
+            {sending ? 'Sending…' : resumes ? 'Resume and send' : 'Send report'}
           </button>
         </div>
       </form>

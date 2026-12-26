@@ -12,6 +12,19 @@ try {
   await page.goto(`${base}/dashboard?mode=operations`, { waitUntil: 'networkidle' });
   await page.locator('[data-active-tab="operations"]').waitFor();
   const settings = () => page.locator('.app-sidebar').getByRole('button', { name: /^Settings/ }).click();
+  // After a restart or a reset both the clock and simulated travel are off. One press starts both.
+  const app = async () => (await page.request.get(`${base}/api/dashboard?include_execution=true`)).json();
+  const mock = (await app()).state.feed_mode === 'mock';
+  const clock = page.locator('.run-toggle');
+  if (mock) {
+    await clock.filter({ hasText: 'PAUSED · START' }).click();
+    await clock.filter({ hasText: 'RUNNING' }).waitFor();
+    const before = await app();
+    assert.equal(before.execution.enabled, true);
+    await page.waitForTimeout(2500);
+    assert.ok((await app()).state.simulated_time > before.state.simulated_time, 'the clock moves');
+    console.log('JevCity one press starts the clock and travel: passed');
+  }
   await page.getByRole('button', { name: 'Report incident' }).click();
   const dialog = page.getByRole('dialog', { name: 'Report an incident' });
   await dialog.waitFor();
@@ -25,6 +38,22 @@ try {
   await dialog.getByRole('button', { name: 'Send report' }).click();
   assert.equal((await responsePromise).status(), 200);
   await dialog.waitFor({ state: 'hidden' });
+  if (mock) {
+    // A paused simulation takes no report. The form says so, keeps the text and offers the way out.
+    await clock.filter({ hasText: 'RUNNING' }).click();
+    await clock.filter({ hasText: 'PAUSED · START' }).waitFor();
+    await page.getByRole('button', { name: 'Report incident' }).click();
+    await dialog.getByLabel('Note (optional)').fill('e2e: typed while paused');
+    await dialog.getByRole('button', { name: 'Send report' }).click();
+    await dialog.getByRole('alert').getByText('The simulation is paused.').waitFor();
+    assert.doesNotMatch(await dialog.getByRole('alert').innerText(), /409|inject/);
+    const saved = page.waitForResponse(r => r.url().endsWith('/api/simulation/incident') && r.status() === 200);
+    await dialog.getByRole('button', { name: 'Resume and send' }).click();
+    assert.equal((await saved).request().postDataJSON().notes, 'e2e: typed while paused');
+    await dialog.waitFor({ state: 'hidden' });
+    await clock.filter({ hasText: 'RUNNING' }).waitFor();
+    console.log('JevCity report while paused: passed');
+  }
   await settings();
   const state = async () => (await page.request.get(`${base}/api/state`)).json();
   if (!(await state()).running) {
@@ -48,6 +77,7 @@ try {
   await page.getByRole('button', { name: 'Start Simulation' }).click();
   await page.getByRole('button', { name: 'Pause Simulation' }).waitFor();
   assert.equal((await state()).running, true);
+  if (mock) assert.equal((await app()).execution.enabled, true, 'Start in Settings turns travel on as well');
   console.log('JevCity report, start, pause, resume, refresh and reset: passed');
 
   // Exercise the live context UI with deterministic data while the rest of

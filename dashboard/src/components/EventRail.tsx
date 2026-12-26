@@ -32,8 +32,8 @@ export function RouteControls() {
   const canPlay = routes.some((r) => r.track);
   return (
     <div className="twin-inline">
-      {canPlay && (
-        <button disabled={!travel.running} onClick={() => travel.play()}>
+      {canPlay && travel.running && (
+        <button onClick={() => travel.play()}>
           {travel.playing ? 'Pause preview' : 'Play route preview'}
         </button>
       )}
