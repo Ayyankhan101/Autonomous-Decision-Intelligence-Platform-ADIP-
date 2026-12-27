@@ -56,13 +56,19 @@ export const SIGN_IN_EVENT = 'jevcity:sign-in';
 
 export async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
   const limit = AbortSignal.timeout(10_000);
+  const signal = options?.signal ? AbortSignal.any([options.signal, limit]) : limit;
+  // Safari drops a joined signal that nothing listens to, and the request then never stops.
+  signal.addEventListener('abort', () => {});
   const res = await fetch(url, {
     ...options,
-    signal: options?.signal ? AbortSignal.any([options.signal, limit]) : limit,
+    signal,
     headers: {
       'Content-Type': 'application/json',
       ...options?.headers,
     },
+  }).catch((failure: unknown) => {
+    // Safari, and Chrome before 124, call every stopped request `AbortError`, also one that took too long.
+    throw limit.aborted && !options?.signal?.aborted ? limit.reason : failure;
   });
   if (res.status === 429) {
     const secs = Number(res.headers.get('Retry-After'));

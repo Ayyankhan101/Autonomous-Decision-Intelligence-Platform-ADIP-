@@ -18,6 +18,7 @@ describe('why something could not be loaded', () => {
     expect(loadError(new Error('[404] not found: x'))).toBe('This record does not exist.');
     expect(loadError(new Error('[422] from: invalid date'))).toBe('from: invalid date');
     expect(loadError(new Error('[500] server error: boom'))).toBe('The backend reported an error: boom');
+    expect(loadError(new Error('[502] server error: '))).toBe('The backend reported an error.');
     expect(loadError('odd')).toBe('odd');
   });
 });

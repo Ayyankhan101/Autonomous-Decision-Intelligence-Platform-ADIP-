@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type React
 import { AccessContext, type AccessState } from '../../hooks/useAccess';
 import { clearRead } from '../../lib/notifications';
 import { gateChange, gateProblem, mayRecheck } from '../../lib/roles';
+import { askWhileWaking } from '../../lib/waking';
 import { SIGN_IN_EVENT } from '../../services/api';
 import { accessApi } from '../../services/history';
 import type { Access } from '../../types/history';
@@ -9,7 +10,7 @@ import { SignIn } from './SignIn';
 import './shell.css';
 
 type Gate =
-  | { kind: 'loading' }
+  | { kind: 'loading'; waking: boolean }
   | { kind: 'failed'; message: string; token: boolean }
   | { kind: 'ready'; access: Access; notice: string | null };
 
@@ -21,7 +22,7 @@ const signedOut = (access: Access): Access => ({ ...access, user: null, permissi
  */
 export function AccessGate({ children }: { children: ReactNode }) {
   const [attempt, setAttempt] = useState(0);
-  const [gate, setGate] = useState<Gate>({ kind: 'loading' });
+  const [gate, setGate] = useState<Gate>({ kind: 'loading', waking: false });
   const latest = useRef(gate);
   useEffect(() => {
     latest.current = gate;
@@ -44,7 +45,8 @@ export function AccessGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const stop = new AbortController();
-    accessApi.me(stop.signal).then(
+    const onWaking = () => setGate({ kind: 'loading', waking: true });
+    askWhileWaking(() => accessApi.me(stop.signal), stop.signal, onWaking).then(
       (access) => {
         if (!stop.signal.aborted) accept(access);
       },
@@ -129,7 +131,7 @@ export function AccessGate({ children }: { children: ReactNode }) {
   if (gate.kind === 'loading') {
     return (
       <div className="px sh-signin" role="status">
-        <p className="soft">Checking who is signed in…</p>
+        <p className="soft">{gate.waking ? 'Starting the server. This can take up to 2 minutes…' : 'Checking who is signed in…'}</p>
       </div>
     );
   }
@@ -150,7 +152,7 @@ export function AccessGate({ children }: { children: ReactNode }) {
                 type="button"
                 className="btn primary"
                 onClick={() => {
-                  setGate({ kind: 'loading' });
+                  setGate({ kind: 'loading', waking: false });
                   setAttempt((count) => count + 1);
                 }}
               >

@@ -243,6 +243,20 @@ await page.getByRole('button', { name: 'Try again' }).click();
 await page.getByRole('heading', { name: 'Sign in' }).waitFor();
 check('"Try again" asks the backend again', true);
 
+// The free server of the public demo sleeps when nobody visits. The gateway answers for it until it has started.
+let asked = 0;
+await page.route('**/api/auth/me', (route) => {
+  asked += 1;
+  return asked < 3 ? route.fulfill({ status: 502, contentType: 'text/plain', body: 'Bad Gateway' }) : route.continue();
+});
+await page.reload();
+await page.getByText('Starting the server.').waitFor();
+check('a server that is still starting is told as such, and the app stays closed', (await page.locator('.app-sidebar').count()) === 0);
+await screenshot(page, '04b-starting');
+await page.getByRole('heading', { name: 'Sign in' }).waitFor();
+check('the page goes on by itself when the server has started', asked === 3, `${asked} questions`);
+await page.unroute('**/api/auth/me');
+
 // =====================================================================================================
 // 4. A role that may not change things
 // =====================================================================================================
