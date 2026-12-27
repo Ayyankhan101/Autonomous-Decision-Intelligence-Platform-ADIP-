@@ -10,6 +10,6 @@ export function loadError(failure: unknown): string {
   if (status === '401') return 'You are signed out. Sign in and try again.';
   if (status === '403') return 'Your role does not allow this.';
   if (status === '404') return 'This record does not exist.';
-  if (status?.startsWith('5')) return `The backend reported an error: ${detail}`;
+  if (status?.startsWith('5')) return detail ? `The backend reported an error: ${detail}` : 'The backend reported an error.';
   return detail ?? text;
 }

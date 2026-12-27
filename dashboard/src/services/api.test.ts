@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resolveErrorMessage } from '../lib/resolveIncident';
-import { api } from './api';
+import { api, fetchJson } from './api';
 
 function stubFetch(response: Response) {
   const fetchMock = vi.fn().mockResolvedValue(response);
@@ -16,6 +16,7 @@ const json = (body: unknown, status = 200) =>
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe('api.resolveIncident', () => {
@@ -62,5 +63,32 @@ describe('api.resolveIncident', () => {
 
     expect(failure).toBeInstanceOf(Error);
     expect(resolveErrorMessage(failure)).toBe(expected);
+  });
+});
+
+describe('a request that takes too long', () => {
+  // Safari, and Chrome before 124, reject with this for every stopped request, whatever stopped it.
+  const stopped = () => new DOMException('Fetch is aborted', 'AbortError');
+
+  /** Starts a request that never gets an answer. `limit` stands for the time limit of the request. */
+  function start(signal?: AbortSignal) {
+    const limit = new AbortController();
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(limit.signal);
+    vi.stubGlobal('fetch', (_url: string, init: RequestInit) => new Promise((_, fail) => init.signal?.addEventListener('abort', () => fail(stopped()))));
+    const failure = fetchJson('/api/auth/me', { signal }).catch((why: unknown) => why);
+    return { failure, limit };
+  }
+
+  it('fails as a timeout in every browser', async () => {
+    const { failure, limit } = start(new AbortController().signal);
+    limit.abort(new DOMException('x', 'TimeoutError'));
+    expect(await failure).toMatchObject({ name: 'TimeoutError' });
+  });
+
+  it('is no timeout when the page itself stopped the request', async () => {
+    const page = new AbortController();
+    const { failure } = start(page.signal);
+    page.abort();
+    expect(await failure).toMatchObject({ name: 'AbortError', message: 'Fetch is aborted' });
   });
 });
