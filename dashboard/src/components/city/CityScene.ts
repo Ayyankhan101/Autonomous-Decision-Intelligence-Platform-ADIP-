@@ -12,7 +12,7 @@ import { Buildings } from './buildings';
 import { FLY_SECONDS, FOLLOW_DIRECTION, MAX_DISTANCE, MAX_POLAR, MIN_DISTANCE, REACH, TAN_V, VIEW_DIRECTION, easeOut, lockDistance, zoomedDistance, type CameraGoal } from './camera';
 import { Effects } from './effects';
 import { PAINT, disposeTree, ribbon } from './gfx';
-import { CHIP_HEIGHT, arrange, chipBelow, vehicleAt, type Label } from './labels';
+import { CHIP_HEIGHT, STATION_LIFT, arrange, chipBelow, groupText, nameSpots, vehicleAt, type Label } from './labels';
 import type { CityModel, UnitModel } from './model';
 import { judgeFrame, frameGap, newPerf } from './perf';
 import { placeUnit } from './place';
@@ -104,7 +104,7 @@ export class CityScene {
   private readonly units = new Map<string, UnitView>();
   private resizer!: ResizeObserver;
   private model: CityModel | null = null;
-  private layers: CityLayers = { routes: true, traffic: false, trees: true, names: true };
+  private layers: CityLayers = { routes: true, traffic: false, trees: true, names: true, stations: true };
   private follow: string | null = null;
   /** The distance follows the route of the followed vehicle, so all of it stays in the picture. Ends when a person zooms. */
   private whole = false;
@@ -481,7 +481,16 @@ export class CityScene {
     if (moved) {
       event.stopPropagation();
       event.preventDefault();
-    } else if (!(event.target instanceof Element && event.target.closest('button'))) this.o.hooks.onPick(this.unitAt(event));
+      return;
+    }
+    const button = event.target instanceof Element ? event.target.closest('button') : null;
+    const unit = this.unitAt(event);
+    if (button?.closest('.city-station') && unit) {
+      // A vehicle that is drawn over a house is what the person points at, and not the house under it.
+      event.stopPropagation();
+      event.preventDefault();
+      this.o.hooks.onPick(unit);
+    } else if (!button) this.o.hooks.onPick(unit);
   };
 
   /** The vehicle under the mouse. */
@@ -823,7 +832,7 @@ export class CityScene {
   /**
    * Puts the labels of the view over the canvas. Each child of the label element has `data-kind`, `data-rank`
    * (a lower one is more important) and a place: `data-unit`, or `data-x`, `data-z` (km) and `data-y` (m), or
-   * `data-spots`: places on the ground in km, "x,z x,z", the best first.
+   * `data-spots`: places on the ground in km, "x,z x,z", the best first. A station has its words in `data-text`.
    */
   private place() {
     const v = new THREE.Vector3();
@@ -877,15 +886,29 @@ export class CityScene {
       } else {
         v.set(+el.dataset.x! * 1000, +(el.dataset.y ?? 0), +el.dataset.z! * 1000);
         if (v.distanceTo(cam) < +(el.dataset.max || 1e9)) at = onScreen();
+        if (at && kind === 'station') at.y -= STATION_LIFT;
+        if (at && kind === 'name') more = nameSpots(at);
       }
       if (at) shown.push({ el, kind: kind as Label['kind'], rank: +(rank ?? 9), ...at, spots: more });
       else el.style.visibility = 'hidden';
     }
-    for (const { label, look, x, y } of arrange(shown)) {
+    for (const { label, look, x, y, group } of arrange(shown)) {
       const { el } = label;
       el.style.visibility = look === 'hidden' ? 'hidden' : 'visible';
       if (el.dataset.look !== look) el.dataset.look = look;
       el.style.transform = `translate(${x}px,${y}px)`;
+      if (group) {
+        // City.css writes the number over the house, and the tooltip names every station of the group.
+        const count = group.length > 1 ? String(group.length) : '';
+        if (el.dataset.count !== count) el.dataset.count = count;
+        const texts = group.map((one) => one.el.dataset.text ?? '');
+        const title = texts.join('\n');
+        if (el.title !== title) el.title = title;
+        // The button that is seen speaks for all of them, and speaks for its own station again when it is alone.
+        const button = el.querySelector('button');
+        const words = groupText(texts);
+        if (button && button.getAttribute('aria-label') !== words) button.setAttribute('aria-label', words);
+      }
     }
   }
 }

@@ -16,6 +16,7 @@ import { RESOURCE_TYPE_LABEL, entityPos, projectLL, type OpsSnapshot } from '../
 import type { Pt } from '../ops/opsRouter';
 import { useReducedMotion } from '../ops/opsSceneUtil';
 import { OLD_CITY, OLD_CITY_ZOOM, useOpsStore } from '../ops/opsStore';
+import { HOUSE, stationName, stationText, type Station } from '../ops/stations';
 import { cameraGoal, fitView, type CameraGoal } from './camera';
 import './city.css';
 import { CityScene, type DragMode } from './CityScene';
@@ -264,6 +265,11 @@ export function CityView({ snapshot, onManualCamera, caseId, zone }: CityViewPro
     else store.getState().select({ kind: 'resource', id: unit.id });
     pick(unit.id);
   };
+  /** Near enough to tell the stations of a zone from each other. */
+  const goToStation = ({ x, z }: Station) => {
+    onManualCamera?.();
+    store.setState({ focusPoint: { x, z }, zoom: 450, zoneFocus: null, following: null });
+  };
   const follow = (unit: UnitModel) => {
     if (following === unit.id) return store.setState({ following: null });
     const resource = snapshot.resources.find((one) => one.resource_id === unit.id);
@@ -302,6 +308,28 @@ export function CityView({ snapshot, onManualCamera, caseId, zone }: CityViewPro
             </span>
           </span>
         ))}
+        {/* The houses come before the pins in the page: a pin is painted over a house and gets the click. */}
+        {view.stations &&
+          model.stations.flatMap((station) => {
+            const Icon = UNIT_ICONS[station.type];
+            const text = stationText(station);
+            const place = { 'data-x': station.x, 'data-y': 0, 'data-z': station.z };
+            return [
+              <span key={'station-' + station.id} data-kind="station" data-rank="7.5" data-text={text} {...place}>
+                <button type="button" className={'city-station u-' + station.type} aria-label={text} onClick={() => goToStation(station)}>
+                  <svg viewBox="0 0 24 34" aria-hidden>
+                    <path d={HOUSE} />
+                  </svg>
+                  <Icon size={13} aria-hidden />
+                </button>
+              </span>,
+              view.names && (
+                <span key={'station-name-' + station.id} data-kind="name" data-rank="9" data-max="1300" {...place}>
+                  <b className="city-name">{stationName(station)}</b>
+                </span>
+              ),
+            ];
+          })}
         {model.pins.map((pin) => {
           const Icon = TYPE_ICONS[pin.type];
           return (

@@ -17,6 +17,7 @@ import type { OverrideType } from '../types/api';
 import { CasePanel } from './CasePanel';
 import { RouteControls } from './EventRail';
 import { INCIDENT_TYPE_LABEL, type OpsSnapshot } from './ops/opsData';
+import { HOUSE } from './ops/stations';
 import { CaseName, Empty, PriorityBadge, StatusBadge, TypeIcon } from './parts';
 import { PeshawarMap, type MapPoint } from './PeshawarMap';
 import { WorkspaceFleet } from './WorkspaceFleet';
@@ -86,6 +87,17 @@ const UNIT_STATUS: [status: string, label: string][] = [
   ['busy', 'Busy'],
   ['offline', 'Offline'],
 ];
+
+function House({ sign }: { sign: string }) {
+  return (
+    <i className="map-station" aria-hidden>
+      <svg viewBox="0 0 24 34">
+        <path d={HOUSE} />
+      </svg>
+      <b>{sign}</b>
+    </i>
+  );
+}
 
 function Select<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: Record<T, string>; onChange: (value: T) => void }) {
   return (
@@ -206,8 +218,20 @@ export function CityOperations(props: CityOperationsProps) {
                     </dd>
                   ))}
                 </div>
+                <div>
+                  <dt>Stations</dt>
+                  <dd>
+                    <House sign="▲" />
+                    With the sign of the units
+                  </dd>
+                  <dd>
+                    <House sign="3" />
+                    Number of stations here, zoom in
+                  </dd>
+                </div>
               </dl>
               <p>Units that wait at a station are counted beside the zone name. Zoom in to see each of them.</p>
+              <p>{live ? 'The places of the stations are not verified.' : 'The stations are simulated. They appear when the simulation has started.'}</p>
             </details>
           </div>
         )}

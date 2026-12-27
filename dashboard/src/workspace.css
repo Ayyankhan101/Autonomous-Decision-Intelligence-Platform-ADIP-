@@ -38,6 +38,9 @@
 .map-options input {accent-color:#0ea5e9}
 .map-fit {position:absolute;top:10px;right:10px;z-index:500;background:light-dark(#f3f6fb, #0b0f19);color:light-dark(#12203a, #e2e8f0);border:1px solid #64748b;border-radius:6px;padding:6px 10px}
 .map-group i {display:grid;place-items:center;width:30px;height:30px;box-sizing:border-box;border:4px solid;border-radius:50%;background:#0b1422;color:#fff;font:800 13px/1 'Manrope',sans-serif;font-style:normal}
+.map-station svg {display:block;width:24px;height:34px;overflow:visible}
+.map-station path {fill:#f1f5f9;stroke:#0b1422;stroke-width:1.5;stroke-linejoin:round}
+.map-station b {position:absolute;left:0;top:7px;width:24px;color:#0b1422;font:800 12px/17px 'Manrope',sans-serif;text-align:center}
 .map-zone-name {text-align:center;pointer-events:none;color:var(--map-label);text-shadow:0 0 3px var(--map-halo),0 0 3px var(--map-halo),0 0 3px var(--map-halo);font:500 12px/18px 'Manrope',sans-serif;white-space:nowrap}
 .map-zone-name b {font-weight:700}
 .map-picking .leaflet-marker-icon {pointer-events:none!important}

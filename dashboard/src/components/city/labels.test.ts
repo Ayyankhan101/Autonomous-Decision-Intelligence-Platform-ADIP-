@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { arrange, chipBelow, vehicleAt, type Label } from './labels';
+import { STATION_LIFT, arrange, chipBelow, groupText, nameSpots, vehicleAt, type Label } from './labels';
 
-const label = (kind: Label['kind'], rank: number, x: number, y = 100, text = ''): Label => ({ el: { textContent: text } as HTMLElement, kind, rank, x, y });
+const label = (kind: Label['kind'], rank: number, x: number, y = 100, text = ''): Label => ({ el: { textContent: text } as HTMLElement, kind, rank, x, y, spots: [] });
 const looks = (labels: Label[]) => {
   const out = arrange(labels);
   return labels.map((one) => out.find((item) => item.label === one)!.look);
@@ -40,6 +40,30 @@ describe('labels that would cover each other', () => {
     expect(at([taken, label('way', 3, 20)])).toEqual([300, 20]);
     // Nothing leaves room for the other one: the way to take keeps its best place.
     expect(at([{ ...taken, spots: [] }, label('way', 3, 20)])).toEqual([0, 'hidden']);
+  });
+  it('shows stations that would cover each other as one, with all of them in it', () => {
+    const [first, second, far] = [label('station', 8, 0), label('station', 8, 12), label('station', 8, 200)];
+    const out = arrange([first, second, far]);
+    expect(out.find((item) => item.label === first)).toMatchObject({ look: 'full', group: [first, second] });
+    expect(out.find((item) => item.label === second)!.look).toBe('hidden');
+    expect(out.find((item) => item.label === far)).toMatchObject({ look: 'full', group: [far] });
+  });
+  it('lets an incident cover a station, and moves the sign of a group to a place that is free', () => {
+    expect(looks([label('station', 8, 0), label('pin', 4, 0)])).toEqual(['hidden', 'full']);
+    const [first, second] = [label('station', 8, 0), label('station', 8, 20)];
+    expect(arrange([first, second, label('pin', 4, -12)]).find((item) => item.label === first)).toMatchObject({ look: 'full', x: 20, group: [first, second] });
+  });
+  it('moves the name of a place out of the way of a station', () => {
+    const name = (y: number) => ({ ...label('name', 9, 0, y, 'North Sector'), spots: nameSpots({ x: 0, y }) });
+    const lookOf = (labels: Label[]) => arrange(labels).find((item) => item.label.kind === 'name')!;
+    // The name of the station itself, at the place that its sign points to.
+    expect(lookOf([label('station', 8, 0, 100 - STATION_LIFT), name(100)])).toMatchObject({ look: 'full', y: 108 });
+    // A zone name right under the sign.
+    expect(lookOf([label('station', 8, 0, 100), name(100)]).look).toBe('full');
+  });
+  it('says every station of a group to a screen reader', () => {
+    expect(groupText(['Fire station, North Sector (simulated)'])).toBe('Fire station, North Sector (simulated)');
+    expect(groupText(['A', 'B'])).toBe('2 stations: A; B');
   });
   it('always shows the details of the vehicle that was picked', () => {
     expect(looks([label('pin', 0, 0, 70), label('chip', 1, 0, 100)])).toEqual(['full', 'full']);

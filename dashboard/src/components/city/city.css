@@ -33,6 +33,17 @@
 }
 .city-scene [data-look='dot'] > .city-pin { width: 15px; height: 15px; border-width: 3px; background: var(--pin, #94a3b8); border-color: #0b1422; }
 .city-scene [data-look='dot'] > .city-pin > * { display: none; }
+/* A station: a house that stands on its place with a point. With a number it stands for that many stations. */
+.city-scene .city-labels > span > .city-station { width: 24px; height: 34px; transform: translate(-12px, -13px); }
+.city-scene .city-station { display: block; padding: 0; color: #0b1422; cursor: pointer; }
+.city-scene .city-station > svg:first-child { display: block; width: 24px; height: 34px; overflow: visible; filter: drop-shadow(0 1px 3px rgba(10, 20, 34, .5)); }
+.city-scene .city-station > svg:first-child path { fill: var(--u, #f1f5f9); stroke: #0b1422; stroke-width: 1.5; stroke-linejoin: round; }
+.city-scene .city-station > svg:last-child { position: absolute; left: 5.5px; top: 9px; }
+.city-scene .city-labels > [data-count]:not([data-count='']) .city-station { --u: #f1f5f9; & > svg:last-child { display: none; } }
+.city-scene .city-labels > span > .city-station:hover > svg:first-child path { fill: #bae6fd; }
+.city-scene .city-labels > [data-count]:not([data-count=''])::after {
+  content: attr(data-count); position: absolute; transform: translate(-50%, -7px); color: #0b1422; font-size: 13px; font-weight: 800; line-height: 18px;
+}
 /* The vehicle that was picked: what it is, what it does, what is left of its trip. */
 .city-scene .city-labels > span > .city-chip { transform: translate(-50%, -100%); }
 .city-scene .city-chip {

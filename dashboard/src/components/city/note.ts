@@ -12,7 +12,7 @@ export interface NotePart {
  */
 export function noteParts(live: boolean): NotePart[] {
   return [
-    { text: (live ? 'Unit positions are not GPS' : 'Simulated vehicles, not GPS') + '. Roads and old-city outlines ' },
+    { text: (live ? 'Unit positions are not GPS' : 'Simulated vehicles and stations, not GPS') + '. Roads and old-city outlines ' },
     { text: '© OpenStreetMap contributors · ODbL', href: OSM_COPYRIGHT_URL },
     { text: '. Other buildings, heights, trees, traffic and incident pictures are illustrative.' },
   ];

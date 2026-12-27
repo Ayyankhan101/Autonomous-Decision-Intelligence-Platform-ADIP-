@@ -4,6 +4,7 @@ import { MapContainer, TileLayer, Polygon, Polyline, Marker, Tooltip, CircleMark
 import {useTravel,type Journey} from './ops/journeys'
 import {useOpsStore} from './ops/opsStore'
 import {unproject, INCIDENT_TYPE_LABEL, RESOURCE_TYPE_LABEL} from './ops/opsData'
+import {HOUSE,groupNear,stationText,stationsOf,type Station} from './ops/stations'
 export type MapPoint={zone:Zone;lat:number;lon:number}
 
 import L from 'leaflet';
@@ -48,6 +49,7 @@ const UNIT_SHAPES: Record<ResourceType, string> = {
 const URGENCY='C!?HPM–L×'
 /** Below this zoom the units that wait at the stations of a zone are a number beside its name. */
 const STREET_ZOOM=14
+const NO_JOURNEYS:ReadonlyMap<string,Journey>=new Map()
 /** Pixels between two pins at which they would cover each other. */
 const PIN_GAP=24
 
@@ -145,6 +147,7 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
  const travel=useTravel()
  const [zones,setZones]=useState(true)
  const [routes,setRoutes]=useState(true)
+ const [stations,setStations]=useState(true)
  const [fleet,setFleet]=useState('all')
  const [ownPicking,setPicking]=useState(false)
  const picking=placing||ownPicking
@@ -188,6 +191,12 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
     if (near) near.push(inc);
     else groups.push([inc]);
   }
+
+  // Stations that would cover each other are one house with a number. The unit filter also picks their service.
+  const houses = stations ? groupNear(
+    stationsOf(resources.filter((r) => fleet === 'all' || fleet === 'none' || r.type === fleet), travel?.journeys ?? NO_JOURNEYS),
+    (a, b) => pixelsApart(unproject(a), unproject(b), zoom) < PIN_GAP,
+  ) : [];
 
   // A unit that works on a case is always drawn. Waiting units are counted beside the zone name until the map is close.
   const units = resources.filter((r) => located(r) && (fleet === 'all' || r.type === fleet));
@@ -251,6 +260,7 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
         </Polyline>
         {ownRoute(r) && <CircleMarker center={unproject(r.track!.path[0])} radius={5} pathOptions={{color:'#0891b2',fillOpacity:1}}><Tooltip>{r.id} · route origin</Tooltip></CircleMarker>}
       </React.Fragment>)}
+      {houses.map(group=><House key={group[0].id+picking} stations={group} still={picking}/>)}
       {units.filter(r=>!waits(r)).map(r=>{
         const pos=travel?.journeys.get(r.resource_id)?.point
         return <Marker key={r.resource_id} position={pos?unproject(pos):markerPos(r.zone,r.resource_id,r.lat,r.lon,.006)} icon={unitIcon(r,selection?.id===r.resource_id?26:r.status==='available'||r.status==='offline'?14:20)}
@@ -279,6 +289,7 @@ export const PeshawarMap: React.FC<PeshawarMapProps> = ({
     <div className="map-options twin-inline">
       <details><summary>Layers</summary><div>
        <label><input type="checkbox" checked={zones} onChange={()=>setZones(!zones)}/> Zones</label>
+       <label><input type="checkbox" checked={stations} onChange={()=>setStations(!stations)}/> Stations</label>
        <label><input type="checkbox" checked={routes} onChange={()=>setRoutes(!routes)}/> Routes</label>
        <select aria-label="Fleet filter" value={fleet} onChange={e=>setFleet(e.target.value)}><option value="all">All units</option><option value="none">Hide units</option>{Object.entries(RESOURCE_TYPE_LABEL).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select>
       </div></details>
@@ -293,6 +304,20 @@ function Cluster({items,mark}:{items:IncidentRecord[];mark?:IncidentMark}){
  const map=useMap()
  const i=items[0],position=markerPos(i.zone,i.incident_id,i.lat,i.lon)
  return <Marker position={position} zIndexOffset={150} icon={L.divIcon({className:'map-group',iconSize:[30,30],html:`<i style="border-color:${mark?.color??'#94a3b8'}">${items.length}</i>`})} eventHandlers={{click:()=>map.setView(position,Math.min(16,map.getZoom()+2))}}><Tooltip>{items.length} incidents{mark?`, most urgent: ${mark.label}`:''} · Click to zoom in</Tooltip></Marker>
+}
+/** One station with the sign of its service, or the number of stations that are too near to each other to show. */
+function House({stations,still}:{stations:Station[];still:boolean}){
+ const map=useMap()
+ const position=unproject(stations[0])
+ const sign=stations.length>1?String(stations.length):UNIT_SHAPES[stations[0].type]
+ const texts=stations.map(stationText)
+ const name=(stations.length>1?`${stations.length} stations. `:'')+texts.join('. ')
+ const icon=useMemo(()=>L.divIcon({className:'map-station',iconSize:[24,34],iconAnchor:[12,33],tooltipAnchor:[12,-20],
+  html:`<svg viewBox="0 0 24 34" aria-hidden="true"><path d="${HOUSE}"/></svg><b aria-hidden="true">${sign}</b><span class="sr-only">${escapeHtml(name)}</span>`}),[sign,name])
+ // While a person places an incident, a click goes through the house to the map.
+ return <Marker position={position} interactive={!still} zIndexOffset={-200} icon={icon} eventHandlers={{click:()=>map.setView(position,16)}}>
+  <Tooltip>{texts.map(text=><div key={text}>{text}</div>)}</Tooltip>
+ </Marker>
 }
 function MapEvents({onZoom,pick,selected}:{onZoom:(z:number)=>void;pick:((lat:number,lon:number)=>void)|null;selected?:IncidentRecord}){
  const map=useMapEvents({zoomend:()=>onZoom(map.getZoom()),click:e=>pick?.(e.latlng.lat,e.latlng.lng)})

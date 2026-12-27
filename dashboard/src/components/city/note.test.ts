@@ -4,7 +4,7 @@ import { OSM_COPYRIGHT_URL, noteParts, noteText } from './note';
 describe('the note under the 3D city', () => {
   it('says exactly what the approved text says for simulated sessions', () => {
     expect(noteText(false)).toBe(
-      'Simulated vehicles, not GPS. Roads and old-city outlines © OpenStreetMap contributors · ODbL. Other buildings, heights, trees, traffic and incident pictures are illustrative.',
+      'Simulated vehicles and stations, not GPS. Roads and old-city outlines © OpenStreetMap contributors · ODbL. Other buildings, heights, trees, traffic and incident pictures are illustrative.',
     );
   });
 
