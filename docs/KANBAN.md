@@ -93,6 +93,7 @@ in Pakistan time. Each card links to its source. There are no commits between 24
 
 - Final Project Report Presentation
 - Prepare Project Demonstration
+- Keep the state of the public demo when Vercel changes the server copy
   
 ## Still in progress
 - Prepare project slides
