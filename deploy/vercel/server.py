@@ -1,7 +1,7 @@
 """Entry point of the public JevCity demo.
 
-The live setup runs it as one process on Render, behind Vercel (`deploy/render/deploy.sh`). It can also
-run on Vercel as a function (`deploy.sh` in this folder). There the disk is read-only except the
+The live setup runs it as one process on AWS, behind Vercel (`deploy/aws/deploy.sh`). It can also run on
+Vercel as a function (`deploy.sh` in this folder). There the disk is read-only except the
 temporary folder, an idle copy is stopped, and a copy sleeps between requests. So this file
 
 - starts from a copy of the demo databases, with mock feeds and mock Laya only;
@@ -21,7 +21,9 @@ import json
 import os
 import secrets
 import shutil
+import signal
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -39,6 +41,9 @@ COPY = secrets.token_hex(4)
 # the host answers nobody else, and the headers that Vercel sets can be trusted there. A function on
 # Vercel can read the same setting, but nothing adds the key to its requests, so it does not ask for it.
 FORWARD_KEY = "" if os.environ.get("VERCEL") else os.environ.get("JEVCITY_FORWARD_KEY", "")
+# Seconds without a visitor after which the process ends, on a host that starts it again. 0 is never.
+IDLE_RESTART = float(os.environ.get("JEVCITY_IDLE_RESTART", "0"))
+last_visit: float | None = None
 DATA = Path(tempfile.mkdtemp(prefix="jevcity-"))
 for name in ("audit.db", "audit-history.db"):
     shutil.copyfile(HERE / "demo" / name, DATA / name)
@@ -64,8 +69,8 @@ paths.VISION_IMAGES = DATA / "images"
 # A session here lasts 2 hours, not the 12 of a local run. Signing out is remembered only in the memory
 # of the process that got the request (see `HostedStore`), so a cookie that somebody saved works again
 # after a restart, or on another copy, until it expires. A short life keeps that window small. To end
-# every session at once, make a new session key: `deploy/render/deploy.sh --replace ID` for the live
-# setup, `deploy/vercel/deploy.sh --new-logins` for the function.
+# every session at once, make a new session key: `deploy/aws/deploy.sh` for the live setup,
+# `deploy/vercel/deploy.sh --new-logins` for the function.
 access_module.SESSION_SECONDS = 2 * 3600
 
 
@@ -156,11 +161,14 @@ recorder_module.HistoryRecorder = HostedRecorder
 
 from fastapi import FastAPI, Request, Response  # noqa: E402
 from starlette.concurrency import run_in_threadpool  # noqa: E402
+from starlette.middleware.gzip import GZipMiddleware  # noqa: E402
 from starlette.testclient import TestClient  # noqa: E402
 
 import jevcity.api.app as api  # noqa: E402
 
 app: FastAPI = api.app
+# The page asks for about 190 KB every 1.5 seconds. Not every host packs the answers itself.
+app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=5)
 
 
 def catch_up() -> None:
@@ -171,12 +179,25 @@ def catch_up() -> None:
     recorder.flush()
 
 
+def is_stale(now: float) -> bool:
+    """Somebody was here, and nobody has been here for a while: the demo needs a fresh start."""
+    return IDLE_RESTART > 0 and last_visit is not None and now - last_visit >= IDLE_RESTART
+
+
+def end_when_stale() -> None:
+    while not is_stale(time.monotonic()):
+        time.sleep(15)
+    os.kill(os.getpid(), signal.SIGTERM)  # uvicorn finishes the open requests first
+
+
 @app.middleware("http")
 async def on_request(request: Request, call_next):
+    global last_visit
     if FORWARD_KEY:
         given = request.headers.get("x-jevcity-key", "")
         if not hmac.compare_digest(given.encode(), FORWARD_KEY.encode()):
             return Response(status_code=404)
+        last_visit = time.monotonic()
         # The name that the visitor sees. The app compares it with the Origin of a sign-in.
         host = request.headers.get("x-forwarded-host", "").encode("latin-1")
         request.scope["headers"] = [
@@ -300,3 +321,6 @@ try:
     fill_dashboard()
 finally:
     os.environ.pop("ADIP_API_TOKEN", None)
+last_visit = None  # filling the Dashboard was not a visit
+if IDLE_RESTART > 0:
+    threading.Thread(target=end_when_stale, daemon=True).start()
