@@ -2,12 +2,13 @@
 # Put the JevCity demo on Vercel with the login of the Vercel CLI.
 #
 #   deploy/vercel/deploy.sh --forward the live setup: only the pages, and /api goes to the one server on
-#                                     Render (make that first: deploy/render/deploy.sh)
+#                                     AWS (make that first: deploy/aws/deploy.sh). For another server:
+#                                     JEVCITY_SERVER=its.host.name
 #
 # The other forms put the server on Vercel too, as a function. Vercel then runs several copies of it at
 # once, each with its own simulation, so a new report can be missing in the next answer. Deploying one
 # of them ends the live setup. For new passwords in the live setup, change the file named below and then run
-# deploy/render/deploy.sh --replace ID.
+# deploy/aws/deploy.sh.
 #
 #   deploy/vercel/deploy.sh --build   only make the folder and print its path
 #   deploy/vercel/deploy.sh           make the folder and deploy it to production (public)
@@ -16,7 +17,7 @@
 #                                          the other passwords stay, but everyone is signed out
 #
 # The site asks for a sign-in. The passwords are in ~/.jevcity/vercel-logins.txt on this computer.
-# Only their hashes leave it: to Render as a secret file, or to Vercel in the encrypted setting
+# Only their hashes leave it: to AWS as a setting of the server, or to Vercel in the encrypted setting
 # JEVCITY_DEMO_ACCESS.
 #
 # The upload is a new temporary folder with the committed code, the built pages and a copy of the
@@ -40,7 +41,7 @@ trap 'rm -rf "$OUT"' EXIT  # it holds a copy of the demo databases, and later a 
 if [ "${1:-}" = "--forward" ]; then
   [ -z "$(git -C "$REPO" status --porcelain -- dashboard ':!dashboard/e2e')" ] ||
     { echo "dashboard/ has uncommitted changes: commit them first" >&2; exit 1; }
-  SERVER="${JEVCITY_SERVER:-jevcity.onrender.com}"
+  SERVER="${JEVCITY_SERVER:-jevcity.jb3zw39a2daga.ap-southeast-2.cs.amazonlightsail.com}"
   # Only the right server with the same key says 200 here. It may have to wake up first.
   STATUS="$(printf 'X-JevCity-Key: %s\n' "$(cat "$HOME/.jevcity/forward-key")" |
     curl -s -o /dev/null -m 180 -w '%{http_code}' -H @- "https://$SERVER/api/auth/me")" || STATUS=000

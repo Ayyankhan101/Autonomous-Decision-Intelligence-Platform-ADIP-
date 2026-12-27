@@ -75,9 +75,13 @@ def sign_in(password="wrong", address="203.0.113.1", origin="https://site.test",
     return client.post("/api/auth/login", json={"username": "admin", "password": password}, headers=headers)
 
 good = sign_in(sys.argv[2])
+token = good.cookies.get("jevcity_session")
+data = client.get("/api/dashboard", headers={"X-JevCity-Key": "the-key", "X-Forwarded-Host": "site.test",
+                                             "Cookie": f"jevcity_session={token}"})
 client.cookies.clear()
 print(json.dumps({
     "good": good.status_code,
+    "data": [data.status_code, data.headers.get("content-encoding"), "incidents" in data.text],
     "secure": "; secure" in good.headers.get("set-cookie", "").lower(),
     "no_key": sign_in(sys.argv[2], key=None).status_code,
     "wrong_key": sign_in(sys.argv[2], key="another").status_code,
@@ -85,6 +89,25 @@ print(json.dumps({
     "guesses": [sign_in().status_code for _ in range(6)],
     "other_visitor": sign_in(sys.argv[2], address="203.0.113.2").status_code,
 }))
+"""
+
+# A host that never sleeps would keep the demo that the last visitor left, where most trips have ended.
+# So the server starts again when nobody has visited for some time. The host's own health check asks
+# without the key all the time, and that is not a visit.
+STALE = """
+import json, sys, time
+sys.path.insert(0, sys.argv[1])
+import server
+from starlette.testclient import TestClient
+
+client = TestClient(server.app, base_url="http://host.test")
+later = lambda seconds: server.is_stale(time.monotonic() + seconds)
+seen = {"nobody_came": later(9000)}
+client.get("/api/auth/me")
+seen["health_check"] = later(9000)
+client.get("/api/auth/me", headers={"X-JevCity-Key": "the-key", "X-Forwarded-Host": "site.test"})
+seen["soon"], seen["late"] = later(3000), later(3700)
+print(json.dumps(seen))
 """
 
 
@@ -144,6 +167,8 @@ def test_every_answer_names_the_copy_that_gave_it(tmp_path):
 def test_an_always_on_host_answers_only_what_vercel_forwards(tmp_path):
     result = run_site(tmp_path, FORWARDED, JEVCITY_FORWARD_KEY="the-key")
     assert result["good"] == 200 and result["secure"]
+    # The page asks for this answer every 1.5 seconds. It is about 190 KB, and about 25 KB when packed.
+    assert result["data"] == [200, "gzip", True]
     assert (result["no_key"], result["wrong_key"]) == (404, 404)
     assert result["other_site"] == 403
     # Too many wrong passwords lock out the visitor who sent them, not everybody.
@@ -156,3 +181,13 @@ def test_the_function_on_vercel_does_not_ask_for_the_key(tmp_path):
     # deployed later reads it too, but there nothing adds the key to a request.
     result = run_site(tmp_path, START_PAGE, VERCEL="1", JEVCITY_FORWARD_KEY="the-key")
     assert (result["status"], result["text"]) == (200, "<p>new</p>")
+
+
+def test_an_always_on_host_starts_again_when_the_visitors_have_left(tmp_path):
+    seen = run_site(tmp_path, STALE, JEVCITY_FORWARD_KEY="the-key", JEVCITY_IDLE_RESTART="3600")
+    assert seen == {"nobody_came": False, "health_check": False, "soon": False, "late": True}
+
+
+def test_no_restart_without_the_setting(tmp_path):
+    (tmp_path / "a").mkdir()
+    assert run_site(tmp_path / "a", STALE, JEVCITY_FORWARD_KEY="the-key")["late"] is False

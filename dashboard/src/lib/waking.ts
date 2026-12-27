@@ -4,7 +4,7 @@ export const WAKE_GAP_MS = 2000;
 export const WAKE_LIMIT_MS = 120_000;
 
 /**
- * The free server of the public demo sleeps when nobody visits, and the first request wakes it. Until it has
+ * The server of the public demo starts itself again when the visitors have left for a while. Until it has
  * started, a request gets no answer in time, or the gateway in front of it answers 502 or 504. A 503 comes
  * from the server itself, which then runs but is busy.
  */
