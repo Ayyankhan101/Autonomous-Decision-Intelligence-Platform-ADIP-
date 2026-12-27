@@ -1,6 +1,14 @@
 #!/usr/bin/env bash
 # Put the JevCity demo on Vercel with the login of the Vercel CLI.
 #
+#   deploy/vercel/deploy.sh --forward the live setup: only the pages, and /api goes to the one server on
+#                                     Render (make that first: deploy/render/deploy.sh)
+#
+# The other forms put the server on Vercel too, as a function. Vercel then runs several copies of it at
+# once, each with its own simulation, so a new report can be missing in the next answer. Deploying one
+# of them ends the live setup. For new passwords in the live setup, change the file named below and then run
+# deploy/render/deploy.sh --replace ID.
+#
 #   deploy/vercel/deploy.sh --build   only make the folder and print its path
 #   deploy/vercel/deploy.sh           make the folder and deploy it to production (public)
 #   deploy/vercel/deploy.sh --new-logins   the same, with new passwords; everyone is signed out
@@ -8,14 +16,15 @@
 #                                          the other passwords stay, but everyone is signed out
 #
 # The site asks for a sign-in. The passwords are in ~/.jevcity/vercel-logins.txt on this computer.
-# Vercel only gets their hashes, in the encrypted setting JEVCITY_DEMO_ACCESS.
+# Only their hashes leave it: to Render as a secret file, or to Vercel in the encrypted setting
+# JEVCITY_DEMO_ACCESS.
 #
 # The upload is a new temporary folder with the committed code, the built pages and a copy of the
 # demo databases. Nothing else of this checkout is sent, so uncommitted files stay here.
 set -euo pipefail
 
 case "${1:-}" in
-  "" | --build | --new-logins | --add-logins) ;;
+  "" | --forward | --build | --new-logins | --add-logins) ;;
   *) echo "unknown option: $1" >&2; exit 2 ;;
 esac
 
@@ -28,10 +37,32 @@ LOGINS="$HOME/.jevcity/vercel-logins.txt"
 OUT="$(mktemp -d "${TMPDIR:-/tmp}/jevcity-vercel.XXXXXX")"
 trap 'rm -rf "$OUT"' EXIT  # it holds a copy of the demo databases, and later a short-lived token
 
+if [ "${1:-}" = "--forward" ]; then
+  [ -z "$(git -C "$REPO" status --porcelain -- dashboard ':!dashboard/e2e')" ] ||
+    { echo "dashboard/ has uncommitted changes: commit them first" >&2; exit 1; }
+  SERVER="${JEVCITY_SERVER:-jevcity.onrender.com}"
+  # Only the right server with the same key says 200 here. It may have to wake up first.
+  STATUS="$(printf 'X-JevCity-Key: %s\n' "$(cat "$HOME/.jevcity/forward-key")" |
+    curl -s -o /dev/null -m 180 -w '%{http_code}' -H @- "https://$SERVER/api/auth/me")" || STATUS=000
+  [ "$STATUS" = 200 ] || { echo "$SERVER does not answer with the key of this computer ($STATUS)" >&2; exit 1; }
+  (cd "$REPO/dashboard" && node_modules/.bin/vite build --outDir "$OUT" --emptyOutDir --logLevel warn)
+  sed "s/HOST/$SERVER/" "$HERE/forward.json" > "$OUT/vercel.json"
+  cd "$OUT"
+  vercel link --yes --project "$PROJECT"
+  tr -d '\n' < "$HOME/.jevcity/forward-key" | vercel env add JEVCITY_FORWARD_KEY production --sensitive --force
+  vercel deploy --prod --yes
+  exit 0
+fi
+
 git -C "$REPO" archive HEAD jevcity adip vision datasets/jevcity dashboard/src/data | tar -xf - -C "$OUT"
 [ -z "$(git -C "$REPO" status --porcelain -- dashboard ':!dashboard/e2e')" ] ||
   { echo "dashboard/ has uncommitted changes: commit them first" >&2; exit 1; }
 (cd "$REPO/dashboard" && node_modules/.bin/vite build --outDir "$OUT/dashboard/dist" --logLevel warn)
+# Vercel sends what is in public/ from its own file network, without the function. A page load asks
+# for about ten files at once. When the function sent them, Vercel started more copies of it, and
+# each copy has its own simulation. The start page stays in the function, see `server.py`.
+mkdir "$OUT/public"
+cp -R "$OUT/dashboard/dist/assets" "$OUT/dashboard/dist/fonts" "$OUT/dashboard/dist/favicon.svg" "$OUT/public/"
 
 # A consistent copy, also while a local server writes to the databases.
 mkdir "$OUT/demo"

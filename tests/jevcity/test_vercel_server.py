@@ -1,6 +1,6 @@
 """The entry point of the public demo (`deploy/vercel/server.py`), run the way Vercel runs it: one
-process that imports `server`. The demo databases are not in the repository (`deploy.sh` copies
-them next to the file), so the test stages two empty ones in a temporary folder.
+process that imports `server`. The test stages the folder that `deploy.sh` sends. The demo databases
+and the built pages are not in the repository, so it uses two empty databases and a tiny page.
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 PASSWORD = "correct horse battery"
 
-SCRIPT = """
+LOGIN = """
 import json, sys, time
 sys.path.insert(0, sys.argv[1])
 import server
@@ -31,13 +31,73 @@ print(json.dumps({
 }))
 """
 
+# Vercel gives every file the same date, so a new page of the same length has the same ETag. A browser
+# that has the page of an earlier version sends these two headers.
+START_PAGE = """
+import hashlib, json, os, sys
+sys.path.insert(0, sys.argv[1])
+page = os.path.join(sys.argv[1], "dashboard", "dist", "index.html")
 
-def test_a_hosted_session_lasts_two_hours(tmp_path):
+def publish(text):
+    with open(page, "w") as file:
+        file.write(text)
+    os.utime(page, (1540000000, 1540000000))
+
+publish("<p>new</p>")
+import server
+from starlette.testclient import TestClient
+
+client = TestClient(server.app, base_url="http://demo.test")
+etag = '"' + hashlib.md5(b"1540000000.0-10").hexdigest() + '"'
+new = client.get("/", headers={"If-None-Match": etag, "If-Modified-Since": "Sat, 20 Oct 2018 01:46:40 GMT"})
+copies = {client.get(path).headers.get("x-jevcity-copy") for path in ("/", "/api/auth/session")}
+compared = [name for name in ("etag", "last-modified") if name in new.headers]
+print(json.dumps({"status": new.status_code, "text": new.text, "compared": compared, "copies": list(copies)}))
+"""
+
+
+# On an always-on host Vercel forwards /api there. It adds the key, the address of the visitor and the
+# name that the visitor sees. The host itself has another name. Its own proxy puts one address of
+# Vercel in X-Real-IP, the same for everybody, and adds addresses behind the visitor's.
+FORWARDED = """
+import json, sys
+sys.path.insert(0, sys.argv[1])
+import server
+from starlette.testclient import TestClient
+
+client = TestClient(server.app, base_url="http://host.test")
+
+def sign_in(password="wrong", address="203.0.113.1", origin="https://site.test", key="the-key"):
+    headers = {"Origin": origin, "X-Real-IP": "198.51.100.7",
+               "X-Forwarded-For": f"{address}, 198.51.100.7", "X-Forwarded-Host": "site.test", "X-JevCity-Key": key}
+    if key is None:
+        del headers["X-JevCity-Key"]
+    return client.post("/api/auth/login", json={"username": "admin", "password": password}, headers=headers)
+
+good = sign_in(sys.argv[2])
+client.cookies.clear()
+print(json.dumps({
+    "good": good.status_code,
+    "secure": "; secure" in good.headers.get("set-cookie", "").lower(),
+    "no_key": sign_in(sys.argv[2], key=None).status_code,
+    "wrong_key": sign_in(sys.argv[2], key="another").status_code,
+    "other_site": sign_in(sys.argv[2], origin="https://evil.test").status_code,
+    "guesses": [sign_in().status_code for _ in range(6)],
+    "other_visitor": sign_in(sys.argv[2], address="203.0.113.2").status_code,
+}))
+"""
+
+
+def run_site(tmp_path, script: str, **settings: str) -> dict:
+    """Stage the folder, run the script in it as its own process, and return what it printed."""
     from jevcity.api.access import hash_password
 
     site = tmp_path / "site"
     (site / "demo").mkdir(parents=True)
+    (site / "dashboard" / "dist").mkdir(parents=True)
     shutil.copyfile(ROOT / "deploy" / "vercel" / "server.py", site / "server.py")
+    for folder in ("jevcity", "adip", "vision", "datasets/jevcity", "dashboard/src/data"):
+        shutil.copytree(ROOT / folder, site / folder, ignore=shutil.ignore_patterns("__pycache__"))
     for name in ("audit.db", "audit-history.db"):
         (site / "demo" / name).touch()
     salt, digest = hash_password(PASSWORD)
@@ -48,16 +108,51 @@ def test_a_hosted_session_lasts_two_hours(tmp_path):
     env = {
         # Windows cannot open a socket without SYSTEMROOT, so only this app's own settings are left out.
         **{name: value for name, value in os.environ.items() if not name.startswith(("JEVCITY_", "ADIP_"))},
-        "PYTHONPATH": str(ROOT), "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTHONPATH": str(site), "PYTHONDONTWRITEBYTECODE": "1",
         "TMPDIR": str(tmp_path),  # the copy of the demo makes its working folder here
         "JEVCITY_DEMO_ACCESS": json.dumps(access),
+        **settings,
     }
     done = subprocess.run(
-        [sys.executable, "-c", SCRIPT, str(site), PASSWORD],
+        [sys.executable, "-c", script, str(site), PASSWORD],
         cwd=site, env=env, capture_output=True, text=True, timeout=120,
     )
     assert done.returncode == 0, done.stderr[-2000:]
-    result = json.loads(done.stdout.strip().splitlines()[-1])
+    return json.loads(done.stdout.strip().splitlines()[-1])
+
+
+def test_a_hosted_session_lasts_two_hours(tmp_path):
+    result = run_site(tmp_path, LOGIN)
     assert result["status"] == 200
     assert "Max-Age=7200" in result["set_cookie"]
     assert 7000 < result["expires_in"] <= 7200  # the signed expiry agrees with the cookie
+
+
+def test_a_returning_browser_gets_the_new_start_page(tmp_path):
+    result = run_site(tmp_path, START_PAGE)
+    assert (result["status"], result["text"]) == (200, "<p>new</p>")
+    # Vercel's own network compares them too, and answers "not changed" without the text.
+    assert result["compared"] == []
+
+
+def test_every_answer_names_the_copy_that_gave_it(tmp_path):
+    # Vercel can run several copies, each with its own simulation. This is how to see that it did.
+    copies = run_site(tmp_path, START_PAGE)["copies"]
+    assert len(copies) == 1 and copies[0]
+
+
+def test_an_always_on_host_answers_only_what_vercel_forwards(tmp_path):
+    result = run_site(tmp_path, FORWARDED, JEVCITY_FORWARD_KEY="the-key")
+    assert result["good"] == 200 and result["secure"]
+    assert (result["no_key"], result["wrong_key"]) == (404, 404)
+    assert result["other_site"] == 403
+    # Too many wrong passwords lock out the visitor who sent them, not everybody.
+    assert result["guesses"] == [401] * 5 + [429]
+    assert result["other_visitor"] == 200
+
+
+def test_the_function_on_vercel_does_not_ask_for_the_key(tmp_path):
+    # The key stays in the settings of the Vercel project after `deploy.sh --forward`. A function that is
+    # deployed later reads it too, but there nothing adds the key to a request.
+    result = run_site(tmp_path, START_PAGE, VERCEL="1", JEVCITY_FORWARD_KEY="the-key")
+    assert (result["status"], result["text"]) == (200, "<p>new</p>")
