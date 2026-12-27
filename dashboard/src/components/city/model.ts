@@ -13,6 +13,7 @@ import type { Journey, Way } from '../ops/journeys';
 import { INCIDENT_TYPE_LABEL, RESOURCE_TYPE_LABEL, entityPos, matchesSearch, type OpsSnapshot } from '../ops/opsData';
 import type { Pt } from '../ops/opsRouter';
 import type { OpsLayerVisibility, Selection } from '../ops/opsStore';
+import { stationsOf, type Station } from '../ops/stations';
 import type { Trip } from './place';
 import type { BlendGoal } from './pose';
 
@@ -106,6 +107,7 @@ export interface CityModel {
   pins: PinModel[];
   units: UnitModel[];
   routes: RouteModel[];
+  stations: Station[];
   /** Units on a trip: the ones that can be followed. */
   trips: UnitModel[];
   /** Places of open incidents and of parked vehicles, in kilometres: the scene keeps open ground there. */
@@ -240,6 +242,7 @@ export function buildCityModel(input: CityInput): CityModel {
     pins,
     units,
     routes,
+    stations: stationsOf(snapshot.resources.filter((resource) => resourceTypes[resource.type]), journeys),
     trips: units.filter((unit) => unit.onTrip),
     // Open ground at every open incident and beside every parked vehicle, wherever the station is.
     clearings: [...pins.filter((pin) => pin.open).map((pin) => ({ x: pin.x, z: pin.z })), ...units.filter((unit) => unit.parked).map((unit) => ({ x: unit.point.x, z: unit.point.z }))],

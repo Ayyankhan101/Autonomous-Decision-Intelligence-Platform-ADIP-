@@ -9,6 +9,7 @@ import { TYPE_ICONS, UNIT_ICONS, zoneName } from './marks';
 import type { PinModel, UnitModel } from './model';
 
 const LAYER_NAMES: Record<keyof CityLayers, string> = {
+  stations: 'Stations',
   routes: 'Routes',
   traffic: 'Background traffic (illustrative)',
   trees: 'Trees',

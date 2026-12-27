@@ -560,6 +560,23 @@ for (let i = 0; i < 40 && !unit; i++) {
 }
 check('a unit is on its way and had a choice of ways', !!unit, unit?.resource_id);
 if (unit) {
+  // The stations come from the start points of the simulated units: they exist once the simulation has started.
+  await page.goto(WEB + '/dashboard?view=operations');
+  const stations = page.locator('.leaflet-marker-icon.map-station');
+  await stations.first().waitFor({ timeout: 20000 }).catch(() => {});
+  const stationTexts = await stations.allInnerTexts();
+  check(
+    'the 2D map shows the stations and says that they are simulated',
+    stationTexts.length > 0 && stationTexts.every((text) => text.includes('(simulated)')),
+    `${stationTexts.length} signs`,
+  );
+  const layers = page.locator('.map-options');
+  await layers.locator('summary').click();
+  await layers.getByLabel('Stations').uncheck();
+  check('the Layers menu hides the stations', (await stations.count()) === 0);
+  await layers.getByLabel('Stations').check();
+  check('and shows them again', stationTexts.length > 0 && (await stations.count()) === stationTexts.length);
+  await layers.locator('summary').click();
   await page.goto(WEB + '/dashboard?view=cityops');
   await page.getByTestId('city-scene').waitFor({ timeout: 20000 });
   // The label can be under a pin, so the click goes to its button and not to a point of the picture.
@@ -586,6 +603,13 @@ if (unit) {
   await panel.getByLabel('Routes').uncheck();
   check('without the routes there are no labels and no colours to explain', (await page.locator('[data-kind="way"]').count()) + (await page.getByTestId('city-traffic').count()) === 0);
   await panel.getByLabel('Routes').check();
+  const houses = page.locator('[data-kind="station"]');
+  const houseTitles = await houses.evaluateAll((all) => all.map((one) => one.querySelector('button').getAttribute('aria-label')));
+  const shownHouses = await houses.evaluateAll((all) => all.filter((one) => one.style.visibility === 'visible').length);
+  check('the 3D city has the stations and says that they are simulated', houseTitles.length > 0 && houseTitles.every((text) => text.includes('(simulated)')) && shownHouses > 0, `${houseTitles.length} stations, ${shownHouses} on screen`);
+  await panel.getByLabel('Stations').uncheck();
+  check('the View panel hides the stations', (await houses.count()) === 0);
+  await panel.getByLabel('Stations').check();
   await lock.getByRole('button', { name: 'Unlock' }).click();
   check('Unlock ends the lock', (await lock.count()) === 0);
   await badge.dispatchEvent('click');

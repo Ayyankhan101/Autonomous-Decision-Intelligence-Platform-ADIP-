@@ -388,3 +388,14 @@ describe('the case and the zone filter of City Operations', () => {
     expect(buildCityModel(input({ snapshot: closed, selection: { kind: 'incident', id: 'inc-1' } })).pins).toHaveLength(1);
   });
 });
+
+describe('the stations of the 3D city', () => {
+  it('are where the vehicles start, also while the vehicle is away', () => {
+    const { stations } = buildCityModel(input({ snapshot: { resources: [unit()] }, journeys: new Map([['fire-01', journey()]]) }));
+    expect(stations).toMatchObject([{ type: 'fire_truck', x: 0, z: 0, simulated: true, units: [{ id: 'fire-01', home: false }] }]);
+  });
+  it('go with the type of unit that is hidden', () => {
+    const { stations } = buildCityModel(input({ snapshot: { resources: [unit()] }, journeys: new Map([['fire-01', journey()]]), resourceTypes: { ...TYPES, fire_truck: false } }));
+    expect(stations).toEqual([]);
+  });
+});

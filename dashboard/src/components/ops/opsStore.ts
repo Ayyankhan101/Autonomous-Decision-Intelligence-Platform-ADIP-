@@ -37,6 +37,7 @@ export interface CityLayers {
   traffic: boolean;
   trees: boolean;
   names: boolean;
+  stations: boolean;
 }
 
 export type ListTab = 'units' | 'incidents' | 'decisions';
@@ -116,7 +117,7 @@ export const useOpsStore = create<OpsState>((set, get) => ({
   search: '',
   setSearch: (q) => set({ search: q }),
 
-  view: { routes: true, traffic: false, trees: true, names: true },
+  view: { routes: true, traffic: false, trees: true, names: true, stations: true },
   toggleView: (layer) => set((s) => ({ view: { ...s.view, [layer]: !s.view[layer] } })),
 
   zoom: OLD_CITY_ZOOM,
