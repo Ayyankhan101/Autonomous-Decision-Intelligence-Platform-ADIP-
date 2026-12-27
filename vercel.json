@@ -1,14 +1,14 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "",
-  "buildCommand": "",
-  "outputDirectory": ".",
+  "installCommand": "cd dashboard && npx --yes pnpm@10.34.10 install --frozen-lockfile",
+  "buildCommand": "cd dashboard && npm run build",
+  "outputDirectory": "dashboard/dist",
   "routes": [
     { "src": "/(.*)", "headers": { "X-Robots-Tag": "noindex, nofollow" }, "continue": true },
     {
       "src": "/api/(.*)",
-      "dest": "https://HOST/api/$1",
+      "dest": "https://jevcity.jb3zw39a2daga.ap-southeast-2.cs.amazonlightsail.com/api/$1",
       "headers": { "x-vercel-enable-rewrite-caching": "0" },
       "transforms": [
         {
