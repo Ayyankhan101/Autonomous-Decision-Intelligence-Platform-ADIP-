@@ -1,7 +1,8 @@
-"""Entry point of the public JevCity demo on Vercel. Built and sent by `deploy.sh`.
+"""Entry point of the public JevCity demo.
 
-Vercel runs the app as one function: the disk is read-only except the temporary folder, an idle
-copy is stopped, and a copy sleeps between requests. So this file
+The live setup runs it as one process on Render, behind Vercel (`deploy/render/deploy.sh`). It can also
+run on Vercel as a function (`deploy.sh` in this folder). There the disk is read-only except the
+temporary folder, an idle copy is stopped, and a copy sleeps between requests. So this file
 
 - starts from a copy of the demo databases, with mock feeds and mock Laya only;
 - fills the Dashboard with the same open cases at every start, so every copy looks the same;
@@ -32,6 +33,12 @@ if len(SESSION_KEY) < 32 or not ACCESS["accounts"]:
     raise RuntimeError("JEVCITY_DEMO_ACCESS needs a key of 32 bytes and an account")
 
 HERE = Path(__file__).resolve().parent
+# Every answer of the app names the copy that gave it, so that two copies at once can be seen from outside.
+COPY = secrets.token_hex(4)
+# Set on an always-on host that Vercel forwards /api to. Vercel adds this key to every request, so
+# the host answers nobody else, and the headers that Vercel sets can be trusted there. A function on
+# Vercel can read the same setting, but nothing adds the key to its requests, so it does not ask for it.
+FORWARD_KEY = "" if os.environ.get("VERCEL") else os.environ.get("JEVCITY_FORWARD_KEY", "")
 DATA = Path(tempfile.mkdtemp(prefix="jevcity-"))
 for name in ("audit.db", "audit-history.db"):
     shutil.copyfile(HERE / "demo" / name, DATA / name)
@@ -54,10 +61,11 @@ import jevcity.simulation.execution as execution_module  # noqa: E402
 
 paths.VISION_IMAGES = DATA / "images"
 
-# A session here lasts 2 hours, not the 12 of a local run. Signing out is remembered only by the copy
-# of the function that got the request (see `HostedStore`), so a cookie that somebody saved keeps
-# working on every other copy until it expires. A short life keeps that window small. The only way to
-# end every session at once is `deploy.sh --new-logins`.
+# A session here lasts 2 hours, not the 12 of a local run. Signing out is remembered only in the memory
+# of the process that got the request (see `HostedStore`), so a cookie that somebody saved works again
+# after a restart, or on another copy, until it expires. A short life keeps that window small. To end
+# every session at once, make a new session key: `deploy/render/deploy.sh --replace ID` for the live
+# setup, `deploy/vercel/deploy.sh --new-logins` for the function.
 access_module.SESSION_SECONDS = 2 * 3600
 
 
@@ -146,7 +154,7 @@ accounts.close()
 execution_module.Execution = HostedExecution
 recorder_module.HistoryRecorder = HostedRecorder
 
-from fastapi import FastAPI, Request  # noqa: E402
+from fastapi import FastAPI, Request, Response  # noqa: E402
 from starlette.concurrency import run_in_threadpool  # noqa: E402
 from starlette.testclient import TestClient  # noqa: E402
 
@@ -165,15 +173,44 @@ def catch_up() -> None:
 
 @app.middleware("http")
 async def on_request(request: Request, call_next):
-    # Vercel sets this header itself, so a visitor cannot choose it. Without it every visitor
-    # would share one request limit.
+    if FORWARD_KEY:
+        given = request.headers.get("x-jevcity-key", "")
+        if not hmac.compare_digest(given.encode(), FORWARD_KEY.encode()):
+            return Response(status_code=404)
+        # The name that the visitor sees. The app compares it with the Origin of a sign-in.
+        host = request.headers.get("x-forwarded-host", "").encode("latin-1")
+        request.scope["headers"] = [
+            pair for pair in request.scope["headers"] if pair[0] != b"host"
+        ] + [(b"host", host)]
+    # Vercel sets these headers itself, so a visitor cannot choose them. Without them every visitor
+    # would share one request limit. An always-on host replaces the first one with an address of
+    # Vercel, and adds to the end of the second one.
     address = request.headers.get("x-real-ip") if os.environ.get("VERCEL") else None
+    if FORWARD_KEY:
+        address = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
     if address:
         request.scope["client"] = (address, 0)
         request.scope["scheme"] = "https"  # Vercel ends TLS: the session cookie must be Secure
-    if route_path(request.scope).startswith("/api") and access_module.COOKIE in request.cookies:
+    path = route_path(request.scope)
+    start_page = path in ("/", "/index.html")
+    if start_page:
+        # The ETag of a file is made of its date and its length. Vercel gives every file the same
+        # date, and the start page of the next version is often as long as this one. A browser that
+        # asks "is it still the same?" would keep the old page, whose scripts are gone. Vercel's own
+        # network compares the ETag of the answer too, so it is taken off below.
+        request.scope["headers"] = [
+            pair for pair in request.scope["headers"]
+            if pair[0] not in (b"if-none-match", b"if-modified-since")
+        ]
+    if path.startswith("/api") and access_module.COOKIE in request.cookies:
         await run_in_threadpool(catch_up)
-    return await call_next(request)
+    response = await call_next(request)
+    if start_page:
+        for name in ("etag", "last-modified"):
+            if name in response.headers:
+                del response.headers[name]
+    response.headers["X-JevCity-Copy"] = COPY
+    return response
 
 
 # (type, zone, severity, note, place). FINISHED and MOVING are places that the simulated roads
@@ -206,7 +243,7 @@ def fill_dashboard() -> None:
     # No `with`: the server starts the app itself. The token exists only while this runs, before
     # the first request.
     token = os.environ["ADIP_API_TOKEN"] = secrets.token_hex(32)
-    client = TestClient(app, headers={"Authorization": f"Bearer {token}"})
+    client = TestClient(app, headers={"Authorization": f"Bearer {token}", "X-JevCity-Key": FORWARD_KEY})
 
     def post(path: str, **body) -> dict:
         reply = client.post(f"/api/{path}", json=body)

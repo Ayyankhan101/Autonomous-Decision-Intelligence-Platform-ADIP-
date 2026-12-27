@@ -1,0 +1,26 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "",
+  "buildCommand": "",
+  "outputDirectory": ".",
+  "routes": [
+    { "src": "/(.*)", "headers": { "X-Robots-Tag": "noindex, nofollow" }, "continue": true },
+    {
+      "src": "/api/(.*)",
+      "dest": "https://HOST/api/$1",
+      "headers": { "x-vercel-enable-rewrite-caching": "0" },
+      "transforms": [
+        {
+          "type": "request.headers",
+          "op": "set",
+          "target": { "key": "x-jevcity-key" },
+          "args": "$JEVCITY_FORWARD_KEY",
+          "env": ["JEVCITY_FORWARD_KEY"]
+        }
+      ]
+    },
+    { "handle": "filesystem" },
+    { "src": "/dashboard", "dest": "/index.html" }
+  ]
+}
