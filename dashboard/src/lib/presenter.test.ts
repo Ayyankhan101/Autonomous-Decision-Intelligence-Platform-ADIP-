@@ -134,7 +134,7 @@ describe('the seven chapters', () => {
   });
   it('marks a hold in words', () => {
     const item = caseOf([held()], two);
-    expect(find(item, 0, 'Decision')).toMatchObject({ state: 'open', note: 'Needs a person' });
+    expect(find(item, 0, 'Decision')).toMatchObject({ state: 'open', note: 'Awaiting review' });
     expect(find(item, 0, 'Dispatch')).toMatchObject({ state: 'wait', note: null, to: null });
     expect(find(item, 0, 'Report')).toMatchObject({ state: 'done', here: true });
   });
@@ -164,7 +164,7 @@ describe('the seven chapters', () => {
   });
   it('marks the part where a case waits for a person, whatever the reason is', () => {
     const short = record({ state: 'CONTENTION_ESCALATION', assigned_resource_ids: [], unit_review: { units: [], unavailable_types: ['fire_truck'] } });
-    expect(find(caseOf([short]), 0, 'Dispatch')).toMatchObject({ state: 'open', note: 'Needs a person' });
+    expect(find(caseOf([short]), 0, 'Dispatch')).toMatchObject({ state: 'open', note: 'Awaiting review' });
     // The reports of a held case disagree, but the decision is the only place where a person acts.
     expect(find(caseOf([held()], two), 0, 'Verification')).toMatchObject({ state: 'done', note: null });
   });

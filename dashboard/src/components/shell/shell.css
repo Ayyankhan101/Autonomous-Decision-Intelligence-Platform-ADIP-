@@ -105,13 +105,15 @@
 }
 .px.settings .panel-b > .sh-guard > legend + * { border: 0; }
 .px .sh-reason { display: flex; align-items: flex-start; gap: 8px; padding: 8px 12px; border-radius: 9px; background: light-dark(#fcebc7, #352808); color: light-dark(#725600, #ffe2a0); font-size: 13px; }
+.px.settings .panel-b > h3 { margin-top: 6px; font-size: 14px; font-weight: 700; }
 .px .sh-meta { color: var(--soft); font-size: 12.5px; }
 .px .sh-legend { display: grid; gap: 4px; font-size: 13px; & div { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 10px; } & dt { color: var(--soft); font-weight: 600; } }
 .px .sh-yes { font-weight: 700; }
 .px .sh-no { color: var(--soft); }
 
-/* One header row on a laptop screen: the page name and the state stay, the tools are icons with a name for screen readers. */
-@media (max-width: 1600px) { .app-header :is(.sh-tool.sh-wide .sh-text, .sh-tool kbd, .header-freshness, .clock-date) { display: none; } }
+/* One header row on a laptop screen: the page name and the state stay, the tools are icons with a name for screen readers.
+   `head` is the header, see product.css. */
+@container head (max-width: 1780px) { .app-header :is(.sh-tool.sh-wide .sh-text, .sh-tool kbd, .clock-date, .header-page p) { display: none; } }
 @media (max-width: 600px) {
   .px.sh-dialog.sh-pop { inset: auto 8px 8px 8px; width: auto; max-height: 76dvh; }
   .px.sh-dialog.sh-top { margin-top: 4dvh; }

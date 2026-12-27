@@ -149,7 +149,7 @@ export function explainCase(item: Case, layaMode?: string): Explanation[] {
   if (review?.ranking === 'zone_then_id') limits.push('No road times were available, so units were ranked by zone.');
   if (review?.ranking === 'road_time') limits.push('Road times assume free-flowing traffic.');
   if (decision.laya && layaMode === 'mock')
-    limits.push('Laya is in mock mode now, which gives test answers. The record does not say which mode gave this answer.');
+    limits.push('Laya is in demonstration mode now, where the score is a fixed test value. The record does not say which mode gave this answer.');
 
   let approval = 'No. Policy allows this response. A person can still change it.';
   if (status === 'closed') approval = 'No. The case is closed.';

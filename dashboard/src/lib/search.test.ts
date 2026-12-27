@@ -86,8 +86,8 @@ describe('live incidents and units', () => {
   it('finds an incident by id, type, zone or status, and opens it', () => {
     const north = searchIncidents(cases, 'fire north');
     expect(north.total).toBe(1);
-    expect(north.results[0]).toMatchObject({ title: 'Fire, North', detail: 'a · Needs a person', to: { kind: 'incident', id: 'a' } });
-    expect(searchIncidents(cases, 'needs a person').results.map((hit) => hit.id)).toEqual(['incident:a']);
+    expect(north.results[0]).toMatchObject({ title: 'Fire, North', detail: 'a · Awaiting review', to: { kind: 'incident', id: 'a' } });
+    expect(searchIncidents(cases, 'awaiting review').results.map((hit) => hit.id)).toEqual(['incident:a']);
     expect(searchIncidents(cases, 'b').results.map((hit) => hit.id)).toContain('incident:b');
   });
 

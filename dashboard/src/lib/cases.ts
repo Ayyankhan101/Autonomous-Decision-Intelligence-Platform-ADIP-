@@ -32,7 +32,7 @@ export type CaseStatus =
 
 export const CASE_STATUS_LABEL: Record<CaseStatus, string> = {
   assessing: 'Being assessed',
-  held: 'Needs a person',
+  held: 'Awaiting review',
   shortage: 'No free unit',
   rejected: 'Report rejected',
   no_unit: 'No unit assigned',

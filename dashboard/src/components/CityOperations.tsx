@@ -50,7 +50,7 @@ interface CityOperationsProps {
 
 const SHOW: Record<CaseFilters['show'], string> = {
   open: 'Open incidents',
-  person: 'Waiting for a person',
+  person: 'Awaiting review',
   responding: 'Units responding',
   closed: 'Closed',
   all: 'All incidents',
@@ -136,7 +136,7 @@ export function CityOperations(props: CityOperationsProps) {
         <div className="map-bar">
           <Select label="Zone" value={filters.zone} options={ZONE} onChange={(zone) => onFilters({ ...filters, zone })} />
           <span className="soft command-signal">
-            {open.length} open · {ready} of {resources.length} units ready
+            {open.length} open · {ready} of {resources.length} units available
           </span>
           {city && (
             <button type="button" className="btn" aria-pressed={props.cityTools} onClick={props.onToggleCityTools}>
@@ -228,15 +228,15 @@ export function CityOperations(props: CityOperationsProps) {
           <>
             <div className="side-tabs">
               <button type="button" aria-pressed={side === 'incidents'} onClick={() => onSide('incidents')}>
-                Incidents <span>{open.length} open</span>
+                Incidents
               </button>
               <button type="button" aria-pressed={side === 'fleet'} onClick={() => onSide('fleet')}>
-                Fleet <span>{ready} ready</span>
+                Fleet
               </button>
             </div>
             {side === 'fleet' ? (
               <div className="side-b">
-                <p className="soft">Unit positions and availability are simulated. They do not come from vehicle GPS.</p>
+                <p className="soft">Simulated positions and availability, not vehicle GPS.</p>
                 <WorkspaceFleet resources={resources} onFollow={() => props.onMapView('cityops')} />
               </div>
             ) : (
@@ -326,7 +326,7 @@ function CaseList({
             {cases.length ? 'Change the filters to see more.' : 'Report an incident to start. A quiet city is a normal state.'}
           </Empty>
         ) : (
-          <Empty title="Waiting for the backend">Incidents appear here when the first snapshot arrives.</Empty>
+          <Empty title="Waiting for data">Incidents appear here when the first update arrives.</Empty>
         ))}
     </>
   );

@@ -23,7 +23,8 @@ React + TypeScript + Vite + Tailwind front end for the JevCity API (port 8200).
 - **Trust & Audit** — Overview, Decision trace, Policy checks, Fairness (counts only) and
   the Audit chain with the hash check and a test on an edited copy.
 - **Settings** — simulation controls (start/pause/reset with seeds, bad data, second
-  emergency), AI engine modes, policy position, system health and the table of roles.
+  emergency), AI model modes, policy position, the table of roles and System
+  Diagnostics.
 
 There is no What-If page (the routes remain). With `JEVCITY_LOGIN=1` the dashboard opens on
 a sign-in page.

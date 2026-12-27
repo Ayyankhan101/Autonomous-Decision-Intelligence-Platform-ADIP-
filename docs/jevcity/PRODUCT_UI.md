@@ -16,7 +16,7 @@ The data and honesty rules in [FOCUSED_DEMO_SCOPE.md](FOCUSED_DEMO_SCOPE.md) sti
 | Presenter | How does one report become a decision and a response? |
 | Decision History | What was decided, by whom, and how did it end? |
 | Trust & Audit | Can each decision be explained and checked? |
-| Settings | How do the policy, the clock and the engines behave? |
+| Settings | How are the policy, the simulation and the AI models set up? |
 
 `?view=<page>` opens a page. The older `?mode=presenter` and `?mode=operations` links still work.
 
@@ -146,7 +146,7 @@ for example "Stage 4 of 7: Decision, part 2 of 2".
 - In live mode the Presenter cannot move vehicles and does not touch the clock. A scenario then only adds its reports.
   A paused session accepts no reports, so the page asks for the clock to be resumed in Settings.
 - If the browser is closed by force while the Presenter holds the clock, the simulation can stay paused. Click
-  **PAUSED · START** in the header of another page to start it again. That button needs the `simulate` permission.
+  **Simulation Paused · Start** in the header of another page to start it again. That button needs the `simulate` permission.
 - A report without a point on the map gets a place near the centre of its zone, and the record does not say
   if a person chose the place. A simulated unit drives to the nearest point on a road that its station can reach, at
   most 350 m from the place. If there is none, the unit stays "assigned but cannot move". In a check of all 20
@@ -176,7 +176,7 @@ for example "Stage 4 of 7: Decision, part 2 of 2".
     can still follow an incident of the session.
   - A Reviewer has `decide` but not `resolve`. A Reviewer can still close a case: a reject (`DISMISS_INCIDENT`
     override) resolves the incident and releases its units, as the close route does.
-  - "Place incident" on the map and "Attach evidence" need `report`. "Check the audit log" on the Dashboard needs
+  - "Place incident" on the map and "Attach evidence" need `report`. "Check the audit log" in Settings needs
     `verify`. A role without the permission sees the control switched off with the reason, except "Place incident",
     which is hidden.
 - The sign-in throttle lives in the memory of one process. It counts failed tries (5 for one client and name, 20 for

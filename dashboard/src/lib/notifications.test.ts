@@ -87,9 +87,9 @@ describe('cases', () => {
 
   it('asks for a review when a person must act, and says only one thing when the case is also critical', () => {
     const held = buildCases([incident('a')], [decision('a', 'HOLD_FOR_HUMAN', { priority: 'MEDIUM' })], []);
-    expect(derive({ cases: held })).toMatchObject([{ id: 'review:a@dec-a:held', kind: 'review', body: 'Needs a person' }]);
+    expect(derive({ cases: held })).toMatchObject([{ id: 'review:a@dec-a:held', kind: 'review', body: 'Awaiting review' }]);
     const critical = buildCases([incident('a')], [decision('a', 'HOLD_FOR_HUMAN', { priority: 'CRITICAL' })], []);
-    expect(derive({ cases: critical })).toMatchObject([{ id: 'critical:a@dec-a:held', kind: 'critical', body: 'Needs a person' }]);
+    expect(derive({ cases: critical })).toMatchObject([{ id: 'critical:a@dec-a:held', kind: 'critical', body: 'Awaiting review' }]);
   });
 
   it('shows a critical case as new again when it starts to need a person', () => {

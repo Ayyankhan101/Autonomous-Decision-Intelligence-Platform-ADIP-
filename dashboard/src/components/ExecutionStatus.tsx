@@ -46,7 +46,7 @@ export function PlaybackSpeed({
         <button
           disabled={saving || !connected}
           onClick={() => void configure(4)}
-          title="Run eligible assignments in this mock session until reset"
+          title="Run eligible assignments in this simulated session until a reset"
         >
           Enable simulated travel
         </button>

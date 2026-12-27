@@ -9,6 +9,8 @@ import { words } from './story';
 
 /** The Presenter tells the seven stages of `stages.ts`, step by step. It only adds a pointer to the step on screen. */
 const step = (key: StageKey) => STAGE_ORDER.indexOf(key);
+/** The note of the part where a case waits for a person. The timeline marks that part. */
+export const AWAITING = 'Awaiting review';
 export const RULES = step('rules');
 export const UNITS = step('units');
 /** The simulation clock is held before this step, so no unit leaves while its reasons are still being explained. */
@@ -79,7 +81,7 @@ export function chapters(stages: readonly Stage[], view: number): Chapter[] {
     let to: Chapter['to'] = here && next > view && next <= last ? next : first;
     if (empty || reached < first) to = null;
     const waits = reached >= first && reached <= last && stages[reached].status === 'attention';
-    const note = waits ? 'Needs a person' : missing;
+    const note = waits ? AWAITING : missing;
     return { label, to, state, here, note, part: here && !note && steps.length > 1 ? `Part ${view - first + 1} of ${steps.length}` : null };
   });
 }

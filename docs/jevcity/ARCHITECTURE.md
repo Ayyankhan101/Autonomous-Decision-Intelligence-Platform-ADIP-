@@ -253,8 +253,8 @@ the health check add their own requests, so the default guard is 180/minute per 
 **Pages** (`PAGES` in `dashboard/src/lib/views.ts`, opened with `?view=`): Dashboard; City Operations
 (2D map of the 5 zones, incident and fleet lists, and the case panel); 3D City View; Presenter; Decision
 History (tabs Decisions and Reports); Trust & Audit (tabs Overview, Decision trace, Policy checks, Fairness,
-Audit chain); Settings (simulation and AI engines, simulated travel, policy position, outside feeds, system
-health, roles). Search, help, the notification bell and the account menu are in the header, and in the
+Audit chain); Settings (simulation and AI models, simulated travel, policy position, outside feeds, roles,
+System Diagnostics). Search, help, the notification bell and the account menu are in the header, and in the
 sidebar on the Presenter. The page-by-page plan is in [`PRODUCT_UI.md`](PRODUCT_UI.md). The What-If page, the
 fleet pool, the command drawer and the old Audit Trail and Governance pages are gone. The What-If routes remain.
 The code is in `dashboard/src/components/` (`history/`, `trust/`, `shell/`, `city/`, `ops/`) and `src/lib/`.

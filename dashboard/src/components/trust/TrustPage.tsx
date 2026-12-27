@@ -102,8 +102,8 @@ export function TrustPage(props: { version: number }) {
         {tab === 'chain' && <Chain version={version} />}
       </div>
       <p className="soft">
-        Only the audit chain can show that records were changed after they were written. The decision history is a convenience copy. Vehicles, positions and trips in
-        these records are simulated. This page does not claim that the system is ready for real emergencies.
+        Only the audit chain can show that a record was changed after it was written. Vehicles, positions and trips are simulated. This page does not claim that
+        the system is ready for real emergencies.
       </p>
     </div>
   );

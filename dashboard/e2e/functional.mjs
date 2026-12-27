@@ -312,17 +312,25 @@ await page.screenshot({ path: `${OUT}/07-audit.png` });
 await nav('City Operations');
 const openMenus = () => page.locator('details.header-runtime-details[open]').count();
 await page.locator('.header-runtime-details > summary').click();
-check('the AI services menu opens', (await openMenus()) === 1);
+check('the AI Capabilities menu opens', (await openMenus()) === 1);
 await page.keyboard.press('Escape');
-check('Escape closes the AI services menu', (await openMenus()) === 0);
+check('Escape closes the AI Capabilities menu', (await openMenus()) === 0);
 await page.locator('.header-runtime-details > summary').click();
-await page.locator('.command-signal').click();
-check('a click outside closes the AI services menu', (await openMenus()) === 0);
+// Its left edge: the open menu covers the middle of this text.
+await page.locator('.command-signal').click({ position: { x: 4, y: 4 } });
+check('a click outside closes the AI Capabilities menu', (await openMenus()) === 0);
 
 // --- Settings holds the simulation controls, and the browser's Back button returns to the last page
 await nav('Settings');
 await page.getByRole('heading', { name: 'Policy position' }).waitFor();
 check('Settings shows the travel, policy and feed controls', (await page.locator('.settings .panel-h h2').count()) >= 3);
+const diagnostics = page.locator('.panel').filter({ has: page.getByRole('heading', { name: 'System Diagnostics' }) });
+await diagnostics.getByText(/Status: (OK|degraded)/).waitFor({ timeout: 15000 });
+for (const service of ['Decision backend', 'AI recommendations (Laya)', 'Image analysis', 'Audit log']) await diagnostics.getByText(service, { exact: true }).first().waitFor();
+await diagnostics.getByText('Not checked', { exact: true }).waitFor();
+await diagnostics.getByRole('button', { name: 'Check the audit log' }).click();
+await diagnostics.getByText('Intact', { exact: true }).waitFor({ timeout: 8000 });
+check('System Diagnostics in Settings holds the services and a working check of the audit log', true);
 await page.goBack();
 await page.locator('[data-active-tab="operations"]').waitFor();
 check('Back returns to City Operations', true);

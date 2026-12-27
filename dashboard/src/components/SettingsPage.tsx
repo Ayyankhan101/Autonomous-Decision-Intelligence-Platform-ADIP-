@@ -19,18 +19,21 @@ interface SettingsPageProps {
   isRefreshing: boolean;
   refresh: () => void;
   onReset: () => void;
+  lastError?: string | null;
 }
 
 /**
  * Everything that changes how the simulation behaves, who may do what, and how the backend is doing.
  * Incidents are handled in City Operations. A group of controls that the role may not use is switched off, with the reason.
  */
-export function SettingsPage({ state, feeds, visionStatus, isConnected, isRefreshing, refresh, onReset }: SettingsPageProps) {
+export function SettingsPage({ state, feeds, visionStatus, isConnected, isRefreshing, refresh, onReset, lastError }: SettingsPageProps) {
   const live = state?.feed_mode === 'live';
+  // A feed that nobody set up is not asked, so it does not count. System Diagnostics counts the same way.
+  const asked = feeds?.feeds.filter((feed) => feed.detail !== 'not_configured') ?? [];
   return (
     <div className="px page settings">
-      <section aria-label="Simulation and AI engines">
-        <Guarded permission="simulate" label="Simulation and AI engines">
+      <section aria-label="Simulation and AI models">
+        <Guarded permission="simulate" label="Simulation and AI models">
           <SimulationControls
             running={clockMoves(state)}
             onResume={() => runClock(api, state)}
@@ -43,6 +46,7 @@ export function SettingsPage({ state, feeds, visionStatus, isConnected, isRefres
             visionMode={state?.vision_mode ?? 'mock'}
             visionStatus={visionStatus}
             isLive={live}
+            isConnected={isConnected}
             isRefreshing={isRefreshing}
             onRefresh={refresh}
             onReset={onReset}
@@ -71,16 +75,23 @@ export function SettingsPage({ state, feeds, visionStatus, isConnected, isRefres
         </Guarded>
       </Panel>
       <Panel title="Outside feeds" note="City-wide context only. A feed never creates an incident.">
-        <div className="feed-tools">
-          <ContextStrip feeds={feeds} />
-        </div>
+        {feeds?.mode === 'mock' ? (
+          <p>Off in the simulation environment.</p>
+        ) : (
+          <>
+            <p>{feeds ? `${asked.filter((feed) => feed.ok).length} of ${asked.length} feeds answered last time.` : 'No data yet.'}</p>
+            <div className="feed-tools">
+              <ContextStrip feeds={feeds} />
+            </div>
+          </>
+        )}
         <p className="soft">
-          The 2D map loads its tiles from OpenStreetMap (tile.openstreetmap.org), also with mock feeds. OpenStreetMap sees your address and the area on
+          The 2D map loads its tiles from OpenStreetMap (tile.openstreetmap.org), also in the simulation environment. OpenStreetMap sees your address and the area on
           the map. The fonts and every other file come from this app.
         </p>
       </Panel>
-      <HealthPanel />
       <RolesPanel />
+      <HealthPanel state={state} visionStatus={visionStatus} isConnected={isConnected} lastError={lastError} />
     </div>
   );
 }

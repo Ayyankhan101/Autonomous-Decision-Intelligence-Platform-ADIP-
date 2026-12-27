@@ -26,6 +26,7 @@ import { useOpsStore } from './opsStore';
 import { Chip, KVRow, OpsCard, ProgressBar } from './opsUi';
 import type { Tone } from './opsTheme';
 import { primaryReason } from '../../lib/primaryReason';
+import { outcome } from '../../lib/story';
 
 function fmtClock(iso: string | null | undefined): string {
   if (!iso) return '—';
@@ -107,7 +108,7 @@ function Actions({
       )}
       {onOpenCommand && (
         <button onClick={onOpenCommand} className={btn} data-testid="insp-open-command">
-          <ExternalLink className="h-3 w-3" /> {openLabel}
+          <ExternalLink className="h-3 w-3" /> {openLabel}<span className="sh-sr"> in City Operations</span>
         </button>
       )}
     </div>
@@ -159,10 +160,10 @@ function IncidentInspector({
             }
             testid="insp-state"
           >
-            {latest.state.replace(/_/g, ' ')}
+            {outcome[latest.state]}
           </Chip>
         )}
-        {inc.validation_status !== 'valid' && <Chip tone="warn">{inc.validation_status}</Chip>}
+        {inc.validation_status !== 'valid' && <Chip tone="warn">{inc.validation_status.replaceAll('_', ' ')}</Chip>}
       </div>
       {latest?.overall_confidence != null && (
         <div className="px-3 pt-2">
@@ -175,21 +176,17 @@ function IncidentInspector({
       )}
       <div className="mt-2">
         <KVRow label="type">{INCIDENT_TYPE_LABEL[inc.incident_type]}</KVRow>
-        <KVRow label="LAYA proposal">{latest?.laya?.recommended_resource_type?.replaceAll('_',' ')??'Unavailable'}</KVRow>
+        <KVRow label="AI recommendation">{latest?.laya?.recommended_resource_type ? RESOURCE_TYPE_LABEL[latest.laya.recommended_resource_type] : 'None recorded'}</KVRow>
         <KVRow label="assigned">{inc.assigned_resource_ids.join(', ')||'None recorded'}</KVRow>
         <KVRow label="details">{inc.notes ?? '—'}</KVRow>
         <KVRow label="detected">{fmtClock(inc.first_seen_simulated)}</KVRow>
         <KVRow label="last update">{fmtClock(inc.latest_simulated)}</KVRow>
         <KVRow label="sources">{inc.source_ids.join(', ') || '—'}</KVRow>
         <KVRow label="reports">{String(inc.report_count)}</KVRow>
-        <KVRow label="matched">
-          {latest?.matched_rules?.join(', ') || '—'}
-        </KVRow>
         <KVRow label="reasons">{(latest && primaryReason(latest)) ?? '—'}</KVRow>
-        <KVRow label="scene x/z">{`${x.toFixed(1)} / ${z.toFixed(1)}`}</KVRow>
       </div>
       <Actions
-        openLabel="Command"
+        openLabel="Details"
         canOverride={overridesAllowed}
         onOverride={onOverride}
         onCrosshair={() => focusAt(x, z)}
@@ -236,24 +233,18 @@ function ResourceInspector({
         <Chip tone={res.status === 'offline' ? 'neutral' : res.status === 'busy' ? 'warn' : 'good'} testid="insp-res-status">
           {meta.label}
         </Chip>
-        <Chip tone="neutral">eco {res.eco_score ?? '—'}</Chip>
       </div>
       <div className="mt-2">
-        <KVRow label="type">{RESOURCE_TYPE_LABEL[res.type]}</KVRow>
-        <KVRow label="status">{meta.label}</KVRow>
         {trip?.source==='Simulation'&&<KVRow label="simulation">{trip.reason?.replaceAll('_',' ')} {trip.duration!=null&&('· ETA '+trip.duration+'s')}</KVRow>}
         {trip?.track && <button className="twin-button" aria-pressed={following} onClick={()=>{if(!following)useOpsStore.setState({focusPoint:{x,z},zoom:5200});useOpsStore.setState({following:following?null:res.resource_id})}}>{following?'Stop following':'Follow vehicle'} · {trip.progress==null?'preview only':Math.round(trip.progress*100)+'%'}</button>}
-        <KVRow label="assigned">{res.assigned_incident_id ?? '—'}</KVRow>
         <KVRow label="assigned to">
           {assignedInc
             ? `${assignedInc.incident_id} · ${INCIDENT_TYPE_LABEL[assignedInc.incident_type]}`
-            : '—'}
+            : (res.assigned_incident_id ?? 'None')}
         </KVRow>
-        <KVRow label="zone">{res.zone}</KVRow>
-        <KVRow label="scene x/z">{`${x.toFixed(1)} / ${z.toFixed(1)}`}</KVRow>
       </div>
       <Actions
-        openLabel="Command"
+        openLabel="Details"
         onOpenCommand={onOpenInCommand ? () => onOpenInCommand('resource', res.resource_id) : undefined}
         onCrosshair={() => focusAt(x, z)}
       />

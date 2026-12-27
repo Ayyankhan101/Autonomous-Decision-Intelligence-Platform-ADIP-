@@ -14,11 +14,10 @@ interface PageHelp {
 const HELP: Record<DashboardTab, PageHelp> = {
   dashboard: {
     steps: [
-      'Read the top row. It counts active incidents, high or critical ones, cases that wait for a person, ready units and the average simulated travel time.',
+      'Read the top row. It counts active incidents, high-priority ones, cases that await review and available units, and shows the average simulated travel time.',
       'Select a number to open the matching list. The travel time opens Decision History.',
-      'Under Needs attention, select Review to open a case that waits for a person.',
+      'Under Needs attention, select Review to open an incident that awaits review.',
       'Recent activity lists what was recorded for the current incidents. Select Audit log to see every record.',
-      'System health says which parts answer, which use mock or stored answers, and which are simulated.',
     ],
     limits: ['Units, positions and trips are simulated. They never come from GPS.', 'The numbers describe the current run only.'],
   },
@@ -91,11 +90,11 @@ const HELP: Record<DashboardTab, PageHelp> = {
   },
   settings: {
     steps: [
-      'Simulation and AI engines start, pause or reset the run, and choose the Laya and image modes.',
+      'Simulation and AI models start, pause or reset the run, and choose the Laya and image modes.',
       'Simulated travel moves assigned units along roads at the speed that you choose.',
       'Policy position changes how policy ranks units and priority. It never removes the safety holds.',
-      'System health lists the checks that the backend ran. It refreshes every 30 seconds while this page is open and visible.',
       'Roles shows what each role may do. When sign-in is on, the server checks the role on every request.',
+      'System Diagnostics is for administrators and developers. It shows which services answer, the checks that the backend ran, and a check of the audit log.',
     ],
     limits: [
       'A control that your role may not use stays visible and is switched off, with the reason.',

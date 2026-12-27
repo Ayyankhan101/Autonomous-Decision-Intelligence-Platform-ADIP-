@@ -79,8 +79,8 @@ export const VisionEvidence: React.FC<Props> = ({ incidentId, vision }) => {
               confidence {vision.facts.confidence['scene'] ?? '—'}
             </p>
             <p className="text-slate-500">
-              {vision.facts.model_id} @ {vision.facts.mode} ·{' '}
-              {vision.facts.status === 'ok' ? 'OK' : vision.facts.status}
+              {vision.facts.mode === 'mock' ? 'Demonstration answer' : `Model answer (${vision.facts.model_id})`}
+              {vision.facts.status !== 'ok' && <> · failed: {vision.facts.status.replaceAll('_', ' ')}</>}
               {vision.facts.objects.length > 0 && <> · {vision.facts.objects.join(', ')}</>}
             </p>
             {vision.soft_findings.map((f) => (

@@ -18,7 +18,7 @@ export const PAGES: Record<DashboardTab, { name: string; hint: string; question:
   flow: { name: 'Presenter', hint: 'Step-by-step story', question: 'How does one report become a decision and a response?' },
   history: { name: 'Decision History', hint: 'Records and timeline', question: 'What was decided, by whom, and how did it end?' },
   audit: { name: 'Trust & Audit', hint: 'Explain and verify', question: 'Can each decision be explained and checked?' },
-  settings: { name: 'Settings', hint: 'Policy, clock, engines', question: 'How do the policy, the clock and the engines behave?' },
+  settings: { name: 'Settings', hint: 'Setup and diagnostics', question: 'How are the policy, the simulation and the AI models set up?' },
 };
 
 /** `?view=` names a page. The older `?mode=presenter` and `?mode=operations` links still work. */
