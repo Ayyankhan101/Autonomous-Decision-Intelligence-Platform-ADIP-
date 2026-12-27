@@ -1,9 +1,6 @@
 import { useState } from 'react';
 import {
   ArrowRight,
-  CircleAlert,
-  CircleCheck,
-  CircleHelp,
   FileText,
   Image,
   LockKeyhole,
@@ -11,8 +8,6 @@ import {
   Truck,
   UserCheck,
 } from 'lucide-react';
-import { useCan } from '../hooks/useAccess';
-import { api } from '../services/api';
 import {
   NO_FILTERS,
   averageTravel,
@@ -22,23 +17,19 @@ import {
   type Case,
   type CaseFilters,
 } from '../lib/cases';
-import { adviserLine } from '../lib/engine';
 import { ofThisRun } from '../lib/notifications';
 import { whatNow } from '../lib/now';
 import { outcome } from '../lib/story';
 import { reportedAt } from '../lib/reports';
-import { denyReason } from '../lib/roles';
 import { clockTime, duration } from '../lib/time';
 import type { DashboardTab } from '../lib/views';
-import type { AuditEntry, AuditVerifyResponse, DecisionState, FeedsResponse, StatePayload } from '../types/api';
+import type { AuditEntry, DecisionState } from '../types/api';
 import type { OpsSnapshot } from './ops/opsData';
 import { CaseName, Empty, Panel, PriorityBadge, TypeIcon } from './parts';
 
 interface CityDashboardProps {
   cases: Case[];
   snapshot: OpsSnapshot;
-  feeds: FeedsResponse | null;
-  isConnected: boolean;
   /** Opens City Operations with the list already filtered. */
   onShow: (filters: CaseFilters, view?: 'incidents' | 'fleet') => void;
   onOpenCase: (incidentId: string) => void;
@@ -60,7 +51,6 @@ const ACTIVITY: Record<string, { icon: typeof FileText; text: (entry: AuditEntry
   VISION_MODE_SWITCHED: { icon: Settings2, text: () => 'Source of the image reading changed' },
 };
 
-const count = (amount: number, noun: string) => `${amount} ${noun}${amount === 1 ? '' : 's'}`;
 
 /** The steps of a simulated trip leave no audit record, so they are added here. The close at its end does leave one. */
 const MOVES: Partial<Record<string, string>> = {
@@ -108,7 +98,7 @@ function ShowAll({ open, total, onToggle }: { open: boolean; total: number; onTo
   );
 }
 
-export function CityDashboard({ cases, snapshot, feeds, isConnected, onShow, onOpenCase, onGo }: CityDashboardProps) {
+export function CityDashboard({ cases, snapshot, onShow, onOpenCase, onGo }: CityDashboardProps) {
   const { state, resources } = snapshot;
   const open = cases.filter(isOpenCase).sort(compareCases);
   const waiting = open.filter((item) => item.needsPerson);
@@ -125,34 +115,34 @@ export function CityDashboard({ cases, snapshot, feeds, isConnected, onShow, onO
   const activity = recentActivity(snapshot, cases);
 
   const facts = [
-    { label: 'Active incidents', value: value(open.length), note: 'Reported and not closed', go: () => onShow(NO_FILTERS) },
+    { label: 'Active Incidents', value: value(open.length), note: 'Reported and not yet closed.', go: () => onShow(NO_FILTERS) },
     {
-      label: 'High or critical',
+      label: 'High-Priority Incidents',
       value: value(open.filter(isTopPriority).length),
-      note: 'Active, top two priorities',
+      note: 'Requiring priority response.',
       go: () => onShow({ ...NO_FILTERS, priority: 'top' }),
     },
     {
-      label: 'Waiting for a person',
+      label: 'Awaiting Review',
       value: value(waiting.length),
-      note: 'On hold, short or stuck',
+      note: 'Require human attention.',
       go: () => onShow({ ...NO_FILTERS, show: 'person' }),
     },
     {
-      label: 'Units ready',
+      label: 'Available Units',
       value: value(ready),
       unit: loaded ? `of ${resources.length}` : '',
-      note: 'Simulated availability',
+      note: live ? 'Units currently available (simulated).' : 'Units currently available.',
       go: () => onShow(NO_FILTERS, 'fleet'),
     },
     {
-      label: 'Average travel time',
+      label: 'Average Travel Time',
       value: travel ? duration(travel.seconds) : live ? 'Not available' : 'No data yet',
       note: travel
-        ? `Start of trip to arrival, ${travel.journeys} simulated ${travel.journeys === 1 ? 'trip' : 'trips'}`
+        ? `Based on ${travel.journeys} completed ${travel.journeys === 1 ? 'trip' : 'trips'}.`
         : live
-          ? 'No vehicle tracking is connected'
-          : 'No simulated trip has finished',
+          ? 'No vehicle tracking is connected.'
+          : 'No trip is completed yet.',
       go: () => onGo('history'),
     },
   ];
@@ -202,7 +192,7 @@ export function CityDashboard({ cases, snapshot, feeds, isConnected, onShow, onO
       <Panel
         className="attention"
         title="Needs attention"
-        note="Cases that wait for a person come first."
+        note="Incidents awaiting review come first."
         actions={
           <button type="button" className="link" onClick={() => onShow(NO_FILTERS)}>
             All incidents <ArrowRight size={14} aria-hidden />
@@ -210,7 +200,7 @@ export function CityDashboard({ cases, snapshot, feeds, isConnected, onShow, onO
         }
       >
         {!loaded ? (
-          <Empty title="Waiting for the backend">Incidents appear here when the first snapshot arrives.</Empty>
+          <Empty title="Waiting for data">Incidents appear here when the first update arrives.</Empty>
         ) : open.length === 0 ? (
           <Empty title="Nothing needs attention">There are no open incidents. A quiet city is a normal state.</Empty>
         ) : (
@@ -230,7 +220,7 @@ export function CityDashboard({ cases, snapshot, feeds, isConnected, onShow, onO
       <Panel
         className="activity"
         title="Recent activity"
-        note="What was recorded for the current incidents, newest first"
+        note="Newest first."
         actions={
           <button type="button" className="link" onClick={() => onGo('audit')}>
             Audit log <ArrowRight size={14} aria-hidden />
@@ -256,94 +246,6 @@ export function CityDashboard({ cases, snapshot, feeds, isConnected, onShow, onO
         {activity.length > SHORT_ACTIVITY && <ShowAll open={allActivity} total={activity.length} onToggle={() => setAllActivity(!allActivity)} />}
       </Panel>
 
-      <SystemHealth state={state} feeds={feeds} isConnected={isConnected} />
     </div>
-  );
-}
-
-type Level = 'ok' | 'warn' | 'bad' | 'off';
-const LEVEL = { ok: CircleCheck, warn: CircleAlert, bad: CircleAlert, off: CircleHelp };
-
-function SystemHealth({ state, feeds, isConnected }: { state: StatePayload | null; feeds: FeedsResponse | null; isConnected: boolean }) {
-  const mayVerify = useCan('verify');
-  const [check, setCheck] = useState<(AuditVerifyResponse & { at: string }) | null>(null);
-  const [checking, setChecking] = useState(false);
-  const [error, setError] = useState('');
-  const verify = async () => {
-    setChecking(true);
-    setError('');
-    try {
-      const result = await api.auditVerify();
-      setCheck({ ...result, at: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) });
-    } catch (failure) {
-      setCheck(null);
-      setError(failure instanceof Error ? failure.message : String(failure));
-    } finally {
-      setChecking(false);
-    }
-  };
-
-  const adviser = state ? adviserLine(state.laya_mode, state.last_laya_status) : null;
-  const workingFeeds = feeds?.feeds.filter((feed) => feed.ok).length ?? 0;
-  let audit: [Level, string] = ['off', 'Not checked since this page opened.'];
-  if (state?.audit_write_failed) audit = ['bad', 'A record could not be written. The log may be incomplete.'];
-  else if (error) audit = ['warn', `The check did not run. ${error}`];
-  else if (check)
-    audit = check.ok
-      ? ['ok', `Checked at ${check.at} on this computer: ${count(check.entry_count, 'record')}, and the chain was intact.`]
-      : ['bad', `Checked at ${check.at} on this computer: the chain is broken at record ${check.broken_at ?? 'unknown'}.`];
-
-  const rows: [string, Level, string][] = [
-    [
-      'Decision backend',
-      isConnected ? 'ok' : 'bad',
-      isConnected
-        ? `Connected. Kept in memory until it restarts or is reset: ${count(state?.incident_count ?? 0, 'incident')} and ${count(state?.decision_count ?? 0, 'decision')}.`
-        : 'Not reachable. The figures on this page may be out of date.',
-    ],
-    [
-      'Laya adviser',
-      adviser?.level ?? 'off',
-      adviser?.text ?? 'No data yet.',
-    ],
-    [
-      'Image analysis',
-      state?.vision_mode === 'live' ? 'ok' : 'off',
-      !state?.vision_mode ? 'No data yet.' : state.vision_mode === 'live' ? 'Live model.' : state.vision_mode === 'cache' ? 'Stored answers.' : 'Mock answers, not a live model.',
-    ],
-    ['Audit log', ...audit],
-    [
-      'Outside feeds',
-      !feeds || feeds.mode === 'mock' ? 'off' : workingFeeds === feeds.feeds.length ? 'ok' : 'warn',
-      !feeds ? 'No data yet.' : feeds.mode === 'mock' ? 'Off in mock mode. Feeds only add context.' : `${workingFeeds} of ${feeds.feeds.length} answered last time. Feeds only add context.`,
-    ],
-    [
-      'Simulated travel',
-      state?.execution?.enabled ? 'ok' : 'off',
-      state?.execution?.enabled ? `On, at ${state.execution.speed}× speed. Not GPS.` : 'Off. Units are assigned, but movement is not shown.',
-    ],
-  ];
-
-  return (
-    <Panel className="health" title="System health" note="What this page is running on">
-      <ul>
-        {rows.map(([name, level, text]) => {
-          const Icon = LEVEL[level];
-          return (
-            <li key={name} className={'h-' + level}>
-              <Icon size={16} aria-hidden />
-              <div>
-                <b>{name}</b>
-                <span role={name === 'Audit log' ? 'status' : undefined}>{text}</span>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-      <button type="button" className="btn" disabled={checking || !isConnected || !mayVerify} aria-describedby={mayVerify ? undefined : 'verify-why'} onClick={() => void verify()}>
-        {checking ? 'Checking…' : 'Check the audit log'}
-      </button>
-      {!mayVerify && <p id="verify-why" className="soft">{denyReason([], 'verify')}</p>}
-    </Panel>
   );
 }

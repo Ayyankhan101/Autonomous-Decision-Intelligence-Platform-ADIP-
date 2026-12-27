@@ -39,7 +39,7 @@ For everything live at once (feeds, local OSRM road routing, live Laya) with fre
 
 What changes in live mode:
 
-- **Header**: wall-clock PKT (UTC+5) replaces simulated clock; cyan LIVE badge; seeds hidden.
+- **Header**: wall-clock PKT (UTC+5) replaces simulated clock; the tag says **Live Feeds**, not **Simulation Environment**; seeds hidden.
 - **Outside feeds** (Settings page): weather chip (temp/precip/flood risk), GDACS chip (the alerts of the last check, not a sum over every poll) and every GDACS alert, plus one headline from each other advisory source. The page credits the data where it shows it: "Weather data by Open-Meteo.com (CC BY 4.0)" and "News data: the GDELT Project", each with a link.
 - **Incident stream**: operator reports only. Every live source (Open-Meteo rain, GDACS floods and earthquakes, USGS, ReliefWeb) is a context-only advisory and never becomes an incident.
 - **Station coords**: 17 Peshawar units at real Rescue 1122 / fire-station / police-post coords (static until real GPS telemetry available).
@@ -90,7 +90,7 @@ wait; it shows how long. The count is kept in the memory of the server process.
 | Administrator, Manager | Everything that the other roles may do, and change the policy position and control the simulation, the AI modes and the feeds |
 | Operator | Report an incident (also by placing it on the map) and add an image to it; close an incident |
 | Reviewer | Sign a decision (approve, change, reject or ask for another check); run the checks of the audit chain |
-| Auditor | Run the checks of the audit chain, including "Check the audit log" on the Dashboard. Everything else is read-only |
+| Auditor | Run the checks of the audit chain, including "Check the audit log" in Settings, under System Diagnostics. Everything else is read-only |
 
 Everyone who is signed in can read every page. The other permissions are `policy` (change the policy position) and
 `simulate` (control the simulation, the AI modes and the feeds); only the Administrator and Manager roles have them.
@@ -169,7 +169,7 @@ Open **http://localhost:8200** (the landing page) and choose the dashboard, or o
 **http://localhost:8200/dashboard**. The dashboard opens on the Dashboard page.
 
 ```bash
-# 2. Header: press "PAUSED · START". This starts the clock and simulated travel.
+# 2. Header: press "Simulation Paused · Start". This starts the clock and simulated travel.
 # 3. City Operations → Report incident → What happened: Fire, How serious: Severe,
 #    Zone: North → Send report
 ```
@@ -197,13 +197,13 @@ come from GPS, and no report reaches a real emergency service.
 
 | Page | What it is for |
 |---|---|
-| **Dashboard** | Five numbers (active incidents, high or critical, waiting for a person, units ready, average simulated travel time from the start of a trip to its arrival, the same "Travel" time as in Reports). Select one to open the matching list. **Needs attention** puts the cases that wait for a person first. **Recent activity** lists what was recorded for the current incidents. Both lists start short. **Show all** opens the rest, and a case that waits for a person is always shown. |
+| **Dashboard** | Five numbers (active incidents, high-priority incidents, awaiting review, available units, average simulated travel time from the start of a trip to its arrival, the same "Travel" time as in Reports). Select one to open the matching list. **Needs attention** puts the cases that wait for a person first. **Recent activity** lists what was recorded for the current incidents. Both lists start short. **Show all** opens the rest, and a case that waits for a person is always shown. |
 | **City Operations** | A map (2D Map or 3D City), the lists of incidents and fleet with filters, **Report incident**, and the case panel for the case you open. On the 2D map, units that wait at a station are counted beside the name of the zone, and incidents that would cover each other are one mark with a number. Zoom in to see each of them. **Legend** explains the letters and colours. |
 | **3D City View** | The city in 3D, full width. Drag to turn it, right-drag to move it, scroll to zoom. The buttons at the side do the same: **Turn / Move** sets what a drag does, and others zoom, turn, tilt and open full screen. With the keyboard, the arrow keys move the view, Shift with an arrow key turns it, and + and - zoom. Units on a trip are drawn as vehicles that drive along the roads. Far away they are drawn larger than they are, so that they can be seen. Select a vehicle or an incident to read its details. The **View** panel is closed at first. It has Whole city and Old city, and inside it the open incidents, the units on a trip (select one to follow it), what to show (Routes, Background traffic (illustrative), Trees, Place names) and the graphics quality. The scene is a simplified drawing: roads and old-city outlines come from OpenStreetMap, and other buildings, heights, trees and traffic are illustrative. Do not use it to find a route. On a computer without a graphics chip the 3D city starts at low quality, opening it can take several seconds, and the Presenter starts on the 2D map. |
 | **Presenter** | One report told as a story, step by step, on the real decision engine. Choose **A: Verified emergency** or **B: Reports disagree**, or follow any incident of the session. The timeline has seven stages, and the counter uses the same numbers. Space plays or pauses, and the arrow keys change the step. If you move the 3D city to another place, the camera stays there until you press **Follow the story**. Turning and zooming do not stop the story. A scenario starts a new session and needs the `simulate` and `report` permissions. |
 | **Decision History** | Tab **Decisions**: every stored decision, with search and filters (stored dates, which are UTC dates, type, zone, policy result, human decision, case state, source, "This run only" on by default), a record page for each row, and export of the matching rows as CSV or JSON. Tab **Reports**: counts and simulated times as charts, each with a table view. |
 | **Trust & Audit** | Tabs **Overview** (what protects a decision, and the state of each safeguard), **Decision trace** (one decision from report to outcome, and who acted), **Policy checks** (how often each of the eight checks passed, asked for a person or failed), **Fairness** (counts for each zone, no verdict), **Audit chain** (the check of every hash, and the test on an edited copy). |
-| **Settings** | The simulation and the AI engines (Laya and vision mode; an engine's status is shown only for the mode that is selected now, and after a switch the page says that the mode has not answered yet), simulated travel and its speed, policy position, outside feeds (with a note that the 2D map loads its tiles from OpenStreetMap), system health (refreshed every 30 seconds while the page is open) and the table of roles. |
+| **Settings** | The simulation and the AI models (the mode for recommendations and for image analysis; a model's status is shown only for the mode that is selected now, and after a switch the page says that the mode has not answered yet), simulated travel and its speed, policy position, outside feeds (with a note that the 2D map loads its tiles from OpenStreetMap), the table of roles, and **System Diagnostics** for administrators: the backend, both AI models, the check of the audit log, and the checks that the backend runs on itself (refreshed every 30 seconds while the page is open). |
 
 In a case, three things stay apart: the classifier's rating, Laya's advice (a proposal) and the policy decision.
 A person's signature is a fourth part, and it never rewrites what policy decided. Decision History is a
@@ -230,8 +230,8 @@ Reports are set by the simulation and say nothing about a real service.
 
 ## How to run an incident lifecycle
 
-1. **Start the simulation** — press **PAUSED · START** in the header. With mock feeds this starts the clock and
-   simulated travel, so units drive, and a case closes by itself when its response ends. Press **RUNNING** to
+1. **Start the simulation** — press **Simulation Paused · Start** in the header. With mock feeds this starts the clock and
+   simulated travel, so units drive, and a case closes by itself when its response ends. Press **Simulation Active** to
    pause. A paused session takes no new report. Travel stays on until a reset. To start a new session with
    chosen seeds, use Settings → Start Simulation (or `POST /api/simulation/start` with
    `{session_seed, scenario_seed}`). Note: `start()` **resets** state, and resume keeps the session. The API's
@@ -261,20 +261,20 @@ Reports are set by the simulation and say nothing about a real service.
    (newest-first). Entries are append-only and hash-chained. Decision History lists
    the same decisions with their timeline.
 
-Fault paths worth demoing: Settings → **Test the safety checks** (missing fields / out of range /
-conflicting reports / adversarial notes) produces `REJECTED_INPUT` or
+Fault paths worth demoing: Settings → **Test the safety checks** (for example missing fields, conflicting
+reports, or notes that try to instruct the AI) produces `REJECTED_INPUT` or
 `HOLD_FOR_HUMAN` decisions with the reason on the record — not a crash.
 
 ---
 
 ## How to use the policy sandbox
 
-Settings → **Policy position** shows the active position: `RESPONSE_TIME` (default),
-`EQUITY`, or `ECO`. Only roles with the `policy` permission can change it.
+Settings → **Policy position** shows the active position: **Response Time** (default),
+**Equity**, or **Eco** (`RESPONSE_TIME`, `EQUITY` and `ECO` in the API). Only roles with the `policy` permission can change it.
 
 - Switch in the dashboard (Settings → Policy position) or `POST /api/policy/position`.
 - New decisions follow the new weights immediately.
-- Check **reoptimise** to re-decide all *open* incidents under the new position
+- Tick **Also change open incidents** to decide all *open* incidents again under the new position
   (units are released and reassigned; resolved incidents stay untouched).
 - The switch writes a `POLICY_POSITION_SWITCHED` audit entry and persists across
   simulation start/reset — only another explicit switch changes it.
@@ -310,7 +310,7 @@ snapshotted and restored, so residue in the live system is zero.
    sim-clock timestamped, under the name of the signed-in person (else `system`), with the image hash in the reason. The guardrail does not change; evidence informs the
    human, it does not decide.
 
-Runtime modes (Settings → Vision Analysis Engine, or `POST /api/vision/mode`):
+Runtime modes (Settings → AI models → Image analysis, or `POST /api/vision/mode`):
 
 | Mode | Behavior |
 |---|---|

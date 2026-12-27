@@ -7,7 +7,7 @@ import { assessedRecord, auditOf, comparisonRecord, disagreements, reportsDisagr
 import { CONFIDENCE_GATE, explainCase, list, ruleText, typeName, unitName } from '../lib/explain';
 import { whatNow } from '../lib/now';
 import { isUnreadable, reportLines, reportedAt, warningText } from '../lib/reports';
-import { MODELS_READ, progressSummary, stageCode, stagesOf } from '../lib/stages';
+import { MODELS_READ, progressSummary, stagesOf } from '../lib/stages';
 import { outcome, words } from '../lib/story';
 import { clockTime, tripLeft } from '../lib/time';
 import { NO_PERMISSION, checkSummary } from '../lib/trust';
@@ -393,7 +393,7 @@ function ThreeVoices({ decision, layaMode }: { decision: DecisionRecord; layaMod
         <small>
           Score {score(decision.laya_answer_confidence)}. It is not calibrated.
           {layaMode === 'mock' &&
-            ' Laya is in mock mode now, where the score is a fixed test value. The record does not say which mode gave this answer.'}
+            ' Laya is in demonstration mode now, where the score is a fixed test value. The record does not say which mode gave this answer.'}
         </small>
       </div>
       <div>
@@ -582,7 +582,7 @@ export function Reports({
           );
         })}
       </ol>
-      {firstOnly && <p className="soft">This is the first report. Step {stageCode('compared')} shows every report of this incident.</p>}
+      {firstOnly && <p className="soft">This is the first report. The Verification stage shows every report of this incident.</p>}
       {!firstOnly && detail.reports.length === 1 && <p className="soft">One report. No second source confirms it.</p>}
       {!firstOnly && refused > 0 && (
         <p className="soft">{refused === 1 ? '1 more report' : `${refused} more reports`} failed the input checks and {refused === 1 ? 'is' : 'are'} not shown.</p>

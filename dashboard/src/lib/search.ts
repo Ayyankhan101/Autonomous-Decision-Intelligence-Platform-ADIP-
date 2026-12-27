@@ -82,7 +82,7 @@ const SECTIONS: Entry[] = [
   section('audit-checks', 'Policy checks', 'Trust & Audit', 'audit', { tab: 'checks' }),
   section('audit-fairness', 'Fairness', 'Trust & Audit', 'audit', { tab: 'fairness' }),
   section('audit-chain', 'Audit chain', 'Trust & Audit', 'audit', { tab: 'chain' }),
-  section('settings-health', 'System health', 'Settings', 'settings'),
+  section('settings-health', 'System Diagnostics', 'Settings', 'settings'),
   section('settings-roles', 'Roles', 'Settings', 'settings'),
 ];
 

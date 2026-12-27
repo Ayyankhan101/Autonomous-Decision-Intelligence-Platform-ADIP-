@@ -89,7 +89,7 @@ export function OpsMinimap({ snapshot }: { snapshot: OpsSnapshot }) {
       className={`pointer-events-auto absolute bottom-3 left-1/2 z-20 -translate-x-1/2 rounded-lg border border-slate-300/60 bg-white/75 p-1 shadow-lg backdrop-blur dark:border-slate-600/70 dark:bg-slate-900/65`}
       data-testid="ops-minimap"
     >
-      <svg viewBox="-17 -17 34 34" className="h-24 w-24" role="img" aria-label="tacmap minimap">
+      <svg viewBox="-17 -17 34 34" className="h-24 w-24" role="img" aria-label="Small map of the city">
         {/* zone pads */}
         {/* click empty space = reset focus */}
         <rect
@@ -169,9 +169,7 @@ export function OpsMinimap({ snapshot }: { snapshot: OpsSnapshot }) {
         })}
 
       </svg>
-      <div className="px-1 pb-0.5 text-center font-mono text-[7px] uppercase tracking-widest text-slate-400">
-        TACMAP · {heatOn ? 'HEAT' : 'MAP'}
-      </div>
+      {heatOn && <div className="px-1 pb-0.5 text-center text-[10px] text-slate-400">Open incidents by zone</div>}
     </div>
   );
 }

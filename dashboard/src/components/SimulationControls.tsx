@@ -35,8 +35,11 @@ interface SimulationControlsProps {
   layaStatus?: string | null;
   visionStatus?: string | null;
   isLive?: boolean;
+  isConnected?: boolean;
   isRefreshing?: boolean;
 }
+
+const MODE_WORD: Record<string, string> = { mock: 'Demonstration', cache: 'Saved answers', live: 'Live model' };
 
 export const SimulationControls: React.FC<SimulationControlsProps> = ({
   running,
@@ -52,6 +55,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
   layaStatus,
   visionStatus,
   isLive = false,
+  isConnected = true,
   isRefreshing = false,
 }) => {
   const [sSeed, setSSeed] = useState(sessionSeed);
@@ -106,7 +110,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
       await api.resetSimulation(sSeed, rSeed);
       onReset?.();
       onRefresh();
-      return `Simulation reset with seeds S:${sSeed} / R:${rSeed}`;
+      return `Simulation reset. Session seed ${sSeed}, scenario seed ${rSeed}.`;
     });
   };
 
@@ -115,7 +119,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
     return run(async () => {
       const res = await api.injectBadData({ mode: badDataMode });
       onRefresh();
-      return `Bad data injected (${badDataMode}): ${res.incident_id || 'OK'}`;
+      return `Unsafe test report sent: ${res.incident_id || 'OK'}`;
     });
   };
 
@@ -124,7 +128,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
     return run(async () => {
       const res = await api.injectSecondEmergency({ incident_type: 'fire', zone: 'north' });
       onRefresh();
-      return `Second Emergency triggered: ${res.incident_id || 'OK'}`;
+      return `Second emergency reported: ${res.incident_id || 'OK'}`;
     });
   };
 
@@ -133,7 +137,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
     return run(async () => {
       const res = await api.injectSybil({ reports: 5 });
       onRefresh();
-      return `Sybil flood: ${res.fake_sources.length} fake sources on ${res.incident_id}`;
+      return `${res.fake_sources.length} fake reports sent for ${res.incident_id}`;
     });
   };
 
@@ -141,14 +145,14 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
     run(async () => {
       const res = await api.setLayaMode(modeTarget);
       onRefresh();
-      return `Laya adapter: ${res.previous_mode} → ${res.mode}`;
+      return `AI recommendations: ${MODE_WORD[res.mode] ?? res.mode}`;
     });
 
   const handleVisionMode = () =>
     run(async () => {
       const res = await api.setVisionMode(visionTarget);
       onRefresh();
-      return `Vision analyzer: ${res.previous_mode} → ${res.mode}`;
+      return `Image analysis: ${MODE_WORD[res.mode] ?? res.mode}`;
     });
 
   return (
@@ -208,23 +212,23 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
       </section>
 
       <section className="engine-config-section">
-      <h3 className="text-sm font-semibold text-slate-100">AI Engine Configuration</h3>
+      <h3 className="text-sm font-semibold text-slate-100">AI models</h3>
       <div className="engine-config-grid">
       {/* LAYA runtime adapter selection */}
       <div className="engine-config-card">
         <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300 mb-2 flex items-center gap-1.5">
           <Brain className="w-3.5 h-3.5 text-teal-400" />
-          <span>LayA Advice Model</span>
+          <span>AI recommendations (Laya)</span>
         </h4>
-        <div className="engine-status-line"><span>Current mode</span><strong>{layaMode}</strong><span className={`engine-status ${layaMode === 'mock' ? 'mock' : layaStatus === 'ok' ? 'good' : layaStatus === 'error' || layaStatus === 'unavailable' ? 'bad' : layaStatus ? 'warn' : ''}`}>{layaMode === 'mock' ? 'Mock' : layaStatus === 'ok' ? 'Active' : adviserStatusWord(layaStatus)}</span></div>
+        <div className="engine-status-line"><span>Current mode</span><strong>{MODE_WORD[layaMode] ?? layaMode}</strong><span className={`engine-status ${!isConnected ? '' : layaMode === 'mock' || (layaMode === 'cache' && layaStatus === 'ok') ? 'mock' : layaStatus === 'ok' ? 'good' : layaStatus === 'error' || layaStatus === 'unavailable' ? 'bad' : layaStatus ? 'warn' : ''}`}>{!isConnected ? 'Not confirmed, backend offline' : layaMode === 'mock' ? 'Fixed test answers' : layaMode === 'cache' && layaStatus === 'ok' ? 'Saved test answers' : layaStatus === 'ok' ? 'Active' : adviserStatusWord(layaStatus)}</span></div>
         <div className="flex gap-2">
           <select
             value={modeTarget}
             onChange={(e) => setModeTarget(e.target.value as 'mock' | 'cache' | 'live')}
             className="flex-1 bg-slate-950 border border-slate-800 rounded px-2 py-1.5 text-xs text-slate-200 focus:border-teal-500 focus:outline-none"
           >
-            <option value="mock">Demo (mock)</option>
-            <option value="cache">Cached responses</option>
+            <option value="mock">Demonstration</option>
+            <option value="cache">Saved answers</option>
             <option value="live">Live model</option>
           </select>
           <button
@@ -241,17 +245,17 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
       <div className="engine-config-card">
         <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300 mb-2 flex items-center gap-1.5">
           <Camera className="w-3.5 h-3.5 text-teal-400" />
-          <span>Vision Analysis Engine</span>
+          <span>Image analysis</span>
         </h4>
-        <div className="engine-status-line"><span>Current mode</span><strong>{visionMode}</strong><span className={`engine-status ${visionMode === 'mock' ? 'mock' : visionStatus === 'ok' ? 'good' : visionStatus === 'unavailable' || visionStatus === 'invalid_response' ? 'bad' : ''}`}>{visionMode === 'mock' ? 'Mock' : visionStatus === 'ok' ? 'Active' : visionStatus ?? 'No result recorded'}</span></div>
+        <div className="engine-status-line"><span>Current mode</span><strong>{MODE_WORD[visionMode] ?? visionMode}</strong><span className={`engine-status ${!isConnected ? '' : visionMode === 'mock' ? 'mock' : visionStatus === 'ok' ? 'good' : visionStatus === 'unavailable' || visionStatus === 'invalid_response' ? 'bad' : ''}`}>{!isConnected ? 'Not confirmed, backend offline' : visionMode === 'mock' ? 'Fixed test answers' : visionStatus === 'ok' ? 'Active' : adviserStatusWord(visionStatus)}</span></div>
         <div className="flex gap-2">
           <select
             value={visionTarget}
             onChange={(e) => setVisionTarget(e.target.value as 'mock' | 'cache' | 'live')}
             className="flex-1 bg-slate-950 border border-slate-800 rounded px-2 py-1.5 text-xs text-slate-200 focus:border-teal-500 focus:outline-none"
           >
-            <option value="mock">Demo (mock)</option>
-            <option value="cache">Cached responses</option>
+            <option value="mock">Demonstration</option>
+            <option value="cache">Saved answers</option>
             <option value="live">Live model</option>
           </select>
           <button
@@ -285,7 +289,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
           <div className="mt-3 space-y-3 animate-fade-in">
             {!isLive && (
               <div className="flex items-center gap-1.5 bg-slate-950 px-2.5 py-1 rounded-lg border border-slate-800 text-xs font-mono w-fit">
-                <span className="text-slate-400">S:</span>
+                <span className="text-slate-400">Session seed</span>
                 <input
                   type="number"
                   value={sSeed}
@@ -294,7 +298,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
                   title="Session Seed"
                 />
                 <span className="text-slate-600">/</span>
-                <span className="text-slate-400">R:</span>
+                <span className="text-slate-400">Scenario seed</span>
                 <input
                   type="number"
                   value={rSeed}
@@ -322,7 +326,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
                   onChange={(e) => setBadDataMode(e.target.value as InjectionMode)}
                   className="flex-1 bg-slate-950 border border-slate-800 rounded px-2 py-1.5 text-xs text-slate-200 focus:border-rose-500 focus:outline-none"
                 >
-                  <option value="adversarial_notes">Adversarial Notes (Prompt Injection)</option>
+                  <option value="adversarial_notes">Notes that try to instruct the AI</option>
                   <option value="conflicting_reports">Conflicting Reports</option>
                   <option value="missing_fields">Missing Critical Fields</option>
                   <option value="out_of_range">Out-of-Range Coordinates</option>
@@ -341,7 +345,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
                 onClick={handleSecondEmergency}
                 disabled={isSubmitting}
                 className="w-full py-1.5 rounded-lg text-xs font-semibold bg-amber-950/70 hover:bg-amber-900/70 text-amber-300 border border-amber-800/50 flex items-center justify-center gap-1.5 shadow-sm transition-all mt-1"
-                title="Fires a major second emergency in North Sector to trigger resource contention"
+                title="Reports a second major emergency in the North zone, so that two cases need the same units"
               >
                 <Flame className="w-3.5 h-3.5 text-amber-400" />
                 <span>Test a Second Emergency</span>
@@ -351,15 +355,15 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
                 onClick={handleSybilFlood}
                 disabled={isSubmitting}
                 className="w-full py-1.5 rounded-lg text-xs font-semibold bg-fuchsia-950/70 hover:bg-fuchsia-900/70 text-fuchsia-300 border border-fuchsia-800/50 flex items-center justify-center gap-1.5 shadow-sm transition-all mt-1"
-                title="Floods one incident with 5 fabricated reports from fake identities; trust scoring flags them and down-weights the decision"
+                title="Sends five reports from invented people for one incident, to test the trust score"
               >
                 <Users className="w-3.5 h-3.5 text-fuchsia-400" />
                 <span>Test 5 Fake Reports</span>
               </button>
 
-              {/* Honest labeling — persistent dim note (workstream B3) */}
-              <div className="mt-2 bg-slate-950/80 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-500 leading-relaxed">
-                Incidents come from people’s reports. Outside feeds only add context. Traffic is synthetic
+              {/* Honest labeling — persistent note (workstream B3) */}
+              <div className="mt-2 bg-slate-950/80 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-500 leading-relaxed">
+                Incidents come from people’s reports. Outside feeds only add context. Traffic is simulated
                 and changes with the weather. There is no link to Rescue 1122: it has no public API.
               </div>
             </div>

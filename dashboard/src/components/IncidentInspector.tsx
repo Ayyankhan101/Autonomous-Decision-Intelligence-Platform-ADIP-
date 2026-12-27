@@ -127,7 +127,7 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
           ? 'Override recorded'
           : decision.state === 'AUTO_APPROVED'
             ? 'Automatic approval recorded'
-            : 'Review requirement not exposed';
+            : 'Review requirement not recorded';
   const finalStageStatus = !decision
     ? 'pending'
     : decision.state === 'HOLD_FOR_HUMAN' || decision.state === 'CONTENTION_ESCALATION'
@@ -138,9 +138,9 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
   const pipeline = [
     { label: 'Incident Received', icon: Inbox, status: 'completed', target: 'incident-overview' },
     { label: 'Incident Validation', icon: ShieldAlert, status: incident.validation_status === 'hard_rejected' ? 'failed' : incident.validation_status === 'soft_flagged' ? 'review' : incident.validation_status === 'valid' ? 'completed' : 'pending', target: 'incident-overview' },
-    { label: 'Independent ML Signals', icon: Cpu, status: decision?.signals ? 'completed' : 'pending', target: 'ml-signals' },
-    { label: 'LAYA AI Advisory', icon: Brain, status: !laya ? 'pending' : laya.status === 'ok' ? 'completed' : ['unavailable', 'error', 'invalid_response', 'timeout'].includes(laya.status) ? 'failed' : 'pending', target: 'laya-advisory' },
-    { label: 'Deterministic Policy', icon: Scale, status: decision ? 'completed' : 'pending', target: 'policy-decision' },
+    { label: 'Classifier signals', icon: Cpu, status: decision?.signals ? 'completed' : 'pending', target: 'ml-signals' },
+    { label: 'AI recommendation', icon: Brain, status: !laya ? 'pending' : laya.status === 'ok' ? 'completed' : ['unavailable', 'error', 'invalid_response', 'timeout'].includes(laya.status) ? 'failed' : 'pending', target: 'laya-advisory' },
+    { label: 'Policy decision', icon: Scale, status: decision ? 'completed' : 'pending', target: 'policy-decision' },
     { label: 'Decision / Human Review', icon: UserCheck, status: finalStageStatus, target: 'human-review' },
   ];
 
@@ -184,29 +184,29 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
 
   return (
     <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4 shadow-md flex flex-col gap-4">
-      <div className="inspector-title-row"><div><div className="section-kicker">RESPONSE TRACE</div><h3>Decision Inspector</h3></div>{decision && <span className={`inspector-outcome ${getStateColor(decision.state)}`}>{decision.state.replaceAll('_', ' ')}</span>}</div>
+      <div className="inspector-title-row"><h3>Decision Inspector</h3>{decision && <span className={`inspector-outcome ${getStateColor(decision.state)}`}>{decision.state.replaceAll('_', ' ')}</span>}</div>
       <div id="incident-overview" className="inspector-section-anchor">
       <div className="inspector-section-heading"><h4>Incident Overview</h4><span>Source record</span></div>
       <div className="inspector-summary-grid">
         <section className="inspector-summary-card"><h4>Incident Information</h4><dl>
           <div><dt>Incident</dt><dd>{incident.incident_id}</dd></div>
           <div><dt>Type / zone</dt><dd>{incident.incident_type.replaceAll('_', ' ')} · {incident.zone}</dd></div>
-          <div><dt>Severity</dt><dd>{incident.severity_hint ?? priority ?? 'N/A'}</dd></div>
+          <div><dt>Severity</dt><dd>{incident.severity_hint ?? priority ?? 'Not set'}</dd></div>
           <div><dt>Status</dt><dd>{incident.lifecycle.replaceAll('_', ' ')}</dd></div>
           <div><dt>First seen</dt><dd>{new Date(incident.first_seen_simulated).toLocaleString('en-GB', { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'short' })} UTC</dd></div>
         </dl></section>
         <section className="inspector-summary-card"><h4>Newest decision record</h4><dl>
-          <div><dt>Outcome</dt><dd>{decision?.state.replaceAll('_', ' ') ?? 'N/A'}</dd></div>
+          <div><dt>Outcome</dt><dd>{decision?.state.replaceAll('_', ' ') ?? 'No decision yet'}</dd></div>
           <div><dt>Priority</dt><dd>{priority ?? 'Not set'}</dd></div>
-          <div><dt>Assigned units</dt><dd>{assignedUnits.length ? assignedUnits.map((unit) => unit.resource_id).join(', ') : 'N/A'}</dd></div>
-          <div><dt>Confidence</dt><dd>{decision?.overall_confidence != null ? `${(decision.overall_confidence * 100).toFixed(1)}%` : 'N/A'}</dd></div>
-          <div><dt>Review</dt><dd>{decision?.state === 'HOLD_FOR_HUMAN' ? 'Human review required' : decision?.state === 'CONTENTION_ESCALATION' ? 'Escalated' : decision?.state === 'AUTO_APPROVED' ? 'Automatic' : decision?.state?.replaceAll('_', ' ') ?? 'N/A'}</dd></div>
+          <div><dt>Assigned units</dt><dd>{assignedUnits.length ? assignedUnits.map((unit) => unit.resource_id).join(', ') : 'None'}</dd></div>
+          {decision?.overall_confidence != null && <div><dt>Confidence</dt><dd>{(decision.overall_confidence * 100).toFixed(1)}%</dd></div>}
+          <div><dt>Review</dt><dd>{decision?.state === 'HOLD_FOR_HUMAN' ? 'Human review required' : decision?.state === 'CONTENTION_ESCALATION' ? 'Escalated' : decision?.state === 'AUTO_APPROVED' ? 'Automatic' : decision?.state?.replaceAll('_', ' ') ?? 'No decision yet'}</dd></div>
         </dl></section>
         <section className="inspector-summary-card"><h4>Audit Information</h4><dl>
-          <div><dt>Audit record</dt><dd>{relatedAudit?.entry_id ?? 'N/A'}</dd></div>
-          <div><dt>Recorded at</dt><dd>{relatedAudit ? new Date(relatedAudit.timestamp).toLocaleString('en-GB', { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'short' }) : 'N/A'}</dd></div>
+          {relatedAudit && <div><dt>Audit record</dt><dd>{relatedAudit.entry_id}</dd></div>}
+          {relatedAudit && <div><dt>Recorded at</dt><dd>{new Date(relatedAudit.timestamp).toLocaleString('en-GB', { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'short' })}</dd></div>}
           <div><dt>Verification</dt><dd>{relatedAudit ? 'Chain verification is available in Trust & Audit' : 'No matching audit record in current feed'}</dd></div>
-          <div><dt>Entry hash</dt><dd className="hash-value" title={relatedAudit?.entry_hash}>{relatedAudit ? `${relatedAudit.entry_hash.slice(0, 14)}…` : 'N/A'}</dd></div>
+          {relatedAudit && <div><dt>Entry hash</dt><dd className="hash-value" title={relatedAudit.entry_hash}>{`${relatedAudit.entry_hash.slice(0, 14)}…`}</dd></div>}
         </dl></section>
       </div>
       </div>
@@ -224,10 +224,8 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
         <div className="processing-title"><Activity size={15} /><h4>Recorded Processing Status</h4></div>
         <span>Incident: {incident.lifecycle.replaceAll('_', ' ')}</span>
         <span>Data quality: {incident.validation_status.replaceAll('_', ' ')}</span>
-        <span>Privacy screening: N/A · not exposed in this record</span>
-        <span>Fairness screening: N/A · not exposed in this record</span>
-        <span>AI analysis: {laya?.status ?? 'N/A'}</span>
-        <span>Decision: {decision?.state.replaceAll('_', ' ') ?? 'N/A'}</span>
+        <span>AI analysis: {laya?.status.replaceAll('_', ' ') ?? 'no answer'}</span>
+        <span>Decision: {decision?.state.replaceAll('_', ' ') ?? 'none yet'}</span>
       </section>
       {/* Incident Header & Actions */}
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-800/80 pb-3">
@@ -347,11 +345,10 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
           <div className="bg-slate-900/90 border border-slate-800/80 rounded-lg p-2.5 flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold text-slate-300">Severity Model</span>
-              <span className="text-[9px] font-mono text-slate-500">Version N/A</span>
             </div>
             <div className="my-1.5 flex items-baseline justify-between">
               <span className="text-sm font-bold font-mono text-slate-100">
-                {signals?.severity.prediction || 'N/A'}
+                {signals?.severity.prediction || 'No answer'}
               </span>
               <span className="text-xs font-mono text-blue-300 font-bold">
                 {signals?.severity.confidence !== undefined && signals?.severity.confidence !== null
@@ -371,14 +368,13 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
           <div className="bg-slate-900/90 border border-slate-800/80 rounded-lg p-2.5 flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold text-slate-300">Traffic Congestion</span>
-              <span className="text-[9px] font-mono text-slate-500">Version N/A</span>
             </div>
             <div className="my-1.5 flex items-baseline justify-between">
               <span className="text-sm font-bold font-mono text-slate-100">
                 {signals?.traffic.predicted_congestion_delta !== undefined &&
                 signals?.traffic.predicted_congestion_delta !== null
                   ? `+${signals.traffic.predicted_congestion_delta.toFixed(1)}%`
-                  : 'N/A'}
+                  : 'No answer'}
               </span>
               <span className="text-xs font-mono text-cyan-300 font-bold">
                 {signals?.traffic.confidence !== undefined && signals?.traffic.confidence !== null
@@ -398,7 +394,6 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
           <div className="bg-slate-900/90 border border-slate-800/80 rounded-lg p-2.5 flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold text-slate-300">Anomaly & Data Quality</span>
-              <span className="text-[9px] font-mono text-slate-500">Version N/A</span>
             </div>
             <div className="my-1.5 flex items-baseline justify-between">
               <span className="text-sm font-bold font-mono text-slate-100">
@@ -411,7 +406,7 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
                 )}
               </span>
               <span className="text-xs font-mono text-slate-300 font-bold">
-                {signals ? `DQ: ${((1 - signals.data_quality.data_quality_score) * 100).toFixed(0)}%` : 'N/A'}
+                {signals ? `DQ: ${((1 - signals.data_quality.data_quality_score) * 100).toFixed(0)}%` : '--'}
               </span>
             </div>
             <div className="w-full bg-slate-800 h-1 rounded-full overflow-hidden">
@@ -461,12 +456,12 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
               <div className="flex items-center gap-2">
                 <Brain className="w-4 h-4 text-cyan-400" />
                 <h4 className="text-xs font-bold text-cyan-300 uppercase tracking-wider">
-                  LAYA — AI MODEL PROPOSAL
+                  AI recommendation (Laya)
                 </h4>
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-800/40">
-                  AI RECOMMENDATION — NOT FINAL AUTHORITY
+                  PROPOSAL — NOT FINAL AUTHORITY
                 </span>
                 <button
                   onClick={() => setAdvisoryVisible((v) => !v)}
@@ -503,7 +498,7 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
                     {laya.answer_confidence_priority !== null &&
                     laya.answer_confidence_priority !== undefined
                       ? `${(laya.answer_confidence_priority * 100).toFixed(1)}%`
-                      : 'N/A'}
+                      : 'Not recorded'}
                   </span>
                 </div>
 
@@ -518,7 +513,7 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
                           : 'text-amber-300 bg-amber-950/60 border-amber-800/60'
                     }`}
                   >
-                    laya_{laya.status}
+                    {laya.status.replaceAll('_', ' ')}
                   </span>
                 </div>
 
@@ -643,12 +638,12 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-400">Final Decision Source:</span>
-                  <span className="font-mono text-slate-200">
-                    {policy.laya?.final_decision_source ?? 'N/A — not exposed in this record'}
-                  </span>
-                </div>
+                {policy.laya?.final_decision_source && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-400">Final Decision Source:</span>
+                    <span className="font-mono text-slate-200">{policy.laya.final_decision_source}</span>
+                  </div>
+                )}
 
                 <div className="flex items-center justify-between">
                   <span className="text-slate-400">Overall confidence:</span>
@@ -656,11 +651,10 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
                     {policy.overall_confidence !== null &&
                     policy.overall_confidence !== undefined
                       ? `${(policy.overall_confidence * 100).toFixed(1)}%`
-                      : 'N/A'}
+                      : 'Not recorded'}
                   </span>
                 </div>
-                <div className="flex items-center justify-between"><span className="text-slate-400">Minimum confidence threshold:</span><span className="font-mono text-slate-300">N/A — not exposed in this record</span></div>
-                <div className="flex items-center justify-between"><span className="text-slate-400">Guardrail:</span><span className="font-mono text-slate-300">{policy.laya ? policy.laya.guardrail_applied ? 'Applied' : 'Not applied' : 'N/A'}</span></div>
+                <div className="flex items-center justify-between"><span className="text-slate-400">Guardrail:</span><span className="font-mono text-slate-300">{policy.laya ? policy.laya.guardrail_applied ? 'Applied' : 'Not applied' : 'Not recorded'}</span></div>
 
                 <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono">
                   <span>Policy Version:</span>
@@ -837,7 +831,7 @@ export const IncidentInspector: React.FC<IncidentInspectorProps> = ({
 
       <section id="human-review" className={`human-review-section ${reviewRequired ? 'review-required' : ''}`}>
         <div><div className="inspector-section-heading"><h4 id="human-review-heading" tabIndex={-1}>Human Review &amp; Override</h4><span>{reviewStatus}</span></div>
-          <p>{decision ? `Policy outcome: ${(policy ?? decision).state.replaceAll('_', ' ')} · AI proposal: ${laya?.suggested_priority ?? 'N/A'} · policy priority: ${policyPriority ?? 'not set'}.` : 'A policy decision has not been recorded for this incident.'}</p>
+          <p>{decision ? `Policy outcome: ${(policy ?? decision).state.replaceAll('_', ' ')} · AI proposal: ${laya?.suggested_priority ?? 'none'} · policy priority: ${policyPriority ?? 'not set'}.` : 'A policy decision has not been recorded for this incident.'}</p>
           {override && <p className="human-review-record">Override by {override.operator_id}: {override.reason} · {new Date(override.timestamp).toLocaleString('en-GB', { timeZone: 'UTC' })} UTC</p>}
           {!canOverrideIncident(incident) && <p>Resolved: overrides are closed.</p>}
           {decision && canOverrideIncident(incident) && !mayDecide && <p id={`${why}-decide`}>{NO_PERMISSION.decide}</p>}

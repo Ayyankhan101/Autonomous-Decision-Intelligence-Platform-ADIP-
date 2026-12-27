@@ -209,14 +209,14 @@ await notes.waitFor({ state: 'hidden' });
 check('Escape closes notifications and the focus goes back to the bell', (await focusedLabel(page)).startsWith('Notifications'));
 
 // =====================================================================================================
-// 3. Settings: system health, roles; and the end of a session
+// 3. Settings: system diagnostics, roles; and the end of a session
 // =====================================================================================================
 const meNow = await page.request.get(BASE + '/api/auth/me').then((r) => r.json());
 check('the account in the menu is the one that the backend reports', meNow.user?.username === USER);
 await page.goto(BASE + '/dashboard?view=settings');
-await page.getByRole('heading', { name: 'System health' }).waitFor();
+await page.getByRole('heading', { name: 'System Diagnostics' }).waitFor();
 await page.getByText(/Status: (OK|degraded)/).waitFor({ timeout: 15000 }).catch(() => {});
-check('System health shows the status that the backend reports', (await page.getByText(/Status: (OK|degraded)/).count()) === 1, (await page.locator('.load-problem').allInnerTexts()).join(' | '));
+check('System Diagnostics shows the status that the backend reports', (await page.getByText(/Status: (OK|degraded)/).count()) === 1, (await page.locator('.load-problem').allInnerTexts()).join(' | '));
 const rolesTable = page.getByRole('table', { name: 'What each role may do' });
 await rolesTable.waitFor();
 check('the table of roles has a row for each role that the server lists', (await rolesTable.locator('tbody tr').count()) === meNow.roles.length, `${meNow.roles.length} roles`);

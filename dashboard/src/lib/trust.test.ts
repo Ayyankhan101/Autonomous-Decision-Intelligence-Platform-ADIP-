@@ -603,7 +603,7 @@ describe('the trace of one stored decision', () => {
   });
 
   it('explains the Laya score only in mock mode', () => {
-    expect(step(detail(), 'laya').text).toContain('Laya mode when stored: mock. In mock mode the score is a fixed test value.');
+    expect(step(detail(), 'laya').text).toContain('Laya mode when stored: mock. In this demonstration mode the score is a fixed test value.');
     expect(step(detail({ row: row({ laya_mode: 'live' }) }), 'laya').text).toContain('Laya mode when stored: live.');
     expect(step(detail({ row: row({ laya_mode: 'live' }) }), 'laya').text).not.toContain('fixed test value');
   });

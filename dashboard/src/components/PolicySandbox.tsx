@@ -23,7 +23,7 @@ const POSITIONS: {
   {
     key: 'RESPONSE_TIME',
     label: 'Response Time',
-    description: 'Shortest estimated road time — the default',
+    description: 'Shortest estimated road time. This is the default.',
     icon: <Timer className="w-3.5 h-3.5" />,
     tone: 'sky',
     weights: { response_time: 1.0, equity: 0.0, emissions: 0.0 },
@@ -31,7 +31,7 @@ const POSITIONS: {
   {
     key: 'EQUITY',
     label: 'Equity',
-    description: 'Underserved zones (north/west) get +1 priority step',
+    description: 'Priority goes up by one step in the zones treated as underserved (north and west)',
     icon: <Scale className="w-3.5 h-3.5" />,
     tone: 'violet',
     weights: { response_time: 0.0, equity: 1.0, emissions: 0.0 },
@@ -39,12 +39,14 @@ const POSITIONS: {
   {
     key: 'ECO',
     label: 'Eco',
-    description: 'Electric-first — highest eco_score candidate wins',
+    description: 'Electric units first',
     icon: <Leaf className="w-3.5 h-3.5" />,
     tone: 'emerald',
     weights: { response_time: 0.0, equity: 0.0, emissions: 1.0 },
   },
 ];
+
+const label = (key: string) => POSITIONS.find((p) => p.key === key)?.label ?? key;
 
 const TONE_BUTTON_ACTIVE: Record<string, string> = {
   sky: 'border-sky-400 bg-sky-950 text-sky-100 shadow-[0_0_10px_rgba(56,189,248,0.25)]',
@@ -77,11 +79,11 @@ export const PolicySandbox: React.FC<PolicySandboxProps> = ({
       setPending(null);
       onRefresh();
       if (res.previous_position === res.position) {
-        return { text: `Already at ${res.position}`, type: 'error' as const };
+        return { text: `${label(res.position)} is already in use`, type: 'error' as const };
       }
-      return `${res.previous_position} → ${res.position}: ${affected} pending decision${
+      return `${label(res.position)} is in use now. ${affected} pending decision${
         affected === 1 ? '' : 's'
-      } would change, ${res.reoptimised} re-optimised`;
+      } would change, ${res.reoptimised} changed.`;
     });
 
   return (
@@ -91,16 +93,15 @@ export const PolicySandbox: React.FC<PolicySandboxProps> = ({
       <div className="flex items-center justify-between">
         <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
           <span className="w-1.5 h-1.5 rounded-full bg-teal-400 animate-pulse" />
-          <span>Policy Sandbox</span>
+          <span>What policy puts first</span>
         </h3>
         <span className="text-xs font-mono text-slate-500">
-          Live: <span className="text-teal-300">{position}</span>
+          In use: <span className="text-teal-300">{label(position)}</span>
         </span>
       </div>
 
       <p className="text-xs text-slate-500 leading-relaxed">
-        Pre-registered objective weights. Switch applies to NEW decisions only unless you
-        re-optimise active incidents.
+        A change applies to new decisions only, unless you tick the box below.
       </p>
 
       <div className="flex flex-col gap-1.5">
@@ -122,7 +123,7 @@ export const PolicySandbox: React.FC<PolicySandboxProps> = ({
                 <span>{p.label}</span>
               </span>
               <span className="text-xs font-mono uppercase tracking-wide opacity-80">
-                {isLive ? 'live' : isActive ? 'selected' : ''}
+                {isLive ? 'in use' : isActive ? 'selected' : ''}
               </span>
             </button>
           );
@@ -132,11 +133,11 @@ export const PolicySandbox: React.FC<PolicySandboxProps> = ({
       <div className="border-t border-slate-800/80 pt-2.5 space-y-2">
         <div className="flex items-center justify-between">
           <span className="text-xs uppercase tracking-wider text-slate-500 font-bold">
-            Objective weights
+            Weights
           </span>
           <span className="text-xs font-mono text-slate-400">
-            rt {weights.response_time?.toFixed(1) ?? '0.0'} · eq{' '}
-            {weights.equity?.toFixed(1) ?? '0.0'} · em{' '}
+            Time {weights.response_time?.toFixed(1) ?? '0.0'} · Equity{' '}
+            {weights.equity?.toFixed(1) ?? '0.0'} · Emissions{' '}
             {weights.emissions?.toFixed(1) ?? '0.0'}
           </span>
         </div>
@@ -150,8 +151,8 @@ export const PolicySandbox: React.FC<PolicySandboxProps> = ({
             className="rounded bg-slate-950 border-slate-700 text-teal-600 focus:ring-0"
           />
           <span>
-            Re-optimise active incidents{' '}
-            <span className="text-slate-500">(new decisions + rewrite pending allocations)</span>
+            Also change open incidents{' '}
+            <span className="text-slate-500">(chooses units again for decisions that are still pending)</span>
           </span>
         </label>
 
@@ -162,14 +163,14 @@ export const PolicySandbox: React.FC<PolicySandboxProps> = ({
           title={
             pending === null
               ? 'Select a different position to switch'
-              : `Switch to ${target}`
+              : `Switch to ${label(target)}`
           }
         >
           <RefreshCw className={`w-3.5 h-3.5 ${isSubmitting ? 'animate-spin' : ''}`} />
           <span>
             {pending === null
-              ? `Position: ${position}`
-              : `Switch ${position} → ${target}`}
+              ? `In use: ${label(position)}`
+              : `Switch from ${label(position)} to ${label(target)}`}
           </span>
         </button>
       </div>

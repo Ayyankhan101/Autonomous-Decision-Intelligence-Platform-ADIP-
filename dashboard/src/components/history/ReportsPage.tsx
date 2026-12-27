@@ -17,7 +17,7 @@ import type { AnalyticsResponse } from '../../types/history';
 import { Empty } from '../parts';
 import { Bars } from './Bars';
 
-const SIMULATED = 'Times are set by the simulation, so they say nothing about a real service.';
+const SIMULATED = 'Times are set by the simulation, and station places and speeds are simulated too, so they say nothing about a real service.';
 
 /** The Reports tab: counts first, then the charts. Every number comes from the analytics answer. */
 export function ReportsPage({ data, filters }: { data: AnalyticsResponse; filters: ListFilters }) {
@@ -67,6 +67,7 @@ export function ReportsPage({ data, filters }: { data: AnalyticsResponse; filter
           <small>Real dates, UTC</small>
         </div>
       </div>
+      <p className="soft">{SIMULATED}</p>
       {narrow && <p className="soft">Counts only the records that match the filters.</p>}
       {origin && <p className="soft">Source of the cases: {origin}.</p>}
 
@@ -82,14 +83,13 @@ export function ReportsPage({ data, filters }: { data: AnalyticsResponse; filter
             unit="Simulated time, average of the cases that have a simulated trip"
             nText="n is under each name."
             rows={partRows(data.parts)}
-            note={`${SIMULATED} Report to decision ends at the decision that sent the unit, so a wait for a person counts. Travel is the shortest trip of the units sent to a case. Report to close is the whole case, not another part.`}
+            note="Report to decision ends at the decision that sent the unit, so a wait for a person counts. Travel is the shortest trip of the units sent to a case. Report to close is the whole case, not another part."
           />
           <Bars
             title="Travel by zone"
             unit="Average of the shortest simulated trip of each case"
             nText="n is under each name."
             rows={zoneRows(data.travel_by_zone)}
-            note={`${SIMULATED} Station places and speeds are simulated too.`}
           />
           <Bars
             title="Policy results"

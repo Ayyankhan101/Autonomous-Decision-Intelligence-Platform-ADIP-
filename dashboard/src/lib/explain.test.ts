@@ -43,7 +43,7 @@ describe('explaining a recommendation', () => {
     expect(basis).toContain('one report, the severity classifier');
     expect(other).toBe('Also free: Fire Truck FIRE-02.');
     expect(limits).toContain('No road times were available');
-    expect(limits).toContain('mock mode');
+    expect(limits).toContain('demonstration mode');
     expect(approval).toMatch(/^No\./);
   });
 

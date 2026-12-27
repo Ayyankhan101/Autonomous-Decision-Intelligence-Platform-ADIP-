@@ -14,7 +14,7 @@ import { historyApi } from '../../services/history';
 import type { HistoryDetail, HistoryRow } from '../../types/history';
 import { RulesApplied, UnitsCompared } from '../CasePanel';
 import { PolicyCheckList } from '../PolicyChecks';
-import { Empty, LoadProblem, Panel, PriorityBadge } from '../parts';
+import { Empty, LoadProblem, More, Panel, PriorityBadge } from '../parts';
 import { FinalBadge, Go, PolicyBadge } from './bits';
 
 const score = (value: number | null | undefined) => (value == null ? 'none' : value.toFixed(2));
@@ -169,7 +169,7 @@ function FinalPanel({ detail }: { detail: HistoryDetail }) {
           <dt>Priority</dt>
           <dd>
             <PriorityBadge priority={priorityOf(row, decision)} />
-            {priorityOf(row, decision) === null && <small>Policy stores Low when a report is refused or a model fails, so this Low is not shown as a decision.</small>}
+            {priorityOf(row, decision) === null && <small>Not decided, because the report was refused or a model failed.</small>}
           </dd>
         </div>
         {signed && (
@@ -193,18 +193,6 @@ function FinalPanel({ detail }: { detail: HistoryDetail }) {
             {caseEnd(row)}
             {closed_at && <small>Closed at {stamp(closed_at)}, simulated time.</small>}
           </dd>
-        </div>
-        <div>
-          <dt>Source</dt>
-          <dd>{ORIGIN_LABEL[row.origin]}</dd>
-        </div>
-        <div>
-          <dt>Run</dt>
-          <dd>{row.current_run ? 'This run' : 'An earlier run'}</dd>
-        </div>
-        <div>
-          <dt>Stored</dt>
-          <dd>{stamp(row.recorded_at)}, real time.</dd>
         </div>
       </dl>
       {case_rows.length > 1 && (
@@ -363,7 +351,7 @@ function Voices({ detail }: { detail: HistoryDetail }) {
               )}
               <small>
                 Score {score(decision.laya_answer_confidence)}. It is not calibrated.
-                {mode === 'mock' && ' Laya was in mock mode when it gave this answer, where the score is a fixed test value.'}
+                {mode === 'mock' && ' Laya was in demonstration mode when it gave this answer, where the score is a fixed test value.'}
               </small>
             </div>
           </>
@@ -497,17 +485,35 @@ function AuditPanel({ detail }: { detail: HistoryDetail }) {
               </b>
               <time dateTime={entry.timestamp}>{stamp(entry.timestamp)}</time>
               {entry.reason && <p>{entry.reason}</p>}
-              <code title={entry.entry_hash}>
-                {entry.entry_id} · {entry.entry_hash.slice(0, 16)}…
-              </code>
             </li>
           ))}
         </ul>
       )}
-      <Go href={trustAuditUrl(window.location.href, row.uid)} className="btn">
-        See this record in Trust &amp; Audit
-      </Go>
       <p className="soft">{COPY_NOTE}</p>
+      <More title="Record details">
+        <dl className="hx-kv">
+          <div>
+            <dt>Source</dt>
+            <dd>{ORIGIN_LABEL[row.origin]}</dd>
+          </div>
+          <div>
+            <dt>Run</dt>
+            <dd>{row.current_run ? 'This run' : 'An earlier run'}</dd>
+          </div>
+          <div>
+            <dt>Stored</dt>
+            <dd>{stamp(row.recorded_at)}, real time.</dd>
+          </div>
+          {audit.map((entry) => (
+            <div key={entry.entry_id}>
+              <dt>Entry {entry.entry_id}</dt>
+              <dd>
+                <code title={entry.entry_hash}>{entry.entry_hash.slice(0, 16)}…</code>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </More>
     </Panel>
   );
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { IncidentRecord } from '../types/api';
-import { adviserLine, adviserStatusWord, visionStatusFor } from './engine';
+import { adviserLine, adviserStatusWord, capability, visionStatusFor, worstLevel } from './engine';
 
 describe('what the screen says about the Laya mode that is selected now', () => {
   it('does not say that a live model answered when nothing has answered since the switch', () => {
@@ -46,5 +46,34 @@ describe('the status of the image analysis', () => {
     expect(visionStatusFor(incidents, 'live')).toBe('ok');
     expect(visionStatusFor([], 'live')).toBeNull();
     expect(visionStatusFor(incidents, undefined)).toBeNull();
+  });
+});
+
+describe('what a user may be told about an AI capability', () => {
+  it.each([
+    ['laya', 'live', 'ok', true, 'ok', 'Available'],
+    ['laya', 'live', null, true, 'off', 'Not confirmed yet'],
+    ['laya', 'live', 'timeout', true, 'warn', 'Not responding correctly'],
+    ['laya', 'live', 'invalid_response', true, 'warn', 'Not responding correctly'],
+    ['laya', 'mock', null, true, 'off', 'Demonstration only'],
+    ['laya', 'mock', 'ok', true, 'off', 'Demonstration only'],
+    ['laya', 'mock', 'timeout', true, 'warn', 'Demonstration only, last answer failed'],
+    // The backend fills the store of Laya with demonstration answers.
+    ['laya', 'cache', 'ok', true, 'off', 'Demonstration only'],
+    // The store for images holds answers of the real model.
+    ['vision', 'cache', 'ok', true, 'ok', 'Available'],
+    ['vision', 'cache', null, true, 'off', 'Not confirmed yet'],
+    ['vision', 'live', 'unavailable', true, 'warn', 'Not responding correctly'],
+    ['vision', 'mock', 'ok', true, 'off', 'Demonstration only'],
+    ['laya', 'a_new_mode', 'ok', true, 'off', 'Demonstration only'],
+    ['laya', 'live', 'ok', false, 'off', 'Not confirmed, backend offline'],
+  ] as const)('%s, mode %s, last answer %s, online %s: %s', (engine, mode, status, online, level, text) => {
+    expect(capability(engine, mode, status, online)).toEqual({ level, text });
+  });
+
+  it('puts a problem before anything unconfirmed, and says ok only when all are ok', () => {
+    expect(worstLevel(['ok', 'off', 'warn'])).toBe('warn');
+    expect(worstLevel(['ok', 'off'])).toBe('off');
+    expect(worstLevel(['ok', 'ok'])).toBe('ok');
   });
 });

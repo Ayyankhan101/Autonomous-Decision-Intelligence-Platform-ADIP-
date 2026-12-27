@@ -84,10 +84,10 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ activeTab, setActiveTab,
               const { name, hint } = PAGES[id];
               const count = id === 'operations' && waiting > 0 ? waiting : 0;
               return (
-                <button key={id} type="button" className={`nav-item ${activeTab === id ? 'active' : ''}`} onClick={(event) => { if (event.detail > 0) setFocusWithin(false); setActiveTab(id); onCloseMobile(); }} aria-current={activeTab === id ? 'page' : undefined} aria-label={count ? `${name}, ${count} waiting for a person` : name} title={expanded ? undefined : name}>
+                <button key={id} type="button" className={`nav-item ${activeTab === id ? 'active' : ''}`} onClick={(event) => { if (event.detail > 0) setFocusWithin(false); setActiveTab(id); onCloseMobile(); }} aria-current={activeTab === id ? 'page' : undefined} aria-label={count ? `${name}, ${count} awaiting review` : name} title={expanded ? undefined : name}>
                   <Icon size={19} strokeWidth={1.8} aria-hidden />
                   {expanded && <span className="nav-copy"><strong>{name}</strong><small>{hint}</small></span>}
-                  {count > 0 && <span className="nav-count" title={`${count} waiting for a person`}>{count}</span>}
+                  {count > 0 && <span className="nav-count" title={`${count} awaiting review`}>{count}</span>}
                   {!expanded && <span className="nav-tooltip">{name}</span>}
                 </button>
               );

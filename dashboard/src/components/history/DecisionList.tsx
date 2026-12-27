@@ -163,7 +163,6 @@ export function DecisionList({
         <button type="button" className="btn" disabled={offset <= 0} onClick={() => onOffset(Math.max(0, offset - PAGE_SIZE))}>
           Previous
         </button>
-        <span className="soft">{pageText(data.total, data.offset, data.rows.length)}</span>
         <button type="button" className="btn" disabled={data.offset + data.rows.length >= data.total} onClick={() => onOffset(offset + PAGE_SIZE)}>
           Next
         </button>

@@ -1,7 +1,7 @@
 import { useLoad } from '../../hooks/useLoad';
 import { fairnessRows } from '../../lib/trust';
 import { historyApi } from '../../services/history';
-import { Badge, Empty, LoadProblem, Panel } from '../parts';
+import { Badge, Empty, LoadProblem, More, Panel } from '../parts';
 import { PageLink } from './bits';
 import './trust.css';
 
@@ -70,13 +70,14 @@ export function Fairness({ version }: { version: number }) {
           </div>
         </>
       )}
-      <h3>Why zones can differ</h3>
-      <ul className="plain">
-        <li>Station places and unit speeds are simulated, so a difference between zones says nothing about a real service.</li>
-        <li>Stations are not necessarily spread evenly, so distance alone can change a travel time.</li>
-        <li>A zone may send fewer or less detailed reports.</li>
-        <li>More held cases may mean poorer reports, not worse treatment.</li>
-      </ul>
+      <p className="soft">Station places and unit speeds are simulated, so a difference between zones says nothing about a real service.</p>
+      <More title="Why zones can differ">
+        <ul className="plain">
+          <li>Stations are not necessarily spread evenly, so distance alone can change a travel time.</li>
+          <li>A zone may send fewer or less detailed reports.</li>
+          <li>More held cases may mean poorer reports, not worse treatment.</li>
+        </ul>
+      </More>
       <p className="soft">
         The Equity policy, chosen in <PageLink view="settings">Settings</PageLink>, can raise priority by one step for a zone that it treats as underserved.
       </p>

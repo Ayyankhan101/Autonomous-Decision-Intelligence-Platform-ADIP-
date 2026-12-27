@@ -248,6 +248,7 @@ function DashboardApp() {
         {!presenter && (
           <Header
             state={state}
+            visionStatus={latestVisionStatus}
             isConnected={isConnected}
             isRefreshing={isRefreshing}
             activeTab={activeTab}
@@ -263,8 +264,8 @@ function DashboardApp() {
           <div className="app-banner is-bad" role="alert">
             <WifiOff size={16} aria-hidden />
             <span>
-              <strong>BACKEND UNREACHABLE:</strong> The figures below are the last ones received. Check that the JevCity
-              backend is running. {lastError && `(${lastError})`}
+              <strong>BACKEND UNREACHABLE:</strong> The figures below are the last ones received. The app keeps trying to
+              connect.
             </span>
           </div>
         )}
@@ -278,7 +279,7 @@ function DashboardApp() {
           <div className="app-banner" role="alert">
             <AlertTriangle size={16} aria-hidden />
             <span>
-              <strong>SIM CONTROL:</strong> {playPauseError}
+              <strong>Simulation control:</strong> {playPauseError}
             </span>
           </div>
         )}
@@ -286,8 +287,8 @@ function DashboardApp() {
           <div className="app-banner is-bad" role="alert">
             <ShieldAlert size={16} aria-hidden />
             <span>
-              <strong>AUDIT WRITE FAILED:</strong> The audit log rejected a write, so the trail may be incomplete. Check
-              the disk permissions and the audit path.
+              <strong>AUDIT WRITE FAILED:</strong> The audit log rejected a write, so the trail may be incomplete. See
+              System Diagnostics in Settings.
             </span>
           </div>
         )}
@@ -298,8 +299,6 @@ function DashboardApp() {
               <CityDashboard
                 cases={cases}
                 snapshot={snapshot}
-                feeds={feeds}
-                isConnected={isConnected}
                 onShow={(next, view = 'incidents') => {
                   setFilters(next);
                   setSide(view);
@@ -395,6 +394,7 @@ function DashboardApp() {
                 isConnected={isConnected}
                 isRefreshing={isRefreshing}
                 refresh={refresh}
+                lastError={lastError}
                 onReset={() => {
                   setPicked(null);
                   setCaseId(null);
@@ -469,17 +469,6 @@ function DashboardApp() {
           </div>
         )}
 
-        {(activeTab === 'history' || activeTab === 'audit' || activeTab === 'settings') && (
-          <footer className="app-footer">
-            <span>ADIP v0.1.0</span>
-            <span>{window.location.host}</span>
-            {state && (
-              <span>
-                Seeds S:{state.session_seed} / R:{state.scenario_seed}
-              </span>
-            )}
-          </footer>
-        )}
       </div>
     </div>
   );

@@ -17,8 +17,8 @@ try {
   const mock = (await app()).state.feed_mode === 'mock';
   const clock = page.locator('.run-toggle');
   if (mock) {
-    await clock.filter({ hasText: 'PAUSED · START' }).click();
-    await clock.filter({ hasText: 'RUNNING' }).waitFor();
+    await clock.filter({ hasText: 'Simulation Paused · Start' }).click();
+    await clock.filter({ hasText: 'Simulation Active' }).waitFor();
     const before = await app();
     assert.equal(before.execution.enabled, true);
     await page.waitForTimeout(2500);
@@ -40,8 +40,8 @@ try {
   await dialog.waitFor({ state: 'hidden' });
   if (mock) {
     // A paused simulation takes no report. The form says so, keeps the text and offers the way out.
-    await clock.filter({ hasText: 'RUNNING' }).click();
-    await clock.filter({ hasText: 'PAUSED · START' }).waitFor();
+    await clock.filter({ hasText: 'Simulation Active' }).click();
+    await clock.filter({ hasText: 'Simulation Paused · Start' }).waitFor();
     await page.getByRole('button', { name: 'Report incident' }).click();
     await dialog.getByLabel('Note (optional)').fill('e2e: typed while paused');
     await dialog.getByRole('button', { name: 'Send report' }).click();
@@ -51,7 +51,7 @@ try {
     await dialog.getByRole('button', { name: 'Resume and send' }).click();
     assert.equal((await saved).request().postDataJSON().notes, 'e2e: typed while paused');
     await dialog.waitFor({ state: 'hidden' });
-    await clock.filter({ hasText: 'RUNNING' }).waitFor();
+    await clock.filter({ hasText: 'Simulation Active' }).waitFor();
     console.log('JevCity report while paused: passed');
   }
   await settings();

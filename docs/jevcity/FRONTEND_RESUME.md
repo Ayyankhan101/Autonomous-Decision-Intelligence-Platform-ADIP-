@@ -93,7 +93,8 @@ Done:
     Decision History and the decision trace of Trust & Audit replace them, and the page called Command Center here
     is City Operations (see [PRODUCT_UI.md](PRODUCT_UI.md)).
   - Status pill: SIMULATION in mock mode, LIVE FEEDS in live mode (units and clock stay simulated), CONNECTED when
-    unknown. Map titles say "City monitoring" and the minimap tag says MAP, not LIVE.
+    unknown. Map titles say "City monitoring". The minimap had a tag that said MAP, not LIVE; it was removed
+    on 27 December 2026.
   - Dialogs: the override and resolve dialogs now stack above the Command Center menus (`z-[1000]`; the menus sit
     at `z-index: 600`). The override dialog has no focus trap or focus return, so it is not marked `aria-modal`.
     `ResolveIncidentModal` has both.

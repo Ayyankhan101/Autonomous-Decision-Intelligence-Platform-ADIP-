@@ -151,8 +151,8 @@ try {
   assert.equal(told.replaceAll(/(N|n)either (is treated )?as false/g, '').match(/\b(false|fake|hoax)\b/i), null, 'no report is called false');
   assert.ok(await off('Next'));
   assert.ok(await off('Play'), 'a story cannot play past a person');
-  await chapter('Decision').getByText('Needs a person').waitFor();
-  await bar.getByText(/Waiting for a person/).waitFor();
+  await chapter('Decision').getByText('Awaiting review').waitFor();
+  await bar.getByRole('status').getByText(/Awaiting review/).waitFor();
   await page.keyboard.press('ArrowRight');
   await page.waitForTimeout(500);
   await onStep(6);

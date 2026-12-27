@@ -5,6 +5,7 @@ import { useIncidentDetail } from '../hooks/useIncidentDetail';
 import { clockMoves } from '../lib/clock';
 import { assessedRecord, auditOf, comparisonRecord, decidedPriority, judgedRecord, reportsDisagree, type Case } from '../lib/cases';
 import {
+  AWAITING,
   DISPATCH,
   RULES,
   SCENARIOS,
@@ -42,7 +43,7 @@ import { useTravel } from './ops/journeys';
 import { INCIDENT_TYPE_LABEL, entityPos, type OpsSnapshot } from './ops/opsData';
 import { useOpsStore, type Selection } from './ops/opsStore';
 import { useReducedMotion } from './ops/opsSceneUtil';
-import { More } from './parts';
+import { CaseName, More } from './parts';
 import { PeshawarMap } from './PeshawarMap';
 import { unitReviewView } from './unitReview';
 import './presenter.css';
@@ -326,7 +327,7 @@ export function Presenter(props: PresenterProps) {
   else if (controls && item && !state?.running && !stopped) clockText = 'Clock held for this story';
 
   let hint = 'Space plays or pauses. Arrow keys change the step.';
-  if (waiting) hint = 'Waiting for a person. Decide in the panel to continue.';
+  if (waiting) hint = 'Awaiting review. Decide in the panel to continue.';
   else if (clock.lost === 'changed' && own) hint = 'The clock was changed outside the Presenter. Press Play to control it again.';
   else if (holding) hint = 'The clock is held. Press Play or Next to let the unit move.';
   else if (running && state?.running && next === at && at >= DISPATCH) hint = 'The unit is working. Next opens when this stage is done.';
@@ -482,7 +483,7 @@ export function Presenter(props: PresenterProps) {
       <footer className="p-bar" onClick={letGo}>
         <ol className="p-line" aria-label="Timeline">
           {(stages ? chapters(stages, at) : EMPTY).map((chapter) => (
-            <li key={chapter.label} className={'c-' + chapter.state + (chapter.here ? ' here' : '') + (chapter.note === 'Needs a person' ? ' hold' : '')}>
+            <li key={chapter.label} className={'c-' + chapter.state + (chapter.here ? ' here' : '') + (chapter.note === AWAITING ? ' hold' : '')}>
               <button
                 type="button"
                 disabled={chapter.to === null}
@@ -496,7 +497,7 @@ export function Presenter(props: PresenterProps) {
                 </i>
                 <span>{chapter.label}</span>
                 {chapter.note ? <small>{chapter.note}</small> : <span className="sr">{SAID[chapter.state]}</span>}
-                {chapter.part && <small className="soft">{chapter.part}</small>}
+                {chapter.part && <span className="sr">{chapter.part}</span>}
               </button>
             </li>
           ))}
@@ -547,9 +548,6 @@ function MapStrip({ item, stage, routed, clock, onStory }: { item: Case; stage: 
   return (
     <div className={'p-strip' + (stage.status === 'attention' ? ' hold' : '')} data-testid="map-strip">
       <p>{onMap(item, stage, { gone: out.length > 0, routed })}</p>
-      {!out.length && item.decision && stage.number <= UNITS && (
-        <small>ADIP recorded its first decision at {clockTime(item.history[0].decision_time_simulated)}. The map follows the stages.</small>
-      )}
       {out.map((unit) => (
         <p className="p-unit" key={unit.resource_id}>
           <b>{unitName(unit.resource_id, unit.category)}</b>
@@ -677,9 +675,13 @@ function Story({ item, at, reached, snapshot, error, onLatest, finale, onOverrid
   return (
     <>
       <header>
-        <p>
-          {counter(stage)}
+        <p className="p-case">
+          <b>
+            <CaseName incident={incident} />
+          </b>{' '}
+          · {id}
         </p>
+        <p>{counter(stage)}</p>
         <div aria-live="polite">
           <h2>{title}</h2>
           <p className="lead">{text}</p>
