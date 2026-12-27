@@ -28,7 +28,8 @@ interface SettingsPageProps {
  */
 export function SettingsPage({ state, feeds, visionStatus, isConnected, isRefreshing, refresh, onReset, lastError }: SettingsPageProps) {
   const live = state?.feed_mode === 'live';
-  const answered = feeds?.feeds.filter((feed) => feed.ok).length ?? 0;
+  // A feed that nobody set up is not asked, so it does not count. System Diagnostics counts the same way.
+  const asked = feeds?.feeds.filter((feed) => feed.detail !== 'not_configured') ?? [];
   return (
     <div className="px page settings">
       <section aria-label="Simulation and AI models">
@@ -78,7 +79,7 @@ export function SettingsPage({ state, feeds, visionStatus, isConnected, isRefres
           <p>Off in the simulation environment.</p>
         ) : (
           <>
-            <p>{feeds ? `${answered} of ${feeds.feeds.length} feeds answered last time.` : 'No data yet.'}</p>
+            <p>{feeds ? `${asked.filter((feed) => feed.ok).length} of ${asked.length} feeds answered last time.` : 'No data yet.'}</p>
             <div className="feed-tools">
               <ContextStrip feeds={feeds} />
             </div>

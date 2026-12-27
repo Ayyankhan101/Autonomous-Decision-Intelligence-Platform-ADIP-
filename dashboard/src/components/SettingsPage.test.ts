@@ -41,7 +41,7 @@ describe('the Settings page', () => {
   });
 
   it('says how many feeds answered, or that there is no data yet', () => {
-    const feeds = { mode: 'live', weather: null, advisories: [], feeds: [{ name: 'gdacs', ok: true }, { name: 'gdelt', ok: false }] } as unknown as FeedsResponse;
+    const feeds = { mode: 'live', weather: null, advisories: [], feeds: [{ name: 'gdacs', ok: true }, { name: 'gdelt', ok: false }, { name: 'reliefweb', ok: false, detail: 'not_configured' }] } as unknown as FeedsResponse;
     expect(html).toContain('No data yet.');
     expect(render({ feed_mode: 'live' }, { feeds })).toContain('1 of 2 feeds answered last time.');
   });
