@@ -99,9 +99,12 @@ What these numbers do **not** show:
   surroundings. The three older sets repeat the same situations, which is why they give the same accuracy.
   All 14 wrong priorities come from two of these situations. Both have reports with conflicting injury
   counts, and both times Laya answers one level too high.
+- **The gate looks at all three questions together.** The confidence of the priority alone is off by 0.16 to 0.17
+  (ECE) on the three older sets, which is more than 0.15.
 - **The 300 cases are close to the training cases.** Other seeds, but the same generator.
-- **On AWS the confidence is not exactly repeatable.** 60 repeated questions gave the same choice every time,
-  but the confidence differed by up to 0.007 between copies of the function. The decision record keeps the
+- **On AWS the confidence is not exactly repeatable.** In a separate check without a report, 60 repeated
+  questions gave the same choice every time, but the confidence differed by up to 0.007 between copies of the
+  function. The decision record keeps the
   answer that was used.
 
 The policy decides as before, whatever Laya answers. Laya still never sets the priority or approves a case.
