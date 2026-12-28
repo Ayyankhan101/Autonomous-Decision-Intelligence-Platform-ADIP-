@@ -343,7 +343,8 @@ The public demo starts with the real model, and an answer from AWS takes about 3
 `simulate` permission. After a quiet time the switch to the real model can take up to a minute. If the model
 does not start, nothing changes and the page says so. Cases that already have a decision keep it. In both modes the
 policy rules decide, and every decision record names what answered (`laya.device`: `simulated`,
-`aws-lambda-cpu` or `mps`). If the real model fails during a case, the case goes to a person.
+`aws-lambda-cpu` or `mps`). If the real model fails during a case, the policy rules decide
+without it: a safe report still gets a unit, and a report that a rule stops still waits for a person. The decision record says that Laya did not answer.
 
 ---
 

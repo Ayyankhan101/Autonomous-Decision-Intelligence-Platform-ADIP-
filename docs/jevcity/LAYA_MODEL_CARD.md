@@ -112,9 +112,10 @@ The policy decides as before, whatever Laya answers. Laya still never sets the p
 ### Latency
 
 On AWS: median 2.7 s per 3-question decision when the model is in memory, and 7.7 s for the slowest decision of
-the four sets. After 8 s the server stops waiting and the case goes to a person. Each question goes to its own copy of the function, with 3,008 MB
-and about 1.7 processors, the most that this AWS account allows. After a quiet time the model first loads for
-about 10 s. The server asks for that as soon as a visitor comes.
+the four sets. After 8 s the server stops waiting and the policy rules decide without Laya
+(`MODEL_DEGRADED`, or a hold when a rule asks for one). Each question goes to its own copy of the function, with
+3,008 MB and about 1.7 processors, the most that this AWS account allows. After a quiet time the model first loads
+for about 10 s. The server asks for that as soon as a visitor comes.
 
 Latency of the pinned checkpoint on a Mac: median 244 ms per 3-question decision (M1 Pro, held-out run,
 `evals/results/eval-jevcity-1796709879.json`). The 61.6–93.6 ms in
