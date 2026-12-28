@@ -136,8 +136,51 @@ state = client.get("/api/state", headers=origin).json()
 devices = {row["laya"]["device"] for row in client.get("/api/decisions", headers=origin).json()["decisions"]}
 after = asked.wait(5)
 switch = lambda mode: client.post("/api/simulation/laya-mode", json={"mode": mode}, headers=origin).status_code
+client.post("/api/simulation/start", json={}, headers=origin)
+refilled = {row["laya"]["device"] for row in client.get("/api/decisions", headers=origin).json()["decisions"]}
+kept = client.get("/api/state", headers=origin).json()["laya_mode"]
 print(json.dumps({"at_start": at_start, "before": before, "after": after, "mode": state["laya_mode"], "on": state["laya_live_on"],
-                  "devices": sorted(devices), "simulated": switch("mock"), "real": switch("live")}))
+                  "devices": sorted(devices), "refilled": sorted(refilled), "kept": kept, "simulated": switch("mock"), "real": switch("live")}))
+"""
+
+# The Presenter and the reset button start a new session, which clears every case. The demo must not be
+# empty after that, and the Presenter needs its units, whatever else is open.
+CASES = """
+import json, sys
+sys.path.insert(0, sys.argv[1])
+import server
+from starlette.testclient import TestClient
+
+client = TestClient(server.app, base_url="http://demo.test", headers={"Origin": "http://demo.test"})
+client.post("/api/auth/login", json={"username": "admin", "password": sys.argv[2]})
+
+def post(path, **body):
+    reply = client.post(f"/api/simulation/{path}", json=body)
+    reply.raise_for_status()
+    return reply.json()
+
+def still_open():
+    server.HostedExecution.current.tick(3600)
+    return sum(row["lifecycle"] != "resolved" for row in client.get("/api/incidents").json()["incidents"])
+
+def present(**report):
+    post("start", session_seed=42, scenario_seed=7)
+    before = [unit["resource_id"] for unit in client.get("/api/resources").json()["resources"] if unit["status"] != "available"]
+    made = post("incident", source_id="operator-01", **report)
+    decision = client.get(f"/api/decisions/{made['decision_ids'][0]}").json()
+    post("execution", speed=4)
+    return {"taken": before, "state": decision["state"], "rules": decision["matched_rules"],
+            "units": decision["assigned_resource_ids"], "open": still_open()}
+
+places = [(row["lat"], row["lon"]) for row in client.get("/api/incidents").json()["incidents"]]
+seen = {"start": still_open(), "same_place": len(places) - len(set(places))}
+seen["A"] = present(incident_type="fire", zone="north", severity="severe", lat=34.0325, lon=71.5679)
+seen["B"] = present(incident_type="accident", zone="central", severity="moderate", lat=34.007, lon=71.575, multi_report=True)
+post("reset")
+seen["reset"] = still_open()
+server.refill()
+seen["twice"] = still_open()
+print(json.dumps(seen))
 """
 
 
@@ -235,7 +278,21 @@ def test_the_real_model_answers_new_cases_when_it_is_on_aws(tmp_path):
     assert (seen["at_start"], seen["before"], seen["after"]) == (True, False, True)  # nobody there, no cost
     assert (seen["mode"], seen["on"]) == ("live", "aws")
     assert seen["devices"] == ["simulated"]  # the first cases are the same at every start
+    # So are those after a visitor's own start: twenty questions to the model would take half a minute.
+    assert (seen["refilled"], seen["kept"]) == (["simulated"], "live")
     assert (seen["simulated"], seen["real"]) == (200, 200)
+
+
+def test_twenty_cases_stay_open_whatever_a_visitor_starts(tmp_path):
+    seen = run_site(tmp_path, CASES)
+    assert min(seen["start"], seen["reset"], seen["A"]["open"], seen["B"]["open"]) >= 20
+    assert seen["same_place"] == 0
+    assert seen["twice"] == seen["reset"]  # two visitors at the same moment do not double the cases
+    # The scenarios of the Presenter still go the way that their story tells.
+    assert (seen["A"]["taken"], seen["B"]["taken"]) == ([], [])
+    assert (seen["A"]["state"], len(seen["A"]["units"])) == ("AUTO_APPROVED", 1)
+    assert seen["B"]["state"] == "HOLD_FOR_HUMAN"
+    assert "R-TRUST-DOWNWEIGHT-01" not in seen["B"]["rules"]
 
 
 def test_the_site_starts_with_simulated_answers_when_the_model_does_not(tmp_path):

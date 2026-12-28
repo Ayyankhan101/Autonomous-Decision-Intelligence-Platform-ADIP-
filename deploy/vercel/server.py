@@ -8,7 +8,8 @@ temporary folder, an idle copy is stopped, and a copy sleeps between requests. S
 - asks the real Laya model on AWS about new cases when JEVCITY_LAYA_FUNCTION is set (`deploy/aws/laya`).
   Laya's answers are simulated without that setting, for the first cases, when the model does not start,
   and when somebody presses the switch;
-- fills the Dashboard with the same open cases at every start, so every copy looks the same;
+- fills the Dashboard with the same open cases at every start, so every copy looks the same, and puts
+  the waiting ones back after a visitor's own start or reset, so the demo is never empty;
 - moves the simulated clock by the real time that passed since the last request;
 - asks for a sign-in, with sessions that every copy accepts and that last 2 hours. Signing out
   works only on the copy that got the request (`HostedStore`).
@@ -243,6 +244,8 @@ async def on_request(request: Request, call_next):
     if path.startswith("/api") and access_module.COOKIE in request.cookies:
         await run_in_threadpool(catch_up)
     response = await call_next(request)
+    if path in ("/api/simulation/start", "/api/simulation/reset") and response.status_code == 200:
+        await run_in_threadpool(refill)  # before the answer: the Presenter sends its report after it
     if start_page:
         for name in ("etag", "last-modified"):
             if name in response.headers:
@@ -252,7 +255,7 @@ async def on_request(request: Request, call_next):
 
 
 # (type, zone, severity, note, place). FINISHED and MOVING are places that the simulated roads
-# reach; the others stay open.
+# reach. WAITING cases stay open, because a minor case gets no unit.
 FINISHED = [
     ("accident", "central", "moderate", "two-vehicle collision", (34.0109, 71.57392)),
     ("fire", "north", "moderate", "kitchen fire in a flat", (34.03732, 71.55771)),
@@ -266,14 +269,62 @@ MOVING = [
     ("accident", "central", "severe", "pedestrian hit near the market", (34.01604, 71.57517)),
     ("fire", "south", "severe", "market stall on fire", (33.97873, 71.55081)),
     ("accident", "north", "moderate", "van and rickshaw collision", (34.03115, 71.56467)),
+    ("flood", "north", "severe", "water entering ground floors", (34.0402, 71.5689)),
 ]
 WAITING = [
-    ("flood", "north", "severe", "water entering ground floors", (34.0402, 71.5689)),
     ("flood", "south", "minor", "water on the road", (33.9752, 71.5611)),
-    ("traffic_spike", "north", "minor", "short queue at the signal", (34.0331, 71.5702)),
+    ("traffic_spike", "north", "minor", "short queue at the signal", (34.0331, 71.5502)),
+    ("accident", "east", "minor", "car scraped a wall, nobody hurt", (34.0110, 71.6330)),
+    ("accident", "south", "minor", "two motorcycles touched, no injury", (33.9810, 71.5720)),
+    ("accident", "west", "minor", "bicycle hit a parked car", (34.0160, 71.5030)),
+    ("accident", "north", "minor", "small bump at a petrol station", (34.0391, 71.5511)),
+    ("fire", "west", "minor", "rubbish burning beside the road", (34.0185, 71.4861)),
+    ("fire", "east", "minor", "small fire in a waste bin", (34.0125, 71.6421)),
+    ("fire", "south", "minor", "smoke from a kitchen, already out", (33.9862, 71.5533)),
+    ("flood", "east", "minor", "blocked drain on a side street", (34.0045, 71.6250)),
+    ("flood", "west", "minor", "burst water pipe", (34.0065, 71.5010)),
+    ("flood", "north", "minor", "standing water after rain", (34.0420, 71.5810)),
+    ("traffic_spike", "east", "minor", "slow traffic near a school", (34.0190, 71.6480)),
+    ("traffic_spike", "south", "minor", "slow traffic on market day", (33.9680, 71.5400)),
+    ("accident", "west", "minor", "rickshaw stuck on the kerb", (34.0240, 71.4960)),
+    ("fire", "north", "minor", "burning smell near a transformer", (34.0450, 71.5600)),
+    ("fire", "central", "minor", "smoke from a food stall", (34.0170, 71.5930)),
+    ("flood", "south", "minor", "water in an underpass, still passable", (33.9640, 71.5700)),
+    ("fire", "west", "minor", "smoke from a roadside oven", (34.0110, 71.4850)),
+    ("accident", "south", "minor", "van reversed into a gate", (33.9900, 71.5450)),
+    ("traffic_spike", "west", "minor", "parked truck narrows the road", (34.0100, 71.5120)),
 ]
+# Its two reports do not match, so it waits for a person. Only one: the app would trust the second
+# reporter less after more of them, and then also in the Presenter's own scenario.
+DISAGREEING = ("accident", "east", "moderate", "callers disagree about the place", (34.0180, 71.6300))
 # One source per report: the app trusts a source less when it sends many reports in a short time.
 SOURCES = {"traffic_spike": "demo-camera", "flood": "demo-water-sensor"}
+
+
+filled_session: int | None = None
+
+
+def refill() -> None:
+    """A start or a reset clears every case. Put back those that stay open and leave every unit free,
+    through the same policy and audit path as any report. A visitor waits for this, so it does without
+    the public API, and Laya's answers are simulated: the model on AWS takes a second or more for each."""
+    global filled_session
+    engine = app.state.engine
+    with engine.lock:
+        session = HostedExecution.current.session
+        if filled_session == session:
+            return  # another visitor started at the same moment
+        laya, engine.adapter = engine.adapter, api.LayaAdapter(mode=api.LayaMode.MOCK)
+        try:
+            for number, (kind, zone, severity, note, place) in enumerate([*WAITING, DISAGREEING], 1):
+                engine.simulation.inject_incident(
+                    kind, zone, severity, source_id=f"{SOURCES.get(kind, 'demo-caller')}-w{number:02d}",
+                    notes=f"[demo seed] {note}", lat=place[0], lon=place[1], multi_report=number > len(WAITING),
+                )
+                engine.process_pending()
+        finally:
+            engine.adapter = laya
+        filled_session = session
 
 
 def fill_dashboard() -> None:
@@ -311,13 +362,13 @@ def fill_dashboard() -> None:
         if decision["state"] == "HOLD_FOR_HUMAN":
             sign(decision, "ASSIGN_RESOURCES", "caller confirmed the address")
 
-    post("simulation/start", session_seed=2026, scenario_seed=2026)
+    post("simulation/start", session_seed=2026, scenario_seed=2026)  # `on_request` adds the WAITING cases
     post("simulation/execution", speed=1)
     for case in FINISHED:
         dispatch(case)
     with app.state.engine.lock:
         HostedExecution.current.tick(900)  # 15 simulated minutes: these trips end (783 s at most)
-    for case in MOVING:  # before WAITING, which takes the units that are left
+    for case in MOVING:
         dispatch(case)
     _, decision = report("traffic_spike", "west", "minor", "possible duplicate call", (34.0147, 71.4962))
     sign(decision, "DISMISS_INCIDENT", "duplicate of an earlier case")
@@ -326,8 +377,6 @@ def fill_dashboard() -> None:
         (34.0083, 71.5771), multi_report=True,
     )
     post("simulation/bad-data", mode="conflicting_reports", target_incident_id=incident)
-    for case in WAITING:
-        report(*case)
     _, decision = report("flood", "east", "moderate", "canal close to overflowing", (34.0088, 71.6379))
     sign(decision, "CHANGE_PRIORITY", "school next to the water", new_priority="HIGH")
     if remote_laya() is not None:  # only now, so that the cases above are the same at every start
