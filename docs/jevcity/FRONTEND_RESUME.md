@@ -105,9 +105,8 @@ Done:
   this branch. Only its tab selector was fixed. It still selects the incident with `.context-incident`, which
   no longer exists in the frontend layout (use `.hud-panel .cursor-pointer` like `resolve.mjs`), and its route
   panel text may have moved. Port and run it once an OSRM server is available.
-- PR #76 contract items still open: provenance chips and a Feeds panel that is visible in simulation mode
-  (the feeds endpoint returns no feeds in mock mode, so there is nothing to show there yet); the "report from this
-  advisory" prefill (no backend field exists).
+- PR #76 contract items still open: the "report from this advisory" prefill (no backend field exists). The feeds are
+  visible beside the simulation since 28 December 2026 (`JEVCITY_CONTEXT_FEEDS=1`, `RealFeeds.tsx`).
 - Mobile (390 px): no sideways scroll, but the Command Center and Presenter stack into a long page (about 1500 px).
   Not reworked.
 - 3D visual quality (vehicle models, density, lighting) is unchanged. Any new GLB asset must be licensed and
@@ -115,7 +114,7 @@ Done:
 
 Next, in order (all inside the existing design):
 - Confirm `gh pr checks 68` on the head SHA. The live feed probe is external and flaky; the browser job must be green.
-- Optional polish: Feeds visibility in simulation mode with provenance labels; mobile layout; 3D visual quality.
+- Optional polish: mobile layout; 3D visual quality.
 - Verification still to do: before and after screenshots of Decision History and 3D for the final report;
   reviews (`review`, `reviewer`, `ecc:react-reviewer`, `ecc:silent-failure-hunter`); `QA.md` entry; stale lines in
   `AGENT_HANDOFF.md`; port and run `route.mjs` once an OSRM server exists.

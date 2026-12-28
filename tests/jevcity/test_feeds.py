@@ -310,7 +310,7 @@ def test_real_feeds_run_beside_the_simulation_and_change_nothing_in_it(monkeypat
 
     body = client.get("/api/feeds").json()
     assert body["mode"] == "mock"
-    # GDELT refuses shared addresses and ReliefWeb needs an approved name, so neither is asked.
+    # GDELT often refuses shared addresses and ReliefWeb needs an approved name, so neither is asked.
     assert [f["name"] for f in body["feeds"]] == [
         "weather", "air_quality", "flood_forecast", "seismic", "gdacs", "eonet",
     ]

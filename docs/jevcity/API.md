@@ -23,11 +23,15 @@ live loads lazily on the first decision), and
 interface (sign-in, decision history, analytics, policy checks, the audit chain and health, see
 "Product interface routes"). Each one has a row in the `ROUTES` table of `jevcity/api/access.py`, repeated under
 "Permissions" at the end. A route without a row is refused when sign-in is on. Live feeds (workstream B1,
-additive): `GET /api/feeds` — feed health + weather snapshot + advisories;
+additive): `GET /api/feeds` — feed health + weather, air quality and river readings + advisories;
 `POST /api/feeds/refresh` — force one poll cycle. Env `JEVCITY_FEED_MODE=mock|live`
 (live wires the Peshawar fleet, resets the sim clock to wall-clock UTC, and
 starts a 5-min `FeedManager` daemon). Feeds hit free no-key public APIs only
-(Open-Meteo, USGS, GDACS, ReliefWeb). Workstream B2: `SimulationIncidentRequest`
+(Open-Meteo, USGS, GDACS, NASA EONET, GDELT, ReliefWeb). With `JEVCITY_CONTEXT_FEEDS=1` the
+mock mode starts the same daemon for information only: weather, air quality, river flow, USGS, GDACS and
+NASA EONET, without GDELT (it often refuses shared addresses) and ReliefWeb (it needs an approved name). These
+pollers return no events, so `mode` stays `mock` and the simulation, the Presenter and the simulated trips
+do not change. Workstream B2: `SimulationIncidentRequest`
 gains optional `lat`/`lon` (None → zone-centroid + jitter); `IncidentRecord` and
 `Resource` responses gain `lat`/`lon` (live: station coords; mock: centroid).
 Vision-evidence routes
@@ -87,7 +91,7 @@ incident cites: when all 50 are cited the upload answers `409`), `POST /api/inci
 | GET | `/api/resources` | `ResourceListResponse` — every row carries `availability_source: "simulation"` (unit status and availability are simulated; no dispatch or vehicle-location feed is connected), so a client can label it. The dashboard bundle's `resources` slice carries it too |
 | GET | `/api/audit?limit=100` | `AuditListResponse` — entries newest-first |
 | GET | `/api/dashboard?audit_limit=100` | `DashboardPayload` — combined poll bundle: `state` + `incidents` + `decisions` + `resources` + `audit` in one response (optimization: 5 round trips → 1). `audit_limit` is 1 to 1000. With `include_execution=true` the answer also holds `execution`, the snapshot that `POST /api/simulation/execution` returns |
-| GET | `/api/feeds` | `FeedsResponse` — live-feed health (per-feed ok/fail/counts), current weather snapshot (`null` unless the weather feed is ok and its last poll is less than two cycles old), latest ReliefWeb advisories (workstream B1; empty when `JEVCITY_FEED_MODE=mock`) |
+| GET | `/api/feeds` | `FeedsResponse` — live-feed health (per-feed ok/fail/counts), `weather`, `air_quality` (US index, PM2.5, PM10) and `river` (modeled discharge for each day), and the latest advisories. A reading is `null` or empty unless its feed is ok and its last poll is less than two cycles old. No feeds when `JEVCITY_FEED_MODE=mock`, unless `JEVCITY_CONTEXT_FEEDS=1` |
 
 ## Simulation controls
 
@@ -160,7 +164,7 @@ types were replaced. A route-reviewed override (the evidence workbench's
 
 | Method | Path | Body / notes |
 |--------|------|--------------|
-| POST | `/api/feeds/refresh` | — force one synchronous poll cycle across all feeds; response `FeedRefreshResponse {events_ingested, feed_errors}`. **409** when `JEVCITY_FEED_MODE=mock`. **429** with `Retry-After` when the last run was less than 30 seconds ago: no outside request is made, because the public sources throttle an address that asks too often. |
+| POST | `/api/feeds/refresh` | — force one synchronous poll cycle across all feeds; response `FeedRefreshResponse {events_ingested, feed_errors}`. **409** when no feed runs (`JEVCITY_FEED_MODE=mock` without `JEVCITY_CONTEXT_FEEDS=1`). **429** with `Retry-After` when the last run was less than 30 seconds ago: no outside request is made, because the public sources throttle an address that asks too often. |
 
 Feeds (all free, no API key): Open-Meteo weather (flood-risk flag and advisory at
 ≥7.5 mm/h), USGS seismic (bbox-filtered M≥4.0), GDACS orange/red floods and
@@ -339,7 +343,7 @@ simulation. `recorded_at` is the real time of the write (UTC); it is `null` in e
 write, and whether the audit file still holds the newest record that the history saw), Decision history (saved,
 waiting or dropped records, and whether the file can be used), Policy engine (rules version and position), Laya mode
 (with live mode selected, it says the model loads when it first answers), Data feeds and Simulation clock. With
-simulated feeds the feed check says so. With live feeds it says how many feeds answer, names those that do not,
+simulated feeds the feed check says so, and with `JEVCITY_CONTEXT_FEEDS=1` it also counts the public sources that answer. With live feeds it says how many feeds answer, names those that do not,
 and says when the feed loop is not running. The state of each feed is also in `GET /api/feeds`.
 
 ## Sign-in and permissions

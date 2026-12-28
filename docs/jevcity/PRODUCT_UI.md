@@ -39,7 +39,11 @@ drawer that Escape closes.
 - Call the audit log append-only, and say that a later change to a record would be detected. Never call it immutable.
 - A role that may not verify the audit chain gets no result of the check. The page says "Not checked", never
   "Verified" or "Broken".
-- Where feed data is shown, credit its source: Open-Meteo (CC BY 4.0) for weather and the GDELT Project for news leads.
+- Where feed data is shown, credit its source with a link: Open-Meteo (CC BY 4.0) for weather, air quality and river
+  flow, with CAMS ENSEMBLE for air quality and GloFAS for river flow; USGS, GDACS and NASA EONET; the GDELT Project
+  for news leads.
+- Real feed data and simulated cases never share a view. The Dashboard has a switch between them, and the real view says
+  that it is for information only, which values come from a model, and when each source was last checked.
 - A form or a record that a person opened stays on its incident. If that incident closes, or a newer
   decision replaces the one on screen, the form says so and cannot be signed.
 - Colour never carries a meaning alone. Red is critical, amber waits for a person, green is ready or

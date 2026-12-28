@@ -49,6 +49,7 @@ What changes in live mode:
 Honest labeling: traffic synthetic (weather-modulated); Rescue 1122 CPS integration pending — no public API.
 
 Mock mode (`JEVCITY_FEED_MODE=mock`, default) keeps the full deterministic seeded pipeline for demos, evals, and CI.
+To see real public data **beside** the simulation, see [How to switch between the simulated cases and the real feeds](#how-to-switch-between-the-simulated-cases-and-the-real-feeds).
 
 ### Audit persistence
 
@@ -197,7 +198,7 @@ come from GPS, and no report reaches a real emergency service.
 
 | Page | What it is for |
 |---|---|
-| **Dashboard** | Five numbers (active incidents, high-priority incidents, awaiting review, available units, average simulated travel time from the start of a trip to its arrival, the same "Travel" time as in Reports). Select one to open the matching list. **Needs attention** puts the cases that wait for a person first. **Recent activity** lists what was recorded for the current incidents. Both lists start short. **Show all** opens the rest, and a case that waits for a person is always shown. |
+| **Dashboard** | Five numbers (active incidents, high-priority incidents, awaiting review, available units, average simulated travel time from the start of a trip to its arrival, the same "Travel" time as in Reports). Select one to open the matching list. **Needs attention** puts the cases that wait for a person first. **Recent activity** lists what was recorded for the current incidents. Both lists start short. **Show all** opens the rest, and a case that waits for a person is always shown. When the server also reads the real public feeds, the buttons **Simulated cases** and **Real feeds** are at the top. |
 | **City Operations** | A map (2D Map or 3D City), the lists of incidents and fleet with filters, **Report incident**, and the case panel for the case you open. On the 2D map, units that wait at a station are counted beside the name of the zone, and incidents that would cover each other are one mark with a number. Zoom in to see each of them. A white house marks a station, with the sign of its units, or with a number where several stations are close together. Select it to zoom in. In the simulation the stations are made up, and they appear when the simulation has started. **Layers** hides them. **Legend** explains the letters and colours. |
 | **3D City View** | The city in 3D, full width. Drag to turn it, right-drag to move it, scroll to zoom. The buttons at the side do the same: **Turn / Move** sets what a drag does, and others zoom, turn, tilt and open full screen. With the keyboard, the arrow keys move the view, Shift with an arrow key turns it, and + and - zoom. Units on a trip are drawn as vehicles that drive along the roads. Far away they are drawn larger than they are, so that they can be seen. Select a vehicle or an incident to read its details. The houses are the stations of the 2D map, in the colour of their service: select one to go there. The **View** panel is closed at first. It has Whole city and Old city, and inside it the open incidents, the units on a trip (select one to follow it), what to show (Stations, Routes, Background traffic (illustrative), Trees, Place names) and the graphics quality. The scene is a simplified drawing: roads and old-city outlines come from OpenStreetMap, and other buildings, heights, trees and traffic are illustrative. Do not use it to find a route. On a computer without a graphics chip the 3D city starts at low quality, opening it can take several seconds, and the Presenter starts on the 2D map. |
 | **Presenter** | One report told as a story, step by step, on the real decision engine. Choose **A: Verified emergency** or **B: Reports disagree**, or follow any incident of the session. The timeline has seven stages, and the counter uses the same numbers. Space plays or pauses, and the arrow keys change the step. If you move the 3D city to another place, the camera stays there until you press **Follow the story**. Turning and zooming do not stop the story. A scenario starts a new session and needs the `simulate` and `report` permissions. |
@@ -299,6 +300,35 @@ snapshotted and restored, so residue in the live system is zero.
 
 ---
 
+## How to switch between the simulated cases and the real feeds
+
+The buttons are at the top of the **Dashboard**, on a computer and on a phone:
+
+| Button | What the page shows |
+|---|---|
+| **Simulated cases** | The simulated city: its numbers, the cases that need attention and the recent activity. The page starts here |
+| **Real feeds** | Live data for Peshawar from six public sources |
+
+| Source | What it gives | Provider |
+|---|---|---|
+| Weather | Temperature, wind and rain now | Open-Meteo |
+| Air quality | US index, PM2.5 and PM10 now | Open-Meteo, data from CAMS ENSEMBLE |
+| River flow forecast | Today and the next two days, in one 5 km model cell near Peshawar | Open-Meteo, data from GloFAS |
+| Earthquakes | Magnitude 4 or more near Peshawar in the last day | USGS |
+| Disaster alerts | Orange and red alerts within 300 km | GDACS |
+| Natural events | Open events in the region | NASA EONET |
+
+The feeds are for information only. A feed never creates a case, never changes a decision and never moves a unit, and the
+simulation goes on while you look at them. The button changes only your own view, not what other people see. Weather, air quality and river flow come
+from models. They are not measurements. "None now" is a normal answer: the source was asked, and nothing is near.
+If a source does not answer, its card says "Not available now" and shows no old value.
+
+The server asks the sources every five minutes, and each card shows the time of its last check. The public demo has this switched on.
+For a local run, start the server with `JEVCITY_CONTEXT_FEEDS=1`. Without this setting the buttons are not there and
+the server asks no public source.
+
+---
+
 ## How to switch between simulated answers and the real Laya model
 
 Press **AI Capabilities** in the header. The two buttons under "AI recommendations" choose who answers for
@@ -393,7 +423,7 @@ Every row below is reproducible from a checked-in artifact — commands in the
 | **Dashboard polling** | 1 request per 1.5 s (`GET /api/dashboard` bundle); pauses while the tab is hidden |
 | **Determinism** | Seeds 42/7, sim-clock epoch `2026-09-27T10:00Z`, no host wall-clock anywhere in scoring paths |
 | **Honest gates** | The pinned Laya checkpoint fails the accuracy/ECE gate, and the gate was not moved ([ERRATA C4](ERRATA.md)). The fine-tuned version on AWS passes it; what that shows and does not show is in [`LAYA_MODEL_CARD.md`](LAYA_MODEL_CARD.md) |
-| **Runtime footprint** | In a local run the ML triad, Laya (mlx), audit and API all run on this computer. In the public demo the API runs on AWS Lightsail, Laya on AWS Lambda and the pages come from Vercel. In mock mode the server calls no outside service; live mode reads the public feeds. The browser asks one other host: OpenStreetMap's tile servers, for the 2D map (they see the visitor's address and the area viewed). Fonts are served by the app (`dashboard/public/fonts`). The dashboard's scripts and styles are about 575 KB gzipped in all chunks (`vite build`, 26 December 2026) |
+| **Runtime footprint** | In a local run the ML triad, Laya (mlx), audit and API all run on this computer. In the public demo the API runs on AWS Lightsail, Laya on AWS Lambda and the pages come from Vercel. In mock mode the server reads no public feed, unless `JEVCITY_CONTEXT_FEEDS=1` is set, as in the public demo; live mode always reads them. The browser asks one other host: OpenStreetMap's tile servers, for the 2D map (they see the visitor's address and the area viewed). Fonts are served by the app (`dashboard/public/fonts`). The dashboard's scripts and styles are about 575 KB gzipped in all chunks (`vite build`, 26 December 2026) |
 
 Known limitations (all documented, none silent): Laya confidence is uncalibrated
 until fixture-measured; `live` modes need optional extras; the plan document's
