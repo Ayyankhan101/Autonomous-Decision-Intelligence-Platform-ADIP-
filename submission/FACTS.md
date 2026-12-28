@@ -2,7 +2,7 @@
 
 Use this in the viva: if you are asked "where does this number come from?", the answer is in the right-hand column. Commands run from the repository root. This sheet replaces the one of 22 December. A dated result is not proof for later code.
 
-The code described here is the final code of 26 December: `main` after pull request 80, plus the corrections of the security and logic audit. The source package in `04-Source-Code` contains the same code. Pull request 79 (`d587ca2`) is the unit-type check described under "Defects". Counts of commits and pull requests are up to 25 December, before it. Results marked "pull request 79" were measured before the audit corrections.
+The code described here is the final code of 26 December: `main` after pull request 80, plus the corrections of the security and logic audit. Until 28 December the source package in `04-Source-Code` contained the same code; now it contains the code of the last section. Pull request 79 (`d587ca2`) is the unit-type check described under "Defects". Counts of commits and pull requests are up to 25 December, before it. Results marked "pull request 79" were measured before the audit corrections.
 
 ## Size and history
 
