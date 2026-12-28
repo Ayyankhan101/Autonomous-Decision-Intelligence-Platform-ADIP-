@@ -73,10 +73,20 @@
   .px.present .p-bar { position: sticky; bottom: 0; z-index: 700; }
 }
 @media (max-width: 560px) {
+  /* The clock and the view switch share the second row, whatever the clock says. */
+  .px.present .p-clock { order: 1; flex: 1 1 calc(100% - 140px); flex-wrap: wrap; min-width: 0; }
+  .px.present .p-top .seg { order: 1; }
+  .px.present .p-top .icon-btn:last-child { margin-left: auto; }
+  .px.present .p-start { padding: 16px; background: light-dark(rgba(255, 255, 255, .95), rgba(7, 12, 22, .95)); }
   .px.present .p-line button { font-size: 12px; }
   .px.present .p-line button > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .px.present .p-line button { min-height: 36px; }
   .px.present .p-line .here button > span:first-of-type { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: nowrap; }
-  .px.present .p-btns { flex-wrap: wrap; justify-content: center; }
-  .px.present .p-ctl > .soft { flex-basis: 100%; }
+  /* The bar stays on screen, so it is kept low: the story needs the room. A phone has no keys to explain. */
+  .px.present .p-bar { gap: 6px; padding: 8px 12px; }
+  .px.present .p-ctl { gap: 6px 10px; }
+  .px.present .p-map { height: 52vh; }
+  .px.present .p-btns { order: -1; flex: 1 0 100%; flex-wrap: wrap; justify-content: center; & .btn { flex: 1 1 auto; padding-inline: 8px; } & .btn:not(.play) svg { display: none; } }
+  .px.present .p-ctl > .field { flex: 1 1 0; & > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } & select { width: 100%; } }
+  .px.present .p-ctl > .soft { flex-basis: 100%; max-width: none; &.keys { display: none; } }
 }

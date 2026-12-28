@@ -326,7 +326,8 @@ export function Presenter(props: PresenterProps) {
   if (!isConnected) clockText = 'Disconnected';
   else if (controls && item && !state?.running && !stopped) clockText = 'Clock held for this story';
 
-  let hint = 'Space plays or pauses. Arrow keys change the step.';
+  const keys = 'Space plays or pauses. Arrow keys change the step.';
+  let hint = keys;
   if (waiting) hint = 'Awaiting review. Decide in the panel to continue.';
   else if (clock.lost === 'changed' && own) hint = 'The clock was changed outside the Presenter. Press Play to control it again.';
   else if (holding) hint = 'The clock is held. Press Play or Next to let the unit move.';
@@ -530,7 +531,7 @@ export function Presenter(props: PresenterProps) {
             </button>
           </div>
           {own && <PlaybackSpeed connected={isConnected} refresh={refresh} />}
-          <p className="soft" role="status">
+          <p className={show && hint === keys ? 'soft keys' : 'soft'} role="status">
             {show ? hint : `${others.length ? `${others.length === 1 ? '1 incident' : `${others.length} incidents`} in this session. ` : ''}${mayRun ? 'Choose a scenario to begin.' : cases.length ? 'Choose an incident to follow.' : 'There is no incident to follow yet.'}`}
           </p>
         </div>

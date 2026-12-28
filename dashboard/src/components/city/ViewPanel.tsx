@@ -61,7 +61,7 @@ export function ViewPanel(props: ViewPanelProps) {
   const { open, layers, incidents, trips, following } = props;
   const body = useId();
   return (
-    <section className="city-tools" aria-label="3D view controls">
+    <section className={open ? 'city-tools open' : 'city-tools'} aria-label="3D view controls">
       <div className="tools-bar">
         <button type="button" className="tools-h" aria-expanded={open} aria-controls={open ? body : undefined} onClick={props.onToggle}>
           {open ? <ChevronDown size={15} aria-hidden /> : <ChevronRight size={15} aria-hidden />}

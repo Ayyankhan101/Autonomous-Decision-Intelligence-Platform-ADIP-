@@ -168,7 +168,7 @@ export function CityOperations(props: CityOperationsProps) {
           </button>
           {!mayReport && <span id="report-why" className="sr">{denyReason([], 'report')}</span>}
         </div>
-        <div className="map-stage">
+        <div className={city ? 'map-stage in-3d' : 'map-stage'}>
           {city ?? (
             <PeshawarMap
               frameRoute
