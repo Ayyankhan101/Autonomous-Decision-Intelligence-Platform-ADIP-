@@ -23,13 +23,15 @@ import { outcome } from '../lib/story';
 import { reportedAt } from '../lib/reports';
 import { clockTime, duration } from '../lib/time';
 import type { DashboardTab } from '../lib/views';
-import type { AuditEntry, DecisionState } from '../types/api';
+import type { AuditEntry, DecisionState, FeedsResponse } from '../types/api';
 import type { OpsSnapshot } from './ops/opsData';
 import { CaseName, Empty, Panel, PriorityBadge, TypeIcon } from './parts';
+import { RealFeeds } from './RealFeeds';
 
 interface CityDashboardProps {
   cases: Case[];
   snapshot: OpsSnapshot;
+  feeds: FeedsResponse | null;
   /** Opens City Operations with the list already filtered. */
   onShow: (filters: CaseFilters, view?: 'incidents' | 'fleet') => void;
   onOpenCase: (incidentId: string) => void;
@@ -98,7 +100,7 @@ function ShowAll({ open, total, onToggle }: { open: boolean; total: number; onTo
   );
 }
 
-export function CityDashboard({ cases, snapshot, onShow, onOpenCase, onGo }: CityDashboardProps) {
+export function CityDashboard({ cases, snapshot, feeds, onShow, onOpenCase, onGo }: CityDashboardProps) {
   const { state, resources } = snapshot;
   const open = cases.filter(isOpenCase).sort(compareCases);
   const waiting = open.filter((item) => item.needsPerson);
@@ -111,6 +113,9 @@ export function CityDashboard({ cases, snapshot, onShow, onOpenCase, onGo }: Cit
 
   const [allCases, setAllCases] = useState(false);
   const [allActivity, setAllActivity] = useState(false);
+  // What this visitor looks at. The simulation goes on in both views.
+  const [real, setReal] = useState(false);
+  const realFeeds = feeds?.feeds.length ? feeds : null;
   const known = new Set(cases.map((item) => item.incident.incident_id));
   const activity = recentActivity(snapshot, cases);
 
@@ -175,8 +180,30 @@ export function CityDashboard({ cases, snapshot, onShow, onOpenCase, onGo }: Cit
     );
   };
 
+  const picker = realFeeds && (
+    <div className="view-pick">
+      <div className="seg" role="group" aria-label="What the Dashboard shows">
+        <button type="button" aria-pressed={!real} onClick={() => setReal(false)}>
+          {live ? 'Cases' : 'Simulated cases'}
+        </button>
+        <button type="button" aria-pressed={real} onClick={() => setReal(true)}>
+          Real feeds
+        </button>
+      </div>
+    </div>
+  );
+  if (realFeeds && real) {
+    return (
+      <div className="px dash">
+        {picker}
+        <RealFeeds feeds={realFeeds} />
+      </div>
+    );
+  }
+
   return (
     <div className="px dash">
+      {picker}
       <section className="facts" aria-label="City status">
         {facts.map((fact) => (
           <button type="button" key={fact.label} onClick={fact.go}>

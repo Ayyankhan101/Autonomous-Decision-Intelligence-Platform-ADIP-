@@ -209,6 +209,9 @@ export interface FeedsResponse {
   running: boolean;
   feeds: FeedStatus[];
   weather?: WeatherSnapshot | null;
+  air_quality?: { us_aqi: number; pm2_5: number; pm10: number; summary: string } | null;
+  /** Modeled river discharge, one entry for each day. A forecast, not a flood report. */
+  river?: { day: string; discharge_m3s: number }[];
   advisories: FeedAdvisory[];
 }
 

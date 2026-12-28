@@ -299,6 +299,7 @@ function DashboardApp() {
               <CityDashboard
                 cases={cases}
                 snapshot={snapshot}
+                feeds={feeds}
                 onShow={(next, view = 'incidents') => {
                   setFilters(next);
                   setSide(view);
