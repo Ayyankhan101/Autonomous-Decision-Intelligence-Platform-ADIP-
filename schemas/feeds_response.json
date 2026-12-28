@@ -1,5 +1,41 @@
 {
   "$defs": {
+    "AirQualitySnapshot": {
+      "additionalProperties": false,
+      "description": "Modeled air quality (Open-Meteo, CAMS). Context only.",
+      "properties": {
+        "pm10": {
+          "description": "\u00b5g/m\u00b3",
+          "minimum": 0,
+          "title": "Pm10",
+          "type": "number"
+        },
+        "pm2_5": {
+          "description": "\u00b5g/m\u00b3",
+          "minimum": 0,
+          "title": "Pm2 5",
+          "type": "number"
+        },
+        "summary": {
+          "title": "Summary",
+          "type": "string"
+        },
+        "us_aqi": {
+          "description": "US Air Quality Index",
+          "minimum": 0,
+          "title": "Us Aqi",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "us_aqi",
+        "pm2_5",
+        "pm10",
+        "summary"
+      ],
+      "title": "AirQualitySnapshot",
+      "type": "object"
+    },
     "FeedAdvisory": {
       "additionalProperties": false,
       "description": "Public feed advisory \u2014 context only, never an incident.",
@@ -221,6 +257,27 @@
       "title": "FeedStatus",
       "type": "object"
     },
+    "RiverDay": {
+      "additionalProperties": false,
+      "description": "Modeled river discharge of one day (Open-Meteo). A forecast, not a flood report.",
+      "properties": {
+        "day": {
+          "title": "Day",
+          "type": "string"
+        },
+        "discharge_m3s": {
+          "minimum": 0,
+          "title": "Discharge M3S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "day",
+        "discharge_m3s"
+      ],
+      "title": "RiverDay",
+      "type": "object"
+    },
     "WeatherSnapshot": {
       "additionalProperties": false,
       "properties": {
@@ -304,6 +361,17 @@
       "title": "Advisories",
       "type": "array"
     },
+    "air_quality": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AirQualitySnapshot"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "feeds": {
       "items": {
         "$ref": "#/$defs/FeedStatus"
@@ -313,6 +381,13 @@
     },
     "mode": {
       "$ref": "#/$defs/FeedMode"
+    },
+    "river": {
+      "items": {
+        "$ref": "#/$defs/RiverDay"
+      },
+      "title": "River",
+      "type": "array"
     },
     "running": {
       "title": "Running",

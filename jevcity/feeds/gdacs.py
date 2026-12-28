@@ -68,6 +68,9 @@ class GdacsFeed:
         props["alertId"] = raw.get("alertId") or raw.get("alertid")
         if props.get("eventType") not in ("FL", "EQ") or str(props.get("alertLevel", "")).lower() not in ("orange", "red"):
             return None
+        # The search also returns events that ended months ago. They are no alert now.
+        if str(raw.get("iscurrent", "true")).lower() == "false":
+            return None
         if not (props.get("alertId") or props.get("eventid") or props.get("eventId")):
             return None
         geom = feat.get("geometry") or {}

@@ -10,10 +10,10 @@ from pathlib import Path
 import httpx
 
 from jevcity.feeds import FeedError, GdacsFeed, ReliefWebFeed, SeismicFeed, WeatherFeed
-from jevcity.feeds.public_context import EonetFeed, FloodForecastFeed, GdeltNewsFeed
+from jevcity.feeds.public_context import AirQualityFeed, EonetFeed, FloodForecastFeed, GdeltNewsFeed
 
 
-FEED_CLASSES = (WeatherFeed, SeismicFeed, GdacsFeed, EonetFeed, GdeltNewsFeed, FloodForecastFeed, ReliefWebFeed)
+FEED_CLASSES = (WeatherFeed, AirQualityFeed, SeismicFeed, GdacsFeed, EonetFeed, GdeltNewsFeed, FloodForecastFeed, ReliefWebFeed)
 
 
 def main() -> int:
@@ -65,6 +65,8 @@ def main() -> int:
                 row["records_after_filter"] = len(records)
                 if isinstance(feed, WeatherFeed):
                     row["weather_snapshot"] = feed.last_snapshot
+                if isinstance(feed, AirQualityFeed):
+                    row["air_quality"] = feed.last_snapshot
                 if not responses or not 200 <= responses[-1] < 300:
                     raise RuntimeError("No successful upstream HTTP response")
             except Exception as exc:

@@ -25,7 +25,7 @@ answers, `JEVCITY_OSRM_URL=http://127.0.0.1:5000`. It binds `127.0.0.1` only. Op
 | Docker | Docker Desktop (personal use) or a free engine | free | in place |
 | Road router | OSRM image `ghcr.io/project-osrm/osrm-backend` | free | container `jevcity-osrm` |
 | Road data | OpenStreetMap, Geofabrik Pakistan extract (about 160 MB) | free (ODbL) | `~/osrm-data` (2.6 GB prepared) |
-| Weather and flood forecast | Open-Meteo, no key | free for non-commercial use | live |
+| Weather, air quality and flood forecast | Open-Meteo, no key | free for non-commercial use | live |
 | Earthquakes | USGS catalog, no key | free | live |
 | Disaster alerts | GDACS, no key | free | live |
 | Natural events | NASA EONET, no key | free | live |
@@ -40,7 +40,7 @@ Each provider's own terms apply. Nothing here needs a credit card or an API key.
 
 | Part | Live? | Note |
 |---|---|---|
-| Weather, flood forecast, earthquakes, disaster alerts, news | Live | context-only advisories; they never become incidents |
+| Weather, air quality, flood forecast, earthquakes, disaster alerts, news | Live | context-only advisories; they never become incidents |
 | Road routes and road-time ranking | Live data, free-flow | OpenStreetMap roads; no live traffic |
 | Laya advice | Live model | the frozen confidence gates still apply, so it holds incidents for a human |
 | Incidents | Operator reports | no free public emergency-incident feed exists |
@@ -96,10 +96,25 @@ synthetic and labelled as such.
 `Ctrl-C` stops the API. The router keeps running (`docker stop jevcity-osrm`;
 `docker rm -f jevcity-osrm` and `rm -rf ~/osrm-data` remove it).
 
+## Real feeds beside the simulation
+
+Live mode replaces the simulated city, so the Presenter scenarios and the simulated trips are off in it. To show real
+public data and keep both, stay in mock mode and set `JEVCITY_CONTEXT_FEEDS=1`:
+
+```bash
+JEVCITY_CONTEXT_FEEDS=1 uv run uvicorn jevcity.api.app:app --no-proxy-headers --port 8200
+```
+
+The Dashboard then has the buttons **Simulated cases** and **Real feeds**. The server reads weather, air quality,
+river flow, earthquakes, disaster alerts and natural events every five minutes, for information only. GDELT is left out
+because it often refuses shared addresses, and ReliefWeb because it needs an approved name. The regular checks are about
+900 requests a day to Open-Meteo, whose free limit for non-commercial use is 10,000. `POST /api/feeds/refresh` adds more,
+at most one check every 30 seconds.
+
 ## Not for public hosting
 
-The public demo is a separate setup (`deploy/aws`, `vercel.json`): with a sign-in, simulated feeds, and Laya on
-AWS Lambda.
+The public demo is a separate setup (`deploy/aws`, `vercel.json`): with a sign-in, simulated cases, the real feeds beside
+them for information only, and Laya on AWS Lambda.
 
 Do not expose this stack. The local Laya model needs Apple Silicon, the Pakistan router
 needs several GB of RAM, and the dashboard sends no bearer token, so an exposed API would

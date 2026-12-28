@@ -27,10 +27,13 @@ never automatically promoted into an incident.
 - Open-Meteo: current modeled weather at Peshawar, including rainfall rate derived
   from the reported interval. Heavy rain raises a flood-risk flag and advisory only:
   it is modeled weather, not a flood report, so it creates no incident.
+- Open-Meteo air quality: modeled US index, PM2.5 and PM10 at Peshawar (CAMS ENSEMBLE data). A reading
+  without an advisory. A missing, negative or non-numeric value fails the poll, so no reading is shown.
 - USGS: real earthquake catalog; geographic and magnitude filters apply. Earthquakes
   are context only: no incident type describes them, so they create no incident,
   decision or unit assignment.
-- GDACS: regional flood/seismic alerts; source dates are used when parseable.
+- GDACS: regional flood/seismic alerts; source dates are used when parseable. The search also returns events that
+  have ended (`iscurrent` false); they are left out.
   Flood and earthquake alerts are both context only; neither creates an incident.
   These alerts are not verified city-level dispatch calls.
 - ReliefWeb: context only; requires an approved `RELIEFWEB_APPNAME` shell variable
@@ -38,6 +41,11 @@ never automatically promoted into an incident.
   marks the source not configured. It is not evidence of a healthy API.
 - OSRM: configure an approved `JEVCITY_OSRM_URL`; route preview uses the fastest
   returned alternative by estimated duration. This is not live traffic or GPS.
+
+The public demo runs in mock mode with `JEVCITY_CONTEXT_FEEDS=1`: six of these sources (not GDELT and ReliefWeb)
+are read for information only and shown on the Dashboard under **Real feeds**. The status of the last check of each
+source is on its card, and `GET /api/health` counts the sources that answer. A source that fails does not make the
+simulation unhealthy.
 
 Start a local isolated demonstration with
 `JEVCITY_FEED_MODE=live JEVCITY_AUDIT_PATH=:memory: uv run --locked --python 3.13 uvicorn jevcity.api.app:app --no-proxy-headers --port 8200`.

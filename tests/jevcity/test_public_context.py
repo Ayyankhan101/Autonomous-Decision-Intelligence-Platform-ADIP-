@@ -5,7 +5,7 @@ import httpx
 import pytest
 
 from jevcity.feeds import FeedError, FeedManager
-from jevcity.feeds.public_context import EonetFeed, FloodForecastFeed, GdeltNewsFeed
+from jevcity.feeds.public_context import AirQualityFeed, EonetFeed, FloodForecastFeed, GdeltNewsFeed
 from jevcity.simulation.state import SimulationState
 
 
@@ -140,3 +140,41 @@ def test_gdelt_repeated_limits_back_off_and_reset(monkeypatch):
         with pytest.raises(FeedError, match="429"):
             feed.poll()
         assert feed.retry_after == 5
+
+
+def _air(**current):
+    body = {"us_aqi": 167, "pm2_5": 88.9, "pm10": 91.5, **current}
+    client = httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(200, json={"current": body})))
+    return AirQualityFeed(client)
+
+
+def test_air_quality_is_a_reading_and_never_a_report():
+    feed = _air()
+    assert feed.poll() == []
+    assert feed.advisories == []
+    assert feed.last_snapshot == {"us_aqi": 167, "pm2_5": 88.9, "pm10": 91.5, "summary": "unhealthy"}
+
+
+@pytest.mark.parametrize("aqi,summary", [
+    (0, "good"), (50, "good"), (51, "moderate"), (100, "moderate"), (101, "unhealthy_for_sensitive_groups"),
+    (150, "unhealthy_for_sensitive_groups"), (151, "unhealthy"), (200, "unhealthy"), (201, "very_unhealthy"),
+    (300, "very_unhealthy"), (301, "hazardous"), (720, "hazardous"),
+])
+def test_air_quality_uses_the_limits_of_the_us_index(aqi, summary):
+    feed = _air(us_aqi=aqi)
+    feed.poll()
+    assert feed.last_snapshot["summary"] == summary
+
+
+@pytest.mark.parametrize("bad", [{"us_aqi": None}, {"us_aqi": True}, {"us_aqi": -1}, {"us_aqi": "167"}, {"pm2_5": None}])
+def test_air_quality_refuses_a_value_that_is_not_a_reading(bad):
+    with pytest.raises(FeedError):
+        _air(**bad).poll()
+
+
+def test_flood_forecast_keeps_its_numbers():
+    payload = {"daily": {"time": ["2026-12-28", "2026-12-29"], "river_discharge": [120.34, None]}}
+    client = httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(200, json=payload)))
+    feed = FloodForecastFeed(client)
+    feed.poll()
+    assert feed.last_snapshot == [{"day": "2026-12-28", "discharge_m3s": 120.34}]

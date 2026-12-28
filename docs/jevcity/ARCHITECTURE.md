@@ -32,7 +32,7 @@ Guardrail order: hard reject → model failure → signal combination (2-signal 
 ## Live-feed layer (workstream B)
 
 ```
-Open-Meteo ──┐ rain ≥7.5mm/h: flood-risk flag and advisory
+Open-Meteo ──┐ rain ≥7.5mm/h: flood-risk flag and advisory; air quality and river flow: readings
 GDACS FL ────┤ orange/red floods within 300 km: advisories
 USGS ────────┤ earthquakes (M≥4.0, Peshawar bbox): advisories
 GDACS EQ ────┤ earthquakes within 300 km: advisories
@@ -44,6 +44,7 @@ operator reports.
 
 - `FeedManager` daemon thread cycles every ~5 min (jittered); per-feed health + circuit breaker (3 failures → hold open, probe after cooldown).
 - `JEVCITY_FEED_MODE=live` wires `ResourcePool.peshawar()` (17 units at real station coords), resets `SimClock` to wall-clock UTC, starts the daemon. Env `mock` (default) keeps the deterministic seeded pipeline.
+- `JEVCITY_CONTEXT_FEEDS=1` starts the same daemon in mock mode with six sources for information only (no GDELT, no ReliefWeb). They return no events, so the seeded pipeline does not change. The Dashboard shows them under **Real feeds**. The public demo uses this.
 - Station coords static until real GPS telemetry is available; traffic synthetic (weather-modulated); Rescue 1122 CPS integration pending — no public API.
 
 ## Enhancements E1–E4 + demo-liveness

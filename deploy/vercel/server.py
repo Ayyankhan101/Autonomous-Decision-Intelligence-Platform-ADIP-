@@ -4,7 +4,8 @@ The live setup runs it as one process on AWS, behind Vercel (`deploy/aws/deploy.
 Vercel as a function (`deploy.sh` in this folder). There the disk is read-only except the
 temporary folder, an idle copy is stopped, and a copy sleeps between requests. So this file
 
-- starts from a copy of the demo databases, with mock feeds;
+- starts from a copy of the demo databases, with simulated cases;
+- reads six real public feeds beside the simulation, for information only (JEVCITY_CONTEXT_FEEDS);
 - asks the real Laya model on AWS about new cases when JEVCITY_LAYA_FUNCTION is set (`deploy/aws/laya`).
   Laya's answers are simulated without that setting, for the first cases, when the model does not start,
   and when somebody presses the switch;
@@ -53,6 +54,7 @@ for name in ("audit.db", "audit-history.db"):
     shutil.copyfile(HERE / "demo" / name, DATA / name)
 os.environ.update(
     JEVCITY_FEED_MODE="mock",
+    JEVCITY_CONTEXT_FEEDS="1",  # the real public feeds beside the simulation, for information only
     JEVCITY_LAYA_MODE="mock",
     JEVCITY_AUDIT_PATH=str(DATA / "audit.db"),
     JEVCITY_HISTORY_PATH=str(DATA / "audit-history.db"),

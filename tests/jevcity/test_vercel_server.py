@@ -110,6 +110,16 @@ seen["soon"], seen["late"] = later(3000), later(3700)
 print(json.dumps(seen))
 """
 
+# The real public feeds run beside the simulation, which stays a simulation.
+REAL_FEEDS = """
+import json, sys
+sys.path.insert(0, sys.argv[1])
+import server
+
+manager = server.app.state.feed_manager
+print(json.dumps({"feeds": [feed.name for feed in manager.pollers], "mode": server.os.environ["JEVCITY_FEED_MODE"]}))
+"""
+
 # With the Laya model on AWS the server uses it for new cases, unless it does not start. It is asked for
 # again as soon as there is a visitor, because AWS may have taken it out of memory by then.
 REAL_LAYA = """
@@ -267,6 +277,12 @@ def test_an_always_on_host_starts_again_when_the_visitors_have_left(tmp_path):
 def test_no_restart_without_the_setting(tmp_path):
     (tmp_path / "a").mkdir()
     assert run_site(tmp_path / "a", STALE, JEVCITY_FORWARD_KEY="the-key")["late"] is False
+
+
+def test_the_site_has_the_real_feeds_beside_the_simulation(tmp_path):
+    assert run_site(tmp_path, REAL_FEEDS) == {
+        "feeds": ["weather", "air_quality", "flood_forecast", "seismic", "gdacs", "eonet"], "mode": "mock",
+    }
 
 
 def _with_laya_on_aws(tmp_path, function: str) -> dict:

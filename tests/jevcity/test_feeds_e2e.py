@@ -139,7 +139,7 @@ def test_feeds_endpoint_shape_live_mode(monkeypatch):
     assert body["running"] is True
     assert isinstance(body["feeds"], list)
     feeds = {f["name"]: f for f in body["feeds"]}
-    assert set(feeds) == {"weather", "seismic", "gdacs", "eonet", "gdelt", "flood_forecast", "reliefweb"}
+    assert set(feeds) == {"weather", "air_quality", "seismic", "gdacs", "eonet", "gdelt", "flood_forecast", "reliefweb"}
     assert feeds["reliefweb"]["ok"] is False
     assert feeds["reliefweb"]["detail"] == "not_configured"
     assert feeds["reliefweb"]["consecutive_failures"] == 0

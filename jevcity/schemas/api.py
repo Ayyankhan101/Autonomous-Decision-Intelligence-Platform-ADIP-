@@ -161,6 +161,26 @@ class WeatherSnapshot(BaseModel):
     flood_risk: bool = False
 
 
+class AirQualitySnapshot(BaseModel):
+    """Modeled air quality (Open-Meteo, CAMS). Context only."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    us_aqi: int = Field(ge=0, description="US Air Quality Index")
+    pm2_5: float = Field(ge=0, description="µg/m³")
+    pm10: float = Field(ge=0, description="µg/m³")
+    summary: str
+
+
+class RiverDay(BaseModel):
+    """Modeled river discharge of one day (Open-Meteo). A forecast, not a flood report."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    day: str
+    discharge_m3s: float = Field(ge=0)
+
+
 class FeedLocation(BaseModel):
     """Where a feed advisory happened, exactly as the source record states it. Filled only
     from the source's own coordinates or place name; never geocoded or guessed."""
@@ -206,6 +226,8 @@ class FeedsResponse(BaseModel):
     running: bool
     feeds: list[FeedStatus]
     weather: WeatherSnapshot | None = None
+    air_quality: AirQualitySnapshot | None = None
+    river: list[RiverDay] = Field(default_factory=list)
     advisories: list[FeedAdvisory] = Field(default_factory=list)
 
 

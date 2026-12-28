@@ -359,19 +359,22 @@ def _laya_check(mode: str, loaded: bool, last) -> HealthCheck:
 
 
 def _feeds_check(recorder: HistoryRecorder, manager) -> HealthCheck:
-    if recorder.feed_mode.value == "mock":
+    simulated = recorder.feed_mode.value == "mock"
+    if simulated and manager is None:
         return HealthCheck(name="Data feeds", ok=True, detail="Feeds are simulated. No live feed is connected.")
     if manager is None:
         return HealthCheck(name="Data feeds", ok=True, detail="Live feeds are on. Their state is not reported here.")
     statuses, _ = manager.context_snapshot()
     failing = [s.name for s in statuses if not s.ok]
     ok = manager.running and not failing
-    detail = f"{len(statuses) - len(failing)} of {len(statuses)} live feeds are answering."
+    count = f"{len(statuses) - len(failing)} of {len(statuses)}"
+    detail = (f"Feeds are simulated. For information only, {count} public sources are answering."
+              if simulated else f"{count} live feeds are answering.")
     if failing:
         detail += f" Not answering: {', '.join(failing)}."
-    if not manager.running:
+    if not manager.running and not simulated:
         detail += " The feed loop is not running."
-    return HealthCheck(name="Data feeds", ok=ok, detail=detail)
+    return HealthCheck(name="Data feeds", ok=ok or simulated, detail=detail)
 
 
 def _clock_text(running: bool, paused: bool, now: datetime) -> str:

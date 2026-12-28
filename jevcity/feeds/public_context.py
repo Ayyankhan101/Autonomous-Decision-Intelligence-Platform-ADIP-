@@ -17,6 +17,11 @@ MAX_RETRY_AFTER_S = 3600.0
 EONET_URL = "https://eonet.gsfc.nasa.gov/api/v3/events"
 GDELT_URL = "https://api.gdeltproject.org/api/v2/doc/doc"
 FLOOD_URL = "https://flood-api.open-meteo.com/v1/flood"
+AIR_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
+# The upper limit of each class of the US Air Quality Index. Above the last one the air is hazardous.
+AQI_CLASSES = (
+    (50, "good"), (100, "moderate"), (150, "unhealthy_for_sensitive_groups"), (200, "unhealthy"), (300, "very_unhealthy"),
+)
 
 
 def _timestamp(value):
@@ -140,8 +145,30 @@ class GdeltNewsFeed(_ContextFeed):
         return out
 
 
+def _amount(value) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and isfinite(value) and value >= 0
+
+
+class AirQualityFeed(_ContextFeed):
+    """Modeled air quality for Peshawar. A reading, so there is no advisory."""
+    name = "air_quality"
+    last_snapshot: dict | None = None
+
+    def poll(self) -> list[FeedAdvisory]:
+        data = self._get(AIR_URL, {"latitude": 34.008, "longitude": 71.578, "current": "us_aqi,pm2_5,pm10"})
+        current = data.get("current")
+        reading = {name: current.get(name) for name in ("us_aqi", "pm2_5", "pm10")} if isinstance(current, dict) else {}
+        if not reading or not all(_amount(value) for value in reading.values()):
+            raise FeedError("air_quality: no usable reading")
+        reading["us_aqi"] = round(reading["us_aqi"])
+        reading["summary"] = next((name for limit, name in AQI_CLASSES if reading["us_aqi"] <= limit), "hazardous")
+        self.last_snapshot = reading
+        return []
+
+
 class FloodForecastFeed(_ContextFeed):
     name = "flood_forecast"
+    last_snapshot: list[dict] | None = None
 
     def poll(self) -> list[FeedAdvisory]:
         data = self._get(FLOOD_URL, {
@@ -154,14 +181,15 @@ class FloodForecastFeed(_ContextFeed):
         times, values = daily.get("time"), daily.get("river_discharge")
         if not isinstance(times, list) or not isinstance(values, list) or len(times) != len(values):
             raise FeedError("flood_forecast: invalid time/value arrays")
-        out = []
+        out, days = [], []
         for day, value in zip(times, values):
-            dt = _timestamp(day)
-            if dt is None or isinstance(value, bool) or not isinstance(value, (int, float)) or not isfinite(value) or value < 0:
+            if _timestamp(day) is None or not _amount(value):
                 continue
+            days.append({"day": day, "discharge_m3s": value})
             out.append(FeedAdvisory(title=f"Open-Meteo modeled regional river discharge: {value:.1f} m³/s on {day} (forecast, not a flood report)",
                                     url="https://open-meteo.com/en/docs/flood-api", published=None))
         if not out:
             raise FeedError("flood_forecast: no usable forecast values")
+        self.last_snapshot = days
         self.advisories = out
         return out

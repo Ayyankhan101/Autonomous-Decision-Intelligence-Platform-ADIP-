@@ -1,20 +1,11 @@
 import { useEffect, useState } from 'react';
 import type React from 'react';
 import { AlertTriangle, Cloud, ExternalLink, Info } from 'lucide-react';
+import { webUrl } from '../lib/webUrl';
 import type { FeedsResponse } from '../types/api';
 
 interface ContextStripProps {
   feeds: FeedsResponse | null;
-}
-
-function advisoryUrl(value?: string | null): string | undefined {
-  if (!value) return;
-  try {
-    const url = new URL(value);
-    if (url.protocol === 'https:' || url.protocol === 'http:') return url.href;
-  } catch {
-    return undefined;
-  }
 }
 
 /** The time of a feed answer in UTC, like every other time on screen. */
@@ -125,7 +116,7 @@ export const ContextStrip: React.FC<ContextStripProps> = ({ feeds }) => {
       {reliefwebUnconfigured && <span>ReliefWeb · not configured</span>}
 
       {advisories.map((item, index) => {
-        const href = advisoryUrl(item.url);
+        const href = webUrl(item.url);
         const stale = item.stale || now == null || !item.stale_at || !(Date.parse(item.stale_at) > now);
         return (
           <a

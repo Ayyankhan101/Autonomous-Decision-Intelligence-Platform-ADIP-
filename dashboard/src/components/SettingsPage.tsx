@@ -77,7 +77,11 @@ export function SettingsPage({ state, feeds, visionStatus, isConnected, isRefres
       </Panel>
       <Panel title="Outside feeds" note="City-wide context only. A feed never creates an incident.">
         {feeds?.mode === 'mock' ? (
-          <p>Off in the simulation environment.</p>
+          <p>
+            {asked.length
+              ? `${asked.filter((feed) => feed.ok).length} of ${asked.length} public sources answered last time. The Dashboard shows them under Real feeds, for information only.`
+              : 'Off in the simulation environment.'}
+          </p>
         ) : (
           <>
             <p>{feeds ? `${asked.filter((feed) => feed.ok).length} of ${asked.length} feeds answered last time.` : 'No data yet.'}</p>

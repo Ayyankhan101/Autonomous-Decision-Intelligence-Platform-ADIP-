@@ -169,6 +169,8 @@ describe('units and system', () => {
     expect(derive({ feeds })).toMatchObject([
       { id: 'now:feed:weather', kind: 'system', title: 'weather feed failed its last polls', body: 'Failed 3 polls in a row. A feed only adds context.' },
     ]);
+    // Beside a simulation the cards of the real feeds say it. The cases do not depend on them.
+    expect(derive({ feeds: { ...feeds, mode: 'mock' } })).toEqual([]);
   });
 });
 

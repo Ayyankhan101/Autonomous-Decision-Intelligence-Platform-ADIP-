@@ -18,6 +18,7 @@ const HELP: Record<DashboardTab, PageHelp> = {
       'Select a number to open the matching list. The travel time opens Decision History.',
       'Under Needs attention, select Review to open an incident that awaits review.',
       'Recent activity lists what was recorded for the current incidents. Select Audit log to see every record.',
+      'If the page has the button Real feeds, it shows live public data for Peshawar, for information only. Simulated cases brings the incidents back.',
     ],
     limits: ['Units, positions and trips are simulated. They never come from GPS.', 'The numbers describe the current run only.'],
   },
