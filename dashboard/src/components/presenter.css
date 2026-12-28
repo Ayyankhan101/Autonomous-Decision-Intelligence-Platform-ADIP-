@@ -88,5 +88,5 @@
   .px.present .p-map { height: 52vh; }
   .px.present .p-btns { order: -1; flex: 1 0 100%; flex-wrap: wrap; justify-content: center; & .btn { flex: 1 1 auto; padding-inline: 8px; } & .btn:not(.play) svg { display: none; } }
   .px.present .p-ctl > .field { flex: 1 1 0; & > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } & select { width: 100%; } }
-  .px.present .p-ctl > .soft { flex-basis: 100%; max-width: none; &.keys { display: none; } }
+  .px.present .p-ctl > .soft { flex-basis: 100%; max-width: none; &.keys { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 }

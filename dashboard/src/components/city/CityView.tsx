@@ -279,7 +279,11 @@ export function CityView({ snapshot, onManualCamera, caseId, zone }: CityViewPro
   /** On a phone the open panel lies over the map: a choice that moves the camera closes it. */
   const andShow = <T extends unknown[]>(choose: (...args: T) => void) => (...args: T) => {
     choose(...args);
-    if (window.matchMedia('(max-width: 720px), (max-height: 559px)').matches) setOpen(false);
+    if (!window.matchMedia('(max-width: 720px), (max-height: 559px)').matches) return;
+    setOpen(false);
+    // The pressed button goes away with the panel, and a screen reader would fall back to the top of the page.
+    const panel = rootRef.current?.querySelector('.city-tools');
+    if (panel?.contains(document.activeElement)) panel.querySelector<HTMLElement>('.tools-h')?.focus({ preventScroll: true });
   };
   const fullscreen = () => {
     if (document.fullscreenElement) void document.exitFullscreen();

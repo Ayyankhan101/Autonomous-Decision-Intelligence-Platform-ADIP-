@@ -158,7 +158,7 @@ export const api = {
         recording: params?.recording ?? null,
         speed: params?.speed ?? 1.0,
       }),
-    }),
+    }, 30_000), // the public demo puts its open cases back before it answers, on a small server
 
   pauseSimulation: (): Promise<SimulationActionResponse> =>
     fetchJson<SimulationActionResponse>(`${API_BASE}/simulation/pause`, {
@@ -181,7 +181,7 @@ export const api = {
     fetchJson<SimulationActionResponse>(`${API_BASE}/simulation/reset`, {
       method: 'POST',
       body: JSON.stringify({ session_seed, scenario_seed }),
-    }),
+    }, 30_000),
 
   injectIncident: (params: {
     incident_type: IncidentType;
