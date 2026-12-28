@@ -50,6 +50,11 @@
 .header-runtime-details, .header-pill, .header-clock, .run-toggle { font-size: 12px; }
 .header-runtime-popover span, .header-runtime-popover strong, .header-freshness, .app-header .feed-mode-tag { font-size: 12px; }
 .app-header .header-runtime-popover { width: min(320px, calc(100vw - 24px)); }
+/* On a phone the button is at the left edge: the box takes the width of the toolbar, or it would open outside the screen. */
+@media (max-width: 720px) {
+  .app-header .header-runtime-details { position: static; }
+  .app-header .header-runtime-popover { inset: auto 12px auto 12px; width: auto; margin-top: 7px; }
+}
 .laya-switch [role='group'] { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px; border: 1px solid var(--app-border); border-radius: 8px; }
 .laya-switch button { min-height: 34px; padding: 0 8px; border: 0; border-radius: 6px; background: none; color: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
 .laya-switch button[aria-pressed='true'] { background: light-dark(#1d4ed8, #2563eb); color: #fff; }
@@ -315,6 +320,15 @@
   .px.ops .map-bar { flex-wrap: wrap; }
   .px.ops .map-stage { flex: none; height: 56vh; min-height: 320px; }
 }
+/* The cards of City tools need a large window. What they show is also in the lists below the map. */
+@media (max-width: 720px), (max-height: 559px) {
+  .px.ops .map-stage.in-3d { height: 74vh; }
+  /* The toolbar takes four rows on a phone: it scrolls away, so the map can fill the screen. */
+  .app-frame:is([data-active-tab='operations'], [data-active-tab='cityops']) .app-header { position: relative; }
+  .px.ops .map-bar > .btn[aria-pressed='false'] { display: none; }
+}
+/* A phone on its side: the whole side menu scrolls, or the page links shrink to nothing. */
+@media (max-height: 559px) { .app-frame .app-sidebar { overflow: hidden auto; scrollbar-width: none; & .sidebar-middle { flex: none; overflow: visible; } } }
 @media (max-width: 560px) {
   .px.dash .facts { & button, & button:nth-child(n + 4) { grid-column: span 3; } & button:last-child { grid-column: 1 / -1; } }
   .px.dash .attention li { flex-wrap: wrap; & > div { flex-basis: calc(100% - 60px); } & > div + * { margin-left: 46px; } & .btn { margin-left: auto; } }

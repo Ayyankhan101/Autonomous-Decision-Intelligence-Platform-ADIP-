@@ -205,7 +205,8 @@ export function CityView({ snapshot, onManualCamera, caseId, zone }: CityViewPro
     const panel = rootRef.current?.querySelector('.city-tools')?.getBoundingClientRect();
     const foot = rootRef.current?.querySelector('.city-foot')?.getBoundingClientRect();
     const insetBottom = box && foot?.height ? box.bottom - foot.top : 0;
-    if (!box || !panel) return { insetLeft: 0, insetTop: 0, insetBottom };
+    // On a phone the panel is a bar above the canvas, as wide as the scene (see city.css).
+    if (!box || !panel || panel.width >= box.width - 1) return { insetLeft: 0, insetTop: 0, insetBottom };
     const tall = panel.height >= 0.4 * target.size().height;
     return { insetLeft: tall ? panel.right - box.left + 16 : 0, insetTop: tall ? 0 : panel.bottom - box.top + 8, insetBottom };
   }, []);
@@ -274,6 +275,11 @@ export function CityView({ snapshot, onManualCamera, caseId, zone }: CityViewPro
     if (following === unit.id) return store.setState({ following: null });
     const resource = snapshot.resources.find((one) => one.resource_id === unit.id);
     if (resource) followUnit(resource, unit.point);
+  };
+  /** On a phone the open panel lies over the map: a choice that moves the camera closes it. */
+  const andShow = <T extends unknown[]>(choose: (...args: T) => void) => (...args: T) => {
+    choose(...args);
+    if (window.matchMedia('(max-width: 720px), (max-height: 559px)').matches) setOpen(false);
   };
   const fullscreen = () => {
     if (document.fullscreenElement) void document.exitFullscreen();
@@ -395,15 +401,15 @@ export function CityView({ snapshot, onManualCamera, caseId, zone }: CityViewPro
         drag={drag}
         onDrag={setDrag}
         onTurn={(angle, tilt) => scene?.turnBy(angle, tilt)}
-        onWhole={() => store.getState().resetView()}
-        onOld={() => store.setState({ focusPoint: { ...OLD_CITY }, zoom: OLD_CITY_ZOOM, zoneFocus: null, following: null })}
+        onWhole={andShow(() => store.getState().resetView())}
+        onOld={andShow(() => store.setState({ focusPoint: { ...OLD_CITY }, zoom: OLD_CITY_ZOOM, zoneFocus: null, following: null }))}
         layers={view}
         onLayer={(layer) => store.getState().toggleView(layer)}
         incidents={model.pins.filter((pin) => pin.open)}
-        onIncident={pickIncident}
+        onIncident={andShow(pickIncident)}
         trips={model.trips}
         following={following}
-        onFollow={follow}
+        onFollow={andShow(follow)}
         quality={quality}
         onQuality={(next) => store.setState({ quality: next, qualityChosen: true, qualityLowered: false, drawCrawl: false })}
         qualityLowered={qualityLowered}
@@ -420,7 +426,7 @@ export function CityView({ snapshot, onManualCamera, caseId, zone }: CityViewPro
               <Swatch color={SLOW_COLOR}>Slow traffic</Swatch>
               <Swatch color={HEAVY_COLOR}>Heavy traffic</Swatch>
             </p>
-            <small>Traffic is simulated, not real data.{ways.length > 0 && ' The unit takes the fastest way.'}</small>
+            <small>Traffic is simulated, not real data.{ways.length > 0 && <span> The unit takes the fastest way.</span>}</small>
           </div>
         )}
         {held && (
