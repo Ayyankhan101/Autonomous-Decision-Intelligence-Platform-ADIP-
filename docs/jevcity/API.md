@@ -91,7 +91,7 @@ incident cites: when all 50 are cited the upload answers `409`), `POST /api/inci
 | GET | `/api/resources` | `ResourceListResponse` — every row carries `availability_source: "simulation"` (unit status and availability are simulated; no dispatch or vehicle-location feed is connected), so a client can label it. The dashboard bundle's `resources` slice carries it too |
 | GET | `/api/audit?limit=100` | `AuditListResponse` — entries newest-first |
 | GET | `/api/dashboard?audit_limit=100` | `DashboardPayload` — combined poll bundle: `state` + `incidents` + `decisions` + `resources` + `audit` in one response (optimization: 5 round trips → 1). `audit_limit` is 1 to 1000. With `include_execution=true` the answer also holds `execution`, the snapshot that `POST /api/simulation/execution` returns |
-| GET | `/api/feeds` | `FeedsResponse` — live-feed health (per-feed ok/fail/counts), `weather`, `air_quality` (US index, PM2.5, PM10) and `river` (modeled discharge for each day), and the latest advisories. A reading is `null` or empty unless its feed is ok and its last poll is less than two cycles old. No feeds when `JEVCITY_FEED_MODE=mock`, unless `JEVCITY_CONTEXT_FEEDS=1` |
+| GET | `/api/feeds` | `FeedsResponse` — live-feed health (per-feed ok/fail/counts), `weather`, `air_quality` (US index, PM2.5, PM10) and `river` (modeled discharge for each day), and the latest advisories. A feed whose last poll is more than two cycles old is reported as not ok (`detail` is `no_recent_poll`), and a reading is `null` or empty unless its feed is ok. No feeds when `JEVCITY_FEED_MODE=mock`, unless `JEVCITY_CONTEXT_FEEDS=1` |
 
 ## Simulation controls
 

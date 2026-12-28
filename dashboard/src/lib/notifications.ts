@@ -104,7 +104,8 @@ function systemNotices({ state, feeds, isConnected }: NoticeInput, session: numb
   }
   const laya = state?.last_laya_status;
   if (laya && laya !== 'ok') found.push(system(`laya:${laya}`, 'Laya gave no usable answer', `Last status: ${words(laya)}.`, settings));
-  for (const feed of feeds?.feeds ?? []) {
+  // Beside a simulation the feeds are only information, and their cards say when a source does not answer.
+  for (const feed of feeds?.mode === 'live' ? feeds.feeds : []) {
     if (feed.ok || feed.consecutive_failures < 1) continue;
     const polls = `Failed ${feed.consecutive_failures} ${feed.consecutive_failures === 1 ? 'poll' : 'polls'} in a row`;
     found.push(system(`feed:${feed.name}`, `${feed.name} feed failed its last polls`, `${polls}. A feed only adds context.`, settings));

@@ -799,14 +799,16 @@ def create_app(
         readings: dict = {}
         if feed_manager is not None:
             statuses, advisories = feed_manager.context_snapshot()
-            # The last reading counts only while its feed is ok and its last poll is inside two
-            # cycles (the rule that the advisories follow): an old reading must not look current
-            # after the feed has failed.
+            # A feed counts only while its last poll is inside two cycles (the rule that the advisories
+            # follow). After that neither its reading nor "ok, nothing found" may look current.
             oldest = datetime.now(UTC) - timedelta(seconds=2 * feed_manager.cycle_seconds)
-            fresh = {st.name for st in statuses if st.ok and st.last_poll and st.last_poll > oldest}
+            for st in statuses:
+                if st.ok and st.last_poll and st.last_poll <= oldest:
+                    st.ok, st.detail = False, "no_recent_poll"
+            answering = {st.name for st in statuses if st.ok and st.last_poll}
             readings = {
                 p.name: getattr(p, "last_snapshot", None)
-                for p in feed_manager.pollers if p.name in fresh
+                for p in feed_manager.pollers if p.name in answering
             }
             if live_feeds and not reliefweb_configured:
                 statuses.append(FeedStatus(name="reliefweb", ok=False, detail="not_configured"))
@@ -826,7 +828,7 @@ def create_app(
     @app.post("/api/feeds/refresh", response_model=FeedRefreshResponse)
     def refresh_feeds() -> FeedRefreshResponse:
         if feed_manager is None:
-            raise HTTPException(409, "feeds not running (JEVCITY_FEED_MODE=mock)")
+            raise HTTPException(409, "feeds not running (JEVCITY_FEED_MODE=mock without JEVCITY_CONTEXT_FEEDS=1)")
         # The public sources throttle or block an address that asks too often (GDELT already does),
         # so a run is refused, with no outside request, until the pause is over. Taken under the
         # lock before the poll starts, so that two calls at the same moment run one poll.

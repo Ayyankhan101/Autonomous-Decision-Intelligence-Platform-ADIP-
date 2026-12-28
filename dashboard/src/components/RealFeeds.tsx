@@ -25,7 +25,7 @@ const SOURCES = [
   { name: 'air_quality', title: 'Air quality', icon: Wind, credit: openMeteo('CAMS ENSEMBLE', 'https://atmosphere.copernicus.eu/') },
   { name: 'flood_forecast', title: 'River flow forecast', icon: Waves, credit: openMeteo('GloFAS', 'https://global-flood.emergency.copernicus.eu/') },
   { name: 'seismic', title: 'Earthquakes', icon: Mountain, credit: link('https://earthquake.usgs.gov/', 'USGS'), none: 'No earthquake of magnitude 4 or more near Peshawar in the last day.' },
-  { name: 'gdacs', title: 'Disaster alerts', icon: TriangleAlert, credit: link('https://www.gdacs.org/', 'GDACS'), none: 'No orange or red alert within 300 km of Peshawar.' },
+  { name: 'gdacs', title: 'Disaster alerts', icon: TriangleAlert, credit: link('https://www.gdacs.org/', 'GDACS'), none: 'No current orange or red flood or earthquake alert within 300 km of Peshawar.' },
   { name: 'eonet', title: 'Natural events', icon: Satellite, credit: link('https://eonet.gsfc.nasa.gov/', 'NASA EONET'), none: 'No open natural event in the region.' },
 ];
 
@@ -73,9 +73,9 @@ export function RealFeeds({ feeds }: { feeds: FeedsResponse }) {
                   <strong>{value[0]}</strong>
                   {value[1] && <p>{value[1]}</p>}
                   {none &&
-                    found.map((item) => {
+                    found.map((item, index) => {
                       const href = webUrl(item.url);
-                      return <p key={item.title}>{href ? link(href, item.title) : item.title}</p>;
+                      return <p key={index}>{href ? link(href, item.title) : item.title}</p>;
                     })}
                 </>
               ) : (

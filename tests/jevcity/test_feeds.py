@@ -1,7 +1,7 @@
 """Workstream B1 tests: feed infra, zone config, Peshawar fleet, /api/feeds routes."""
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
@@ -349,6 +349,21 @@ def test_a_failed_real_feed_shows_no_old_reading(monkeypatch):
     assert "0 of 6 public sources are answering. Not answering: weather," in checks["Data feeds"]["detail"]
 
 
+def test_a_source_that_was_not_asked_lately_is_not_called_ok(monkeypatch):
+    """When the feed loop stalls, "no earthquake in the last day" must not stay on the page as current."""
+    app = _simulation_with_real_feeds(monkeypatch, _real_feeds)
+    manager = app.state.feed_manager
+    manager.poll_once()
+    old = datetime.now(UTC) - timedelta(seconds=2 * manager.cycle_seconds + 5)
+    for poller in manager.pollers:
+        manager.health(poller.name).last_poll = old
+
+    body = TestClient(app).get("/api/feeds").json()
+    assert not any(f["ok"] for f in body["feeds"])
+    assert {f["detail"] for f in body["feeds"]} == {"no_recent_poll"}
+    assert (body["weather"], body["air_quality"], body["river"]) == (None, None, [])
+
+
 def test_feeds_refresh_live_mode_with_mock_transport(monkeypatch):
     monkeypatch.delenv("RELIEFWEB_APPNAME", raising=False)
     import jevcity.feeds.base as base_mod
@@ -557,6 +572,22 @@ def test_weather_interval_and_source_time_are_used():
         (advisory,) = feed.poll()
         assert advisory.published == datetime(2026, 12, 14, 12, tzinfo=UTC)
         assert "8.0 mm/h" in advisory.title
+
+
+def test_gdacs_leaves_out_an_alert_that_has_ended():
+    """The search also returns events of past months, marked `iscurrent: "false"`."""
+    def alert(eventid, **more):
+        return {
+            "geometry": {"type": "Point", "coordinates": [71.6, 34.0]},
+            "properties": {"eventid": eventid, "eventtype": "FL", "alertlevel": "red", "country": place(eventid), **more},
+        }
+
+    def place(eventid):
+        return f"Place {eventid}"
+
+    payload = {"features": [alert(1, iscurrent="false"), alert(2, iscurrent="true"), alert(3), alert(4, iscurrent=False)]}
+    feed = GdacsFeed(httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(200, json=payload))))
+    assert [item.title.rsplit("(", 1)[1] for item in feed.poll()] == ["Place 2)", "Place 3)"]
 
 
 def test_gdacs_accepts_lowercase_provider_fields():

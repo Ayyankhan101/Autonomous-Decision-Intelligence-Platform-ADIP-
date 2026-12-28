@@ -107,8 +107,9 @@ JEVCITY_CONTEXT_FEEDS=1 uv run uvicorn jevcity.api.app:app --no-proxy-headers --
 
 The Dashboard then has the buttons **Simulated cases** and **Real feeds**. The server reads weather, air quality,
 river flow, earthquakes, disaster alerts and natural events every five minutes, for information only. GDELT is left out
-because it often refuses shared addresses, and ReliefWeb because it needs an approved name. That is about 900 requests a day
-to Open-Meteo, whose free limit for non-commercial use is 10,000.
+because it often refuses shared addresses, and ReliefWeb because it needs an approved name. The regular checks are about
+900 requests a day to Open-Meteo, whose free limit for non-commercial use is 10,000. `POST /api/feeds/refresh` adds more,
+at most one check every 30 seconds.
 
 ## Not for public hosting
 

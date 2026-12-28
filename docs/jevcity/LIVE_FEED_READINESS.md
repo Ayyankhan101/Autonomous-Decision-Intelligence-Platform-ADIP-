@@ -32,7 +32,8 @@ never automatically promoted into an incident.
 - USGS: real earthquake catalog; geographic and magnitude filters apply. Earthquakes
   are context only: no incident type describes them, so they create no incident,
   decision or unit assignment.
-- GDACS: regional flood/seismic alerts; source dates are used when parseable.
+- GDACS: regional flood/seismic alerts; source dates are used when parseable. The search also returns events that
+  have ended (`iscurrent` false); they are left out.
   Flood and earthquake alerts are both context only; neither creates an incident.
   These alerts are not verified city-level dispatch calls.
 - ReliefWeb: context only; requires an approved `RELIEFWEB_APPNAME` shell variable

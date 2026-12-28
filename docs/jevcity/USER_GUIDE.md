@@ -315,13 +315,13 @@ The buttons are at the top of the **Dashboard**, on a computer and on a phone:
 | Air quality | US index, PM2.5 and PM10 now | Open-Meteo, data from CAMS ENSEMBLE |
 | River flow forecast | Today and the next two days, in one 5 km model cell near Peshawar | Open-Meteo, data from GloFAS |
 | Earthquakes | Magnitude 4 or more near Peshawar in the last day | USGS |
-| Disaster alerts | Orange and red alerts within 300 km | GDACS |
+| Disaster alerts | Current orange and red flood and earthquake alerts within 300 km | GDACS |
 | Natural events | Open events in the region | NASA EONET |
 
 The feeds are for information only. A feed never creates a case, never changes a decision and never moves a unit, and the
 simulation goes on while you look at them. The button changes only your own view, not what other people see. Weather, air quality and river flow come
 from models. They are not measurements. "None now" is a normal answer: the source was asked, and nothing is near.
-If a source does not answer, its card says "Not available now" and shows no old value.
+If a source does not answer, or was not asked for ten minutes, its card says "Not available now" and shows no old value.
 
 The server asks the sources every five minutes, and each card shows the time of its last check. The public demo has this switched on.
 For a local run, start the server with `JEVCITY_CONTEXT_FEEDS=1`. Without this setting the buttons are not there and
