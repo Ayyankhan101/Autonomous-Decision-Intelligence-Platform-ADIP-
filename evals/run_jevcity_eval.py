@@ -10,6 +10,8 @@ The gate is this pooled number, not the largest per-question ECE; both are in th
 Usage:
   uv run python evals/run_jevcity_eval.py --selftest
   uv run python evals/run_jevcity_eval.py --file fixtures/jevcity_decisions.jsonl --strict --repeats 2
+  ... --checkpoint ~/.jevcity/laya-ft-v1   a model folder of evals/finetune_laya.py, not the pinned checkpoint
+  ... --served   the model on AWS that the public demo asks (the four JEVCITY_LAYA_* settings name it)
 """
 from __future__ import annotations
 
@@ -37,6 +39,7 @@ from jevcity.decision_engine.laya_adapter.questions import (  # noqa: E402
     QUESTIONS,
     QUESTIONS_VERSION,
 )
+from jevcity.decision_engine.laya_adapter.remote import remote_laya  # noqa: E402
 from jevcity.decision_engine.laya_adapter.state_text import render_state  # noqa: E402
 from jevcity.schemas import LayaRequest, LayaState  # noqa: E402
 
@@ -141,6 +144,8 @@ def run_eval(
     rows: list[dict] | None = None,
     provenance: dict | None = None,
     variant: str = "baseline",
+    checkpoint: Path | None = None,
+    served: bool = False,
 ) -> int:
     if rows is None:
         rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
@@ -157,12 +162,22 @@ def run_eval(
     for row in rows:
         LayaState.model_validate(row["state"])
 
-    import laya_mlx as laya
+    if served:
+        agent = remote_laya()
+        if agent is None:
+            print("FAIL: --served needs the JEVCITY_LAYA_* settings")
+            return 1
+        agent.warm()
+    else:
+        import laya_mlx as laya
 
-    print(f"loading checkpoint (batch_size={batch_size}) ...", file=sys.stderr)
-    agent = laya.load(
-        CHECKPOINT, revision=CHECKPOINT_REVISION, dtype=DTYPE, batch_size=batch_size
-    )
+        print(f"loading checkpoint (batch_size={batch_size}) ...", file=sys.stderr)
+        if checkpoint is None:
+            agent = laya.load(
+                CHECKPOINT, revision=CHECKPOINT_REVISION, dtype=DTYPE, batch_size=batch_size
+            )
+        else:
+            agent = laya.load(str(checkpoint), dtype=DTYPE, batch_size=batch_size)
     question_defs = questions_for_variant(variant)
     questions = {k: v.model_dump(mode="json") for k, v in question_defs.items()}
 
@@ -206,7 +221,7 @@ def run_eval(
     report = {
         "schema": "jevcity.eval.v1",
         "file": _repo_path(path),
-        "checkpoint": CHECKPOINT,
+        "checkpoint": CHECKPOINT if checkpoint is None else checkpoint.name,
         "question_variant": variant,
         "dtype": DTYPE,
         "batch_size": batch_size,
@@ -231,6 +246,10 @@ def run_eval(
         "gates": {"accuracy": ACC_GATE, "ece": ECE_GATE},
         "gates_passed": passed,
     }
+    if checkpoint is not None:
+        report["training"] = json.loads((checkpoint / "training.json").read_text())
+    if served:
+        report.update(agent.served_by, dtype="int8")
     out = REPO_ROOT / "evals/results" / f"eval-jevcity-{int(time.time())}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
@@ -300,6 +319,8 @@ def main() -> int:
     ap.add_argument("--repeats", type=int, default=2)
     ap.add_argument("--batch-size", type=int, default=8)
     ap.add_argument("--variant", choices=QUESTION_VARIANTS, default="baseline")
+    ap.add_argument("--checkpoint", type=lambda text: Path(text).expanduser())
+    ap.add_argument("--served", action="store_true")
     ap.add_argument("--selftest", action="store_true")
     args = ap.parse_args()
     if args.selftest:
@@ -328,12 +349,15 @@ def main() -> int:
         }
         return run_eval(
             dataset["path"], args.repeats, args.batch_size, args.strict,
-            rows=dataset["rows"], provenance=provenance, variant=args.variant,
+            rows=dataset["rows"], provenance=provenance, variant=args.variant, checkpoint=args.checkpoint,
+            served=args.served,
         )
     target = Path(args.file)
     if not target.is_absolute():
         target = REPO_ROOT / target
-    return run_eval(target, args.repeats, args.batch_size, args.strict, variant=args.variant)
+    return run_eval(
+        target, args.repeats, args.batch_size, args.strict, variant=args.variant, checkpoint=args.checkpoint,
+        served=args.served)
 
 
 if __name__ == "__main__":
