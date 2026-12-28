@@ -5,6 +5,7 @@ import { useCan } from '../hooks/useAccess';
 import { clockMoves } from '../lib/clock';
 import { capability, worstLevel } from '../lib/engine';
 import { denyReason } from '../lib/roles';
+import { LayaSwitch } from './LayaSwitch';
 import type { StatePayload } from '../types/api';
 import { PAGES, type DashboardTab } from '../lib/views';
 
@@ -67,7 +68,7 @@ export const Header: React.FC<HeaderProps> = ({ state, visionStatus, isConnected
         </div>
         {state && <details className={`header-runtime-details ${ability.tone}`}>
           <summary title="Show which AI capabilities are available"><Brain size={15} /><span>AI Capabilities</span><ability.Icon size={13} aria-hidden /><span className="sh-sr">{abilities.map((item) => ` ${item.name}: ${item.text}.`).join('')}</span><ChevronDown size={13} /></summary>
-          <div className="header-runtime-popover">{abilities.map((item) => <div key={item.name}><span>{item.name}</span><strong>{item.text}</strong></div>)}</div>
+          <div className="header-runtime-popover">{abilities.map((item) => <div key={item.name}><span>{item.name}</span><strong>{item.text}</strong></div>)}<LayaSwitch state={state} online={isConnected} onChanged={onRefresh} /></div>
         </details>}
         {state && <span className={`mode-tag feed-mode-tag ${live ? 'live' : ''}`} data-testid="feed-mode-label" title={live ? 'Weather, alerts and news are read from live feeds. Units and travel are simulated.' : 'Units, travel and outside feeds are simulated.'}>{live ? 'Live Feeds' : 'Simulation Environment'}</span>}
         {!live && state && <button className={`run-toggle ${moves && isConnected ? 'running' : ''}`} type="button" onClick={onTogglePlayPause} disabled={!!noPress} title={noPress || (moves ? 'Pause the simulation' : 'Start the clock and simulated travel. Travel then stays on until a reset.')}>{!isConnected ? 'Simulation Not Confirmed' : moves ? <><span className="status-dot" />Simulation Active</> : <><Play size={13} />{maySimulate ? 'Simulation Paused · Start' : 'Simulation Paused'}</>}{noPress && <span className="sh-sr"> {noPress}</span>}</button>}

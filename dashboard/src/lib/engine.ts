@@ -2,7 +2,7 @@
  * What the screen may say about the Laya adviser. The backend keeps the status of the newest answer for the mode that is
  * selected now, and sends none until that mode has answered. A status is never joined with another mode.
  */
-import type { IncidentRecord } from '../types/api';
+import type { IncidentRecord, LayaBlock } from '../types/api';
 import { words } from './story';
 
 const MODE_NAME: Record<string, string> = { mock: 'Mock', cache: 'Cached', live: 'Live' };
@@ -39,6 +39,24 @@ export function capability(engine: 'laya' | 'vision', mode: string, status: stri
   return !status || status === 'ok'
     ? { level: 'off', text: 'Demonstration only' }
     : { level: 'warn', text: 'Demonstration only, last answer failed' };
+}
+
+/** Where the real Laya model runs, after "the model". */
+export const LAYA_PLACE = { aws: 'on AWS', 'this computer': 'on this computer' } as const;
+
+/**
+ * Who gave the advice on a record. The server writes `simulated` as the device of an answer that no model gave. Records
+ * from before 28 December 2026 name a real device in every mode, so for those only the present mode can be told.
+ */
+export function adviceSource(laya: Pick<LayaBlock, 'status' | 'device' | 'latency_ms'> | null | undefined, modeNow?: string): string {
+  if (!laya) return '';
+  const real = laya.device?.startsWith('aws');
+  if (laya.status === 'ok' && real) return `The real Laya model on AWS gave this answer in ${(laya.latency_ms / 1000).toFixed(1)} seconds.`;
+  if (real) return 'The real Laya model on AWS was asked.';
+  if (laya.device === 'simulated') return 'This answer is simulated: no model ran, and the score is a fixed test value.';
+  return modeNow === 'mock'
+    ? 'Laya is in demonstration mode now, where the score is a fixed test value. The record does not say which mode gave this answer.'
+    : '';
 }
 
 /** The level for several capabilities together: a problem first, then anything that is not confirmed. */

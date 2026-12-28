@@ -4,6 +4,7 @@ import { useCan } from '../hooks/useAccess';
 import { useIncidentDetail, type LoadedDetail } from '../hooks/useIncidentDetail';
 import { useLoad } from '../hooks/useLoad';
 import { assessedRecord, auditOf, comparisonRecord, disagreements, reportsDisagree, type Case } from '../lib/cases';
+import { adviceSource } from '../lib/engine';
 import { CONFIDENCE_GATE, explainCase, list, ruleText, typeName, unitName } from '../lib/explain';
 import { whatNow } from '../lib/now';
 import { isUnreadable, reportLines, reportedAt, warningText } from '../lib/reports';
@@ -391,9 +392,7 @@ function ThreeVoices({ decision, layaMode }: { decision: DecisionRecord; layaMod
           <p>Gave no usable advice.</p>
         )}
         <small>
-          Score {score(decision.laya_answer_confidence)}. It is not calibrated.
-          {layaMode === 'mock' &&
-            ' Laya is in demonstration mode now, where the score is a fixed test value. The record does not say which mode gave this answer.'}
+          Score {score(decision.laya_answer_confidence)}. It is not calibrated on real incidents. {adviceSource(laya, layaMode)}
         </small>
       </div>
       <div>

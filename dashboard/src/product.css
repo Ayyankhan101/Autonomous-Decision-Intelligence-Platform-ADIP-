@@ -49,6 +49,13 @@
 @container head (max-width: 560px) { .app-frame .app-header .header-page { flex: 1 1 0; align-self: center; } }
 .header-runtime-details, .header-pill, .header-clock, .run-toggle { font-size: 12px; }
 .header-runtime-popover span, .header-runtime-popover strong, .header-freshness, .app-header .feed-mode-tag { font-size: 12px; }
+.app-header .header-runtime-popover { width: min(320px, calc(100vw - 24px)); }
+.laya-switch [role='group'] { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px; border: 1px solid var(--app-border); border-radius: 8px; }
+.laya-switch button { min-height: 34px; padding: 0 8px; border: 0; border-radius: 6px; background: none; color: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.laya-switch button[aria-pressed='true'] { background: light-dark(#1d4ed8, #2563eb); color: #fff; }
+.laya-switch button:disabled { cursor: not-allowed; }
+.laya-switch button:disabled[aria-pressed='false'] { opacity: .6; }
+.laya-switch p { margin: 0; color: light-dark(#485a74, #a2b2c9); font-size: 12px; line-height: 1.45; }
 .header-runtime-popover span, .header-freshness { color: light-dark(#485a74, #a2b2c9); }
 
 .app-banner { display: flex; align-items: center; gap: 10px; padding: 8px 18px; background: light-dark(#fcebc7, #352808); color: light-dark(#725600, #ffe2a0); font-size: 13px; }

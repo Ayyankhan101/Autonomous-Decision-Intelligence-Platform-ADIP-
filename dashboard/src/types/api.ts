@@ -160,6 +160,8 @@ export interface StatePayload {
   available_resources: Record<ResourceType, number>;
   laya_mode: string;
   last_laya_status?: string | null;
+  /** Where the real Laya model runs. */
+  laya_live_on?: 'aws' | 'this computer';
   vision_mode?: string;
   policy_position?: PolicyPosition;
   objective_weights?: Record<string, number>;

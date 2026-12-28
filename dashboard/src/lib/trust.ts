@@ -12,6 +12,7 @@ import type {
   Permission,
 } from '../types/history';
 import { conflictsIn, modelsRan } from './cases';
+import { adviceSource } from './engine';
 import { list, typeName } from './explain';
 import { priorityOf } from './history';
 import { OVERRIDE_LABEL, POLICY_RESULT_LABEL, caseEnd } from './historyText';
@@ -365,10 +366,10 @@ function layaStep({ decision, row }: HistoryDetail): TraceStep {
   if (laya.status !== 'ok' || !laya.suggested_priority) return { ...base, text: `Gave no usable advice (${laya.status}).`, stored: laya.status, note: null };
   const asks = laya.suggested_needs_human_review ? 'asks for a person' : 'does not ask for a person';
   const type = laya.recommended_resource_type ? ` and ${typeName(laya.recommended_resource_type)}` : '';
-  const mock = row.laya_mode === 'mock' ? ' In this demonstration mode the score is a fixed test value.' : '';
+  const source = adviceSource(laya) || (row.laya_mode === 'mock' ? 'In this demonstration mode the score is a fixed test value.' : '');
   return {
     ...base,
-    text: `Suggests ${words(laya.suggested_priority)}${type}, and ${asks}. Score ${score(decision.laya_answer_confidence)}. It is not calibrated. Laya mode when stored: ${row.laya_mode}.${mock}`,
+    text: `Suggests ${words(laya.suggested_priority)}${type}, and ${asks}. Score ${score(decision.laya_answer_confidence)}. It is not calibrated on real incidents. Laya mode when stored: ${row.laya_mode}. ${source}`.trim(),
     stored: `${laya.suggested_priority}, ${asks}`,
     note: null,
   };
