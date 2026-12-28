@@ -245,7 +245,10 @@ async def on_request(request: Request, call_next):
         await run_in_threadpool(catch_up)
     response = await call_next(request)
     if path in ("/api/simulation/start", "/api/simulation/reset") and response.status_code == 200:
-        await run_in_threadpool(refill)  # before the answer: the Presenter sends its report after it
+        try:
+            await run_in_threadpool(refill)  # before the answer: the Presenter sends its report after it
+        except Exception as exc:  # the start itself worked, so the visitor can go on
+            print(f"The open cases are not back: {type(exc).__name__}: {exc}", flush=True)
     if start_page:
         for name in ("etag", "last-modified"):
             if name in response.headers:
@@ -324,6 +327,8 @@ def refill() -> None:
                 engine.process_pending()
         finally:
             engine.adapter = laya
+        if laya.mode is not api.LayaMode.MOCK:  # the real model gave none of these answers
+            app.state.laya_switched_after["decision"] = engine.decision_history[-1]
         filled_session = session
 
 

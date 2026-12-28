@@ -946,6 +946,7 @@ def create_app(
     app.state.engine = engine
     app.state.execution = execution
     app.state.feed_manager = feed_manager
+    app.state.laya_switched_after = laya_switched_after
     return app
 
 

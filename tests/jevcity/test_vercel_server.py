@@ -138,9 +138,10 @@ after = asked.wait(5)
 switch = lambda mode: client.post("/api/simulation/laya-mode", json={"mode": mode}, headers=origin).status_code
 client.post("/api/simulation/start", json={}, headers=origin)
 refilled = {row["laya"]["device"] for row in client.get("/api/decisions", headers=origin).json()["decisions"]}
-kept = client.get("/api/state", headers=origin).json()["laya_mode"]
+after_start = client.get("/api/state", headers=origin).json()
+kept, answered = after_start["laya_mode"], after_start["last_laya_status"]
 print(json.dumps({"at_start": at_start, "before": before, "after": after, "mode": state["laya_mode"], "on": state["laya_live_on"],
-                  "devices": sorted(devices), "refilled": sorted(refilled), "kept": kept, "simulated": switch("mock"), "real": switch("live")}))
+                  "devices": sorted(devices), "refilled": sorted(refilled), "kept": kept, "answered": answered, "simulated": switch("mock"), "real": switch("live")}))
 """
 
 # The Presenter and the reset button start a new session, which clears every case. The demo must not be
@@ -180,6 +181,8 @@ post("reset")
 seen["reset"] = still_open()
 server.refill()
 seen["twice"] = still_open()
+server.WAITING = None  # a refill that fails must not turn a start that worked into an error
+post("start")
 print(json.dumps(seen))
 """
 
@@ -280,6 +283,7 @@ def test_the_real_model_answers_new_cases_when_it_is_on_aws(tmp_path):
     assert seen["devices"] == ["simulated"]  # the first cases are the same at every start
     # So are those after a visitor's own start: twenty questions to the model would take half a minute.
     assert (seen["refilled"], seen["kept"]) == (["simulated"], "live")
+    assert seen["answered"] is None  # the page must not say that the real model gave them
     assert (seen["simulated"], seen["real"]) == (200, 200)
 
 
