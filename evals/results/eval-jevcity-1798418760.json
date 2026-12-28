@@ -1,0 +1,48 @@
+{
+  "accuracy": 0.5674,
+  "batch_size": 8,
+  "checkpoint": "aac6fef/laya-typed-decisions-mlx",
+  "determinism": true,
+  "dtype": "float16",
+  "ece": 0.3196,
+  "file": "fixtures/jevcity_decisions.jsonl",
+  "gates": {
+    "accuracy": 0.7,
+    "ece": 0.15
+  },
+  "gates_passed": false,
+  "latency_ms": {
+    "max": 6380.647,
+    "p50": 559.844
+  },
+  "n": 84,
+  "per_question": {
+    "needs_human_review": {
+      "accuracy": 0.3333,
+      "ece": 0.2537,
+      "n": 84
+    },
+    "priority": {
+      "accuracy": 0.619,
+      "ece": 0.2676,
+      "n": 84
+    },
+    "recommended_resource_type": {
+      "accuracy": 0.75,
+      "ece": 0.4375,
+      "n": 84
+    }
+  },
+  "provenance": {
+    "dataset_sha256": "9897496d246cc00aab2aafdb2a5b6fd7332107b8ed259d6cfaa2f92a88db43fe",
+    "label_provenance": "policy_agreement",
+    "role": "regression",
+    "source_kind": "synthetic"
+  },
+  "question_variant": "baseline",
+  "questions_sha256": "72fe9d9c5b6e8c12709d34ce53481c733f4e2314afd5d4dbfbe371e2918c4976",
+  "questions_version": "q-0.1.0",
+  "repeats": 2,
+  "schema": "jevcity.eval.v1",
+  "state_renderer_sha256": "71683fcd507035f5b901365b2c3e38f5744129a247d2558e21c42b61cd0b4901"
+}

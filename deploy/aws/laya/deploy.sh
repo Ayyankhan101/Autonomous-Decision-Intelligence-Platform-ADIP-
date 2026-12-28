@@ -14,7 +14,7 @@
 # do nothing but run this one function. The key is made once. It stays in ~/.jevcity/laya-on-aws.env, and
 # `deploy/aws/deploy.sh` gives it to the server. To take the access away: aws iam delete-access-key.
 # The server asks the three questions of a case at once, each in its own copy. At most four copies run at the
-# same time, so a mistake or a stolen key cannot become expensive (14 US dollars a day at most).
+# same time, so a mistake or a stolen key costs 14 US dollars a day at most.
 set -euo pipefail
 
 SOURCE="${1:?which model folder?}"

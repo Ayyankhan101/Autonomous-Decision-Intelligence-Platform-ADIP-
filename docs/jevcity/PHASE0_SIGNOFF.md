@@ -55,3 +55,5 @@ fail** (accuracy 0.5674 < 0.70, ECE 0.3196 > 0.15, n=84; latest run
 `evals/results/eval-jevcity-1792519378.json`) — thresholds frozen per
 ERRATA C4, CI reports it as a warning + step summary (never green-washing), closing
 the gap = checkpoint/label alignment work tracked in row 21 + risk table above.
+Update of 28 December 2026: a fine-tuned version, used in the public demo only, passes on the same
+policy-made labels (`LAYA_MODEL_CARD.md`). The pinned checkpoint still fails.

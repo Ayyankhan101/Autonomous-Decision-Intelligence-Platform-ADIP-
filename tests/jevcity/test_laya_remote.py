@@ -116,6 +116,36 @@ def test_a_lost_connection_is_tried_once_more(aws):
     assert len(aws.requests) == 4  # three questions, one of them twice
 
 
+def test_a_question_that_waited_too_long_is_not_sent(aws, monkeypatch):
+    # Its case went to a person already. Sending it later would only keep the next question waiting.
+    monkeypatch.setattr(remote_mod, "REMOTE_TIMEOUT_S", 0.05)
+    laya = remote_mod.remote_laya()
+    with laya._turn, pytest.raises(TimeoutError):  # a cold start is running
+        laya.predict("state", ANSWERS)
+    assert aws.requests == []
+    assert laya.predict("state", ANSWERS)["answers"] == ANSWERS
+
+
+def test_a_policy_switch_does_not_ask_about_every_open_case(aws):
+    # Each answer takes seconds, and the whole server waits for the switch.
+    client = TestClient(create_app())
+    assert client.post("/api/simulation/laya-mode", json={"mode": "live"}).status_code == 200
+    for place in ((34.0, 71.5), (34.04, 71.57)):
+        assert client.post("/api/simulation/incident", json={
+            "incident_type": "fire", "zone": "north", "severity": "severe",
+            "lat": place[0], "lon": place[1]}).status_code == 200
+    asked = len(aws.requests)
+    refused = client.post("/api/policy/position", json={"position": "ECO", "reoptimise_active": True})
+    assert refused.status_code == 409 and "Simulated answers" in refused.json()["detail"]
+    assert client.get("/api/state").json()["policy_position"] == "RESPONSE_TIME"
+    switched = client.post("/api/policy/position", json={"position": "ECO"})
+    assert switched.status_code == 200 and switched.json()["position"] == "ECO"
+    assert len(aws.requests) == asked
+    assert client.post("/api/simulation/laya-mode", json={"mode": "mock"}).status_code == 200
+    redone = client.post("/api/policy/position", json={"position": "EQUITY", "reoptimise_active": True})
+    assert redone.status_code == 200 and redone.json()["reoptimised"] == 2
+
+
 def test_a_half_made_setting_stops_the_start(aws, monkeypatch):
     monkeypatch.delenv("JEVCITY_LAYA_SECRET")
     with pytest.raises(KeyError):

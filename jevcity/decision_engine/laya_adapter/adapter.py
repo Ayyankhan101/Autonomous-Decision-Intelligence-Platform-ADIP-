@@ -32,7 +32,7 @@ from .normalize import (
     to_raw,
 )
 from .questions import QUESTIONS
-from .remote import RemoteLaya, remote_laya
+from .remote import REMOTE_TIMEOUT_S, RemoteLaya, remote_laya
 from .state_builder import hash_state
 from .state_text import render_state
 
@@ -40,8 +40,6 @@ DTYPE = "float16"
 # The records name this as the device of an answer that no model gave (mock mode and its cache).
 SIMULATED_DEVICE = "simulated"
 LIVE_TIMEOUT_S = 10.0
-# Shorter for the model on AWS: the browser stops waiting for a report after 10 seconds.
-REMOTE_TIMEOUT_S = 8.0
 LIVE_MAX_ATTEMPTS = 2
 LIVE_BREAKER_THRESHOLD = 3
 LIVE_BREAKER_PROBE_EVERY = 5

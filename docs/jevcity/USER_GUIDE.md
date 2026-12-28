@@ -133,8 +133,8 @@ simulation (seeded clock, no host wall-clock)
 
 Key ideas:
 
-- **Propose/decide split.** Laya (an on-device typed-decision model via
-  `laya-mlx`, Apache-2.0, private by architecture) proposes; deterministic policy
+- **Propose/decide split.** Laya (a typed-decision model, Apache-2.0, on this computer via
+  `laya-mlx` or on AWS for the public demo) proposes; deterministic policy
   rules decide. Laya can be wrong, time out, or be swapped out entirely —
   decisions still land, or fail closed, with the reason recorded.
 - **Trust but verify.** Per-stream trust scoring downweights suspicious report
@@ -299,6 +299,24 @@ snapshotted and restored, so residue in the live system is zero.
 
 ---
 
+## How to switch between simulated answers and the real Laya model
+
+Press **AI Capabilities** in the header. The two buttons under "AI recommendations" choose who answers for
+the **next** cases, for everybody who uses this server:
+
+| Button | What answers |
+|---|---|
+| **Simulated answers** | Fixed test answers. No model runs |
+| **Real Laya model** | The model itself: on AWS for the public demo, on this computer for a local run |
+
+The public demo starts with the real model, and an answer from AWS takes about 3 seconds. You need the
+`simulate` permission. After a quiet time the switch to the real model can take up to a minute. If the model
+does not start, nothing changes and the page says so. Cases that already have a decision keep it. In both modes the
+policy rules decide, and every decision record names what answered (`laya.device`: `simulated`,
+`aws-lambda-cpu` or `mps`). If the real model fails during a case, the case goes to a person.
+
+---
+
 ## How to attach vision evidence
 
 1. Open an incident in City Operations → "Full technical record" → **Attach evidence**, and upload an image
@@ -374,8 +392,8 @@ Every row below is reproducible from a checked-in artifact — commands in the
 | **Decision latency** | median 244 ms per Laya decision with JevCity's checkpoint (held-out evaluation, [`LAYA_MODEL_CARD.md`](LAYA_MODEL_CARD.md)). The 61.6–93.6 ms in `benchmarks/results/*.json` belong to the ticket model of the base platform |
 | **Dashboard polling** | 1 request per 1.5 s (`GET /api/dashboard` bundle); pauses while the tab is hidden |
 | **Determinism** | Seeds 42/7, sim-clock epoch `2026-09-27T10:00Z`, no host wall-clock anywhere in scoring paths |
-| **Honest gates** | Laya's accuracy/ECE gate intentionally **left failing** at measured values ([ERRATA C4](ERRATA.md)); confidence treated as uncalibrated by contract |
-| **Runtime footprint** | ML triad, Laya (mlx), audit and API all run locally. In mock mode the server calls no outside service; live mode reads the public feeds. The browser asks one other host: OpenStreetMap's tile servers, for the 2D map (they see the visitor's address and the area viewed). Fonts are served by the app (`dashboard/public/fonts`). The dashboard's scripts and styles are about 575 KB gzipped in all chunks (`vite build`, 26 December 2026) |
+| **Honest gates** | The pinned Laya checkpoint fails the accuracy/ECE gate, and the gate was not moved ([ERRATA C4](ERRATA.md)). The fine-tuned version on AWS passes it; what that shows and does not show is in [`LAYA_MODEL_CARD.md`](LAYA_MODEL_CARD.md) |
+| **Runtime footprint** | In a local run the ML triad, Laya (mlx), audit and API all run on this computer. In the public demo the API runs on AWS Lightsail, Laya on AWS Lambda and the pages come from Vercel. In mock mode the server calls no outside service; live mode reads the public feeds. The browser asks one other host: OpenStreetMap's tile servers, for the 2D map (they see the visitor's address and the area viewed). Fonts are served by the app (`dashboard/public/fonts`). The dashboard's scripts and styles are about 575 KB gzipped in all chunks (`vite build`, 26 December 2026) |
 
 Known limitations (all documented, none silent): Laya confidence is uncalibrated
 until fixture-measured; `live` modes need optional extras; the plan document's

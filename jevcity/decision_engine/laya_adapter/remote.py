@@ -18,7 +18,9 @@ from datetime import UTC, datetime
 from functools import cache
 
 DEVICE = "aws-lambda-cpu"
-# The adapter stops waiting for an answer earlier. A cold start loads the model, and that takes longer.
+# The adapter waits this long for an answer: the browser stops waiting for a report after 10 seconds.
+REMOTE_TIMEOUT_S = 8.0
+# A request itself may take longer, because a cold start loads the model.
 REQUEST_TIMEOUT_S = 50.0
 # Every question of a case goes to its own copy of the function, so an answer takes a third of the time.
 COPIES = 3
@@ -63,16 +65,21 @@ class RemoteLaya:
         self.served_by = {"checkpoint": function, "runtime": "aws-lambda", "device": DEVICE}
 
     def predict(self, text: str, questions: dict) -> dict:
-        replies = self._at_once([{"state": text, "questions": {name: q}} for name, q in questions.items()])
+        events = [{"state": text, "questions": {name: q}} for name, q in questions.items()]
+        replies = self._at_once(events, wait=REMOTE_TIMEOUT_S)
         return {"answers": {name: a for reply in replies for name, a in reply["answers"].items()}}
 
     def warm(self) -> None:
         """Return when the model is in memory. Raises when it does not start."""
-        self._at_once([{"warm": WARM_HOLD_S}] * COPIES)
+        self._at_once([{"warm": WARM_HOLD_S}] * COPIES, wait=REQUEST_TIMEOUT_S)
 
-    def _at_once(self, events: list[dict]) -> list[dict]:
-        with self._turn:
+    def _at_once(self, events: list[dict], *, wait: float) -> list[dict]:
+        if not self._turn.acquire(timeout=wait):  # nobody waits for this answer any more: do not ask
+            raise TimeoutError("the model on AWS was busy")
+        try:
             replies = list(self._pool.map(self._invoke, events))
+        finally:
+            self._turn.release()
         self.served_by = {name: str(replies[0]["served_by"][name]) for name in self.served_by}
         return replies
 

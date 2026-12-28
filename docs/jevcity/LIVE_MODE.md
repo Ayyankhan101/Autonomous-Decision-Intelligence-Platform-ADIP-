@@ -98,6 +98,9 @@ synthetic and labelled as such.
 
 ## Not for public hosting
 
+The public demo is a separate setup (`deploy/aws`, `vercel.json`): with a sign-in, simulated feeds, and Laya on
+AWS Lambda.
+
 Do not expose this stack. The local Laya model needs Apple Silicon, the Pakistan router
 needs several GB of RAM, and the dashboard sends no bearer token, so an exposed API would
 have no authentication. Hosting is a separate decision.

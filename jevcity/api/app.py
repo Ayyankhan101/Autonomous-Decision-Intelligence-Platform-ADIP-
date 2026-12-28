@@ -714,6 +714,11 @@ def create_app(
     ) -> PolicyPositionResponse:
         """Switch the runtime policy position; changes apply to new decisions only
         unless reoptimise_active=True re-runs open incidents."""
+        if req.reoptimise_active and engine.adapter.mode is LayaMode.LIVE and remote_laya():
+            raise HTTPException(
+                409, "Changing the open cases would ask the Laya model on AWS about each of them, and everybody "
+                "would wait. Choose Simulated answers first, or switch without changing the open cases.",
+            )
         report = engine.switch_policy(
             req.position,
             reoptimise_active=req.reoptimise_active,

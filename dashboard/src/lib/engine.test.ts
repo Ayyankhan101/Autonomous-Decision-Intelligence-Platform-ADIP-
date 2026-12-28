@@ -84,7 +84,7 @@ describe('who gave the advice on a record', () => {
   it('reads it from the record and not from the mode that is on now', () => {
     expect(adviceSource(laya('aws-lambda-cpu'), 'mock')).toBe('The real Laya model on AWS gave this answer in 2.1 seconds.');
     expect(adviceSource(laya('simulated'), 'live')).toContain('no model ran');
-    expect(adviceSource(laya('aws-lambda-cpu', 'timeout'), 'live')).toBe('The real Laya model on AWS was asked.');
+    expect(adviceSource(laya('aws-lambda-cpu', 'timeout'), 'live')).toBe('The real Laya model on AWS gave no answer.');
   });
 
   it('does not guess for a record from before the source was written down', () => {

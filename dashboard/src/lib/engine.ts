@@ -52,7 +52,7 @@ export function adviceSource(laya: Pick<LayaBlock, 'status' | 'device' | 'latenc
   if (!laya) return '';
   const real = laya.device?.startsWith('aws');
   if (laya.status === 'ok' && real) return `The real Laya model on AWS gave this answer in ${(laya.latency_ms / 1000).toFixed(1)} seconds.`;
-  if (real) return 'The real Laya model on AWS was asked.';
+  if (real) return 'The real Laya model on AWS gave no answer.';
   if (laya.device === 'simulated') return 'This answer is simulated: no model ran, and the score is a fixed test value.';
   return modeNow === 'mock'
     ? 'Laya is in demonstration mode now, where the score is a fixed test value. The record does not say which mode gave this answer.'
