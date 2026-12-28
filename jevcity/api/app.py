@@ -42,7 +42,7 @@ from jevcity.decision_engine.laya_adapter.adapter import LayaAdapter
 from jevcity.decision_engine.laya_adapter.remote import remote_laya
 from jevcity.decision_engine.policy_position import weights_for
 from jevcity.feeds import FeedManager, GdacsFeed, ReliefWebFeed, SeismicFeed, WeatherFeed
-from jevcity.feeds.public_context import EonetFeed, FloodForecastFeed, GdeltNewsFeed
+from jevcity.feeds.public_context import AirQualityFeed, EonetFeed, FloodForecastFeed, GdeltNewsFeed
 from jevcity.geo import DEFAULT_SERVICE_RADIUS_KM
 from jevcity.history.recorder import HistoryRecorder
 from jevcity.schemas.access import Permission
@@ -87,7 +87,6 @@ from jevcity.schemas import (
     VisionMode,
     VisionModeRequest,
     VisionModeResponse,
-    WeatherSnapshot,
     WhatIfRequest,
     WhatIfResult,
 )
@@ -369,19 +368,23 @@ def create_app(
 
     feed_manager: FeedManager | None = None
     reliefweb_configured = bool(os.environ.get("RELIEFWEB_APPNAME", "").strip())
-    if feed_mode is FeedMode.LIVE:
+    live_feeds = feed_mode is FeedMode.LIVE
+    # The simulation can show the public sources for information only. None of these pollers returns an
+    # event, so nothing enters the simulated city.
+    if live_feeds or os.environ.get("JEVCITY_CONTEXT_FEEDS", "").strip() == "1":
         import httpx as _httpx
 
         _client = _httpx.Client(timeout=10.0)
         feed_manager = FeedManager(
             pollers=[
                 WeatherFeed(_client),
+                AirQualityFeed(_client),
+                FloodForecastFeed(_client),
                 SeismicFeed(_client),
                 GdacsFeed(_client),
                 EonetFeed(_client),
-                GdeltNewsFeed(_client),
-                FloodForecastFeed(_client),
-                *([ReliefWebFeed(_client)] if reliefweb_configured else []),
+                *([GdeltNewsFeed(_client)] if live_feeds else []),
+                *([ReliefWebFeed(_client)] if live_feeds and reliefweb_configured else []),
             ],
             target=engine.simulation,
             cycle_seconds=300.0,
@@ -791,36 +794,29 @@ def create_app(
 
     @app.get("/api/feeds", response_model=FeedsResponse)
     def get_feeds() -> FeedsResponse:
-        weather = None
         advisories: list = []
         statuses = []
+        readings: dict = {}
         if feed_manager is not None:
             statuses, advisories = feed_manager.context_snapshot()
-            if not reliefweb_configured:
+            # The last reading counts only while its feed is ok and its last poll is inside two
+            # cycles (the rule that the advisories follow): an old reading must not look current
+            # after the feed has failed.
+            oldest = datetime.now(UTC) - timedelta(seconds=2 * feed_manager.cycle_seconds)
+            fresh = {st.name for st in statuses if st.ok and st.last_poll and st.last_poll > oldest}
+            readings = {
+                p.name: getattr(p, "last_snapshot", None)
+                for p in feed_manager.pollers if p.name in fresh
+            }
+            if live_feeds and not reliefweb_configured:
                 statuses.append(FeedStatus(name="reliefweb", ok=False, detail="not_configured"))
-            weather_feed = next(
-                (p for p in feed_manager.pollers if p.name == "weather"), None
-            )
-            weather_status = next((st for st in statuses if st.name == "weather"), None)
-            # The last reading counts only while the weather feed is ok and its last poll is
-            # inside two cycles (the rule that the advisories follow): an old reading must not
-            # look current after the feed has failed.
-            weather_fresh = (
-                weather_status is not None
-                and weather_status.ok
-                and weather_status.last_poll is not None
-                and datetime.now(UTC)
-                < weather_status.last_poll + timedelta(seconds=2 * feed_manager.cycle_seconds)
-            )
-            if weather_fresh and weather_feed is not None and getattr(
-                weather_feed, "last_snapshot", None
-            ):
-                weather = WeatherSnapshot(**weather_feed.last_snapshot)
         return FeedsResponse(
             mode=feed_mode,
             running=feed_manager is not None and feed_manager.running,
             feeds=statuses,
-            weather=weather,
+            weather=readings.get("weather"),
+            air_quality=readings.get("air_quality"),
+            river=readings.get("flood_forecast") or [],
             advisories=advisories,
         )
 

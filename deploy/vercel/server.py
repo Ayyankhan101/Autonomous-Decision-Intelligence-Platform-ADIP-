@@ -53,6 +53,7 @@ for name in ("audit.db", "audit-history.db"):
     shutil.copyfile(HERE / "demo" / name, DATA / name)
 os.environ.update(
     JEVCITY_FEED_MODE="mock",
+    JEVCITY_CONTEXT_FEEDS="1",  # the real public feeds beside the simulation, for information only
     JEVCITY_LAYA_MODE="mock",
     JEVCITY_AUDIT_PATH=str(DATA / "audit.db"),
     JEVCITY_HISTORY_PATH=str(DATA / "audit-history.db"),
