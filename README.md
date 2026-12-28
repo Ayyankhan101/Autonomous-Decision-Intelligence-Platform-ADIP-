@@ -54,6 +54,38 @@ the same laya-mlx platform, per `JevCity_Implementation_Plan_Revised_v2_Laya.doc
   fail-closed, API contracts. Full suite: `uv run pytest`.
 - Triage platform (`adip/`, `serving/` on port 8100) untouched underneath.
 
+### Live data sources
+
+The Dashboard has two views: **Simulated cases** and **Real feeds**. **Real feeds** shows live data for Peshawar from
+these public sources. All are free and need no API key.
+
+| Source | What JevCity reads | Address that the server asks | Code |
+|---|---|---|---|
+| [Open-Meteo](https://open-meteo.com/) weather | Temperature, wind, rain and sky now | `api.open-meteo.com/v1/forecast` | `WeatherFeed` in [`weather.py`](jevcity/feeds/weather.py) |
+| [Open-Meteo](https://open-meteo.com/en/docs/air-quality-api) air quality, data from [CAMS ENSEMBLE](https://atmosphere.copernicus.eu/) | US index, PM2.5 and PM10 now | `air-quality-api.open-meteo.com/v1/air-quality` | `AirQualityFeed` in [`public_context.py`](jevcity/feeds/public_context.py) |
+| [Open-Meteo](https://open-meteo.com/en/docs/flood-api) river flow, data from [GloFAS](https://global-flood.emergency.copernicus.eu/) | Forecast for today and the next two days | `flood-api.open-meteo.com/v1/flood` | `FloodForecastFeed` in [`public_context.py`](jevcity/feeds/public_context.py) |
+| [USGS](https://earthquake.usgs.gov/) | Earthquakes of magnitude 4 or more near Peshawar in the last day | `earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson` | `SeismicFeed` in [`seismic.py`](jevcity/feeds/seismic.py) |
+| [GDACS](https://www.gdacs.org/) | Current orange and red flood and earthquake alerts within 300 km | `www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH` | `GdacsFeed` in [`gdacs.py`](jevcity/feeds/gdacs.py) |
+| [NASA EONET](https://eonet.gsfc.nasa.gov/) | Open natural events in the region | `eonet.gsfc.nasa.gov/api/v3/events` | `EonetFeed` in [`public_context.py`](jevcity/feeds/public_context.py) |
+
+How the data comes in:
+
+1. A background thread (`FeedManager` in [`base.py`](jevcity/feeds/base.py)) asks every source about once in five minutes,
+   with a plain HTTPS request (`httpx`). The answers are JSON.
+2. The class of each source checks the answer and keeps only what is near Peshawar. It skips a record that it cannot read.
+3. `GET /api/feeds` gives the readings, the alerts and the time of the last check. The Dashboard asks it every 30 seconds.
+4. A source that fails, or that was not asked for ten minutes, shows "Not available now" and no old value. After three
+   failures in a row the server waits five minutes before it asks that source again.
+
+The feeds are for information only: they never create a case and never change a decision. Weather, air quality and river
+flow come from models, they are not measurements. Cases, units, trips and traffic are simulated.
+
+To switch the feeds on in a local run, set `JEVCITY_CONTEXT_FEEDS=1`. The public demo has them on. Two more sources are
+read only with `JEVCITY_FEED_MODE=live`: news leads from [GDELT](https://www.gdeltproject.org/) and disaster reports from
+[ReliefWeb](https://reliefweb.int/), which needs an approved name (`RELIEFWEB_APPNAME`). The 2D map loads its tiles from
+[OpenStreetMap](https://www.openstreetmap.org/copyright). More: [`LIVE_MODE.md`](docs/jevcity/LIVE_MODE.md) and
+[`LIVE_FEED_READINESS.md`](docs/jevcity/LIVE_FEED_READINESS.md).
+
 ### JevCity architecture
 
 ```mermaid
@@ -402,6 +434,8 @@ pnpm --dir dashboard dev                             # dashboard dev server (pro
 
 - **Laya** model + pretrained weights: [Convai Innovations](https://huggingface.co/convaiinnovations) (upstream: `NandhaKishorM/laya`)
 - **laya-mlx**: independent Apache-2.0 MLX port by [mizorewww](https://github.com/mizorewww/laya-mlx) — not an official Convai release
+- **Live data**: weather, air quality and river flow by [Open-Meteo.com](https://open-meteo.com/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), with data from CAMS ENSEMBLE and GloFAS (Copernicus); earthquakes by USGS; disaster alerts by GDACS; natural events by NASA EONET; news leads by the GDELT Project; disaster reports by ReliefWeb
+- **Maps**: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors
 - MLX: Apple's open-source array framework; ModernBERT / mmBERT encoders under their respective licenses
 
 *Fast, local, constrained — and honest about what it does not know.*
