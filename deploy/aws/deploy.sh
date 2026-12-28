@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run the server of the public demo as one always-on container on AWS (Lightsail container service).
-# Vercel sends the pages and forwards /api to it (`deploy/vercel/deploy.sh --forward`).
+# Vercel sends the pages and forwards /api to it (`vercel.json` in the root of the repository).
 #
 #   deploy/aws/deploy.sh            build the image, upload it and start it. The first time this also
 #                                   makes the service, which costs $7 a month until it is deleted
@@ -15,7 +15,9 @@
 # The image goes to the private image store of the service. It holds the committed code and the demo
 # databases. The salted password hashes and the key that Vercel adds to every request are settings of the
 # deployment: who can open this AWS project can read them. The passwords stay in
-# ~/.jevcity/vercel-logins.txt. A new version has a new session key, so everybody has to sign in again.
+# ~/.jevcity/vercel-logins.txt. When `laya/deploy.sh` has put the Laya model on AWS, the server also gets
+# the key that may run it, from ~/.jevcity/laya-on-aws.env. A new version has a new session key, so
+# everybody has to sign in again.
 set -euo pipefail
 
 case "${1:-}" in
@@ -28,6 +30,7 @@ PYTHON="${PYTHON:-$REPO/.venv/bin/python}"
 AUDIT="${DEMO_AUDIT:-$HOME/.jevcity/demo-audit.db}"
 LOGINS="$HOME/.jevcity/vercel-logins.txt"
 KEY="$HOME/.jevcity/forward-key"
+LAYA="$HOME/.jevcity/laya-on-aws.env"
 NAME="${LIGHTSAIL_SERVICE:-jevcity}"
 umask 077
 export AWS_REGION="${JEVCITY_AWS_REGION:-ap-southeast-2}" AWS_PAGER=""
@@ -65,7 +68,7 @@ start() {  # $WORK/deployment.json
     curl -s -o /dev/null -m 60 -w '%{http_code}' -H @- "${url}api/auth/me")" || status=000
   [ "$status" = 200 ] || { echo "$url does not answer with the key of this computer ($status)" >&2; exit 1; }
   url="${url#https://}"
-  echo "version $after is ready. To send the site to it: JEVCITY_SERVER=${url%/} deploy/vercel/deploy.sh --forward"
+  echo "version $after is ready. The site uses it when vercel.json names ${url%/}"
 }
 
 if [ "${1:-}" = "--restart" ]; then
@@ -114,12 +117,13 @@ wait_for "RUNNING|READY"
   aws lightsail push-container-image --service-name "$NAME" --label app --image "$NAME:demo"
 )
 PUSHED="$(aws lightsail get-container-images --service-name "$NAME" --query 'sort_by(containerImages, &createdAt)[-1].image' --output text)"
-"$PYTHON" - "$NAME" "$PUSHED" "$WORK/access.json" "$KEY" > "$WORK/deployment.json" <<'PY'
+"$PYTHON" - "$NAME" "$PUSHED" "$WORK/access.json" "$KEY" "$LAYA" > "$WORK/deployment.json" <<'PY'
 import json
 import os
 import sys
 
-name, image, access, key = sys.argv[1:]
+name, image, access, key, laya = sys.argv[1:]
+model = dict(line.split("=", 1) for line in open(laya).read().split()) if os.path.exists(laya) else {}
 print(json.dumps({
     "serviceName": name,
     "containers": {"app": {
@@ -129,6 +133,7 @@ print(json.dumps({
             "JEVCITY_DEMO_ACCESS": open(access).read().strip(),
             "JEVCITY_FORWARD_KEY": open(key).read().strip(),
             "JEVCITY_IDLE_RESTART": os.environ.get("JEVCITY_IDLE_RESTART", "3600"),  # seconds
+            **model,
         },
     }},
     # The check of AWS has no key, so the server answers it with 404. A restart after the last visitor

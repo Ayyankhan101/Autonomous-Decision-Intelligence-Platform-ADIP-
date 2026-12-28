@@ -4,7 +4,8 @@ The live setup runs it as one process on AWS, behind Vercel (`deploy/aws/deploy.
 Vercel as a function (`deploy.sh` in this folder). There the disk is read-only except the
 temporary folder, an idle copy is stopped, and a copy sleeps between requests. So this file
 
-- starts from a copy of the demo databases, with mock feeds and mock Laya only;
+- starts from a copy of the demo databases, with mock feeds. Laya's answers are simulated until somebody
+  switches to the real model, which runs on AWS when JEVCITY_LAYA_FUNCTION is set (`deploy/aws/laya`);
 - fills the Dashboard with the same open cases at every start, so every copy looks the same;
 - moves the simulated clock by the real time that passed since the last request;
 - asks for a sign-in, with sessions that every copy accepts and that last 2 hours. Signing out
@@ -63,6 +64,7 @@ from adip.auth import route_path  # noqa: E402
 import jevcity.history.recorder as recorder_module  # noqa: E402
 import jevcity.paths as paths  # noqa: E402
 import jevcity.simulation.execution as execution_module  # noqa: E402
+from jevcity.decision_engine.laya_adapter.remote import remote_laya  # noqa: E402
 
 paths.VISION_IMAGES = DATA / "images"
 
@@ -177,6 +179,19 @@ def catch_up() -> None:
         execution.pulse()
         recorder.capture()
     recorder.flush()
+
+
+def keep_laya_ready() -> None:
+    """AWS takes the model out of memory some minutes after the last question, and loading it again
+    takes longer than an answer may. So ask for it while somebody is here."""
+    while True:
+        here = last_visit is not None and time.monotonic() - last_visit < 300
+        if here:
+            try:
+                remote_laya().warm()
+            except Exception as exc:  # a decision then fails closed, and the page says so
+                print(f"Laya on AWS did not start: {type(exc).__name__}", flush=True)
+        time.sleep(240 if here else 2)
 
 
 def is_stale(now: float) -> bool:
@@ -324,3 +339,5 @@ finally:
 last_visit = None  # filling the Dashboard was not a visit
 if IDLE_RESTART > 0:
     threading.Thread(target=end_when_stale, daemon=True).start()
+if remote_laya() is not None:
+    threading.Thread(target=keep_laya_ready, daemon=True).start()

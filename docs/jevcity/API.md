@@ -59,6 +59,11 @@ incident cites: when all 50 are cited the upload answers `409`), `POST /api/inci
   startup with an error naming the variable and the allowed values. It does not touch
   the Laya confidence gates or any guardrail rule; `/api/simulation/laya-mode` still
   switches the adapter at runtime.
+- `JEVCITY_LAYA_FUNCTION`, `JEVCITY_LAYA_REGION`, `JEVCITY_LAYA_KEY_ID` and
+  `JEVCITY_LAYA_SECRET` (default: not set) make live mode ask the model on AWS Lambda
+  (`deploy/aws/laya`) instead of the one on this computer. If only some of them are set,
+  startup stops. `GET /api/state` says which one live mode uses, in `laya_live_on`:
+  `aws` or `this computer`.
 - `JEVCITY_SERVICE_RADIUS_KM` (default `50`) sets the farthest a report may lie from the
   Peshawar service centre (34.0151, 71.5249). The separate 15 km zone test binds first
   beyond about 25 km, so this setting can only tighten the area, not widen it. It is
@@ -180,7 +185,7 @@ API. Station coords static until real GPS telemetry is available.
 | POST | `/api/overrides/impact` | `ImpactPreviewRequest` → `ImpactPreviewResponse` — dry run, never mutates state/audit; returns `tier`, human-readable `warning` with projected impact (zone, priority delta, available recommended units), and `requires_*` flags the UI turns into controls (**404** unknown decision; **409** when the decision's incident is already resolved, as the same override would be) |
 | POST | `/api/policy/position` | `PolicyPositionRequest {position: RESPONSE_TIME\|EQUITY\|ECO, reoptimise_active: bool}` → `PolicyPositionResponse {previous_position, position, objective_weights, affected_decisions, reoptimised}` — enhancement 2 policy sandbox. Switch applies to new decisions only unless `reoptimise_active=true` (then open incidents are re-decided and their units released/reassigned); writes `POLICY_POSITION_SWITCHED` audit entry; position is runtime config and persists across `/api/simulation/start` and `/reset` (only an explicit switch changes it) |
 | GET | `/api/audit/verify` | → `AuditVerifyResponse {ok, entry_count, broken_at}` — demo-liveness: recompute the full SHA-256 hash chain now; `broken_at` is the 1-based position of the first bad entry; read-only. With sign-in on it needs the `verify` permission |
-| POST | `/api/simulation/laya-mode` | `LayaModeRequest {mode: mock\|cache\|live}` → `LayaModeResponse {previous_mode, mode}` — demo-liveness: hot-swap the Laya adapter at runtime; live loads lazily on the first decision (fail-closed routing unchanged) |
+| POST | `/api/simulation/laya-mode` | `LayaModeRequest {mode: mock\|cache\|live}` → `LayaModeResponse {previous_mode, mode}` — demo-liveness: hot-swap the Laya adapter at runtime; live loads lazily on the first decision (fail-closed routing unchanged). With the model on AWS, `live` starts it first, which can take up to 50 s after a quiet time; if it does not start, the answer is 503 and the mode stays as it was |
 | POST | `/api/what-if/run` | `WhatIfRequest {scenario: remove_one_ambulance\|close_road\|second_emergency}` → `WhatIfResult` (`close_road` is accepted but reserved: it changes nothing in the sandbox yet, and the dashboard hides it). The dry run targets the newest **open** incident; **409** when there is none (no incident yet, or every incident resolved) |
 | GET | `/api/what-if/{sandbox_id}/result` | stored sandbox result |
 

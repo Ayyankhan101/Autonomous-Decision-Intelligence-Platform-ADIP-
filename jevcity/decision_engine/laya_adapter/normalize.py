@@ -103,6 +103,9 @@ def normalize(
     state_hash: str,
     questions_hash: str,
     latency_ms: float,
+    runtime: str = RUNTIME,
+    checkpoint: str = CHECKPOINT,
+    device: str = DEVICE,
 ) -> NormalizedLayaResponse:
     """Validate raw answers against the question schema; fail closed (Invariant 12)."""
     normalized: dict[str, ChoiceAnswer | NoulAnswer] = {}
@@ -149,10 +152,10 @@ def normalize(
     except (AttributeError, KeyError, TypeError, ValueError) as exc:
         return NormalizedLayaResponse.failed(
             LayaStatus.INVALID_RESPONSE,
-            runtime=RUNTIME,
-            checkpoint=CHECKPOINT,
+            runtime=runtime,
+            checkpoint=checkpoint,
             router_model=ROUTER_MODEL,
-            device=DEVICE,
+            device=device,
             state_hash=state_hash,
             questions_hash=questions_hash,
             error_code=f"invalid_output:{exc}",
@@ -161,10 +164,10 @@ def normalize(
 
     return NormalizedLayaResponse(
         status=LayaStatus.OK,
-        runtime=RUNTIME,
-        checkpoint=CHECKPOINT,
+        runtime=runtime,
+        checkpoint=checkpoint,
         router_model=ROUTER_MODEL,
-        device=DEVICE,
+        device=device,
         state_hash=state_hash,
         questions_hash=questions_hash,
         answers=normalized,

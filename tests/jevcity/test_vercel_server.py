@@ -110,6 +110,28 @@ seen["soon"], seen["late"] = later(3000), later(3700)
 print(json.dumps(seen))
 """
 
+# With the Laya model on AWS the server starts with simulated answers, and somebody can switch. The model
+# is asked for as soon as there is a visitor, so that it is in memory by then.
+REAL_LAYA = """
+import json, sys, threading, time
+sys.path.insert(0, sys.argv[1])
+from jevcity.decision_engine.laya_adapter.remote import RemoteLaya
+
+asked = threading.Event()
+RemoteLaya.warm = lambda self: asked.set()
+import server
+from starlette.testclient import TestClient
+
+client = TestClient(server.app, base_url="http://host.test", headers={"X-JevCity-Key": "the-key", "X-Forwarded-Host": "site.test"})
+before = asked.wait(3)
+client.post("/api/auth/login", json={"username": "admin", "password": sys.argv[2]}, headers={"Origin": "https://site.test"})
+origin = {"Origin": "https://site.test", "Cookie": "jevcity_session=" + client.cookies.get("jevcity_session", "")}
+state = client.get("/api/state", headers=origin).json()
+switched = client.post("/api/simulation/laya-mode", json={"mode": "live"}, headers=origin)
+print(json.dumps({"before": before, "after": asked.wait(5), "mode": state["laya_mode"], "on": state["laya_live_on"],
+                  "switched": [switched.status_code, switched.json()]}))
+"""
+
 
 def run_site(tmp_path, script: str, **settings: str) -> dict:
     """Stage the folder, run the script in it as its own process, and return what it printed."""
@@ -191,3 +213,13 @@ def test_an_always_on_host_starts_again_when_the_visitors_have_left(tmp_path):
 def test_no_restart_without_the_setting(tmp_path):
     (tmp_path / "a").mkdir()
     assert run_site(tmp_path / "a", STALE, JEVCITY_FORWARD_KEY="the-key")["late"] is False
+
+
+def test_the_model_on_aws_is_ready_for_the_visitor_who_switches_to_it(tmp_path):
+    seen = run_site(
+        tmp_path, REAL_LAYA, JEVCITY_FORWARD_KEY="the-key", JEVCITY_LAYA_FUNCTION="laya",
+        JEVCITY_LAYA_REGION="nowhere", JEVCITY_LAYA_KEY_ID="id", JEVCITY_LAYA_SECRET="secret",
+    )
+    assert (seen["before"], seen["after"]) == (False, True)  # nobody there, no cost
+    assert (seen["mode"], seen["on"]) == ("mock", "aws")
+    assert seen["switched"] == [200, {"previous_mode": "mock", "mode": "live"}]

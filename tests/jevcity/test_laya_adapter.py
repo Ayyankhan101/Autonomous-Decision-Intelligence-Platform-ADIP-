@@ -257,10 +257,10 @@ def test_health_probe_reports_runtime_readiness():
     assert isinstance(agent_loaded, bool)
     assert h == {
         "mode": "mock",
-        "runtime": "laya-mlx",
+        "runtime": "laya-mlx(mock)",
         "checkpoint": "aac6fef/laya-typed-decisions-mlx",
         "router_model": "typed-decisions",
-        "device": "mps",
+        "device": "simulated",
         "dtype": DTYPE,
         "live_timeout_s": 10.0,
         "breaker_open": False,

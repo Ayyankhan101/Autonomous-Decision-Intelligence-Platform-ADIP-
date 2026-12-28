@@ -45,6 +45,8 @@ class StatePayload(BaseModel):
     available_resources: dict[ResourceType, int]
     laya_mode: str
     last_laya_status: str | None = None
+    laya_live_on: Literal["aws", "this computer"] = Field(
+        default="this computer", description="Where the real Laya model runs in live mode.")
     vision_mode: str = "mock"
     feed_mode: FeedMode = FeedMode.MOCK
     policy_position: PolicyPosition = PolicyPosition.RESPONSE_TIME
