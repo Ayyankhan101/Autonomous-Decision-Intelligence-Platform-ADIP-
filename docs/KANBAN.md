@@ -1,10 +1,10 @@
 # JevCity: Kanban board
 
-![Board with the 52 main pieces of work in nine phases, from 23 Sep to 28 Dec 2026, three tasks in progress and three open tasks. The tables below hold the same cards.](kanban.svg)
+![Board with the 55 main pieces of work in nine phases, from 23 Sep to 28 Dec 2026, two tasks in progress and four open tasks. The tables below hold the same cards.](kanban.svg)
 
 This board shows how JevCity was built. It was put together on 26 December 2026 from the history of this repository, and updated on 28 December. It has the main pieces
 of work, not every commit. A date is the day on which the pull request was merged, or the day of the commit where there was no pull request,
-in Pakistan time. Each card links to its source. There are no commits between 24 October and 1 December 2026.
+in Pakistan time. Number 88 is an issue: its dates are the day on which it was opened and the day on which the work was finished. Each card links to its source. There are no commits between 24 October and 1 December 2026.
 
 ## 1. Plan and first evaluation
 
@@ -35,6 +35,7 @@ in Pakistan time. Each card links to its source. There are no commits between 24
 | Human override and audit log | Backend | 30 Sep | 30 Sep | [#7](https://github.com/Ayyankhan101/Autonomous-Decision-Intelligence-Platform-ADIP-/pull/7) |
 | Command Center dashboard | Frontend | 8 Oct | 8 Oct | [#8](https://github.com/Ayyankhan101/Autonomous-Decision-Intelligence-Platform-ADIP-/pull/8) |
 | Integration tests and benchmark | Testing | 9 Oct | 9 Oct | [#9](https://github.com/Ayyankhan101/Autonomous-Decision-Intelligence-Platform-ADIP-/pull/9) |
+| Demo runbook and demo steps | Docs and release | 10 Oct | 10 Oct | [#16](https://github.com/Ayyankhan101/Autonomous-Decision-Intelligence-Platform-ADIP-/pull/16) |
 
 ## 4. Trust features
 
@@ -101,16 +102,18 @@ in Pakistan time. Each card links to its source. There are no commits between 24
 | Demo server moved to AWS | Docs and release | 27 Dec | 27 Dec | [#99](https://github.com/Ayyankhan101/Autonomous-Decision-Intelligence-Platform-ADIP-/pull/99) |
 | Fine-tuned Laya model on AWS | AI | 28 Dec | 28 Dec | [#100](https://github.com/Ayyankhan101/Autonomous-Decision-Intelligence-Platform-ADIP-/pull/100) |
 | 3D map and pages on a phone | Frontend | 28 Dec | 28 Dec | [#102](https://github.com/Ayyankhan101/Autonomous-Decision-Intelligence-Platform-ADIP-/pull/102) |
+| At least twenty open cases for the demo | Backend | 28 Dec | 28 Dec | [#103](https://github.com/Ayyankhan101/Autonomous-Decision-Intelligence-Platform-ADIP-/pull/103) |
 | Six real public feeds beside the simulation | Backend | 28 Dec | 28 Dec | [#104](https://github.com/Ayyankhan101/Autonomous-Decision-Intelligence-Platform-ADIP-/pull/104) |
+| Project demonstration prepared | Docs and release | 27 Dec | 28 Dec | [#88](https://github.com/Ayyankhan101/Autonomous-Decision-Intelligence-Platform-ADIP-/issues/88) |
 
 ## In progress
 
 - Update the Python packages that the dependency audit names: transformers is done ([#105](https://github.com/Ayyankhan101/Autonomous-Decision-Intelligence-Platform-ADIP-/pull/105)); lightgbm and pillow wait for a fixed version
 - Prepare project slides: the first version is done ([#82](https://github.com/Ayyankhan101/Autonomous-Decision-Intelligence-Platform-ADIP-/pull/82))
-- Prepare Project Demonstration
 
 ## Still to do
 
 - Final Project Report Presentation
+- Give the project demonstration
 - Run the road-route browser test with a local router in CI
 - Keep the state of the public demo when the server restarts
