@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 # Put the JevCity demo on Vercel with the login of the Vercel CLI.
 #
-#   deploy/vercel/deploy.sh --forward the live setup: only the pages, and /api goes to the one server on
-#                                     AWS (make that first: deploy/aws/deploy.sh). For another server:
-#                                     JEVCITY_SERVER=its.host.name
+# The live setup needs no command: GitHub is connected, so every merge into main builds the pages from the
+# `vercel.json` in the root of the repository and puts them online. /api goes to the one server on AWS
+# (`deploy/aws/deploy.sh`), whose address is in that file. A pull request gets a preview of its own.
+#
+#   deploy/vercel/deploy.sh --forward the same by hand, from the last commit of this checkout. It also gives
+#                                     Vercel the key of that server again
 #
 # The other forms put the server on Vercel too, as a function. Vercel then runs several copies of it at
 # once, each with its own simulation, so a new report can be missing in the next answer. Deploying one
-# of them ends the live setup. For new passwords in the live setup, change the file named below and then run
-# deploy/aws/deploy.sh.
+# of them ends the live setup until the next merge into main. For new passwords in the live setup, change
+# the file named below and then run deploy/aws/deploy.sh.
 #
 #   deploy/vercel/deploy.sh --build   only make the folder and print its path
 #   deploy/vercel/deploy.sh           make the folder and deploy it to production (public)
@@ -39,15 +42,12 @@ OUT="$(mktemp -d "${TMPDIR:-/tmp}/jevcity-vercel.XXXXXX")"
 trap 'rm -rf "$OUT"' EXIT  # it holds a copy of the demo databases, and later a short-lived token
 
 if [ "${1:-}" = "--forward" ]; then
-  [ -z "$(git -C "$REPO" status --porcelain -- dashboard ':!dashboard/e2e')" ] ||
-    { echo "dashboard/ has uncommitted changes: commit them first" >&2; exit 1; }
-  SERVER="${JEVCITY_SERVER:-jevcity.jb3zw39a2daga.ap-southeast-2.cs.amazonlightsail.com}"
-  # Only the right server with the same key says 200 here. It may have to wake up first.
+  git -C "$REPO" archive HEAD vercel.json dashboard | tar -xf - -C "$OUT"
+  SERVER="$(sed -n 's|.*"dest": "https://\(.*\)/api/.*|\1|p' "$OUT/vercel.json")"
+  # Only the right server with the same key says 200 here.
   STATUS="$(printf 'X-JevCity-Key: %s\n' "$(cat "$HOME/.jevcity/forward-key")" |
     curl -s -o /dev/null -m 180 -w '%{http_code}' -H @- "https://$SERVER/api/auth/me")" || STATUS=000
   [ "$STATUS" = 200 ] || { echo "$SERVER does not answer with the key of this computer ($STATUS)" >&2; exit 1; }
-  (cd "$REPO/dashboard" && node_modules/.bin/vite build --outDir "$OUT" --emptyOutDir --logLevel warn)
-  sed "s/HOST/$SERVER/" "$HERE/forward.json" > "$OUT/vercel.json"
   cd "$OUT"
   vercel link --yes --project "$PROJECT"
   tr -d '\n' < "$HOME/.jevcity/forward-key" | vercel env add JEVCITY_FORWARD_KEY production --sensitive --force

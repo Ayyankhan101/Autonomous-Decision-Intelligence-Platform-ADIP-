@@ -1,6 +1,7 @@
 """Laya adapter (plan §5.4): proposer only — no DB access, no audit writes, no resource
 assignment, no invariant overrides. Modes: mock (tests/demo), cache (deterministic replay),
-live (Phase 3 — in-process laya_mlx predict, thread-timeout guarded, fail-closed)."""
+live (Phase 3 — the real model, thread-timeout guarded, fail-closed): in this process with
+laya_mlx, or on AWS Lambda when that is set (`remote.py`)."""
 from __future__ import annotations
 
 import hashlib
@@ -31,10 +32,13 @@ from .normalize import (
     to_raw,
 )
 from .questions import QUESTIONS
+from .remote import REMOTE_TIMEOUT_S, RemoteLaya, remote_laya
 from .state_builder import hash_state
 from .state_text import render_state
 
 DTYPE = "float16"
+# The records name this as the device of an answer that no model gave (mock mode and its cache).
+SIMULATED_DEVICE = "simulated"
 LIVE_TIMEOUT_S = 10.0
 LIVE_MAX_ATTEMPTS = 2
 LIVE_BREAKER_THRESHOLD = 3
@@ -72,7 +76,8 @@ class LayaAdapter:
         cache: dict[str, NormalizedLayaResponse] | None = None,
         force_status: LayaStatus | None = None,
         latency_ms: float = 38.0,
-        live_timeout_s: float = LIVE_TIMEOUT_S,
+        live_timeout_s: float | None = None,
+        remote: RemoteLaya | None = None,
     ) -> None:
         self.mode = mode
         self.cache: dict[str, NormalizedLayaResponse] = (
@@ -80,26 +85,35 @@ class LayaAdapter:
         )
         self.force_status = force_status
         self.latency_ms = latency_ms
-        self.live_timeout_s = live_timeout_s
+        self.remote = remote or remote_laya()
+        self.live_timeout_s = live_timeout_s or (REMOTE_TIMEOUT_S if self.remote else LIVE_TIMEOUT_S)
         self._live_failures = 0
         self._live_blocked = 0
 
     @property
+    def served_by(self) -> dict[str, str]:
+        """What gives the answers in this mode, as the decision records name it."""
+        if self.mode != LayaMode.LIVE:
+            return {"checkpoint": CHECKPOINT, "runtime": f"{RUNTIME}({self.mode.value})",
+                    "device": SIMULATED_DEVICE}
+        if self.remote is not None:
+            return self.remote.served_by
+        return {"checkpoint": CHECKPOINT, "runtime": RUNTIME, "device": DEVICE}
+
+    @property
     def checkpoint(self) -> str:
-        return CHECKPOINT
+        return self.served_by["checkpoint"]
 
     @property
     def runtime(self) -> str:
-        return RUNTIME if self.mode == LayaMode.LIVE else f"{RUNTIME}({self.mode.value})"
+        return self.served_by["runtime"]
 
     def health(self) -> dict[str, str | bool | float]:
         """Internal readiness probe — no API endpoint (contracts frozen at 16)."""
         return {
             "mode": self.mode.value,
-            "runtime": RUNTIME,
-            "checkpoint": CHECKPOINT,
+            **self.served_by,
             "router_model": ROUTER_MODEL,
-            "device": DEVICE,
             "dtype": DTYPE,
             "live_agent_loaded": "agent" in _LIVE_AGENT,
             "live_timeout_s": self.live_timeout_s,
@@ -130,6 +144,7 @@ class LayaAdapter:
             state_hash=state_hash,
             questions_hash=questions_hash,
             latency_ms=self.latency_ms,
+            **self.served_by,
         )
         if self.mode == LayaMode.CACHE:
             self.cache[key] = response
@@ -148,10 +163,8 @@ class LayaAdapter:
         """Fail-closed response: no advisory content, only why and which request."""
         return NormalizedLayaResponse.failed(
             status,
-            runtime=self.runtime,
-            checkpoint=CHECKPOINT,
             router_model=ROUTER_MODEL,
-            device=DEVICE,
+            **self.served_by,
             state_hash=state_hash,
             questions_hash=questions_hash,
             error_code=error_code,
@@ -194,6 +207,7 @@ class LayaAdapter:
             state_hash=state_hash,
             questions_hash=questions_hash,
             latency_ms=latency_ms,
+            **self.served_by,
         )
 
     def _breaker_allows(self) -> bool:
@@ -211,9 +225,11 @@ class LayaAdapter:
             self._live_failures += 1
 
     def _live_attempts(self, state: LayaState) -> tuple[dict | None, float, Exception | None]:
-        """Retry policy: TimeoutError retried once (LIVE_MAX_ATTEMPTS total); other errors fail fast."""
+        """Retry policy: TimeoutError retried once (LIVE_MAX_ATTEMPTS total); other errors fail fast.
+        On AWS no retry: the function still works on the first request, so a second one would have
+        to load the model again in another copy, and that takes longer than the timeout."""
         last_error: Exception = TimeoutError("live predict never attempted")
-        for _ in range(LIVE_MAX_ATTEMPTS):
+        for _ in range(1 if self.remote else LIVE_MAX_ATTEMPTS):
             try:
                 result, latency_ms = self._live_call(state)
                 return result, latency_ms, None
@@ -224,14 +240,14 @@ class LayaAdapter:
         return None, 0.0, last_error
 
     def _live_call(self, state: LayaState) -> tuple[dict, float]:
-        """Run laya_mlx predict on a daemon thread; raise TimeoutError on overrun."""
+        """Ask the model on a daemon thread; raise TimeoutError on overrun."""
         box: dict = {}
         done = threading.Event()
 
         def _run() -> None:
             t0 = time.perf_counter()
             try:
-                agent = _live_agent()
+                agent = self.remote or _live_agent()
                 box["result"] = agent.predict(render_state(state), _QUESTIONS_JSON)
                 box["latency_ms"] = (time.perf_counter() - t0) * 1000.0
             except Exception as exc:

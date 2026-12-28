@@ -1,6 +1,7 @@
 import type { DecisionRecord, ExecutionStage, ExecutionUnit, ResourceType, UnitAssessment } from '../types/api';
 import { RESOURCE_TYPE_LABEL } from '../components/ops/opsData';
 import { isHeld, modelsRan, reportsDisagree, type Case } from './cases';
+import { adviceSource } from './engine';
 import { primaryReason } from './primaryReason';
 
 /** Lowest overall confidence at which policy may act without a person (`jevcity/decision_engine`). */
@@ -148,8 +149,8 @@ export function explainCase(item: Case, layaMode?: string): Explanation[] {
   if (reportsDisagree(item)) limits.unshift('The system cannot tell which report is right.');
   if (review?.ranking === 'zone_then_id') limits.push('No road times were available, so units were ranked by zone.');
   if (review?.ranking === 'road_time') limits.push('Road times assume free-flowing traffic.');
-  if (decision.laya && layaMode === 'mock')
-    limits.push('Laya is in demonstration mode now, where the score is a fixed test value. The record does not say which mode gave this answer.');
+  const source = adviceSource(decision.laya, layaMode);
+  if (source) limits.push(source);
 
   let approval = 'No. Policy allows this response. A person can still change it.';
   if (status === 'closed') approval = 'No. The case is closed.';

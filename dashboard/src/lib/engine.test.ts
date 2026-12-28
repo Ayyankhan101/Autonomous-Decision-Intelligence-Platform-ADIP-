@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { IncidentRecord } from '../types/api';
-import { adviserLine, adviserStatusWord, capability, visionStatusFor, worstLevel } from './engine';
+import { adviceSource, adviserLine, adviserStatusWord, capability, visionStatusFor, worstLevel } from './engine';
 
 describe('what the screen says about the Laya mode that is selected now', () => {
   it('does not say that a live model answered when nothing has answered since the switch', () => {
@@ -75,5 +75,21 @@ describe('what a user may be told about an AI capability', () => {
     expect(worstLevel(['ok', 'off', 'warn'])).toBe('warn');
     expect(worstLevel(['ok', 'off'])).toBe('off');
     expect(worstLevel(['ok', 'ok'])).toBe('ok');
+  });
+});
+
+describe('who gave the advice on a record', () => {
+  const laya = (device: string, status = 'ok') => ({ status, device, latency_ms: 2140 }) as Parameters<typeof adviceSource>[0];
+
+  it('reads it from the record and not from the mode that is on now', () => {
+    expect(adviceSource(laya('aws-lambda-cpu'), 'mock')).toBe('The real Laya model on AWS gave this answer in 2.1 seconds.');
+    expect(adviceSource(laya('simulated'), 'live')).toContain('no model ran');
+    expect(adviceSource(laya('aws-lambda-cpu', 'timeout'), 'live')).toBe('The real Laya model on AWS gave no answer.');
+  });
+
+  it('does not guess for a record from before the source was written down', () => {
+    expect(adviceSource(laya('mps'), 'mock')).toContain('The record does not say which mode gave this answer.');
+    expect(adviceSource(laya('mps'), 'live')).toBe('');
+    expect(adviceSource(null, 'mock')).toBe('');
   });
 });

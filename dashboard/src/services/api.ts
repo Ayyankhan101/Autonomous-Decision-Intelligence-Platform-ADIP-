@@ -54,8 +54,8 @@ export class ThrottledError extends Error {
 /** Fired when the backend says that nobody is signed in. The shell then shows the sign-in page. */
 export const SIGN_IN_EVENT = 'jevcity:sign-in';
 
-export async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
-  const limit = AbortSignal.timeout(10_000);
+export async function fetchJson<T>(url: string, options?: RequestInit, limitMs = 10_000): Promise<T> {
+  const limit = AbortSignal.timeout(limitMs);
   const signal = options?.signal ? AbortSignal.any([options.signal, limit]) : limit;
   // Safari drops a joined signal that nothing listens to, and the request then never stops.
   signal.addEventListener('abort', () => {});
@@ -299,10 +299,11 @@ export const api = {
     fetchJson<AuditVerifyResponse>(`${API_BASE}/audit/verify`),
 
   setLayaMode: (mode: LayaRunMode): Promise<LayaModeResponse> =>
+    // The model on AWS may have to load first. The server gives up after 50 seconds.
     fetchJson<LayaModeResponse>(`${API_BASE}/simulation/laya-mode`, {
       method: 'POST',
       body: JSON.stringify({ mode }),
-    }),
+    }, 60_000),
 
   setVisionMode: (mode: VisionRunMode): Promise<VisionModeResponse> =>
     fetchJson<VisionModeResponse>(`${API_BASE}/vision/mode`, {

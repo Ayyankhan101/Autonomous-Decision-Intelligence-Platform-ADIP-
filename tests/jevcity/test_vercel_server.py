@@ -110,6 +110,36 @@ seen["soon"], seen["late"] = later(3000), later(3700)
 print(json.dumps(seen))
 """
 
+# With the Laya model on AWS the server uses it for new cases, unless it does not start. It is asked for
+# again as soon as there is a visitor, because AWS may have taken it out of memory by then.
+REAL_LAYA = """
+import json, os, sys, threading, time
+sys.path.insert(0, sys.argv[1])
+from jevcity.decision_engine.laya_adapter.remote import RemoteLaya
+
+asked, works = threading.Event(), os.environ["JEVCITY_LAYA_FUNCTION"] != "broken"
+def warm(self):
+    asked.set()
+    if not works:
+        raise OSError("no route")
+RemoteLaya.warm = warm
+import server
+from starlette.testclient import TestClient
+
+at_start = asked.is_set()
+asked.clear()
+client = TestClient(server.app, base_url="http://host.test", headers={"X-JevCity-Key": "the-key", "X-Forwarded-Host": "site.test"})
+before = asked.wait(3)
+client.post("/api/auth/login", json={"username": "admin", "password": sys.argv[2]}, headers={"Origin": "https://site.test"})
+origin = {"Origin": "https://site.test", "Cookie": "jevcity_session=" + client.cookies.get("jevcity_session", "")}
+state = client.get("/api/state", headers=origin).json()
+devices = {row["laya"]["device"] for row in client.get("/api/decisions", headers=origin).json()["decisions"]}
+after = asked.wait(5)
+switch = lambda mode: client.post("/api/simulation/laya-mode", json={"mode": mode}, headers=origin).status_code
+print(json.dumps({"at_start": at_start, "before": before, "after": after, "mode": state["laya_mode"], "on": state["laya_live_on"],
+                  "devices": sorted(devices), "simulated": switch("mock"), "real": switch("live")}))
+"""
+
 
 def run_site(tmp_path, script: str, **settings: str) -> dict:
     """Stage the folder, run the script in it as its own process, and return what it printed."""
@@ -191,3 +221,24 @@ def test_an_always_on_host_starts_again_when_the_visitors_have_left(tmp_path):
 def test_no_restart_without_the_setting(tmp_path):
     (tmp_path / "a").mkdir()
     assert run_site(tmp_path / "a", STALE, JEVCITY_FORWARD_KEY="the-key")["late"] is False
+
+
+def _with_laya_on_aws(tmp_path, function: str) -> dict:
+    return run_site(
+        tmp_path, REAL_LAYA, JEVCITY_FORWARD_KEY="the-key", JEVCITY_LAYA_FUNCTION=function,
+        JEVCITY_LAYA_REGION="nowhere", JEVCITY_LAYA_KEY_ID="id", JEVCITY_LAYA_SECRET="secret",
+    )
+
+
+def test_the_real_model_answers_new_cases_when_it_is_on_aws(tmp_path):
+    seen = _with_laya_on_aws(tmp_path, "laya")
+    assert (seen["at_start"], seen["before"], seen["after"]) == (True, False, True)  # nobody there, no cost
+    assert (seen["mode"], seen["on"]) == ("live", "aws")
+    assert seen["devices"] == ["simulated"]  # the first cases are the same at every start
+    assert (seen["simulated"], seen["real"]) == (200, 200)
+
+
+def test_the_site_starts_with_simulated_answers_when_the_model_does_not(tmp_path):
+    seen = _with_laya_on_aws(tmp_path, "broken")
+    assert seen["mode"] == "mock"
+    assert (seen["simulated"], seen["real"]) == (200, 503)

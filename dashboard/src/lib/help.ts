@@ -90,7 +90,7 @@ const HELP: Record<DashboardTab, PageHelp> = {
   },
   settings: {
     steps: [
-      'Simulation and AI models start, pause or reset the run, and choose the Laya and image modes.',
+      'Simulation and AI models start, pause or reset the run, and choose the Laya and image modes. "Simulated answers" are fixed test values. "Real Laya model" asks the model for every new case. AI Capabilities in the header has the same choice.',
       'Simulated travel moves assigned units along roads at the speed that you choose.',
       'Policy position changes how policy ranks units and priority. It never removes the safety holds.',
       'Roles shows what each role may do. When sign-in is on, the server checks the role on every request.',

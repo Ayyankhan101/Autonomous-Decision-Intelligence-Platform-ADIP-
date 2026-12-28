@@ -31,7 +31,13 @@ Fixture labels are **policy-only ground truth** (governed priority, non-Laya hol
 rules, `FALLBACK_RESOURCE` type mapping) — re-anchored away from the mock
 proposer's answers so the gate measures policy-agreement, not stub-agreement.
 
-**Both gates FAIL.** CI (`macos` strict-eval job) reports the failure as a warning +
+**Both gates FAIL** for the pinned checkpoint, which is what CI and a Mac use. The fine-tuned version that
+answers in the public demo passes both on the same cases: accuracy 0.9444, ECE 0.0539, measured on AWS. Its
+temperatures were fitted on 240 separate cases. This shows agreement with our own policy rules, not
+calibration on real incidents, so the controls below stay as they are
+([`LAYA_MODEL_CARD.md`](LAYA_MODEL_CARD.md)).
+
+CI (`macos` strict-eval job) reports the failure as a warning +
 step summary — thresholds are frozen, never moved to go green. Honesty contract:
 `tests/jevcity/test_eval_model.py` (runner must report measured values, no
 self-grading); gate truth: `tests/jevcity/test_fixtures.py`.
@@ -43,5 +49,5 @@ self-grading); gate truth: `tests/jevcity/test_fixtures.py`.
 2. CRITICAL requires ≥ 2 independent upstream signals; Laya never counts.
 3. All confidence is `ge=0, le=1` schema-constrained; distribution sums validated
    (`_validate_distribution`).
-4. Calibration work = checkpoint/label alignment tracked in `PHASE0_SIGNOFF.md`
-   row 21 + risk table (the only open Gate-1 note).
+4. Open work: labels from qualified reviewers (`EVALUATION_DATA.md`). Without them no score says how good
+   Laya is on real incidents.

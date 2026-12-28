@@ -1469,6 +1469,16 @@
           "default": null,
           "title": "Last Laya Status"
         },
+        "laya_live_on": {
+          "default": "this computer",
+          "description": "Where the real Laya model runs in live mode.",
+          "enum": [
+            "aws",
+            "this computer"
+          ],
+          "title": "Laya Live On",
+          "type": "string"
+        },
         "laya_mode": {
           "title": "Laya Mode",
           "type": "string"

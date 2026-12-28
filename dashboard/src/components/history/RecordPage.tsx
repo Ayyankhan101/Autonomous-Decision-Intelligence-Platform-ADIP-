@@ -5,6 +5,7 @@ import { COPY_NOTE, ORIGIN_LABEL, fetchAllRows, newestOfCase, priorityOf, rowTit
 import { arrivedAfter, auditNote, checksNote, layaModeOf, stamp, timelineOf, trustAuditUrl, unreadableCase, type TimelineKind } from '../../lib/historyRecord';
 import { OVERRIDE_LABEL, POLICY_RESULT_LABEL, caseEnd } from '../../lib/historyText';
 import { modelsRan } from '../../lib/cases';
+import { adviceSource } from '../../lib/engine';
 import { CONFIDENCE_GATE, list, typeName } from '../../lib/explain';
 import { reportLines, warningText } from '../../lib/reports';
 import { MODELS_READ } from '../../lib/stages';
@@ -350,8 +351,8 @@ function Voices({ detail }: { detail: HistoryDetail }) {
                 <p>Gave no usable advice.</p>
               )}
               <small>
-                Score {score(decision.laya_answer_confidence)}. It is not calibrated.
-                {mode === 'mock' && ' Laya was in demonstration mode when it gave this answer, where the score is a fixed test value.'}
+                Score {score(decision.laya_answer_confidence)}. It is not calibrated on real incidents.{' '}
+                {adviceSource(laya) || (mode === 'mock' && 'Laya was in demonstration mode when it gave this answer, where the score is a fixed test value.')}
               </small>
             </div>
           </>

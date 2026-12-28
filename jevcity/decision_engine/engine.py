@@ -137,6 +137,7 @@ class JevCityEngine:
         # incident_id → length of decision_history when a closed case was decided again
         self._reopened_at: dict[str, int] = {}
         self._latest_by_incident: dict[str, DecisionRecord] = {}
+        self._laya_answers: dict[str, NormalizedLayaResponse] = {}  # incident_id → the last answer
         self._latest_cached_len = 0
         self.validation_by_event: dict[str, ValidationResult] = {}
         # incident_id → validations, maintained alongside validation_by_event so
@@ -422,6 +423,8 @@ class JevCityEngine:
             active_competing_incidents=competing,
         )
         laya_response: NormalizedLayaResponse = once("laya", lambda: adapter.ask(state))
+        if not dry_run:
+            self._laya_answers[incident_id] = laya_response
 
         operator_priority, operator_stop = self._operator_standing(incident)
         self._counter += 1
@@ -1031,7 +1034,10 @@ class JevCityEngine:
             base = copy.deepcopy(self.simulation.pool)
             for rid in self._units_kept(inc.incident_id, base):
                 base.release(rid)
-            answers: dict = {}
+            # The real model takes seconds for each case, and the whole server waits for this. So the
+            # comparison takes the answer that the case has.
+            known = self._laya_answers.get(inc.incident_id)
+            answers: dict = {"laya": known} if known and self.adapter.mode is LayaMode.LIVE else {}
             prev_rec, new_rec = (
                 self._decide_or_hold(
                     inc.incident_id, pool=copy.deepcopy(base), dry_run=True, policy_position=p,
@@ -1212,6 +1218,7 @@ class JevCityEngine:
         self.decision_history.clear()
         self._reopened_at.clear()
         self._latest_by_incident.clear()
+        self._laya_answers.clear()
         self._latest_cached_len = 0
         # both validation views are cleared together so they can never drift apart
         self.validation_by_event.clear()

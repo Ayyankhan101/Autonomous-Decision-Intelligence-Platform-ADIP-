@@ -14,11 +14,11 @@ import {
   Users,
   RefreshCw,
 } from 'lucide-react';
-import { adviserStatusWord } from '../lib/engine';
+import { LAYA_PLACE, adviserStatusWord } from '../lib/engine';
 import { api } from '../services/api';
 import { useActionToast } from '../hooks/useActionToast';
 import { ToastBanner } from './ToastBanner';
-import type { InjectionMode } from '../types/api';
+import type { InjectionMode, StatePayload } from '../types/api';
 
 interface SimulationControlsProps {
   running: boolean;
@@ -31,6 +31,7 @@ interface SimulationControlsProps {
   onReset?:()=>void;
   onRefresh: () => void;
   layaMode?: string;
+  layaLiveOn?: StatePayload['laya_live_on'];
   visionMode?: string;
   layaStatus?: string | null;
   visionStatus?: string | null;
@@ -51,6 +52,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
   onReset,
   onRefresh,
   layaMode = 'mock',
+  layaLiveOn = 'this computer',
   visionMode = 'mock',
   layaStatus,
   visionStatus,
@@ -79,6 +81,8 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
   if (visionTargetOverride !== null && visionTargetOverride === visionMode) {
     setVisionTarget(null);
   }
+
+  const layaWord: Record<string, string> = { mock: 'Simulated answers', cache: 'Saved simulated answers', live: `Real Laya model ${LAYA_PLACE[layaLiveOn]}` };
 
   const { message, busy: isSubmitting, dismiss, run } = useActionToast(4000);
 
@@ -145,7 +149,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
     run(async () => {
       const res = await api.setLayaMode(modeTarget);
       onRefresh();
-      return `AI recommendations: ${MODE_WORD[res.mode] ?? res.mode}`;
+      return `AI recommendations: ${layaWord[res.mode] ?? res.mode}`;
     });
 
   const handleVisionMode = () =>
@@ -220,23 +224,22 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
           <Brain className="w-3.5 h-3.5 text-teal-400" />
           <span>AI recommendations (Laya)</span>
         </h4>
-        <div className="engine-status-line"><span>Current mode</span><strong>{MODE_WORD[layaMode] ?? layaMode}</strong><span className={`engine-status ${!isConnected ? '' : layaMode === 'mock' || (layaMode === 'cache' && layaStatus === 'ok') ? 'mock' : layaStatus === 'ok' ? 'good' : layaStatus === 'error' || layaStatus === 'unavailable' ? 'bad' : layaStatus ? 'warn' : ''}`}>{!isConnected ? 'Not confirmed, backend offline' : layaMode === 'mock' ? 'Fixed test answers' : layaMode === 'cache' && layaStatus === 'ok' ? 'Saved test answers' : layaStatus === 'ok' ? 'Active' : adviserStatusWord(layaStatus)}</span></div>
+        <div className="engine-status-line"><span>Current mode</span><strong>{layaWord[layaMode] ?? layaMode}</strong><span className={`engine-status ${!isConnected ? '' : layaMode === 'mock' || (layaMode === 'cache' && layaStatus === 'ok') ? 'mock' : layaStatus === 'ok' ? 'good' : layaStatus === 'error' || layaStatus === 'unavailable' ? 'bad' : layaStatus ? 'warn' : ''}`}>{!isConnected ? 'Not confirmed, backend offline' : layaMode === 'mock' ? 'Fixed test answers' : layaMode === 'cache' && layaStatus === 'ok' ? 'Saved test answers' : layaStatus === 'ok' ? 'Active' : adviserStatusWord(layaStatus)}</span></div>
         <div className="flex gap-2">
           <select
             value={modeTarget}
             onChange={(e) => setModeTarget(e.target.value as 'mock' | 'cache' | 'live')}
+            aria-label="Who gives the AI recommendations"
             className="flex-1 bg-slate-950 border border-slate-800 rounded px-2 py-1.5 text-xs text-slate-200 focus:border-teal-500 focus:outline-none"
           >
-            <option value="mock">Demonstration</option>
-            <option value="cache">Saved answers</option>
-            <option value="live">Live model</option>
+            {Object.entries(layaWord).map(([mode, label]) => <option key={mode} value={mode}>{label}</option>)}
           </select>
           <button
             onClick={handleLayaMode}
             disabled={isSubmitting || modeTarget === layaMode}
             className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-teal-950 hover:bg-teal-900 text-teal-200 border border-teal-800/50 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
           >
-            Apply mode
+            {isSubmitting && modeTarget === 'live' && layaMode !== 'live' ? 'Starting…' : 'Apply mode'}
           </button>
         </div>
       </div>

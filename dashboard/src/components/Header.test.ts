@@ -91,6 +91,18 @@ describe('the AI capabilities in the header', () => {
     expect(html).not.toContain('is-ok');
   });
 
+  it('has the switch between simulated answers and the real model, and says which one is on', () => {
+    const pressed = (html: string) => /aria-pressed="true"[^>]*>([^<]+)</.exec(html)?.[1];
+    const simulated = render({ laya_mode: 'mock', laya_live_on: 'aws' });
+    expect(pressed(simulated)).toBe('Simulated answers');
+    expect(simulated).toContain('no model runs');
+    const real = render({ laya_mode: 'live', laya_live_on: 'aws' });
+    expect(pressed(real)).toBe('Real Laya model');
+    expect(real).toContain('real Laya model on AWS');
+    // Without the permission it only shows the state.
+    expect(render({ laya_mode: 'live' }, [])).toMatch(/aria-pressed="false" disabled=""/);
+  });
+
   it('says that the selected mode has not answered yet, and does not claim a status', () => {
     const html = render({ laya_mode: 'live', last_laya_status: null });
     expect(html).toContain('Not confirmed yet');

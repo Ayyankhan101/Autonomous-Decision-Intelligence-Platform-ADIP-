@@ -39,6 +39,7 @@ from jevcity.decision_engine.engine import (
     SupersededDecisionError,
 )
 from jevcity.decision_engine.laya_adapter.adapter import LayaAdapter
+from jevcity.decision_engine.laya_adapter.remote import remote_laya
 from jevcity.decision_engine.policy_position import weights_for
 from jevcity.feeds import FeedManager, GdacsFeed, ReliefWebFeed, SeismicFeed, WeatherFeed
 from jevcity.feeds.public_context import EonetFeed, FloodForecastFeed, GdeltNewsFeed
@@ -429,6 +430,7 @@ def create_app(
             available_resources=sim.pool.counts_available_by_type(),
             laya_mode=engine.adapter.mode.value,
             last_laya_status=_last_laya_status(),
+            laya_live_on="aws" if remote_laya() else "this computer",
             vision_mode=vision_analyzer.mode.value,
             feed_mode=feed_mode,
             policy_position=engine.policy_position,
@@ -712,6 +714,11 @@ def create_app(
     ) -> PolicyPositionResponse:
         """Switch the runtime policy position; changes apply to new decisions only
         unless reoptimise_active=True re-runs open incidents."""
+        if req.reoptimise_active and engine.adapter.mode is LayaMode.LIVE and remote_laya():
+            raise HTTPException(
+                409, "Changing the open cases would ask the Laya model on AWS about each of them, and everybody "
+                "would wait. Choose Simulated answers first, or switch without changing the open cases.",
+            )
         report = engine.switch_policy(
             req.position,
             reoptimise_active=req.reoptimise_active,
@@ -728,10 +735,23 @@ def create_app(
         return AuditVerifyResponse(**report)
 
     @app.post("/api/simulation/laya-mode", response_model=LayaModeResponse)
-    @serialized
     def laya_mode_switch(req: LayaModeRequest, request: Request) -> LayaModeResponse:
-        """Hot-swap the Laya adapter (mock|cache|live). Live loads lazily on the
-        first decision; fail-closed routing handles load errors."""
+        """Hot-swap the Laya adapter (mock|cache|live). On this computer live loads lazily on the
+        first decision; fail-closed routing handles load errors. On AWS the model is started first,
+        without the engine lock: until it is ready the decisions keep their present source."""
+        remote = remote_laya()
+        if req.mode is LayaMode.LIVE and remote is not None:
+            try:
+                remote.warm()
+            except Exception as exc:
+                _log.warning("Laya on AWS did not start: %s", type(exc).__name__)
+                raise HTTPException(
+                    503, "The Laya model on AWS did not start, so nothing was changed. Try again in a minute."
+                ) from exc
+        return _switch_laya(req, request)
+
+    @serialized
+    def _switch_laya(req: LayaModeRequest, request: Request) -> LayaModeResponse:
         previous = engine.adapter.mode
         if req.mode != previous:
             engine.adapter = LayaAdapter(mode=req.mode)

@@ -42,6 +42,7 @@ export function SettingsPage({ state, feeds, visionStatus, isConnected, isRefres
             incidentCount={state?.incident_count ?? 0}
             decisionCount={state?.decision_count ?? 0}
             layaMode={state?.laya_mode ?? 'mock'}
+            layaLiveOn={state?.laya_live_on}
             layaStatus={state?.last_laya_status}
             visionMode={state?.vision_mode ?? 'mock'}
             visionStatus={visionStatus}
