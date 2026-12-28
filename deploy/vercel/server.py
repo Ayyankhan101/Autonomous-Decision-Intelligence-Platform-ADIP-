@@ -4,8 +4,10 @@ The live setup runs it as one process on AWS, behind Vercel (`deploy/aws/deploy.
 Vercel as a function (`deploy.sh` in this folder). There the disk is read-only except the
 temporary folder, an idle copy is stopped, and a copy sleeps between requests. So this file
 
-- starts from a copy of the demo databases, with mock feeds. Laya's answers are simulated until somebody
-  switches to the real model, which runs on AWS when JEVCITY_LAYA_FUNCTION is set (`deploy/aws/laya`);
+- starts from a copy of the demo databases, with mock feeds;
+- asks the real Laya model on AWS about new cases when JEVCITY_LAYA_FUNCTION is set (`deploy/aws/laya`).
+  Laya's answers are simulated without that setting, for the first cases, when the model does not start,
+  and when somebody presses the switch;
 - fills the Dashboard with the same open cases at every start, so every copy looks the same;
 - moves the simulated clock by the real time that passed since the last request;
 - asks for a sign-in, with sessions that every copy accepts and that last 2 hours. Signing out
@@ -328,6 +330,10 @@ def fill_dashboard() -> None:
         report(*case)
     _, decision = report("flood", "east", "moderate", "canal close to overflowing", (34.0088, 71.6379))
     sign(decision, "CHANGE_PRIORITY", "school next to the water", new_priority="HIGH")
+    if remote_laya() is not None:  # only now, so that the cases above are the same at every start
+        reply = client.post("/api/simulation/laya-mode", json={"mode": "live"})
+        if reply.is_error:
+            print(f"Laya stays simulated: {reply.text}", flush=True)
     HostedExecution.current.pulsed = time.time()
     catch_up()
 

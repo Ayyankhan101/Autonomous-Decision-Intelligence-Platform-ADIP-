@@ -32,9 +32,12 @@ class Aws:
 
     def __init__(self):
         self.requests, self.error, self.function_error = [], None, None
+        self.errors = []  # these happen first, one for each request
 
     def urlopen(self, request, timeout):
         self.requests.append(request)
+        if self.errors:
+            raise self.errors.pop()
         if self.error:
             raise self.error
         asked = json.loads(request.data).get("questions", {})
@@ -105,6 +108,12 @@ def test_a_slow_answer_is_not_asked_for_again(aws):
     aws.error = TimeoutError()
     assert LayaAdapter(mode=LayaMode.LIVE).ask(_state()).status is LayaStatus.TIMEOUT
     assert len(aws.requests) == 3  # one for each question
+
+
+def test_a_lost_connection_is_tried_once_more(aws):
+    aws.errors = [urllib.error.URLError("no route")]
+    assert LayaAdapter(mode=LayaMode.LIVE).ask(_state()).status is LayaStatus.OK
+    assert len(aws.requests) == 4  # three questions, one of them twice
 
 
 def test_a_half_made_setting_stops_the_start(aws, monkeypatch):

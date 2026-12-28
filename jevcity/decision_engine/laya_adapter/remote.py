@@ -10,6 +10,8 @@ import hmac
 import json
 import os
 import threading
+import time
+import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
@@ -22,6 +24,7 @@ REQUEST_TIMEOUT_S = 50.0
 COPIES = 3
 # Seconds that a warm-up keeps its copy busy, so that the next one has to reach another copy.
 WARM_HOLD_S = 1.0
+RETRY_AFTER_S = 0.5
 
 
 def _hmac(key: bytes, text: str) -> bytes:
@@ -74,6 +77,15 @@ class RemoteLaya:
         return replies
 
     def _invoke(self, event: dict) -> dict:
+        try:
+            return self._send(event)
+        except urllib.error.URLError as exc:  # no connection, or AWS refused: a moment later it may work
+            if isinstance(exc.reason, TimeoutError):
+                raise
+            time.sleep(RETRY_AFTER_S)
+            return self._send(event)
+
+    def _send(self, event: dict) -> dict:
         body = json.dumps(event).encode()
         headers = {
             "content-type": "application/json",

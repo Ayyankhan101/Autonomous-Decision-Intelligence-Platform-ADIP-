@@ -25,7 +25,8 @@ No failure path guesses, auto-approves from Laya, or crashes the pipeline (Inv 1
 
 With the model on AWS (`remote.py`) the same table holds, with two differences: the limit is
 `REMOTE_TIMEOUT_S = 8.0`, because the browser gives up after 10 s, and there is one attempt, because the
-function still works on a request that was given up. An error of the function, an unreachable service and a
+function still works on a request that was given up. A request that never reached the function is sent once
+more after half a second. An error of the function, an unreachable service and a
 refused key count as "predict raises" (`tests/jevcity/test_laya_remote.py`).
 
 Breaker / retry constants: `LIVE_MAX_ATTEMPTS = 2`, `LIVE_BREAKER_THRESHOLD = 3`,
