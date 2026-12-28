@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from jevcity.api.app import create_app
 from jevcity.decision_engine.laya_adapter import remote as remote_mod
-from jevcity.decision_engine.laya_adapter.adapter import LayaAdapter
+from jevcity.decision_engine.laya_adapter.adapter import LayaAdapter, normalize
 from jevcity.schemas import LayaMode, LayaStatus
 
 from test_laya_adapter import _state
@@ -173,3 +173,20 @@ def test_without_the_setting_live_mode_stays_on_this_computer():
     remote_mod.remote_laya.cache_clear()
     assert remote_mod.remote_laya() is None
     assert TestClient(create_app()).get("/api/state").json()["laya_live_on"] == "this computer"
+
+
+def test_a_policy_switch_asks_the_model_on_this_computer_again(monkeypatch):
+    # An old answer would let a case give up its unit, although the model now holds the case.
+    remote_mod.remote_laya.cache_clear()
+    client = TestClient(create_app())
+    assert client.post("/api/simulation/incident", json={
+        "incident_type": "fire", "zone": "north", "severity": "severe"}).status_code == 200
+    before = client.get("/api/incidents").json()["incidents"][0]["assigned_resource_ids"]
+    assert before
+    monkeypatch.setattr(LayaAdapter, "_live_ask", lambda self, request, state, state_hash, questions_hash: normalize(
+        request, {**self._mock_answers(state), "needs_human_review": {"noul": 0.95, "answer_confidence": 0.95}},
+        state_hash=state_hash, questions_hash=questions_hash, latency_ms=1.0, **self.served_by))
+    assert client.post("/api/simulation/laya-mode", json={"mode": "live"}).status_code == 200
+    assert client.post("/api/policy/position", json={"position": "ECO", "reoptimise_active": True}).status_code == 200
+    assert client.get("/api/incidents").json()["incidents"][0]["assigned_resource_ids"] == before
+    assert client.get("/api/decisions").json()["decisions"][-1]["state"] == "HOLD_FOR_HUMAN"

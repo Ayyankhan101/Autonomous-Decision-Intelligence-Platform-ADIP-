@@ -54,21 +54,37 @@ export class ThrottledError extends Error {
 /** Fired when the backend says that nobody is signed in. The shell then shows the sign-in page. */
 export const SIGN_IN_EVENT = 'jevcity:sign-in';
 
+/**
+ * A request with a time limit, which counts until the whole answer is here. `AbortSignal.any` and `AbortSignal.timeout`
+ * would be shorter, but a phone with Safari before 17.4 or Chrome before 116 lacks one of them, and the app did not open.
+ */
 export async function fetchJson<T>(url: string, options?: RequestInit, limitMs = 10_000): Promise<T> {
-  const limit = AbortSignal.timeout(limitMs);
-  const signal = options?.signal ? AbortSignal.any([options.signal, limit]) : limit;
-  // Safari drops a joined signal that nothing listens to, and the request then never stops.
-  signal.addEventListener('abort', () => {});
+  const request = new AbortController();
+  const stop = () => request.abort();
+  let late = false;
+  const limit = setTimeout(() => {
+    late = true;
+    stop();
+  }, limitMs);
+  if (options?.signal?.aborted) stop();
+  options?.signal?.addEventListener('abort', stop);
+  try {
+    return await answer<T>(url, { ...options, signal: request.signal });
+  } catch (failure) {
+    throw late ? new DOMException('The request took too long.', 'TimeoutError') : failure;
+  } finally {
+    clearTimeout(limit);
+    options?.signal?.removeEventListener('abort', stop);
+  }
+}
+
+async function answer<T>(url: string, options: RequestInit): Promise<T> {
   const res = await fetch(url, {
     ...options,
-    signal,
     headers: {
       'Content-Type': 'application/json',
-      ...options?.headers,
+      ...options.headers,
     },
-  }).catch((failure: unknown) => {
-    // Safari, and Chrome before 124, call every stopped request `AbortError`, also one that took too long.
-    throw limit.aborted && !options?.signal?.aborted ? limit.reason : failure;
   });
   if (res.status === 429) {
     const secs = Number(res.headers.get('Retry-After'));

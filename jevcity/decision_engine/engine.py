@@ -1034,10 +1034,11 @@ class JevCityEngine:
             base = copy.deepcopy(self.simulation.pool)
             for rid in self._units_kept(inc.incident_id, base):
                 base.release(rid)
-            # The real model takes seconds for each case, and the whole server waits for this. So the
+            # The model on AWS takes seconds for each case, and the whole server waits for this. So the
             # comparison takes the answer that the case has.
             known = self._laya_answers.get(inc.incident_id)
-            answers: dict = {"laya": known} if known and self.adapter.mode is LayaMode.LIVE else {}
+            on_aws = self.adapter.mode is LayaMode.LIVE and self.adapter.remote is not None
+            answers: dict = {"laya": known} if known and on_aws else {}
             prev_rec, new_rec = (
                 self._decide_or_hold(
                     inc.incident_id, pool=copy.deepcopy(base), dry_run=True, policy_position=p,

@@ -70,25 +70,45 @@ describe('a request that takes too long', () => {
   // Safari, and Chrome before 124, reject with this for every stopped request, whatever stopped it.
   const stopped = () => new DOMException('Fetch is aborted', 'AbortError');
 
-  /** Starts a request that never gets an answer. `limit` stands for the time limit of the request. */
-  function start(signal?: AbortSignal) {
-    const limit = new AbortController();
-    vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(limit.signal);
-    vi.stubGlobal('fetch', (_url: string, init: RequestInit) => new Promise((_, fail) => init.signal?.addEventListener('abort', () => fail(stopped()))));
-    const failure = fetchJson('/api/auth/me', { signal }).catch((why: unknown) => why);
-    return { failure, limit };
+  /** Starts a request that never gets an answer, with a time limit of `limitMs`. */
+  function start(signal: AbortSignal | undefined, limitMs: number) {
+    vi.stubGlobal('fetch', (_url: string, init: RequestInit) => new Promise((_, fail) => {
+      if (init.signal?.aborted) fail(stopped());
+      init.signal?.addEventListener('abort', () => fail(stopped()));
+    }));
+    return fetchJson('/api/auth/me', { signal }, limitMs).catch((why: unknown) => why);
   }
 
   it('fails as a timeout in every browser', async () => {
-    const { failure, limit } = start(new AbortController().signal);
-    limit.abort(new DOMException('x', 'TimeoutError'));
-    expect(await failure).toMatchObject({ name: 'TimeoutError' });
+    expect(await start(new AbortController().signal, 10)).toMatchObject({ name: 'TimeoutError' });
+    expect(await start(undefined, 10)).toMatchObject({ name: 'TimeoutError' });
   });
 
   it('is no timeout when the page itself stopped the request', async () => {
     const page = new AbortController();
-    const { failure } = start(page.signal);
+    const failure = start(page.signal, 5000);
     page.abort();
     expect(await failure).toMatchObject({ name: 'AbortError', message: 'Fetch is aborted' });
+    expect(await start(page.signal, 5000)).toMatchObject({ name: 'AbortError' }); // stopped before it began
+  });
+
+  it('has the limit until the whole answer is here', async () => {
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => ({
+      ok: true, status: 200, json: () => new Promise((_, fail) => init.signal?.addEventListener('abort', () => fail(stopped()))),
+    }));
+    expect(await fetchJson('/api/dashboard', undefined, 10).catch((why: unknown) => why)).toMatchObject({ name: 'TimeoutError' });
+  });
+});
+
+describe('an older phone', () => {
+  it('needs no AbortSignal.any (Safari 17.4, Chrome 116) and no AbortSignal.timeout', async () => {
+    const { any, timeout } = AbortSignal;
+    Object.assign(AbortSignal, { any: undefined, timeout: undefined });
+    try {
+      stubFetch(json({ user: null }));
+      expect(await fetchJson('/api/auth/me', { signal: new AbortController().signal })).toEqual({ user: null });
+    } finally {
+      Object.assign(AbortSignal, { any, timeout });
+    }
   });
 });
