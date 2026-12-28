@@ -91,6 +91,9 @@ in Pakistan time. Each card links to its source. There are no commits between 24
 
 ## Still to do
 
-- Update the Python packages that the dependency audit names
-- Run the road-route browser test with a local router in CI
+- Final Project Report Presentation
+- Prepare Project Demonstration
 - Keep the state of the public demo when Vercel changes the server copy
+  
+## Still in progress
+- Prepare project slides
