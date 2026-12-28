@@ -38,6 +38,12 @@ dev = [
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
+[tool.uv]
+# laya-mlx allows only huggingface-hub below 2, but transformers 5.25.0, the first version with the fix
+# for GHSA-p9cj-vqc4-6qf6, needs 2.4 or later. laya-mlx uses only `snapshot_download` from it. Remove this
+# line when laya-mlx allows version 2.
+override-dependencies = ["huggingface-hub>=2.4.0"]
+
 [tool.hatch.build.targets.wheel]
 packages = ["adip", "jevcity", "vision", "evidence_workbench"]
 exclude = [
