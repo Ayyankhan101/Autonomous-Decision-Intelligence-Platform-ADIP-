@@ -14,11 +14,13 @@ Course: Professional Practices. Instructor: Professor Arbab Waseem. December 202
 | `05-Presentation/slides.pdf` | Slides for the 10-minute talk | Presentation and viva, 20% |
 | `05-Presentation/speaker-script.pdf` (text: `speaker-script.md`) | What to say on each slide with times, demo plan, and viva questions with answers | Presentation and viva |
 | `05-Presentation/demo-clip.mp4` | Silent screen recording with captions, 102 seconds | Presentation and viva |
-| `FACTS.md` | Where every number comes from | Viva preparation |
+| `FACTS.md` | Where every number comes from. The numbers of 28 December are in the last section | Viva preparation |
 | `REFERENCE-CHECK.md` | What was and was not confirmed for each reference | Professional practice |
 | `assets/` | Screenshots, the script that takes them, and the main experiment with its result file | Evidence |
 
-Online demo: <https://jevcity-tau.vercel.app> (sign-in required, simulated data, scripted adviser).
+Online demo: <https://jevcity-tau.vercel.app> (sign-in required, simulated cases, real public feeds for information only; since 28 December the adviser is the trained Laya, with a switch to the scripted one).
+
+The slides and the speaker script were updated on 28 December 2026 with the numbers of that day. The proposal, the progress report, the final report, the source package and the clip are as handed in and describe the state of 26 December.
 Repository: <https://github.com/Ayyankhan101/Autonomous-Decision-Intelligence-Platform-ADIP->
 
 ## Rebuild the PDFs
