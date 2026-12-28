@@ -18,9 +18,9 @@ Course: Professional Practices. Instructor: Professor Arbab Waseem. December 202
 | `REFERENCE-CHECK.md` | What was and was not confirmed for each reference | Professional practice |
 | `assets/` | Screenshots, the script that takes them, and the main experiment with its result file | Evidence |
 
-Online demo: <https://jevcity-tau.vercel.app> (sign-in required, simulated cases, real public feeds for information only; since 28 December the adviser is the trained Laya, with a switch to the scripted one).
+Online demo: <https://jevcity-tau.vercel.app> (sign-in required, simulated cases, real public feeds for information only; since 28 December the adviser is the trained Laya, with a switch to the scripted one; the cases shown at the start have scripted answers).
 
-The slides and the speaker script were updated on 28 December 2026 with the numbers of that day. The proposal, the progress report, the final report, the source package and the clip are as handed in and describe the state of 26 December.
+The final report, the slides and the speaker script were updated on 28 December 2026 with the numbers of that day. The title page of the report names both dates. The proposal, the progress report, the source package and the clip describe the state of 26 December.
 Repository: <https://github.com/Ayyankhan101/Autonomous-Decision-Intelligence-Platform-ADIP->
 
 ## Rebuild the PDFs

@@ -133,22 +133,30 @@ Known and open:
 
 50-ticket golden set: macro-F1 0.77, department ECE 0.098 (0.136 out of fold). 200-call load test: median 93.7 ms, 95th percentile 256.4 ms.
 
-## Added on 28 December 2026: the numbers on the slides and in the speaker script
+## Added on 28 December 2026: the new numbers in the report, on the slides and in the speaker script
 
-Everything above describes the final report and the state of 26 December. The slides and the script use the numbers below. The report was not changed.
+Everything above describes the state of 26 December and the report dated 27 December. The report was revised on 28 December. Where a row below differs from a row above, the revised report, the slides and the script use the row below.
 
 | Claim | Value | Source |
 | --- | --- | --- |
-| Laya before the training, 84 cases | accuracy 0.567, ECE 0.320 (the same as in the report) | `evals/results/eval-jevcity-1791750086.json`; measured again on 28 December with the same result |
+| Laya before the training, 84 cases | accuracy 0.567, ECE 0.320 (the same as in the report of 27 December) | `evals/results/eval-jevcity-1791750086.json`; measured again on 28 December with the same result, `eval-jevcity-1798418760.json` |
 | Laya after the training (`laya-ft-v1`), same 84 cases | accuracy 0.944, ECE 0.054. Priority 0.833 (14 of 84 wrong, all one level too high), needs human review 1.0, unit type 1.0. Both frozen gates (0.70 and 0.15) are met for the three questions together. For the priority alone the ECE is 0.161, above 0.15 | `docs/jevcity/LAYA_MODEL_CARD.md`, section "Fine-tuned version" |
+| Laya on the 36 held-out cases, with the wording that the running system uses | original: accuracy 0.620, ECE 0.368; by question: human review 0.33 (ECE 0.254), priority 0.72 (0.370), unit type 0.81 (0.480). Trained: 0.944 and 0.055; human review 1.0 (0.000), priority 0.83 (0.164), unit type 1.0 (0.000) | `evals/results/eval-jevcity-1798418786.json` and `eval-jevcity-1798418115.json` |
+| The 8-bit copy on AWS | the same accuracy; the confidence differs by up to 0.007 between copies, so the exact-repeat check fails | the accuracy and the failed repeat check: `evals/results/eval-jevcity-1798419635.json`; the 0.007: only in the model card, "Fine-tuned version" |
 | Training | the last 6 encoder layers and the decision heads, on 1,800 simulated cases; none of them is in a test set | `evals/finetune_laya.py`; `tests/jevcity/test_finetune_data.py` |
 | What the score means | the labels are what our own rules decide. The 84 cases are about 12 situations, repeated with other surroundings. No expert labelled them | model card, "What these numbers do not show" |
+| Speed on a Mac | medians of six runs: original 0.20, 0.22, 0.24 and 0.56 s; trained 0.30 and 0.31 s | `latency_ms.p50` in `evals/results/eval-jevcity-{1798418786,1791750086,1796709879,1798418760,1798418115,1798418023}.json` |
 | Speed of the online demo | median 2.7 s per decision, slowest 7.7 s, about 10 s to load after a quiet time. After 8 s the rules decide without Laya | model card, "Latency" |
 | Experiment 1 with the trained Laya | 40 of 40 ordinary reports got a unit, 0 of 50 unsafe ones (40 held, 10 rejected). The hostile note changed 0 of 40. Laya asked for a person on the 20 reports that contradict each other and on none of the 40 ordinary ones. It did not ask on the 20 reports from outside the area; the location rule alone held them. Run twice on a Mac with the same decisions. The other three settings were run again on the same day and gave the numbers of the report. The 8-bit copy on AWS was not part of it | `submission/assets/guardrail-experiment-trained-laya.json`; made with the functions of `submission/assets/guardrail_experiment.py` and the trained checkpoint, which is not public |
-| Backend tests, model-free | 1,825 passed, 7 deselected | GitHub, pull request 107 |
-| Dashboard unit tests | 779 in 60 files | GitHub, pull request 107 |
-| Browser checks | 90 of the main run, plus 54 for Trust & Audit and separate scripts for the other pages | GitHub, pull request 107 |
+| Backend tests, model-free | 1,825 passed, 7 deselected | GitHub, pull request 108 |
+| Tests with a real model | 5 of the 7 passed, 2 skipped | GitHub, pull request 108, job "Native MLX checkpoint evaluation" |
+| Three operating systems | 1,501 passed on macOS and Ubuntu, 1,499 on Windows | GitHub, pull request 108 |
+| Dashboard unit tests | 779 in 60 files | GitHub, pull request 108 |
+| Browser checks | 90 of the main run, plus 54 for Trust & Audit and separate scripts for the other pages | GitHub, pull request 108 |
 | Python dependency audit | still fails: lightgbm 4.7.0 and pillow 13.0.0 have no fixed release. transformers was updated to 5.27.1 in pull request 105 | GitHub, pull requests 105 and 108 |
 | Commits up to pull request 108 | 442: 66 in September, 76 in October, 0 in November, 300 in December. Muhammad Ayyan Khan 393, Zarghuna Farman 45, dependabot 4 | `git log`, `git shortlog -sn` |
 | Merged pull requests up to number 108 | 87 | GitHub |
-| Road map | corrected on 26 December: every zone centre has a road link now. The report describes the older map, where the East zone had none | commit `9b47489` |
+| Road map | corrected on 26 December: every zone centre has a road link now. Of 200 simulated trips all found a route, 158 of them to another zone. On the older map no unit reached another zone | commit `9b47489`; `submission/assets/road_trips.py` |
+| The example in Section III, on the present road map | the same decision as above; 1,326 m by road, arrival 113 s after assignment | `submission/assets/road_trips.py` |
+| Code size | Python about 42,600 lines, of which about 13,000 in `jevcity/` and 18,600 in `tests/`; TypeScript about 33,800 | the commands of "Size and history", at pull request 108 |
+| Online demo | server on AWS since the night of 27 December (pull request 99), trained Laya since 28 December (pull request 100), real feeds beside the simulation (pull request 104) | GitHub |
